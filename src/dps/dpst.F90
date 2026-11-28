@@ -16,6 +16,11 @@ PROGRAM GALAHAD_DPS_EXAMPLE
    TYPE ( DPS_inform_type ) :: inform
    TYPE ( SMT_type ) :: H2
    REAL ( KIND = rp_ ), DIMENSION( 3 ) :: C2, X2, X2_star
+   INTEGER ( KIND = ip_ ) :: is, status
+   INTEGER ( KIND = ip_ ), DIMENSION( 3 ), PARAMETER :: PERM3 = (/ 1, 3, 2 /)
+   REAL ( KIND = rp_ ) :: obj2, obj2_star, tol2
+   CHARACTER ( LEN = 5 ), DIMENSION( 2 ), PARAMETER ::                         &
+     solvers = (/ 'sytr ', 'slblt' /)
 
    H%ne = 132                                  ! set up problem
    f = 0.0_rp_
@@ -282,6 +287,85 @@ PROGRAM GALAHAD_DPS_EXAMPLE
    END DO
    DEALLOCATE( H2%row, H2%col, H2%val, H2%type, STAT = i )
 
+!  ===========================================================================
+!  H in diagonal, scaled-identity and identity storage (passes 1-3), and the
+!  singular H = diag( 1, 0, 3 ) (pass 4). The solutions should agree with
+!  those for the same H in co-ordinate storage, and, in pass 4, with that for
+!  diag( 1, 3, 0 ), in which the second and third variables are swapped
+!  ===========================================================================
+
+   WRITE( 6, "( /, ' =-=-=-=-= trivial and singular H tests =-=-=-=-= ', / )" )
+   DO is = 1, 2
+     DO pass = 1, 4
+
+!  the reference solution, with H in co-ordinate storage
+
+       CALL SMT_put( H2%type, 'COORDINATE', i )
+       H2%n = 3 ; H2%ne = 3
+       ALLOCATE( H2%row( 3 ), H2%col( 3 ), H2%val( 3 ), STAT = i )
+       H2%row = (/ 1, 2, 3 /) ; H2%col = (/ 1, 2, 3 /)
+       SELECT CASE ( pass )
+       CASE ( 1 )
+         H2%val = (/ one, two, 3.0_rp_ /)
+       CASE ( 2 )
+         H2%val = two
+       CASE ( 3 )
+         H2%val = one
+       CASE DEFAULT
+         H2%val = (/ one, zero, 3.0_rp_ /)
+       END SELECT
+       C2 = (/ one, two, 4.0_rp_ /)
+       CALL SOLVE_3( solvers( is ), H2, C2, X2_star, obj2_star, status )
+       DEALLOCATE( H2%row, H2%col, H2%val, H2%type, STAT = i )
+
+!  skip a solver that is not available
+
+       IF ( status == - 26 .OR. status == - 29 .OR. status == - 51 ) THEN
+         WRITE( 6, "( 1X, A, ' unavailable, tests skipped' )" )               &
+           TRIM( solvers( is ) )
+         EXIT
+       END IF
+
+!  the same problem with H in trivial storage, or with the zero pivot moved
+
+       SELECT CASE ( pass )
+       CASE ( 1 )
+         CALL SMT_put( H2%type, 'DIAGONAL', i )
+         ALLOCATE( H2%val( 3 ), STAT = i )
+         H2%val = (/ one, two, 3.0_rp_ /)
+       CASE ( 2 )
+         CALL SMT_put( H2%type, 'SCALED_IDENTITY', i )
+         ALLOCATE( H2%val( 1 ), STAT = i )
+         H2%val = two
+       CASE ( 3 )
+         CALL SMT_put( H2%type, 'IDENTITY', i )
+         ALLOCATE( H2%val( 1 ), STAT = i )
+       CASE DEFAULT
+         CALL SMT_put( H2%type, 'COORDINATE', i )
+         H2%ne = 3
+         ALLOCATE( H2%row( 3 ), H2%col( 3 ), H2%val( 3 ), STAT = i )
+         H2%row = (/ 1, 2, 3 /) ; H2%col = (/ 1, 2, 3 /)
+         H2%val = (/ one, 3.0_rp_, zero /)
+         C2 = C2( PERM3 )
+       END SELECT
+       CALL SOLVE_3( solvers( is ), H2, C2, X2, obj2, status )
+       IF ( pass == 4 ) X2 = X2( PERM3 )
+       IF ( ALLOCATED( H2%row ) ) DEALLOCATE( H2%row, H2%col, STAT = i )
+       DEALLOCATE( H2%val, H2%type, STAT = i )
+
+       tol2 = SQRT( EPSILON( one ) ) * MAX( one, MAXVAL( ABS( X2_star ) ) )
+       IF ( status /= 0 .OR. MAXVAL( ABS( X2 - X2_star ) ) > tol2 .OR.        &
+            ABS( obj2 - obj2_star ) > tol2 * MAX( one, ABS( obj2_star ) ) ) THEN
+         WRITE( 6, "( 1X, A, ' test ', I0, ' failed, status = ', I0, /,      &
+        &  ' x = ', 3ES12.4, /, ' expected ', 3ES12.4 )" )                     &
+           TRIM( solvers( is ) ), pass, status, X2, X2_star
+         STOP 1
+       END IF
+       WRITE( 6, "( 1X, A, ' test ', I0, ': exit status = ', I6 )" )           &
+         TRIM( solvers( is ) ), pass, status
+     END DO
+   END DO
+
 !  =============
 !  Error entries
 !  =============
@@ -313,6 +397,30 @@ PROGRAM GALAHAD_DPS_EXAMPLE
    STOP
 
 CONTAINS
+
+   SUBROUTINE SOLVE_3( solver, H, C, X, obj, status )
+
+!  solve the trust-region problem with radius one for the 3 by 3 matrix H,
+!  using the given linear solver and eigen_min = 1/2
+
+   CHARACTER ( LEN = * ), INTENT( IN ) :: solver
+   TYPE ( SMT_type ), INTENT( INOUT ) :: H
+   REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( 3 ) :: C
+   REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( 3 ) :: X
+   REAL ( KIND = rp_ ), INTENT( OUT ) :: obj
+   INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+   TYPE ( DPS_data_type ) :: data
+   TYPE ( DPS_control_type ) :: control
+   TYPE ( DPS_inform_type ) :: inform
+
+   CALL DPS_initialize( data, control, inform )
+   control%symmetric_linear_solver = solver
+   control%eigen_min = 0.5_rp_
+   CALL DPS_solve( 3_ip_, H, C, zero, X, data, control, inform, delta = one )
+   status = inform%status ; obj = inform%obj
+   CALL DPS_terminate( data, control, inform )
+   RETURN
+   END SUBROUTINE SOLVE_3
 
    FUNCTION DPS_objective( n, H, C, X, f )
    REAL ( KIND = rp_ ) :: DPS_objective

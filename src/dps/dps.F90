@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 14:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 13:53 GMT.
 
 #include "galahad_modules.h"
 
@@ -279,6 +279,7 @@
         REAL ( KIND = rp_ ) :: delta, old_delta, sigma, old_sigma
         INTEGER ( KIND = ip_ ) :: val, ind, nsteps, maxfrt, latop
         LOGICAL :: old_on_boundary, old_convex, trs
+        LOGICAL :: trivial_h = .FALSE.
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PERM
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: EVAL, MOD_EVAL
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: EVECT, CS, D
@@ -836,8 +837,9 @@
 !  Step 2: Solve P L c_b = c
 !  ======
 
-        CALL SLS_part_solve( 'L', data%CS, data%SLS_data, data%SLS_control,    &
-                             inform%SLS_inform )
+        IF ( .NOT. data%trivial_h )                                            &
+          CALL SLS_part_solve( 'L', data%CS, data%SLS_data,                    &
+                               data%SLS_control, inform%SLS_inform )
         IF ( debug ) WRITE( control%out, 2000 )                                &
           prefix, 'data%CS', data%CS( : n )
 
@@ -1006,8 +1008,9 @@
 !  Step 6: (Alternative) Solve P L(trans) P(trans) x = x_r
 !  ======
 
-      CALL SLS_part_solve( 'U', X, data%SLS_data, data%SLS_control,            &
-                           inform%SLS_inform )
+      IF ( .NOT. data%trivial_h )                                              &
+        CALL SLS_part_solve( 'U', X, data%SLS_data, data%SLS_control,          &
+                             inform%SLS_inform )
       IF ( debug ) WRITE( control%out, 2000 ) prefix, 'X', X( : n )
 
 !  successful return
@@ -1065,7 +1068,8 @@
 !   L o c a l   V a r i a b l e s
 !-----------------------------------------------
 
-      INTEGER ( KIND = ip_ ) :: zeig, rank, out
+      INTEGER ( KIND = ip_ ) :: i, zeig, rank, out
+      REAL ( KIND = rp_ ) :: eigen
       REAL :: time_start, time_now, time_record
       REAL ( KIND = rp_ ) :: clock_start, clock_now, clock_record
       LOGICAL :: printi, printt
@@ -1092,6 +1096,18 @@
 
 !  Analyse the sparsity pattern of H
 ! ::::::::::::::::::::::::::::::::::
+
+!  if H is diagonal (or a multiple of the identity, or zero), its factors are
+!  trivial (P = L = I and D = H), and the preconditioner is obtained directly
+!  (SLS does not factorize such matrices)
+
+      SELECT CASE ( SMT_get( H%type ) )
+      CASE ( 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO' )
+        data%trivial_h = .TRUE.
+        GO TO 100
+      CASE DEFAULT
+        data%trivial_h = .FALSE.
+      END SELECT
 
       IF ( control%new_H == 2 ) THEN
 
@@ -1145,6 +1161,7 @@
         "( A, 1X, I0, ' zero eigenvalues ' )" ) prefix, n - rank
       zeig = n - rank
 
+  100 CONTINUE
 !  allocate further arrays
 
       array_name = 'dps: data%PERM'
@@ -1187,10 +1204,53 @@
           bad_alloc = inform%bad_alloc, out = control%error )
       IF ( inform%status /= 0 ) GO TO 910
 
+!  Diagonal H: the eigenvalues are the diagonal entries, and they are
+!  modified as in DPS_modify_factors
+!  :::::::::::::::::::::::::::::::::
+
+      IF ( data%trivial_h ) THEN
+        inform%mod_1by1 = 0 ; inform%mod_2by2 = 0
+        DO i = 1, n
+          SELECT CASE ( SMT_get( H%type ) )
+          CASE ( 'DIAGONAL' )
+            eigen = H%val( i )
+          CASE ( 'SCALED_IDENTITY' )
+            eigen = H%val( 1 )
+          CASE ( 'IDENTITY' )
+            eigen = one
+          CASE DEFAULT
+            eigen = zero
+          END SELECT
+          data%PERM( i ) = i
+          data%EVAL( i ) = eigen
+          data%EVECT( i ) = one
+
+!  Goldfarb variant: M = I
+
+          IF ( control%goldfarb ) THEN
+            inform%mod_1by1 = inform%mod_1by1 + 1
+            data%MOD_EVAL( i ) = one
+
+!  absolute-value variant
+
+          ELSE IF ( eigen < - control%eigen_min ) THEN
+            inform%mod_1by1 = inform%mod_1by1 + 1
+            data%MOD_EVAL( i ) = - eigen
+          ELSE IF ( eigen < control%eigen_min ) THEN
+            inform%mod_1by1 = inform%mod_1by1 + 1
+            data%MOD_EVAL( i ) = control%eigen_min
+          ELSE
+            data%MOD_EVAL( i ) = eigen
+          END IF
+        END DO
+        inform%status = GALAHAD_ok
+        RETURN
+      END IF
+
 !  Modify the factorization to produce the preconditioner
 !  ::::::::::::::::::::::::::::::::::::::::::::::::::::::
 
-      CALL DPS_modify_factors( n, rank, control%goldfarb, control%eigen_min,   &
+      CALL DPS_modify_factors( n, control%goldfarb, control%eigen_min,         &
                                inform%mod_1by1, inform%mod_2by2,               &
                                data%SLS_data, inform%SLS_inform,               &
                                data%PERM( : n ), data%EVAL( : n ),             &
@@ -1232,7 +1292,7 @@
 
 !-*-*-*-*-  D P S _ M O D I F Y _ F A C T O R S   S U B R O U T I N E   -*-*-*
 
-      SUBROUTINE DPS_modify_factors( n, rank, goldfarb, eigen_min,             &
+      SUBROUTINE DPS_modify_factors( n, goldfarb, eigen_min,                   &
                                      mod1, mod2, data, inform,                 &
                                      PERM, EVAL, MOD_EVAL, EVECT, B )
 
@@ -1263,7 +1323,7 @@
 !   D u m m y   A r g u m e n t s
 !-----------------------------------------------
 
-      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, rank
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
       INTEGER ( KIND = ip_ ), INTENT( OUT ) :: mod1, mod2
       LOGICAL, INTENT( IN ) :: goldfarb
       REAL ( KIND = rp_ ), INTENT( IN ) :: eigen_min
@@ -1285,7 +1345,10 @@
 
       CALL SLS_ENQUIRE( data, inform, PIVOTS = PERM, D = B )
       IF ( inform%status /= GALAHAD_ok ) RETURN
-      B( 1, rank + 1 : n ) = zero
+
+!  zero pivots are reported by SLS_enquire as zero entries of D^-1, wherever
+!  they occur in the pivot sequence, so they need no special treatment here
+
 !write(6,"( ' P ', /, ( 20I4 ) )" ) PERM( : n )
 !write(6,"( ' dia ', 5ES12.4 )" ) B( 1, 1 : n )
 !write(6,"( ' off ', 5ES12.4 )" ) B( 2, 1 : n-1 )

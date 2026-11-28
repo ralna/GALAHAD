@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 11:14 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 13:53 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -8344,14 +8344,16 @@
          DO                                   ! run through the pivots
            IF ( k > data%n ) EXIT
            IF ( data%PIVOTS( k ) > 0 ) THEN   ! a 1 x 1 pivot
-             IF ( data%matrix_dense( k, k ) < 0.0_rp_ ) THEN
-               inform%negative_eigenvalues =                                 &
-                 inform%negative_eigenvalues + 1
-             ELSE IF ( data%matrix_dense( k, k ) == 0.0_rp_ ) THEN
-               inform%rank = inform%rank - 1
-             END IF
+
+!  the inertia and rank were recorded by SLS_factorize. As for the other
+!  solvers, a zero pivot is reported as a zero entry in D^-1
+
 !            D( 1, k ) = data%matrix_dense( k, k )
-             D( 1, k ) = 1.0_rp_ / data%matrix_dense( k, k )
+             IF ( data%matrix_dense( k, k ) /= 0.0_rp_ ) THEN
+               D( 1, k ) = 1.0_rp_ / data%matrix_dense( k, k )
+             ELSE
+               D( 1, k ) = 0.0_rp_
+             END IF
              D( 2, k ) = 0.0_rp_
              k = k + 1
            ELSE                               ! a 2 x 2 pivot
@@ -8530,12 +8532,6 @@
        DO                                   ! run through the pivots
          IF ( k > data%n ) EXIT
          IF ( data%PIVOTS( k ) > 0 ) THEN   ! a 1 x 1 pivot
-           IF ( data%matrix_dense( k, k ) < 0.0_rp_ ) THEN
-             inform%negative_eigenvalues =                                     &
-               inform%negative_eigenvalues + 1
-           ELSE IF ( data%matrix_dense( k, k ) == 0.0_rp_ ) THEN
-             inform%rank = inform%rank - 1
-           END IF
 !          data%matrix_dense( k, k ) = D( 1, k )
            data%matrix_dense( k, k ) = 1.0_rp_ / D( 1, k )
            k = k + 1
