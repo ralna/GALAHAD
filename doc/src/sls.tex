@@ -1527,7 +1527,17 @@ $\bmP \bmL \bmx =  \bmb$,
 $\bmD \bmx =  \bmb$,
 $\bmL^T \bmP^T \bmx =  \bmb$, or when $\bmA$ is positive definite,
 $\bmP \bmL \sqrt{\bmD}\bmx =  \bmb$,
-for one or more right-hand sides.
+for one or more right-hand sides. In each case, the components of
+$\bmb$ and $\bmx$ are indexed by the original variables, that is the
+systems solved are
+$\bmP \bmL \bmP^T \bmx =  \bmb$,
+$\bmP \bmD \bmP^T \bmx =  \bmb$,
+$\bmP \bmL^T \bmP^T \bmx =  \bmb$ and
+$\bmP \bmL \sqrt{\bmD} \bmP^T \bmx =  \bmb$, where the $i$-th pivot
+is the variable whose index is
+returned in {\tt PIVOTS}($i$) by {\tt \packagename\_enquire}, and the
+$i$-th columns of {\tt D} returned by {\tt \packagename\_enquire}
+refer to this pivot.
 
 \ittf{} {\tt \packagename\_sparse\_forward\_solve} solves
 $\bmP \bmL \bmx =  \bmb$ when $\bmb$ is sparse and aims to return a

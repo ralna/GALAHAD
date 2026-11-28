@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 11:14 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 14:00 GMT.
 
 #include "galahad_modules.h"
 
@@ -43,6 +43,11 @@
    REAL ( KIND = rp_ ) :: XS( n ), Y( n ), err, tol
    CHARACTER ( LEN = 5 ), DIMENSION( 3 ) :: fwd_solver =                      &
      (/ 'potr ', 'sytr ', 'slblt' /)
+   INTEGER ( KIND = ip_ ) :: PIV4( 4 )
+   INTEGER ( KIND = ip_ ), DIMENSION( 4 ), PARAMETER :: PERM4 = (/ 2, 4, 1, 3 /)
+   REAL ( KIND = rp_ ), DIMENSION( 4 ), PARAMETER ::                          &
+     B4 = (/ 1.0_rp_, 2.0_rp_, 4.0_rp_, 3.0_rp_ /)
+   REAL ( KIND = rp_ ) :: X4( 4 ), W4( 4 ), Y4( 4 ), Z4( 4 ), D4( 2, 4 ), temp
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: row = (/ 1, 2, 2, 3, 3, 4, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: col = (/ 1, 1, 5, 2, 3, 3, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ) :: ptr = (/ 1, 2, 4, 6, 7, 8 /)
@@ -976,6 +981,106 @@
    END DO
    IF ( errors > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' sparse forward solve tests failed' )" ) errors
+     STOP 1
+   END IF
+
+!  test the partial solves together with the pivot order and D^-1 provided
+!  by SLS_enquire. For A = P L D L^T P^T, solve P L P^T w = b, apply D^-1
+!  to the components of w in pivot order, and solve P L^T P^T x = w; x should
+!  then solve A x = b, as should the result of the L, D and U partial solves
+!  in turn. The matrix needs both an interchange and a 2 x 2 pivot, and the
+!  tests are run without and with a given ordering
+
+   WRITE( 6, "( /, ' partial solve tests ', / )" )
+   errors = 0
+   DO k = 2, 3
+     DO iord = 1, 2
+       matrix%n = 4 ; matrix%ne = 4
+       CALL SMT_put( matrix%type, 'COORDINATE', s )
+       ALLOCATE( matrix%val( matrix%ne ), matrix%row( matrix%ne ),            &
+                 matrix%col( matrix%ne ) )
+       matrix%row = (/ 1, 3, 3, 4 /) ; matrix%col = (/ 1, 1, 3, 2 /)
+       matrix%val = (/ 1.0_rp_, 4.0_rp_, 3.0_rp_, 1.0_rp_ /)
+       fcontrol = default_control
+       CALL SLS_initialize( fwd_solver( k ), fdata, fcontrol, finform )
+       IF ( finform%status == GALAHAD_ok ) THEN
+         IF ( iord == 1 ) THEN
+           CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+         ELSE
+           CALL SLS_analyse( matrix, fdata, fcontrol, finform, PERM = PERM4 )
+         END IF
+       END IF
+
+!  skip a solver that is not available
+
+       IF ( finform%status == GALAHAD_error_unknown_solver .OR.               &
+            finform%status == GALAHAD_unavailable_option .OR.                 &
+            finform%status == GALAHAD_error_omp_env ) THEN
+         WRITE( 6, "( 1X, A5, ': unavailable, skipped' )" ) fwd_solver( k )
+         CALL SLS_terminate( fdata, fcontrol, finform )
+         DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+         EXIT
+       END IF
+       IF ( finform%status == GALAHAD_ok )                                     &
+         CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+       IF ( finform%status == GALAHAD_ok )                                     &
+         CALL SLS_enquire( fdata, finform, PIVOTS = PIV4, D = D4 )
+       IF ( finform%status == GALAHAD_ok ) THEN
+         W4 = B4
+         CALL SLS_part_solve( 'L', W4, fdata, fcontrol, finform )
+       END IF
+       IF ( finform%status == GALAHAD_ok ) THEN
+         X4 = W4( ABS( PIV4 ) )
+         i = 1
+         DO
+           IF ( i > 4 ) EXIT
+           IF ( PIV4( i ) > 0 .OR. i == 4 ) THEN
+             X4( i ) = D4( 1, i ) * X4( i )
+             i = i + 1
+           ELSE
+             temp = D4( 1, i ) * X4( i ) + D4( 2, i ) * X4( i + 1 )
+             X4( i + 1 ) = D4( 2, i ) * X4( i ) + D4( 1, i + 1 ) * X4( i + 1 )
+             X4( i ) = temp
+             i = i + 2
+           END IF
+         END DO
+         W4( ABS( PIV4 ) ) = X4
+         CALL SLS_part_solve( 'U', W4, fdata, fcontrol, finform )
+       END IF
+       IF ( finform%status == GALAHAD_ok ) THEN
+         Z4 = B4
+         CALL SLS_part_solve( 'L', Z4, fdata, fcontrol, finform )
+       END IF
+       IF ( finform%status == GALAHAD_ok )                                     &
+         CALL SLS_part_solve( 'D', Z4, fdata, fcontrol, finform )
+       IF ( finform%status == GALAHAD_ok )                                     &
+         CALL SLS_part_solve( 'U', Z4, fdata, fcontrol, finform )
+       IF ( finform%status == GALAHAD_ok ) THEN
+         Y4 = B4
+         CALL SLS_solve( matrix, Y4, fdata, fcontrol, finform )
+       END IF
+       IF ( finform%status == GALAHAD_ok ) THEN
+         err = MAX( MAXVAL( ABS( W4 - Y4 ) ), MAXVAL( ABS( Z4 - Y4 ) ) )      &
+                 / MAX( 1.0_rp_, MAXVAL( ABS( Y4 ) ) )
+         IF ( err <= tol ) THEN
+           WRITE( 6, "( 1X, A5, ' ordering ', I0, ': correct' )" )            &
+             fwd_solver( k ), iord
+         ELSE
+           errors = errors + 1
+           WRITE( 6, "( 1X, A5, ' ordering ', I0, ': error = ', ES8.1,        &
+          &  ' FAILED' )" ) fwd_solver( k ), iord, err
+         END IF
+       ELSE
+         errors = errors + 1
+         WRITE( 6, "( 1X, A5, ' ordering ', I0, ': status = ', I0,            &
+        &  ' FAILED' )" ) fwd_solver( k ), iord, finform%status
+       END IF
+       CALL SLS_terminate( fdata, fcontrol, finform )
+       DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+     END DO
+   END DO
+   IF ( errors > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' partial solve tests failed' )" ) errors
      STOP 1
    END IF
 

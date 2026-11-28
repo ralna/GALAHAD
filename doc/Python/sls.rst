@@ -346,6 +346,8 @@ functions
       Given the factorization $A = PLDUP^T$ where $U = L^T$, 
       solve the system of linear equations 
       $Mx=b$, where $M$ is one of $PL,$ $D,$ $UP^T$ or $S = PL\sqrt{D}$.
+      Here $b$ and $x$ are indexed by the original variables, i.e.,
+      $M$ is one of $PLP^T,$ $PDP^T,$ $PUP^T$ or $PL\sqrt{D}P^T$.
 
       **Parameters:**
 
