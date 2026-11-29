@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:21 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 07:54 GMT.
 
 #include "galahad_modules.h"
 
@@ -1605,7 +1605,7 @@
       REAL ( KIND = rp_ ) :: time_analyse, time_factorize
       REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now
       REAL ( KIND = rp_ ) :: clock_analyse, clock_factorize, cro_clock_matrix
-      REAL ( KIND = rp_ ) :: av_bnd
+      REAL ( KIND = rp_ ) :: av_bnd, obj_scale
 !     REAL ( KIND = rp_ ) :: fixed_sum, xi
       LOGICAL :: printi, printa, remap_freed, reset_bnd, stat_required
       LOGICAL :: stat_computed
@@ -2274,6 +2274,52 @@
 !  Solve the problem
 !  =================
 
+!  the stopping tolerances are partly absolute, so if the objective is small,
+!  scale it (and the dual variables) by the size, obj_scale, of its largest
+!  coefficient, so that the scaled objective has a coefficient of size one.
+!  The scaling is undone once the problem has been solved. Objectives whose
+!  coefficients are larger are already handled by the relative tolerances.
+!  (A limited-memory Hessian is not scaled.)
+
+      obj_scale = zero
+      IF ( prob%gradient_kind == 1 ) THEN
+        obj_scale = one
+      ELSE IF ( prob%gradient_kind /= 0 .AND. prob%n > 0 ) THEN
+        obj_scale = MAXVAL( ABS( prob%G( : prob%n ) ) )
+      END IF
+      IF ( prob%Hessian_kind == 1 ) THEN
+        obj_scale = MAX( obj_scale, one )
+      ELSE IF ( prob%Hessian_kind == 2 ) THEN
+        IF ( prob%n > 0 ) obj_scale =                                          &
+          MAX( obj_scale, MAXVAL( prob%WEIGHT( : prob%n ) ** 2 ) )
+      ELSE IF ( prob%Hessian_kind < 0 ) THEN
+        SELECT CASE ( SMT_get( prob%H%type ) )
+        CASE ( 'IDENTITY', 'LBFGS' )
+          obj_scale = MAX( obj_scale, one )
+        CASE ( 'SCALED_IDENTITY', 'DIAGONAL', 'DENSE', 'SPARSE_BY_ROWS',       &
+               'COORDINATE' )
+          IF ( data%h_ne > 0 ) obj_scale =                                     &
+            MAX( obj_scale, MAXVAL( ABS( prob%H%val( : data%h_ne ) ) ) )
+        END SELECT
+      END IF
+
+!  only scale small, nonzero objectives
+
+      IF ( obj_scale > zero .AND. obj_scale < one ) THEN
+        IF ( prob%gradient_kind /= 0 .AND. prob%gradient_kind /= 1 )           &
+          prob%G( : prob%n ) = prob%G( : prob%n ) / obj_scale
+        IF ( prob%Hessian_kind == 2 ) THEN
+          prob%WEIGHT( : prob%n ) = prob%WEIGHT( : prob%n ) / SQRT( obj_scale )
+        ELSE IF ( prob%Hessian_kind < 0 .AND. data%h_ne > 0 ) THEN
+          prob%H%val( : data%h_ne ) = prob%H%val( : data%h_ne ) / obj_scale
+        END IF
+        prob%f = prob%f / obj_scale
+        prob%Y( : prob%m ) = prob%Y( : prob%m ) / obj_scale
+        prob%Z( : prob%n ) = prob%Z( : prob%n ) / obj_scale
+      ELSE
+        obj_scale = one
+      END IF
+
 !  solve the problem; the constraint/variable exit status is always computed
 !  (in data%C_stat and data%X_stat), as it is needed when pouncing
 
@@ -2728,6 +2774,25 @@
             data%C_stat( i )
           END DO
         END IF
+      END IF
+
+!  undo any scaling of the objective
+
+      IF ( obj_scale /= one ) THEN
+        IF ( prob%gradient_kind /= 0 .AND. prob%gradient_kind /= 1 )           &
+          prob%G( : prob%n ) = prob%G( : prob%n ) * obj_scale
+        IF ( prob%Hessian_kind == 2 ) THEN
+          prob%WEIGHT( : prob%n ) = prob%WEIGHT( : prob%n ) * SQRT( obj_scale )
+        ELSE IF ( prob%Hessian_kind < 0 .AND. data%h_ne > 0 ) THEN
+          prob%H%val( : data%h_ne ) = prob%H%val( : data%h_ne ) * obj_scale
+        END IF
+        prob%f = prob%f * obj_scale
+        prob%Y( : prob%m ) = prob%Y( : prob%m ) * obj_scale
+        prob%Z( : prob%n ) = prob%Z( : prob%n ) * obj_scale
+        inform%obj = inform%obj * obj_scale
+        inform%dual_infeasibility = inform%dual_infeasibility * obj_scale
+        inform%complementary_slackness =                                       &
+          inform%complementary_slackness * obj_scale
       END IF
 
 !  if some of the constraints were freed during the computation, refix them now
