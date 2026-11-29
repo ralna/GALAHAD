@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 08:05 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:13 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1086,12 +1086,69 @@
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
 
-!  report any failures of the pounce and strictly interior step tests through
-!  the exit status
+!  infeasible and unbounded problems: (1) x_1 + x_2 >= 1 and x_1 + x_2 <= 0
+!  is infeasible, (2) min x_1 + x_2 subject to x_1 + x_2 <= 1 and (3)
+!  min x_1 + x_2 / 2 subject to x_1 - x_2 <= 1 are feasible but unbounded
+
+   WRITE( 6, "( /, ' infeasible and unbounded problem tests', / )" )
+   n = 2 ; m = 2 ; a_ne = 4
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   ALLOCATE( p%H%val( n ) )
+   DO i = 1, 3
+     p%new_problem_structure = .TRUE.
+     p%n = n ; p%m = m ; p%f = 0.0_rp_
+     p%X_l = - infty ; p%X_u = infty
+     CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+     p%A%ne = a_ne ; p%A%row = (/ 1, 1, 2, 2 /) ; p%A%col = (/ 1, 2, 1, 2 /)
+     p%A%val = 1.0_rp_
+     IF ( i == 1 ) THEN
+       CALL SMT_put( p%H%type, 'DIAGONAL', smt_stat )
+       p%H%val = 1.0_rp_ ; p%G = 1.0_rp_
+       p%C_l = (/ 1.0_rp_, - infty /) ; p%C_u = (/ infty, 0.0_rp_ /)
+     ELSE
+       CALL SMT_put( p%H%type, 'ZERO', smt_stat )
+       p%C_l = - infty ; p%C_u = (/ 1.0_rp_, infty /)
+       IF ( i == 2 ) THEN
+         p%G = 1.0_rp_
+       ELSE
+         p%G = (/ 1.0_rp_, 0.5_rp_ /) ; p%A%val( 2 ) = - 1.0_rp_
+       END IF
+     END IF
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     CALL CQP_initialize( data, control, info )
+     control%SBLS_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_control%definite_linear_solver = 'potr'
+     control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_pounce_control%definite_linear_solver = 'potr'
+     control%FDC_control%symmetric_linear_solver = 'sytr'
+     control%infinity = infty
+     CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+     WRITE( 6, "( ' problem ', I0, ': CQP_solve exit status = ', I0 )" )       &
+       i, info%status
+     IF ( ( i == 1 .AND.                                                       &
+            info%status /= GALAHAD_error_primal_infeasible ) .OR.              &
+          ( i > 1 .AND. info%status /= GALAHAD_error_unbounded ) ) THEN
+       WRITE( 6, "( ' infeasible or unbounded problem test failed' )" )
+       pounce_failures = pounce_failures + 1
+     END IF
+     CALL CQP_terminate( data, control, info )
+     DEALLOCATE( p%A%type, p%H%type )
+   END DO
+   DEALLOCATE( p%H%val, p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  report any failures of the pounce, strictly interior step, and infeasible
+!  and unbounded problem tests through the exit status
 
    IF ( pounce_failures > 0 ) THEN
-     WRITE( 6, "( /, 1X, I0, ' of the pounce and strictly interior step',     &
-    &               ' tests failed' )" ) pounce_failures
+     WRITE( 6, "( /, 1X, I0, ' of the pounce, strictly interior step,',        &
+    &   ' and infeasible and unbounded problem tests failed' )" )              &
+       pounce_failures
      STOP 1
    END IF
 
