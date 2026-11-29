@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 07:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 12:04 GMT.
 
 #include "galahad_modules.h"
 
@@ -3304,6 +3304,8 @@
       INTEGER ( KIND = ip_ ) :: out, error, it_best, infeas_max, n_sbls
       INTEGER ( KIND = ip_ ) :: primal_nonopt, dual_nonopt, cs_nonopt
       INTEGER ( KIND = ip_ ), DIMENSION( 1 ) :: iorder_array
+      INTEGER ( KIND = ip_ ) :: order_used
+      REAL ( KIND = rp_ ) :: barrier_max
       REAL :: time, time_record, time_start, time_now, time_solve
       REAL ( KIND = rp_ ) :: time_analyse, time_factorize
       REAL ( KIND = rp_ ) :: clock_record, clock_start, clock_now, clock_solve
@@ -5254,8 +5256,11 @@
         Y_l_coef( : , 0 ) = Y_l
         Y_u_coef( : , 0 ) = Y_u
 
-!  compute the k-th order coefficients
+!  compute the k-th order coefficients. Should any of these not be finite
+!  (as may happen when the linear system is nearly singular), only those of
+!  lower order will be used
 
+        order_used = order
         DO k = 1, order
 
 !  :::::::::::::::::::::::::::::::::::::
@@ -6143,12 +6148,28 @@
             Y_u_coef( i, k ) =                                                 &
               ( Y_u_coef( i, k ) + Y_u( i ) * C_coef( i, k ) ) / DIST_C_u( i )
           END DO
+
+!  check that the k-th order coefficients are finite
+
+          IF ( .NOT. ( CQP_finite( X_coef( : n, k ) ) .AND.                    &
+                       CQP_finite( C_coef( : , k ) ) .AND.                     &
+                       CQP_finite( Y_coef( : m, k ) ) .AND.                    &
+                       CQP_finite( Z_l_coef( : , k ) ) .AND.                   &
+                       CQP_finite( Z_u_coef( : , k ) ) .AND.                   &
+                       CQP_finite( Y_l_coef( : , k ) ) .AND.                   &
+                       CQP_finite( Y_u_coef( : , k ) ) ) ) THEN
+            order_used = k - 1
+            IF ( printi ) WRITE( out, "( A, '  ** ', I0, A2, ' order',         &
+           &  ' coefficients are not finite, use order ', I0 )" ) prefix,      &
+              k, STRING_ordinal( k ), order_used
+            EXIT
+          END IF
         END DO
 
 !  finally, scale the coefficients v^k <- (-1)^k v^k / k!
 
         co = one
-        DO k = 1, order
+        DO k = 1, order_used
           co = - co / REAL( k, KIND = rp_ )
           X_coef( : , k ) = co * X_coef( : , k )
           C_coef( : , k ) = co * C_coef( : , k )
@@ -6162,7 +6183,7 @@
         IF ( printw ) THEN
           WRITE( out, "( A, '   k   ||X^k||   ||C^k||   ||Y^k||',              &
         &               ' ||Z_l^k|| ||Z_u^k|| ||Y_l^k|| ||Y_u^k||' )" ) prefix
-          DO k = 0, order
+          DO k = 0, order_used
             char_x = MAXVAL_ABS( X_coef( : , k ) )
             char_c = MAXVAL_ABS( C_coef( : , k ) )
             char_y = MAXVAL_ABS( Y_coef( : , k ) )
@@ -6442,7 +6463,7 @@
 
 !  check that resulting alpha is not too small
 
-          IF ( inform%status == GALAHAD_error_tiny_step ) GO TO 500
+          IF ( inform%status == GALAHAD_error_tiny_step ) GO TO 290
 
 ! :::::::::::::::::::::::::::::::::::::::::::::::::::::::
 !  Use a safeguarded arc-search, starting from alpha_max
@@ -6476,7 +6497,7 @@
             IF ( alpha_u <= epsmch ) THEN
               IF ( inform%iter - 1 > muzero_fixed ) THEN
                 inform%status = GALAHAD_error_tiny_step
-                GO TO 500
+                GO TO 290
               ELSE
                 muzero_fixed = inform%iter - 2
                 EXIT
@@ -6556,13 +6577,13 @@
 
 !  loop over arcs of increasing order
 
-        IF ( control%every_order .OR. order <= 0 ) THEN
+        IF ( control%every_order .OR. order_used <= 0 ) THEN
           sorder = 1
         ELSE
-          sorder = order
+          sorder = order_used
         END IF
 
-  step: DO iorder = sorder, order
+  step: DO iorder = sorder, order_used
 
           CALL CQP_compute_v_alpha( dims, n, m, iorder, X_coef, C_coef,        &
                            Y_coef, Y_l_coef, Y_u_coef, Z_l_coef, Z_u_coef,     &
@@ -6733,11 +6754,12 @@
 
 !  if the complementarity is small enough, try a pounce at the solution
 
-        IF ( mu <= control%mu_pounce .AND. alpha < one ) THEN
+        IF ( mu <= control%mu_pounce .AND. alpha < one .AND.                   &
+             order_used > 0 ) THEN
 
 !  evaluate the pounce
 
-          CALL CQP_compute_v_alpha( dims, n, m, order, X_coef, C_coef,         &
+          CALL CQP_compute_v_alpha( dims, n, m, order_used, X_coef, C_coef,    &
                            Y_coef, Y_l_coef, Y_u_coef, Z_l_coef, Z_u_coef,     &
                            X, X_l, X_u, Z_l, Z_u, Y, Y_l, Y_u, C,              &
                            C_l, C_u, one, comp )
@@ -6942,15 +6964,21 @@
 
 !  accept the point that gives the largest merit function decrease
 
-        IF ( control%every_order .AND. order > 0 ) THEN
-          iorder_array = MINLOC( OPT_merit( : order ) )
+        IF ( control%every_order .AND. order_used > 0 ) THEN
+          iorder_array = MINLOC( OPT_merit( : order_used ) )
           iorder = iorder_array( 1 )
           alpha = OPT_alpha( iorder )
-          merit_trial = OPT_merit( order )
-        ELSE IF ( .NOT. control%every_order .AND. order > 0 ) THEN
-          iorder = order
+          merit_trial = OPT_merit( order_used )
+        ELSE IF ( .NOT. control%every_order .AND. order_used > 0 ) THEN
+          iorder = order_used
           alpha = OPT_alpha( iorder )
-          merit_trial = OPT_merit( order )
+          merit_trial = OPT_merit( order_used )
+        ELSE IF ( order > 0 .AND. .NOT. guarantee ) THEN
+
+!  no finite coefficients are available, and there is no Zhang-Taylor step
+!  to fall back on
+
+          inform%status = GALAHAD_error_ill_conditioned ; GO TO 600
         ELSE
           iorder = 1
         END IF
@@ -6965,7 +6993,7 @@
         END IF
 
         IF ( guarantee ) THEN
-          IF ( order <= 0 .OR. opt_merit_guarantee < merit_trial ) THEN
+          IF ( order_used <= 0 .OR. opt_merit_guarantee < merit_trial ) THEN
             iorder = 0
             pui = 'T'
             arc = 'Zh'
@@ -7445,6 +7473,24 @@
 
         IF ( printd ) WRITE( out, 2110 ) prefix, pjgnrm, prefix,               &
           inform%primal_infeasibility
+        CYCLE
+
+!  the step is too small to make progress. If the current point is feasible,
+!  and the largest diagonal barrier term is so large compared to the data
+!  that the linear systems can no longer be solved accurately in the current
+!  precision (as may happen when large multipliers balance each other at a
+!  degenerate solution), report that the problem is ill-conditioned
+
+  290   CONTINUE
+        barrier_max = zero
+        IF ( dims%x_free < n ) barrier_max =                                   &
+          MAXVAL( ABS( BARRIER_X( dims%x_free + 1 : n ) ) )
+        IF ( dims%c_l_start <= dims%c_u_end ) barrier_max = MAX( barrier_max,  &
+          MAXVAL( ABS( BARRIER_C( dims%c_l_start : dims%c_u_end ) ) ) )
+        IF ( inform%primal_infeasibility <= stop_p .AND.                       &
+             barrier_max * epsmch >= MAX( one, hscale, amax ) )                &
+          inform%status = GALAHAD_error_ill_conditioned
+        GO TO 500
       END DO
 
 !  ---------------------------------------------------------------------
@@ -8801,6 +8847,25 @@
 !  End of CQP_potential_value
 
       END FUNCTION CQP_potential_value
+
+!-*-*-*-*-*-*-*-*-   C Q P _ f i n i t e   F U N C T I O N   -*-*-*-*-*-*-*-*-
+
+      FUNCTION CQP_finite( V )
+
+!  Return .TRUE. if every component of V is finite (a NaN fails every
+!  comparison, and so is also detected)
+
+!  Dummy arguments
+
+      LOGICAL :: CQP_finite
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( : ) :: V
+
+      CQP_finite = ALL( ABS( V ) <= HUGE( one ) )
+      RETURN
+
+!  End of function CQP_finite
+
+      END FUNCTION CQP_finite
 
 !-*-  C Q P _ L A G R A N G I A N _ G R A D I E N T   S U B R O U T I N E  -*-
 
