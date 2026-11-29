@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-23 AT 07:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 07:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -2308,6 +2308,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
@@ -2340,6 +2341,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         END IF
       ELSE IF ( prob%Hessian_kind == 1 ) THEN
@@ -2374,6 +2376,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
@@ -2406,6 +2409,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         END IF
       ELSE IF ( prob%Hessian_kind == 2 ) THEN
@@ -2440,6 +2444,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
@@ -2473,6 +2478,7 @@
                                C_stat = data%C_stat, B_Stat = data%X_stat,     &
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
+                               SOL_pounce = data%SOL_pounce,                   &
                                SBLS_pounce_data = data%SBLS_pounce_data )
         END IF
       ELSE
@@ -2510,6 +2516,7 @@
                                  H_free = data%H_free,                         &
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
+                                 SOL_pounce = data%SOL_pounce,                 &
                                  SBLS_pounce_data = data%SBLS_pounce_data )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
@@ -2545,6 +2552,7 @@
                                  H_free = data%H_free,                         &
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
+                                 SOL_pounce = data%SOL_pounce,                 &
                                  SBLS_pounce_data = data%SBLS_pounce_data )
           END IF
         ELSE
@@ -2581,6 +2589,7 @@
                                  H_free = data%H_free,                         &
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
+                                 SOL_pounce = data%SOL_pounce,                 &
                                  SBLS_pounce_data = data%SBLS_pounce_data )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
@@ -2616,6 +2625,7 @@
                                  H_free = data%H_free,                         &
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
+                                 SOL_pounce = data%SOL_pounce,                 &
                                  SBLS_pounce_data = data%SBLS_pounce_data )
           END IF
         END IF
@@ -2876,7 +2886,7 @@
                                   H_val, H_col, H_ptr, H_lm, WEIGHT, X0, G,    &
                                   C_last, X_last, Y_last, Z_last,              &
                                   C_stat, B_Stat, H_free, A_active, X_free,    &
-                                  SBLS_pounce_data )
+                                  SOL_pounce, SBLS_pounce_data )
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 !
@@ -3125,6 +3135,8 @@
       INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL, DIMENSION( n ) :: B_stat
       INTEGER ( KIND = ip_ ), INTENT( INOUT ), OPTIONAL,                       &
                               DIMENSION( n ) :: X_free
+      REAL ( KIND = rp_ ), ALLOCATABLE, INTENT( INOUT ), OPTIONAL,             &
+                           DIMENSION( : ) :: SOL_pounce
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: C_l, C_u
       REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n ) :: X_l, X_u
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: X
@@ -3600,7 +3612,7 @@
         .AND. PRESENT( X_last ) .AND. PRESENT( Y_last ) .AND. PRESENT( Z_last )&
         .AND. PRESENT( H_free ) .AND. PRESENT( A_active )                      &
         .AND. PRESENT( X_free ) .AND. PRESENT( SBLS_pounce_data )              &
-        .AND. .NOT. diagonal_hessian
+        .AND. PRESENT( SOL_pounce ) .AND. .NOT. diagonal_hessian
       optimal = .FALSE. ; stat_known = .FALSE.
       first_pounce = .TRUE. ; final_pounce = .FALSE.
       IF ( pounce ) THEN
@@ -7291,7 +7303,8 @@
               CALL CQP_pounce( n, m, A_val, A_col, A_ptr, C_l, C_u,            &
                                X_l, X_u, X_last, C_last, Y_last, Z_last,       &
                                Hessian_kind, gradient_kind, target_kind,       &
-                               C_stat, B_stat, X_free, RHS, H_free, A_active,  &
+                               C_stat, B_stat, X_free, SOL_pounce, H_free,     &
+                               A_active,                                       &
                                SBLS_pounce_data, control, inform, optimal,     &
                                H_val = H_val, h_col = H_col, h_ptr = H_ptr,    &
                                h_lm = H_lm, WEIGHT = WEIGHT, X0 = X0, G = G )
@@ -7650,7 +7663,8 @@
             CALL CQP_pounce( n, m, A_val, A_col, A_ptr, C_l, C_u,              &
                              X_l, X_u, X_last, C_last, Y_last, Z_last,         &
                              Hessian_kind, gradient_kind, target_kind,         &
-                             C_stat, B_stat, X_free, RHS, H_free, A_active,    &
+                             C_stat, B_stat, X_free, SOL_pounce, H_free,       &
+                             A_active,                                         &
                              SBLS_pounce_data, control, inform, optimal,       &
                              H_val = H_val, h_col = H_col, h_ptr = H_ptr,      &
                              h_lm = H_lm, WEIGHT = WEIGHT, X0 = X0, G = G )
@@ -7898,6 +7912,13 @@
       END IF
 
 !  Deallocate the remaining workspace used when pouncing
+
+      array_name = 'cqp: data%SOL_pounce'
+      CALL SPACE_dealloc_array( data%SOL_pounce,                               &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
 
       array_name = 'cqp: data%X_free'
       CALL SPACE_dealloc_array( data%X_free,                                   &
@@ -11053,7 +11074,7 @@
       INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m ) :: C_stat
       INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( n ) :: X_stat
       INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( n ) :: X_free
-      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n + m ) :: SOL
+      REAL ( KIND = rp_ ), ALLOCATABLE, INTENT( INOUT ), DIMENSION( : ) :: SOL
       TYPE ( SMT_type ) :: H_free, A_active
       TYPE ( CQP_control_type ), INTENT( IN ) :: control
       TYPE ( CQP_inform_type ), INTENT( INOUT ) :: inform
@@ -11159,6 +11180,17 @@
 !  -------------------------------
 
       IF ( control%reduced_pounce_system .AND. .NOT. lmh ) THEN
+
+!  allocate space for the solution of the reduced system, which has at most
+!  n + m components
+
+        array_name = 'cqp: data%SOL_pounce'
+        CALL SPACE_resize_array( n + m, SOL,                                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  count the number of free variables (variables in F), and flag their
 !  indices in X_free (a 0 value indicates a fixed variable). Also set
@@ -11492,6 +11524,19 @@
 !  ----------------------------
 
       ELSE
+
+!  allocate space for the solution of the full system, which has a component
+!  for each variable, and for each active constraint and bound
+
+        m_active = COUNT( C_stat( : m ) == 1 .OR. C_stat( : m ) == - 1 )       &
+                     + COUNT( X_stat( : n ) == 1 .OR. X_stat( : n ) == - 1 )
+        array_name = 'cqp: data%SOL_pounce'
+        CALL SPACE_resize_array( n + m_active, SOL,                            &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  compute the number of active constraints, and the number of nonzeros
 !  in the active Jacobian A_active
