@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:21 GMT.
 
 #include "galahad_modules.h"
 
@@ -3244,7 +3244,7 @@
       REAL ( KIND = rp_ ) :: clock_record, clock_start, clock_now, clock_solve
       REAL ( KIND = rp_ ) :: clock_analyse, clock_factorize
       REAL ( KIND = rp_ ) :: pjgnrm, mu, amax, gmax, hmax, gamma_f, bik, slope
-      REAL ( KIND = rp_ ) :: cbnd, xbnd, hscale, viol
+      REAL ( KIND = rp_ ) :: cbnd, xbnd, hscale, viol, obj_stall
       REAL ( KIND = rp_ ) :: stop_scale_p, stop_scale_d, stop_scale_c
       REAL ( KIND = rp_ ) :: cs, slknes, slkmin, reduce_infeas, tau, comp
       REAL ( KIND = rp_ ) :: slknes_x, slknes_c, slkmax_x, slkmax_c, res_cs
@@ -4205,7 +4205,7 @@
       IF ( n == 0 ) THEN
         inform%status = GALAHAD_ok ; GO TO 600
       END IF
-      merit_best = merit ; it_best = 0
+      merit_best = merit ; it_best = 0 ; obj_stall = inform%obj
 
 !  compute stopping tolerances. The relative tolerances are applied to
 !  fixed scales computed from the problem data: s_p, the size of the
@@ -4554,11 +4554,25 @@
         IF ( merit <= reduce_infeas * merit_best ) THEN
           merit_best = merit
           it_best = 0
+          obj_stall = inform%obj
         ELSE
           it_best = it_best + 1
           IF ( it_best > infeas_max ) THEN
+
+!  the merit function has not decreased significantly for a while. If the
+!  current point is feasible, but its objective function value is still
+!  decreasing, the problem may be unbounded from below, so continue until
+!  the value falls below obj_unbounded. Otherwise, no further progress is
+!  possible
+
             IF ( inform%feasible ) THEN
-              inform%status = GALAHAD_error_unbounded ; GO TO 600
+              IF ( inform%obj < obj_stall - ten * epsmch *                     &
+                   ( one + ABS( obj_stall ) ) ) THEN
+                it_best = 0
+                obj_stall = inform%obj
+              ELSE
+                inform%status = GALAHAD_error_ill_conditioned ; GO TO 600
+              END IF
             ELSE
               IF ( printi ) WRITE( out, "( /, A, ' ================= the ',    &
              &  'problem appears to be infeasible ================= ', / )" )  &
@@ -7064,6 +7078,13 @@
           inform%obj = inform%obj + SUM( X )
         ELSE IF ( gradient_kind /= 0 ) THEN
           inform%obj = inform%obj + DOT_PRODUCT( G, X )
+        END IF
+
+!  if the current point is feasible, and the objective function value is
+!  smaller than obj_unbounded, the problem is flagged as unbounded from below
+
+        IF ( inform%feasible .AND. inform%obj < control%obj_unbounded ) THEN
+          inform%status = GALAHAD_error_unbounded ; GO TO 600
         END IF
 
 !  evaluate the merit function
