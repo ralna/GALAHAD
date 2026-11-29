@@ -1,7 +1,7 @@
 //* \file galahad_sls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 13:50 GMT
+ * THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 14:10 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -1257,6 +1257,10 @@ void sls_partial_solve_system( const char part[],
  Given the factorization \f$A = L D U\f$ with \f$U = L^T\f$,
  solve the linear system \f$Mx=b\f$, where \f$M\f$ is one of
  \f$L\f$, \f$D\f$, \f$U\f$ or \f$S = L \sqrt{D}\f$.
+ Here the factors include the pivot order \f$P\f$, and \f$b\f$ and
+ \f$x\f$ are indexed by the original variables, i.e., \f$M\f$ is one of
+ \f$P L P^T\f$, \f$P D P^T\f$, \f$P L^T P^T\f$ or
+ \f$P L \sqrt{D} P^T\f$, where \f$A = P L D L^T P^T\f$.
 
 
  @param[in] part is a one-dimensional array of type char that specifies the
