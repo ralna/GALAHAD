@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 07:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:13 GMT.
 
 #include "galahad_modules.h"
 
@@ -3244,7 +3244,7 @@
       REAL ( KIND = rp_ ) :: clock_record, clock_start, clock_now, clock_solve
       REAL ( KIND = rp_ ) :: clock_analyse, clock_factorize
       REAL ( KIND = rp_ ) :: pjgnrm, mu, amax, gmax, hmax, gamma_f, bik, slope
-      REAL ( KIND = rp_ ) :: cbnd, xbnd, hscale
+      REAL ( KIND = rp_ ) :: cbnd, xbnd, hscale, viol
       REAL ( KIND = rp_ ) :: stop_scale_p, stop_scale_d, stop_scale_c
       REAL ( KIND = rp_ ) :: cs, slknes, slkmin, reduce_infeas, tau, comp
       REAL ( KIND = rp_ ) :: slknes_x, slknes_c, slkmax_x, slkmax_c, res_cs
@@ -7685,6 +7685,37 @@
               inform%status = status_before_pounce
             END IF
           END IF
+        END IF
+      END IF
+
+!  if the iteration has stalled or failed to make progress, decide whether
+!  the problem is infeasible from the violation of the constraints and bounds
+!  at x itself (rather than from the infeasibility measure used by the
+!  method, which also involves the slack variables). If x is feasible, the
+!  problem is too, and may be unbounded; otherwise report that it appears
+!  to be infeasible
+
+      IF ( inform%status == GALAHAD_error_primal_infeasible .OR.               &
+           inform%status == GALAHAD_error_tiny_step ) THEN
+        viol = zero
+        IF ( m > 0 ) viol = MAX( zero,                                         &
+          MAXVAL( ABS( C_l( : dims%c_equality ) -                              &
+                       C_RES( : dims%c_equality ) ) ),                         &
+          MAXVAL( C_l( dims%c_l_start : dims%c_l_end ) -                       &
+                  C_RES( dims%c_l_start : dims%c_l_end ) ),                    &
+          MAXVAL( C_RES( dims%c_u_start : dims%c_u_end ) -                     &
+                  C_u( dims%c_u_start : dims%c_u_end ) ) )
+        viol = MAX( viol,                                                      &
+          MAXVAL( X_l( dims%x_free + 1 : dims%x_l_end ) -                      &
+                  X( dims%x_free + 1 : dims%x_l_end ) ),                       &
+          MAXVAL( X( dims%x_u_start : n ) - X_u( dims%x_u_start : n ) ) )
+        IF ( viol <= stop_p ) THEN
+          IF ( inform%status == GALAHAD_error_primal_infeasible ) THEN
+            inform%status = GALAHAD_error_unbounded
+            inform%feasible = .TRUE.
+          END IF
+        ELSE
+          inform%status = GALAHAD_error_primal_infeasible
         END IF
       END IF
 
