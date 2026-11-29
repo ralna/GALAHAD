@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 08:05 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1028,6 +1028,55 @@
    IF ( info%status /= 0 .OR.                                                  &
         ABS( info%obj - 17.050812122374513_rp_ ) > tol ) THEN
      WRITE( 6, "( ' strictly interior step test failed' )" )
+     pounce_failures = pounce_failures + 1
+   END IF
+   CALL CQP_terminate( data, control, info )
+   DEALLOCATE( p%H%val, p%H%row, p%H%col )
+   DEALLOCATE( p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  pounce using the full system (reduced_pounce_system = .FALSE.) when there
+!  are more active constraints and bounds than general constraints: at the
+!  solution x = 0 of min 1/2 ||x||^2 + g^T x, x >= 0, x_1 + x_2 + x_3 >= 0,
+!  all three bounds and the constraint are active. This used to write beyond
+!  the end of the n + m workspace used by the pounce
+
+   WRITE( 6, "( /, ' full-system pounce test', / )" )
+   n = 3 ; m = 1 ; h_ne = 3 ; a_ne = 3
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_
+   p%G = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_ /)
+   p%X_l = 0.0_rp_ ; p%X_u = infty
+   p%C_l = 0.0_rp_ ; p%C_u = infty
+   CALL SMT_put( p%H%type, 'COORDINATE', smt_stat )
+   p%H%ne = h_ne
+   ALLOCATE( p%H%val( h_ne ), p%H%row( h_ne ), p%H%col( h_ne ) )
+   p%H%row = (/ 1, 2, 3 /) ; p%H%col = (/ 1, 2, 3 /) ; p%H%val = 1.0_rp_
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+   p%A%ne = a_ne
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   p%A%row = (/ 1, 1, 1 /) ; p%A%col = (/ 1, 2, 3 /) ; p%A%val = 1.0_rp_
+   p%X = 1.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CQP_initialize( data, control, info )
+   control%SBLS_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_control%definite_linear_solver = 'potr'
+   control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_pounce_control%definite_linear_solver = 'potr'
+   control%FDC_control%symmetric_linear_solver = 'sytr'
+   control%infinity = infty
+   control%reduced_pounce_system = .FALSE.
+   CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+   WRITE( 6, "( I6, ' iterations. Optimal objective value = ', F9.4,           &
+  &       ' status = ', I6 )" ) info%iter, info%obj, info%status
+   tol = 10.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.33_rp_
+   IF ( info%status /= 0 .OR. MAXVAL( ABS( p%X ) ) > tol ) THEN
+     WRITE( 6, "( ' full-system pounce test failed' )" )
      pounce_failures = pounce_failures + 1
    END IF
    CALL CQP_terminate( data, control, info )
