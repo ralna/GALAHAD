@@ -140,13 +140,22 @@ def test_uls_solve_repeated(terminate):
 
 @pytest.mark.parametrize('A_type', STORAGE)
 def test_uls_singular_rank(terminate, A_type):
-    # problem 3): getr factorizes a singular A, and reports its rank. What a
-    # solve should then give is not settled (see
-    # https://github.com/ralna/GALAHAD/issues/655), so it is not tested
+    # problem 3): getr factorizes a singular A, and reports its rank
     factorize(A_s, A_type)
     inform = uls.information()
     assert inform['status'] == 0
     assert inform['rank'] == 2
+
+@pytest.mark.parametrize('trans', [False, True], ids=['A', 'A^T'])
+def test_uls_singular_solve(terminate, trans):
+    # but getr cannot solve with a singular A, even for the consistent
+    # b = A ( 1, 1, 1 ), and reports this (status -11), leaving b unchanged
+    factorize(A_s)
+    b_s = (A_s.T if trans else A_s) @ np.ones(n)
+    with pytest.warns(RuntimeWarning):
+        x, bc = solve(b_s, trans)
+    assert uls.information()['status'] == -11
+    assert np.array_equal(x, b_s)
 
 
 RECTANGULAR = [(A_r, 'coordinate'), (A_r, 'sparse_by_rows'), (A_r, 'dense'),
