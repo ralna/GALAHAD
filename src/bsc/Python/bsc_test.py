@@ -4,7 +4,7 @@ import pytest
 
 
 # bsc forms the lower triangle of S = A D A^T, for an m by n matrix A and
-# a diagonal D (I if omitted), returning it by co-ordinates and by rows
+# a diagonal D (I if omitted), returning it by co-ordinates and by columns
 
 # 1) as in test_bsc.py: A = ( 1 1 0 0 ; 0 0 1 1 ; 1 0 0 1 ) and
 # D = diag( 1, 2, 3, 4 ), so S = ( 3 0 1 ; 0 7 4 ; 1 4 5 ), whose lower
@@ -73,19 +73,13 @@ def test_bsc_matrix(formed):
 def test_bsc_storage(terminate, A_type):
     check_S(3, *form(A, D, A_type), S_ref)
 
-# S_ptr should give the start of each row of the lower triangle of S (with
-# S_col and S_val in row-wise order), but for sparse A the entries are
-# stored by columns
-BSC_ISSUE = 'https://github.com/ralna/GALAHAD/issues/661'
-
-@pytest.mark.parametrize('A_type', [
-    pytest.param(t, marks=pytest.mark.xfail(
-        strict=True, reason='bsc stores S by columns for sparse A '
-        f'(see {BSC_ISSUE})')) for t in STORAGE[:2]] + ['dense'])
-def test_bsc_by_rows(terminate, A_type):
+# S_ptr gives the start of each column of the lower triangle of S, with
+# S_row, S_col and S_val in column-wise order
+@pytest.mark.parametrize('A_type', STORAGE)
+def test_bsc_by_columns(terminate, A_type):
     S_ne, S_row, S_col, S_ptr, S_val = form(A, D, A_type)
-    for i in range(3):
-        assert np.all(S_row[S_ptr[i]:S_ptr[i + 1]] == i)
+    for j in range(3):
+        assert np.all(S_col[S_ptr[j]:S_ptr[j + 1]] == j)
 
 def test_bsc_identity(terminate):
     # D = None means D = I
