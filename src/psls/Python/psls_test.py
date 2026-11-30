@@ -154,11 +154,7 @@ def test_psls_indefinite_exact(terminate, preconditioner, P_ref):
     assert inverse_preconditioner() == pytest.approx(np.linalg.inv(P_ref),
                                                      abs=1e-8)
 
-@pytest.mark.parametrize('preconditioner', [
-    2, 6,
-    pytest.param(4, marks=pytest.mark.xfail(
-        strict=True, reason='the Schnabel-Eskow preconditioner is not '
-        'positive definite (see https://github.com/ralna/GALAHAD/issues/659)'))])
+@pytest.mark.parametrize('preconditioner', [2, 4, 6])
 def test_psls_indefinite(terminate, preconditioner):
     form(A_i, preconditioner)
     assert psls.information()['status'] == 0
@@ -184,11 +180,7 @@ def test_psls_unavailable(terminate, preconditioner, status):
     assert psls.information()['status'] == status
 
 
-# subset preconditioners: the C interface used the indices of sub as if they
-# started from 1, so the wrong rows are used, possibly out of bounds, which
-# cannot be a strict xfail
-@pytest.mark.skip(reason='psls uses the wrong rows for a subset '
-                  'preconditioner (see https://github.com/ralna/GALAHAD/pull/658)')
+# subset preconditioners
 @pytest.mark.parametrize('preconditioner', [1, 5])
 def test_psls_subset(terminate, preconditioner):
     # the preconditioner of the submatrix in rows and columns 1 and 2:

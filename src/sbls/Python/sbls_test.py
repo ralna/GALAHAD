@@ -332,11 +332,7 @@ def test_sbls_refactorize(terminate):
 # a = ( 1, 7, 11 ). A may be given without entries, or as 'absent'
 a_0 = H @ z_star[:n]
 
-@pytest.mark.parametrize('A_type', [
-    'coordinate',
-    pytest.param('absent', marks=pytest.mark.xfail(
-        strict=True, reason='sbls_import rejects the absent storage scheme '
-        'for A (see https://github.com/ralna/GALAHAD/pull/657)'))])
+@pytest.mark.parametrize('A_type', ['coordinate', 'absent'])
 def test_sbls_no_constraints(terminate, A_type):
     H_ne, H_row, H_col, H_ptr, H_val = matrix_storage(H, 'coordinate', True)
     e = np.zeros(0, dtype=int)

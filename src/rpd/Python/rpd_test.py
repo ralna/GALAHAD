@@ -86,7 +86,6 @@ Minimize  # minimize the objective function
 """
 n, m = 5, 2
 INFINITY = 1.0e20
-RPD_PR = 'https://github.com/ralna/GALAHAD/pull/660'
 
 @pytest.fixture
 def qplib_file(tmp_path):
@@ -107,8 +106,6 @@ def test_rpd_stats(loaded):
     assert loaded[1:] == (n, m, 9, 4, 1)
     assert rpd.information()['status'] == 0
 
-@pytest.mark.xfail(strict=True, reason='rpd_get_stats returns the first '
-                   f'character of the problem type three times (see {RPD_PR})')
 def test_rpd_type(loaded):
     assert loaded[0] == 'QGQ'
 
@@ -146,7 +143,5 @@ def test_rpd_initial_values(loaded):
     assert list(rpd.get_y(m)) == [0.0, -1.0]
     assert list(rpd.get_z(n)) == [1.0, 1.0, 1.0, 1.0, 0.0]
 
-@pytest.mark.xfail(strict=True, reason='rpd_get_x returns g (see '
-                   f'{RPD_PR})')
 def test_rpd_initial_x(loaded):
     assert list(rpd.get_x(n)) == [1.5, 0.0, 0.5, 0.0, 0.0]

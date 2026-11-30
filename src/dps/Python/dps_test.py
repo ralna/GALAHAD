@@ -166,11 +166,9 @@ def test_dps_hard_case(problem, H_type):
     assert inform['obj'] == pytest.approx(q_hard, abs=1e-8)
 
 
-# sytr factorizes H in 1) with a row interchange, and x is then recovered
-# wrongly, so the reported q differs from q(x), also for g = ( 1, 2, 4 ),
-# which is not a hard case
-@pytest.mark.xfail(strict=True, reason='dps returns the wrong x when sytr '
-                   'pivots (see https://github.com/ralna/GALAHAD/issues/632)')
+# sytr factorizes H in 1) with a row interchange, which x and the reported
+# q must take into account, also for g = ( 1, 2, 4 ), which is not a hard
+# case
 @pytest.mark.parametrize('g_p', [g, np.array([1.0, 2.0, 4.0])],
                          ids=['hard', 'easy'])
 @pytest.mark.parametrize('problem', ['tr', 'rq'])
@@ -256,18 +254,12 @@ def test_dps_goldfarb_interior():
 # with lambda = 2, H + 2 M = diag( 3, 1, 9 ) and
 # g = - ( 3/2, 1, 3 sqrt( 3 ) / 2 ). Also with the second and third
 # variables swapped, when the zero pivot comes last
-SINGULAR_XFAIL = pytest.mark.xfail(
-    strict=True, reason='dps treats the last pivots rather than the zero '
-    'ones as zero when H is singular (see '
-    'https://github.com/ralna/GALAHAD/issues/632)')
 H_s = np.diag([1.0, 0.0, 3.0])
 M_s = np.diag([1.0, 0.5, 3.0])
 g_s = -np.array([1.5, 1.0, 1.5 * np.sqrt(3.0)])
 x_star_s = np.array([0.5, 1.0, np.sqrt(3.0) / 6.0])
 
-@pytest.mark.parametrize('order', [pytest.param([0, 1, 2],
-                                                marks=SINGULAR_XFAIL),
-                                   [0, 2, 1]],
+@pytest.mark.parametrize('order', [[0, 1, 2], [0, 2, 1]],
                          ids=['zero-middle', 'zero-last'])
 def test_dps_singular(order):
     P = np.array(order)
@@ -283,15 +275,10 @@ def test_dps_singular(order):
 # ||x||_M = 5 t sqrt( s ) = 1 and ( 1 + lambda ) s t = 1, so
 # lambda = 5 / sqrt( s ) - 1; for s = 0 and eigen_min = 1, M = I,
 # x = - g / 5 and lambda = 5. Also problem 3) in diagonal storage
-TRIVIAL_XFAIL = pytest.mark.xfail(
-    strict=True, reason='dps fails with status -40 for H in diagonal, '
-    'scaled_identity, identity or zero storage (see '
-    'https://github.com/ralna/GALAHAD/issues/632)')
 g_t = np.array([3.0, 0.0, 4.0])
 H_TRIVIAL = [('scaled_identity', 2.0, 1, np.array([2.0])),
              ('identity', 1.0, 0, None), ('zero', 0.0, 0, None)]
 
-@TRIVIAL_XFAIL
 @pytest.mark.parametrize('H_type, s, H_ne, H_val', H_TRIVIAL,
                          ids=[h[0] for h in H_TRIVIAL])
 def test_dps_h_identity(H_type, s, H_ne, H_val):
@@ -307,9 +294,10 @@ def test_dps_h_identity(H_type, s, H_ne, H_val):
     assert inform['status'] == 0
 
 
-@TRIVIAL_XFAIL
 def test_dps_diagonal_storage():
-    x, inform = solve(g_d, radius=1.0, H_data=('diagonal', n, np.diag(H_d)))
+    # np.diag( H_d ) is a strided view, so copy it
+    x, inform = solve(g_d, radius=1.0,
+                      H_data=('diagonal', n, np.diag(H_d).copy()))
     assert x == pytest.approx(x_star_d, abs=1e-8)
     check_solution(x, inform, g_d, H_d, M_d, 2.0)
     assert inform['status'] == 0

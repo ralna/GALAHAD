@@ -37,11 +37,6 @@ x_star = np.array([0.6, 0.8])
 SHIFTS = {'mu=0': (0.0, 10.0 / np.sqrt(34.0), np.sqrt(34.0) / 10.0),
           'mu=3/20': (0.15, 17.0 / 14.0, 0.7)}
 
-# for p > 2, l2rt ignores the shift
-SHIFT_XFAIL = pytest.mark.xfail(
-    strict=True, reason='l2rt ignores the shift mu when p > 2 (see '
-    'https://github.com/ralna/GALAHAD/issues/641)')
-
 def options(**opts):
     # stop only once the gradient is tiny
     o = l2rt.initialize()
@@ -96,7 +91,7 @@ def terminate():
 
 
 @pytest.mark.parametrize('shift, power', [
-    pytest.param(1.0, 3.0, marks=SHIFT_XFAIL), (0.0, 3.0), (1.0, 2.0)],
+    (1.0, 3.0), (0.0, 3.0), (1.0, 2.0)],
     ids=['mu=1,p=3', 'mu=0,p=3', 'mu=1,p=2'])
 def test_l2rt_example(terminate, shift, power):
     # problem 1)
@@ -115,11 +110,9 @@ def test_l2rt_example_multiplier(terminate):
 
 @pytest.mark.parametrize('power', [2.0, 3.0], ids=['p=2', 'p=3'])
 @pytest.mark.parametrize('case', SHIFTS)
-def test_l2rt(request, terminate, case, power):
+def test_l2rt(terminate, case, power):
     # problem 2)
     shift, weight, nu = SHIFTS[case]
-    if shift > 0.0 and power > 2.0:
-        request.applymarker(SHIFT_XFAIL)
     status, x, inform = solve(power, weight, shift, A, b)
     assert status == 0
     assert x == pytest.approx(x_star, abs=1e-8)

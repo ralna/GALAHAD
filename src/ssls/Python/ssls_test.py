@@ -209,9 +209,6 @@ def test_ssls_no_constraints(terminate):
     assert inform['status'] == 0
     assert sol == pytest.approx(z_star[:n], abs=1e-8)
 
-@pytest.mark.xfail(strict=True, reason='ssls_import rejects the absent '
-                   'storage scheme for A (see '
-                   'https://github.com/ralna/GALAHAD/pull/657)')
 def test_ssls_absent(terminate):
     sol, rhs_c, inform = solve(a_0, A=A_0, A_type='absent',
                                C=np.zeros((0, 0)))

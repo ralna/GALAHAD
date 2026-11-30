@@ -52,11 +52,6 @@ PROBLEMS = {
 }
 x_star_box = np.array([0.0, 2.0, 2.5])
 
-# wcp drops the multipliers of equality constraints, returning y_l = y_u = 0
-EQUALITY_XFAIL = pytest.mark.xfail(
-    strict=True, reason='wcp does not return equality multipliers '
-    '(see https://github.com/ralna/GALAHAD/issues/617)')
-
 A_STORAGE = ['coordinate', 'sparse_by_rows', 'dense']
 
 def a_storage(A, A_type):
@@ -142,12 +137,10 @@ def test_wcp_complementarity(solution):
         assert np.all(mu_u > 0.0) and np.all(mu_u <= mu_max)
 
 
-def test_wcp_dual(request, solution):
+def test_wcp_dual(solution):
     # g = A^T ( y_l + y_u ) + z_l + z_u
     problem, (x, c, y_l, y_u, z_l, z_u, x_stat, c_stat, inform) = solution
     p = PROBLEMS[problem]
-    if np.any(p['c_l'] == p['c_u']):
-        request.applymarker(EQUALITY_XFAIL)
     assert p['g'] == pytest.approx(p['A'].T @ (y_l + y_u) + z_l + z_u,
                                    abs=1e-8)
 

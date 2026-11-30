@@ -51,18 +51,6 @@ x_star_4 = np.array([0.3, 0.4])
 
 A_STORAGE = ['coordinate', 'sparse_by_rows', 'dense']
 
-# with the default (Schur-complement) SBLS factorization, llst misses
-# interior solutions (and, for larger radii, does not terminate)
-INTERIOR_XFAIL = pytest.mark.xfail(
-    strict=True, reason='llst misses interior solutions with the default '
-    'SBLS factorization (see https://github.com/ralna/GALAHAD/issues/643)')
-# and gives wrong boundary solutions for S in coordinate or sparse-by-rows
-# storage
-SPARSE_S_XFAIL = pytest.mark.xfail(
-    strict=True, reason='llst gives wrong solutions for sparse S with the '
-    'default SBLS factorization (see '
-    'https://github.com/ralna/GALAHAD/issues/643)')
-
 def a_storage(A, A_type):
     # return A_ne, A_row, A_col, A_ptr, A_val for A
     if A_type == 'dense':
@@ -152,8 +140,7 @@ def test_llst_example_scaled(terminate):
 
 
 @pytest.mark.parametrize('A_type', A_STORAGE)
-@pytest.mark.parametrize('problem', [
-    'boundary', pytest.param('interior', marks=INTERIOR_XFAIL)])
+@pytest.mark.parametrize('problem', ['boundary', 'interior'])
 def test_llst(terminate, problem, A_type):
     # problem 2) with S = I
     p = PROBLEMS[problem]
@@ -165,11 +152,10 @@ def test_llst(terminate, problem, A_type):
     check_solution(x, inform, p['radius'], A, b)
 
 
-@pytest.mark.parametrize('factorization', [
-    pytest.param(1, marks=INTERIOR_XFAIL), 2])
+@pytest.mark.parametrize('factorization', [1, 2])
 def test_llst_factorization(terminate, factorization):
     # problem 2) with the Schur-complement (1) and augmented-system (2) SBLS
-    # factorizations: the interior solution is only found with the latter
+    # factorizations
     p = PROBLEMS['interior']
     x, inform = solve(A, b, p['radius'], factorization=factorization)
     assert inform['status'] == 0
@@ -179,9 +165,7 @@ def test_llst_factorization(terminate, factorization):
 
 
 @pytest.mark.parametrize('S_type', [
-    pytest.param('coordinate', marks=SPARSE_S_XFAIL),
-    pytest.param('sparse_by_rows', marks=SPARSE_S_XFAIL), 'dense',
-    'diagonal'])
+    'coordinate', 'sparse_by_rows', 'dense', 'diagonal'])
 def test_llst_scaling(terminate, S_type):
     # problem 2) with S = diag( 1, 4 )
     x, inform = solve(A, b_s, 1.0, S=S, S_type=S_type)
