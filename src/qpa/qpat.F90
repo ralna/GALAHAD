@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 09:28 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 12:17 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -825,6 +825,7 @@
 
      WRITE( 6, "( /, ' -- l_1 penalty problems and larger problems --' )" )
      CALL case_l1_and_large( )
+     CALL case_l1_equalities( )
 
      WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )         &
        npass, nfail
@@ -1803,6 +1804,73 @@
    CALL report( nbad == 0,                                                     &
                'larger problems (n = 300, m = 175..250): 4 problems' )
    END SUBROUTINE case_l1_and_large
+
+!  in the l_1 problems, a violated equality constraint is penalized like any
+!  other: q(x) = 1 + 2 x_2 + 1/2 x^T H x with H = ( 1 0 0 ; 0 2 1 ; 0 1 3 ),
+!  1 <= 2 x_1 + x_2 <= 2, x_2 + x_3 = b, -1 <= x_1 <= 1, x_3 <= 2 and
+!  rho_g = rho_b = 1. For b = 2 and 5, the minimizer violates the equality
+!  from below (with merit 61/23 and 130/23), and for b = - 3 from above
+!  (merit 5/2), so the multiplier of the equality is rho_g and - rho_g
+
+   SUBROUTINE case_l1_equalities( )
+   INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, h_ne = 4
+   TYPE ( QPA_control_type ) :: control
+   TYPE ( QPA_inform_type ) :: inform
+   TYPE ( QPA_full_data_type ), SAVE :: fdata
+   INTEGER ( KIND = ip_ ) :: status, k, bc
+   INTEGER ( KIND = ip_ ) :: X_stat( n ), C_stat( m ), H_ptr( n + 1 )
+   INTEGER ( KIND = ip_ ) :: A_ptr( m + 1 )
+   INTEGER ( KIND = ip_ ), PARAMETER :: H_row( h_ne ) = (/ 1, 2, 3, 3 /)
+   INTEGER ( KIND = ip_ ), PARAMETER :: H_col( h_ne ) = (/ 1, 2, 2, 3 /)
+   INTEGER ( KIND = ip_ ), PARAMETER :: A_row( a_ne ) = (/ 1, 1, 2, 2 /)
+   INTEGER ( KIND = ip_ ), PARAMETER :: A_col( a_ne ) = (/ 1, 2, 2, 3 /)
+   REAL ( KIND = rp_ ), PARAMETER :: H_val( h_ne ) =                           &
+     (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+   REAL ( KIND = rp_ ), PARAMETER :: A_val( a_ne ) =                           &
+     (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+   REAL ( KIND = rp_ ), PARAMETER :: G( n ) = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /)
+   REAL ( KIND = rp_ ), DIMENSION( 3 ), PARAMETER ::                           &
+     b = (/ 2.0_rp_, 5.0_rp_, - 3.0_rp_ /),                                    &
+     merit = (/ 61.0_rp_ / 23.0_rp_, 130.0_rp_ / 23.0_rp_, 2.5_rp_ /),         &
+     y_eq = (/ 1.0_rp_, 1.0_rp_, - 1.0_rp_ /)
+   REAL ( KIND = rp_ ) :: X( n ), Z( n ), C( m ), Y( m ), C_l( m ), C_u( m )
+   REAL ( KIND = rp_ ) :: X_l( n ), X_u( n ), tol
+   CHARACTER ( LEN = 60 ) :: lab
+   tol = SQRT( EPSILON( one ) )
+   X_l = (/ - one, - big_bound, - big_bound /)
+   X_u = (/ one, big_bound, 2.0_rp_ /)
+   DO bc = 1, 2
+     DO k = 1, 3
+       C_l = (/ one, b( k ) /) ; C_u = (/ 2.0_rp_, b( k ) /)
+       CALL QPA_initialize( fdata, control, inform )
+       control%symmetric_linear_solver = 'sytr'
+       control%infinity = infinity
+       CALL QPA_import( control, fdata, status, n, m,                          &
+                        'coordinate', h_ne, H_row, H_col, H_ptr,               &
+                        'coordinate', a_ne, A_row, A_col, A_ptr )
+       X = zero ; Y = zero ; Z = zero
+       IF ( bc == 1 ) THEN
+         CALL QPA_solve_l1qp( fdata, status, H_val, G, one, one, one,          &
+                              A_val, C_l, C_u, X_l, X_u, X, C, Y, Z,           &
+                              X_stat, C_stat )
+       ELSE
+         CALL QPA_solve_bcl1qp( fdata, status, H_val, G, one, one,             &
+                                A_val, C_l, C_u, X_l, X_u, X, C, Y, Z,         &
+                                X_stat, C_stat )
+       END IF
+       CALL QPA_information( fdata, inform, status )
+       IF ( bc == 1 ) THEN
+         WRITE( lab, "( 'l_1 problem with equality = ', F4.1 )" ) b( k )
+       ELSE
+         WRITE( lab, "( 'bcl_1 problem with equality = ', F4.1 )" ) b( k )
+       END IF
+       CALL report( inform%status == GALAHAD_ok .AND.                          &
+                    ABS( inform%merit - merit( k ) ) <= tol .AND.              &
+                    ABS( Y( 2 ) - y_eq( k ) ) <= tol, TRIM( lab ) )
+       CALL QPA_terminate( fdata, control, inform )
+     END DO
+   END DO
+   END SUBROUTINE case_l1_equalities
 
 
    END PROGRAM GALAHAD_QPA_EXAMPLE
