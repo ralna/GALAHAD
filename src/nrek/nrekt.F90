@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.4 - 2025-11-14 AT 15:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 11:25 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_NREK_test_program
    USE GALAHAD_KINDS_precision, ONLY: rp_, ip_
@@ -15,6 +15,14 @@
    REAL ( KIND = rp_ ) :: power, weight
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X, C
    TYPE ( SMT_type ) :: H, S
+   INTEGER ( KIND = ip_ ) :: l, failures
+   REAL ( KIND = rp_ ) :: tol
+   REAL ( KIND = rp_ ), DIMENSION( 3 ) :: R
+   REAL ( KIND = rp_ ), DIMENSION( 2 ), PARAMETER ::                           &
+     PARS_h = (/ 1.0_rp_, 2.0_rp_ /)
+   REAL ( KIND = rp_ ) :: lambda_hard
+   REAL ( KIND = rp_ ), DIMENSION( 3 ), PARAMETER ::                           &
+     PARS = (/ 1.0_rp_, 2.0_rp_, 10.0_rp_ /)
    TYPE ( NREK_data_type ) :: data
    TYPE ( NREK_control_type ) :: control
    TYPE ( NREK_inform_type ) :: inform
@@ -303,8 +311,78 @@
      CALL NREK_terminate( data, control, inform ) !  delete internal workspace
    END DO
 
+
+!  =========================================================================
+!  for odd n, the extended Krylov space is exhausted after a forward step;
+!  check that the solution is then accurate (for c = ( 0, 5, 4 ) / 3, S = I)
+!  =========================================================================
+
+   WRITE( 6, "( /, ' ==== odd n tests ===== ', / )" )
+   failures = 0
+   tol = 10.0_rp_ * EPSILON( one ) ** 0.75_rp_ * ( one + 5.0_rp_ / 3.0_rp_ )
+   DO pass = 1, 3
+     C = [ 0.0_rp_, 5.0_rp_, 4.0_rp_ ] / 3.0_rp_
+     CALL NREK_initialize( data, control, inform )
+     control%linear_solver = 'sytr' ; control%linear_solver_for_S = 'sytr'
+     control%error = 23 ; control%out = 23 ; control%print_level = 10
+     control%rqs_control%error = 23 ; control%rqs_control%out = 23
+     CALL NREK_solve( n, H, C, 3.0_rp_, PARS( pass ), X, data, control,        &
+                      inform, S = S )
+     R = C + inform%multiplier * S%val * X
+     DO l = 1, H%ne
+       R( H%row( l ) ) = R( H%row( l ) ) + H%val( l ) * X( H%col( l ) )
+       IF ( H%row( l ) /= H%col( l ) )                                         &
+         R( H%col( l ) ) = R( H%col( l ) ) + H%val( l ) * X( H%row( l ) )
+     END DO
+     WRITE( 6, "( ' pass  ', I3, ': NREK_solve exit status = ', I6,            &
+    &  ', n_vec = ', I0 )" ) pass, inform%status, inform%n_vec
+     IF ( inform%status /= 0 .OR. MAXVAL( ABS( R ) ) > tol ) THEN
+       WRITE( 6, "( ' weight ', F4.1, ': residual ', ES9.2, ' FAILED' )" )     &
+         PARS( pass ), MAXVAL( ABS( R ) )
+       failures = failures + 1
+     END IF
+     CALL NREK_terminate( data, control, inform )
+   END DO
+
+!  ==========================================================================
+!  the hard case: c = ( 0, 2, 0 ) is orthogonal to the eigenvector of the
+!  leftmost eigenvalue 2 - sqrt(17) of H, and the multiplier is sqrt(17) - 2
+!  ==========================================================================
+
+   WRITE( 6, "( /, ' ==== hard case tests ===== ', / )" )
+   lambda_hard = SQRT( 17.0_rp_ ) - 2.0_rp_
+   DO pass = 1, 2
+     C = [ 0.0_rp_, 2.0_rp_, 0.0_rp_ ]
+     CALL NREK_initialize( data, control, inform )
+     control%linear_solver = 'sytr' ; control%linear_solver_for_S = 'sytr'
+     control%error = 23 ; control%out = 23 ; control%print_level = 10
+     control%rqs_control%error = 23 ; control%rqs_control%out = 23
+     CALL NREK_solve( n, H, C, 3.0_rp_, PARS_h( pass ), X, data, control,      &
+                      inform, S = S )
+     R = C + inform%multiplier * S%val * X
+     DO l = 1, H%ne
+       R( H%row( l ) ) = R( H%row( l ) ) + H%val( l ) * X( H%col( l ) )
+       IF ( H%row( l ) /= H%col( l ) )                                         &
+         R( H%col( l ) ) = R( H%col( l ) ) + H%val( l ) * X( H%row( l ) )
+     END DO
+     WRITE( 6, "( ' pass  ', I3, ': NREK_solve exit status = ', I6 )" )        &
+       pass, inform%status
+     IF ( inform%status /= 0 .OR. MAXVAL( ABS( R ) ) > SQRT( tol ) .OR.        &
+          ABS( inform%multiplier - lambda_hard ) > SQRT( tol ) ) THEN
+       WRITE( 6, "( ' weight ', F4.1, ': multiplier ', ES12.4, ' residual ',   &
+      &  ES9.2, ' FAILED' )" ) PARS_h( pass ), inform%multiplier,              &
+         MAXVAL( ABS( R ) )
+       failures = failures + 1
+     END IF
+     CALL NREK_terminate( data, control, inform )
+   END DO
+
    DEALLOCATE( X, C, H%row, H%col, H%val, H%type, S%val, S%type )
    CLOSE( unit = 23 )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' odd n and hard case tests failed' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    STOP

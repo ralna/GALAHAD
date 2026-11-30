@@ -81,7 +81,6 @@ def secular_solution(H, c, weight):
 H_STORAGE = ['coordinate', 'sparse_by_rows', 'dense']
 S_STORAGE = ['coordinate', 'sparse_by_rows', 'dense', 'diagonal']
 
-ISSUE = 'https://github.com/ralna/GALAHAD/issues/644'
 
 def sym_storage(H, H_type):
     # return H_ne, H_row, H_col, H_ptr, H_val for the lower triangle of H
@@ -173,10 +172,7 @@ def test_nrek_hard_case(terminate, problem):
     assert inform['x_norm'] == pytest.approx(lambda_hard / weight, abs=1e-5)
 
 
-# without the perturbation, nrek stops at a first-order point in the span of
-# e_1 that is not the global minimizer
-@pytest.mark.xfail(strict=True, reason='nrek does not detect the hard case '
-                   f'unless c is perturbed (see {ISSUE})')
+# without the perturbation, nrek detects the hard case, and then perturbs c
 @pytest.mark.parametrize('use_s', [False, True], ids=['I', 'S'])
 def test_nrek_hard_case_unperturbed(terminate, use_s):
     Sx = S if use_s else None
@@ -186,16 +182,8 @@ def test_nrek_hard_case_unperturbed(terminate, use_s):
         hard_case_q(1.0, 2.0 if use_s else 1.0)[1], abs=1e-6)
 
 
-# for p = 4, nrek returns a point that is not the global minimizer, with
-# status 0, on Linux (though not on macOS), as n is odd (see the secular
-# tests below), hence a non-strict xfail
 @pytest.mark.parametrize('H_type', H_STORAGE)
-@pytest.mark.parametrize('power', [
-    3.0,
-    pytest.param(4.0, marks=pytest.mark.xfail(
-        strict=False, reason='nrek may return an inaccurate solution when n '
-        f'is odd, depending on the platform (see {ISSUE})'))],
-    ids=['p=3', 'p=4'])
+@pytest.mark.parametrize('power', [3.0, 4.0], ids=['p=3', 'p=4'])
 def test_nrek(terminate, power, H_type):
     # problem 4)
     x, inform = solve(c_b, power, 3.0, H_type=H_type)
@@ -221,14 +209,8 @@ def test_nrek_scaled(terminate, S_type):
     check_solution(x, inform, c_s, 3.0, 3.0, S=S)
 
 
-# for odd n, nrek carries on past an exhausted extended Krylov space, and
-# returns an inaccurate solution with status 0
-@pytest.mark.parametrize('problem', [
-    pytest.param((H, c_b), marks=pytest.mark.xfail(
-        strict=True, reason='nrek returns an inaccurate solution when n is '
-        f'odd (see {ISSUE})')),
-    (H_4, c_4)],
-    ids=['n=3', 'n=4'])
+# for odd n, the extended Krylov space is exhausted after a forward step
+@pytest.mark.parametrize('problem', [(H, c_b), (H_4, c_4)], ids=['n=3', 'n=4'])
 @pytest.mark.parametrize('weight', [1.0, 10.0])
 def test_nrek_secular(terminate, problem, weight):
     # problem 6)
