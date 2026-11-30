@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 14:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 07:54 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1142,13 +1142,55 @@
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
 
-!  report any failures of the pounce, strictly interior step, and infeasible
-!  and unbounded problem tests through the exit status
+!  a problem whose objective is small: min s ( 1/2 ||x||^2 - 2 x_1 - 2 x_2 )
+!  subject to x_1 + x_2 <= 1 with s = 10^-6, for which x = ( 1/2, 1/2 ) and
+!  y = - 3 s / 2. Without scaling the objective, the absolute stopping
+!  tolerances exceed its coefficients, and an inaccurate x is returned
+
+   WRITE( 6, "( /, ' small objective test', / )" )
+   n = 2 ; m = 1 ; h_ne = 2 ; a_ne = 2
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_
+   delta = 0.000001_rp_
+   p%G = - 2.0_rp_ * delta ; p%X_l = - infty ; p%X_u = infty
+   p%C_l = - infty ; p%C_u = 1.0_rp_
+   CALL SMT_put( p%H%type, 'DIAGONAL', smt_stat )
+   ALLOCATE( p%H%val( h_ne ) ) ; p%H%val = delta
+   CALL SMT_put( p%A%type, 'DENSE', smt_stat )
+   ALLOCATE( p%A%val( a_ne ) ) ; p%A%val = 1.0_rp_
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CQP_initialize( data, control, info )
+   control%SBLS_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_control%definite_linear_solver = 'potr'
+   control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_pounce_control%definite_linear_solver = 'potr'
+   control%FDC_control%symmetric_linear_solver = 'sytr'
+   control%infinity = infty
+   CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+   WRITE( 6, "( I6, ' iterations. Optimal objective value = ', ES12.4,         &
+  &       ' status = ', I6 )" ) info%iter, info%obj, info%status
+   tol = 10.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.33_rp_
+   IF ( info%status /= 0 .OR. MAXVAL( ABS( p%X - 0.5_rp_ ) ) > tol .OR.        &
+        ABS( p%Y( 1 ) + 1.5_rp_ * delta ) > tol * delta ) THEN
+     WRITE( 6, "( ' small objective test failed' )" )
+     pounce_failures = pounce_failures + 1
+   END IF
+   CALL CQP_terminate( data, control, info )
+   DEALLOCATE( p%H%val, p%A%val, p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  report any failures of the pounce, strictly interior step, infeasible and
+!  unbounded problem, and small objective tests through the exit status
 
    IF ( pounce_failures > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' of the pounce, strictly interior step,',        &
-    &   ' and infeasible and unbounded problem tests failed' )" )              &
-       pounce_failures
+    &   ' infeasible and unbounded problem, and small objective tests',        &
+    &   ' failed' )" ) pounce_failures
      STOP 1
    END IF
 
