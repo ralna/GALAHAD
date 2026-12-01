@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 10:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:38 GMT.
 
 #include "galahad_modules.h"
 
@@ -1155,10 +1155,13 @@
                                     one, epsmch, nroots, root1, root2, .FALSE. )
 
 !write(6,*) ' fdc: 2 x 2 ', data%P( i ), data%P( i + 1 ), root1, root2
-              IF ( ABS( root2 ) >= big .OR.                                    &
-                   root1 == zero .OR. root2 == zero ) THEN
-                IF ( ABS( root1 ) >= big .OR.                                  &
-                     ( root1 == zero .AND. root2 == zero ) ) THEN
+
+!  classify the roots by their magnitudes, as in the first loop
+
+              rmax = MAX( ABS( root1 ), ABS( root2 ) )
+              rmin = MIN( ABS( root1 ), ABS( root2 ) )
+              IF ( rmax >= big .OR. rmin == zero ) THEN
+                IF ( rmin >= big .OR. rmax == zero ) THEN
                   n_depen = n_depen + 1
                   DEPEN( n_depen )                                             &
                     = MIN( ABS( data%P( i ) ), ABS( data%P( i + 1 ) ) ) - n
