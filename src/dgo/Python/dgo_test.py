@@ -50,6 +50,9 @@ f_star = mag * np.cos(freq * x0_star) + x0_star - 0.25
 def solution():
     options = dgo.initialize()
     options['maxit'] = 5000
+    options['trb_options']['trs_options']['symmetric_linear_solver'] = 'sytr'
+    options['trb_options']['trs_options']['definite_linear_solver'] = 'potr'
+    options['trb_options']['psls_options']['definite_linear_solver'] = 'potr'
     dgo.load(n, x_l, x_u, H_type, H_ne, H_row, H_col, H_ptr, options=options)
     x0 = np.array([1., 1., 1.])
     x, g = dgo.solve(n, H_ne, x0, eval_f, eval_g, eval_h)
@@ -62,6 +65,7 @@ def test_dgo_status(solution):
     x, g, inform = solution
     # -99: the iteration budget was exhausted
     assert inform['status'] == -99
+    assert inform['trb_inform']['status'] == 0
 
 
 def test_dgo_solution(solution):

@@ -10,6 +10,9 @@ options = dgo.initialize()
 options['print_level'] = 0
 options['ugo_options']['print_level'] = 0
 options['maxit'] = 5000
+options['trb_options']['trs_options']['symmetric_linear_solver'] = 'sytr'
+options['trb_options']['trs_options']['definite_linear_solver'] = 'potr'
+options['trb_options']['psls_options']['definite_linear_solver'] = 'potr'
 #print("options:", options)
 
 # set parameters

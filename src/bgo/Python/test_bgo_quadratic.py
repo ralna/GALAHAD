@@ -5,7 +5,12 @@ import numpy as np
 bgo.initialize()
 
 # set some non-default options
-options = {'print_level' : 1, 'ugo_options' : {'print_level' : 0}}
+options = {'print_level' : 1, 'ugo_options' : {'print_level' : 0},
+           'trb_options' : {'trs_options' :
+                            {'symmetric_linear_solver' : 'sytr',
+                             'definite_linear_solver' : 'potr'},
+                            'psls_options' :
+                            {'definite_linear_solver' : 'potr'}}}
 print(options)
 
 # set bounds
