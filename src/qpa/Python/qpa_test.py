@@ -332,16 +332,13 @@ def test_qpa_bcl1qp_active_bound():
     assert inform['merit'] == pytest.approx(117.0 / 40.0, abs=1e-8)
 
 
-@pytest.mark.xfail(strict=True, reason='qpa enforces equality constraints '
-                   'exactly in its l_1 modes rather than penalising them '
-                   '(see https://github.com/ralna/GALAHAD/issues/610)')
 def test_qpa_l1qp_equality():
     # with c_u = ( 2, 2 ) as in test_qpa.py, the second constraint is the
     # equality x_1 + x_2 = 2. Its l_1 objective is at least that with
     # c_u = ( 2, 3 ) everywhere, with equality wherever x_1 + x_2 <= 2,
     # which holds at the l1qp minimizer above (x_1 + x_2 = -1/23), so that
-    # is also the minimizer here. qpa instead returns the solution of
-    # problem 1
+    # is also the minimizer here (in its l_1 modes, qpa penalizes violated
+    # equality constraints like any other)
     H_ne, H_row, H_col, H_ptr, H_val = h_storage(H, 'coordinate')
     A_ne, A_row, A_col, A_ptr, A_val = a_storage(A, 'coordinate')
     options = initialize()
