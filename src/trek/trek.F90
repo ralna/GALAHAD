@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 11:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 08:02 GMT.
 
 #include "galahad_modules.h"
 
@@ -2022,10 +2022,10 @@
            IF ( k2m1 >= n .AND. .NOT. data%invariant ) THEN
              IF ( data%shifted ) THEN
                CALL TREK_project( n, k2m1, data%k_max, data%H_shift, data%V,   &
-                                  data%Q, out, error )
+                      data%Q, out, error, data%unit_s, S = S )
              ELSE
-               CALL TREK_project( n, k2m1, data%k_max, H, data%V, data%Q,      &
-                                  out, error )
+               CALL TREK_project( n, k2m1, data%k_max, H, data%V,              &
+                      data%Q, out, error, data%unit_s, S = S )
              END IF
            ELSE
              data%Q( 1 : k2m1, 1 : k2m1 ) = zero
@@ -2453,10 +2453,10 @@
            IF ( k2 >= n .AND. .NOT. data%invariant ) THEN
              IF ( data%shifted ) THEN
                CALL TREK_project( n, k2, data%k_max, data%H_shift, data%V,     &
-                                  data%Q, out, error )
+                      data%Q, out, error, data%unit_s, S = S )
              ELSE
-               CALL TREK_project( n, k2, data%k_max, H, data%V, data%Q,        &
-                                  out, error )
+               CALL TREK_project( n, k2, data%k_max, H, data%V,                &
+                      data%Q, out, error, data%unit_s, S = S )
              END IF
            ELSE
              data%Q( 1 : k2, 1 : k2 ) = zero
@@ -3011,23 +3011,58 @@
 
 !-*-*-*-*-*-*-*-   T R E K _ p r o j e c t   S U B R O U T I N E   -*-*-*-*-*-*-
 
-     SUBROUTINE TREK_project( n, k, k_max, H, V, Q, out, error )
+     SUBROUTINE TREK_project( n, k, k_max, H, V, Q, out, error, unit_s, S )
 
 !  form the lower triangle of the projection V_k^T H V_k of H onto the space
 !  spanned by the first k of the extended Krylov basis vectors, which are
-!  stored as v_0, v_{-1}, v_1, v_{-2}, v_2, ... in the columns of V
+!  stored as v_0, v_{-1}, v_1, v_{-2}, v_2, ... in the columns of V. As the
+!  vectors may have lost (S-)orthogonality, they are first reorthonormalized
+!  (by two passes of modified Gram-Schmidt, which leaves the direction of v_0
+!  unchanged)
 
 !  Dummy arguments
 
      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, k, k_max, out, error
      TYPE ( SMT_type ), INTENT( IN ) :: H
-     REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n, - k_max : k_max ) :: V
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n, - k_max : k_max ) :: V
      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : , : ) :: Q
+     LOGICAL, INTENT( IN ) :: unit_s
+     TYPE ( SMT_type ), OPTIONAL, INTENT( IN ) :: S
 
 !  Local variables
 
-     INTEGER ( KIND = ip_ ) :: i, j
-     REAL ( KIND = rp_ ), DIMENSION( n ) :: HV
+     INTEGER ( KIND = ip_ ) :: i, j, pass, ii, jj
+     REAL ( KIND = rp_ ) :: alpha
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: HV, SV
+
+!  reorthonormalize the vectors
+
+     DO j = 1, k
+       jj = TREK_basis_index( j )
+       DO pass = 1, 2
+         DO i = 1, j - 1
+           ii = TREK_basis_index( i )
+           IF ( unit_s ) THEN
+             alpha = DOT_PRODUCT( V( : , ii ), V( : , jj ) )
+           ELSE
+             CALL TREK_Mv( one, S, V( : , jj ), zero, SV, out, error,          &
+                           symmetric = .TRUE. )
+             alpha = DOT_PRODUCT( V( : , ii ), SV )
+           END IF
+           V( : , jj ) = V( : , jj ) - alpha * V( : , ii )
+         END DO
+       END DO
+       IF ( unit_s ) THEN
+         alpha = SQRT( DOT_PRODUCT( V( : , jj ), V( : , jj ) ) )
+       ELSE
+         CALL TREK_Mv( one, S, V( : , jj ), zero, SV, out, error,              &
+                       symmetric = .TRUE. )
+         alpha = SQRT( DOT_PRODUCT( V( : , jj ), SV ) )
+       END IF
+       IF ( alpha > zero ) V( : , jj ) = V( : , jj ) / alpha
+     END DO
+
+!  form the projection
 
      DO j = 1, k
        CALL TREK_Mv( one, H, V( : , TREK_basis_index( j ) ), zero, HV,         &
