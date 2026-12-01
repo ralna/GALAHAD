@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-11-08 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 08:02 GMT.
 
 #include "galahad_modules.h"
 
@@ -136,6 +136,7 @@
        LOGICAL :: s_version_52 = .TRUE.
 
 !  make a tiny perturbation to the term c to try to protect from the hard case
+!   (the hard case is also detected automatically, and c is then perturbed)
 
        LOGICAL :: perturb_c = .FALSE.
 
@@ -320,6 +321,8 @@
         REAL ( KIND = rp_ ) :: alpha_km1, alpha_mk, beta_k, beta_mk, gamma
         REAL ( KIND = rp_ ) :: delta_mk, delta_k, delta_km1, delta_s
         LOGICAL :: shifted, sparse, perturb_c, c_norm_eq_0
+        LOGICAL :: invariant = .FALSE.
+        LOGICAL :: hard_case = .FALSE.
         LOGICAL :: unit_s = .TRUE.
         LOGICAL :: allocated_arrays = .FALSE.
         TYPE ( RAND_seed ) :: seed
@@ -342,6 +345,12 @@
 
         TYPE ( SLS_data_type ) :: SLS_data
         TYPE ( SLS_data_type ) :: SLS_S_data
+
+!  H + lambda S, and data for its factorization, used to check for the
+!  hard case
+
+        TYPE ( SMT_type ) :: H_check
+        TYPE ( SLS_data_type ) :: SLS_check_data
 
       END TYPE TREK_data_type
 
@@ -717,6 +726,8 @@
      REAL ( KIND = rp_ ) :: clock_start, clock_now, clock_record
      LOGICAL :: printe, printi, printm, printd, printh
      LOGICAL :: initial, restart, new_vals, shifted_structure, interior, s_ok
+     LOGICAL :: indefinite
+     INTEGER ( KIND = ip_ ) :: check_status
      CHARACTER ( LEN = 80 ) :: array_name
 
 !  temporary debug variables - ultimately remove
@@ -765,6 +776,7 @@
 !  see if new values are to be recorded
 
      new_vals = initial .OR. restart
+     IF ( new_vals ) data%hard_case = .FALSE.
 
 !  check input dimensions are consistent
 
@@ -1502,6 +1514,11 @@
 
        data%perturb_c = control%perturb_c .OR. data%c_norm_eq_0
 
+!  if c is perturbed because the hard case is expected, check for it before
+!  accepting a solution
+
+       data%hard_case = control%perturb_c
+
 !  if desired, perturb C (and store the perturbed version in C_pert)
 
        IF ( data%perturb_c ) THEN
@@ -1568,7 +1585,31 @@
 !
 !  ****************************************************************************
 
+     GO TO 50
+
+!  the hard case is suspected; restart with a perturbed c
+
+  40 CONTINUE
+     IF ( printi ) WRITE( out, "( A, ' hard case suspected,',                  &
+    &  ' restart with a perturbed c' )" ) prefix
+     data%perturb_c = .TRUE. ; data%hard_case = .TRUE.
+     array_name = 'trek: data%C_pert'
+     CALL SPACE_resize_array( n, data%C_pert,                                  &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         deallocate_error_fatal = control%deallocate_error_fatal,              &
+         exact_size = control%space_critical,                                  &
+         bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( inform%status /= 0 ) GO TO 910
+     DO i = 1, n
+       CALL RAND_random_real( data%seed, .FALSE., delta )
+       data%C_pert( i ) = C( i ) + MAX( one, ABS( C( i ) ) ) * small * delta
+     END DO
+     data%c_norm = TWO_NORM( data%C_pert )
+     new_vals = .TRUE. ; data%k_exit = - 1 ; data%re_enter = 0
+
+  50 CONTINUE
      IF ( new_vals ) THEN
+       data%invariant = .FALSE.
 
 !  compute the Newton step x = - H^{-1} c
 
@@ -1931,6 +1972,7 @@
          ELSE
 !          data%delta_s = zero
            data%V( 1 : n, - k ) = zero
+           IF ( k2m1 < n ) data%invariant = .TRUE.
          END IF
 
 !  save column 2k-1 of P
@@ -1970,21 +2012,33 @@
 !  compute the projected solution to ( P + shift I ) s = delta_0 e_1
 
          IF ( control%stop_check_all_orders .OR.                               &
-              data%DELTA_mk == zero ) THEN
+              data%DELTA_mk == zero .OR. k2m1 >= n ) THEN
            j_max = 1
 
-!  save the lower triangle of P in Q
+!  save the lower triangle of P in Q. If the extended Krylov space is the
+!  whole space, the recurrences used to form P may be inaccurate, so form
+!  the projection of H onto the space explicitly instead
 
-           data%Q( 1 : k2m1, 1 : k2m1 ) = zero
-           DO i = 1, k2m1
-             data%Q( i, i ) = data%P( 1, i )
-           END DO
-           DO i = 1, k2m1 - 1
-             data%Q( i + 1, i ) = data%P( 2, i )
-           END DO
-           DO i = 1, k2m1 - 2
-             data%Q( i + 2, i ) = data%P( 3, i )
-           END DO
+           IF ( k2m1 >= n .AND. .NOT. data%invariant ) THEN
+             IF ( data%shifted ) THEN
+               CALL TREK_project( n, k2m1, data%k_max, data%H_shift, data%V,   &
+                      data%Q, out, error, data%unit_s, S = S )
+             ELSE
+               CALL TREK_project( n, k2m1, data%k_max, H, data%V,              &
+                      data%Q, out, error, data%unit_s, S = S )
+             END IF
+           ELSE
+             data%Q( 1 : k2m1, 1 : k2m1 ) = zero
+             DO i = 1, k2m1
+               data%Q( i, i ) = data%P( 1, i )
+             END DO
+             DO i = 1, k2m1 - 1
+               data%Q( i + 1, i ) = data%P( 2, i )
+             END DO
+             DO i = 1, k2m1 - 2
+               data%Q( i + 2, i ) = data%P( 3, i )
+             END DO
+           END IF
 
            IF ( printd ) THEN
              WRITE( out, "( ' P = ')" )
@@ -2104,11 +2158,67 @@
            IF ( printi ) WRITE( out, 2010 ) prefix, k, k2m1,                   &
                 s_norm, radius, shift, error_r, inform%obj
 
+!  record if the extended Krylov space has become invariant before filling
+!  the whole space, as the hard case may then have occurred
+
+           IF ( ABS( data%delta_mk ) < delta_tiny .AND. k2m1 < n )             &
+             data%invariant = .TRUE.
+
 !  check for termination
 
            error_r = error_r / MAX( one, data%c_norm )
-           IF ( error_r < data%control%stop_residual .AND.                     &
-              violation <= violation_max ) THEN
+
+!  if the extended Krylov space has dimension n, it is the whole space (in
+!  exact arithmetic), so its solution is the required one, even though
+!  rounding may prevent the estimated residual from being small
+
+           IF ( ( error_r < data%control%stop_residual .AND.                   &
+                  violation <= violation_max ) .OR. k2m1 >= n ) THEN
+             IF ( k2m1 >= n .AND. printi ) WRITE( out, 2020 ) prefix
+
+!  if the extended Krylov space became invariant, the hard case may have
+!  occurred, and it has if H + shift S is indefinite. If so, restart with a
+!  perturbed c
+
+             IF ( data%invariant .AND. .NOT. data%perturb_c ) THEN
+               IF ( data%unit_s ) THEN
+                 CALL TREK_check_definite( n, H, .TRUE., shift,                &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status )
+               ELSE
+                 CALL TREK_check_definite( n, H, .FALSE., shift,               &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status, S = S )
+               END IF
+               IF ( check_status /= GALAHAD_ok ) THEN
+                 inform%status = check_status ; GO TO 920
+               END IF
+               IF ( indefinite ) GO TO 40
+
+!  if c has been perturbed because the hard case was found, continue until
+!  H + shift S is no longer indefinite (or the space is full)
+
+             ELSE IF ( data%hard_case .AND. k2m1 < n ) THEN
+               IF ( data%unit_s ) THEN
+                 CALL TREK_check_definite( n, H, .TRUE., shift,                &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status )
+               ELSE
+                 CALL TREK_check_definite( n, H, .FALSE., shift,               &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status, S = S )
+               END IF
+               IF ( check_status /= GALAHAD_ok ) THEN
+                 inform%status = check_status ; GO TO 920
+               END IF
+               IF ( indefinite ) THEN
+                 data%re_enter = 0 ; GO TO 60
+               END IF
+             END IF
              inform%n_vec = k2m1
 
 !  recover the solution
@@ -2135,6 +2245,7 @@
            ELSE
              data%re_enter = 0
            END IF
+  60     CONTINUE
          END IF
        END IF
 
@@ -2312,6 +2423,7 @@
 
          ELSE
            data%V( 1 : n, k ) = zero
+           IF ( k2 < n ) data%invariant = .TRUE.
          END IF
 
 !  save column 2k of P
@@ -2334,18 +2446,30 @@
          IF ( termination_test .OR. data%delta_k == zero ) THEN
            j_max = 1
 
-!  save the lower triangle of P in Q
+!  save the lower triangle of P in Q. If the extended Krylov space is the
+!  whole space, the recurrences used to form P may be inaccurate, so form
+!  the projection of H onto the space explicitly instead
 
-           data%Q( 1 : k2, 1 : k2 ) = zero
-           DO i = 1, k2
-             data%Q( i, i ) = data%P( 1, i )
-           END DO
-           DO i = 1, k2 - 1
-             data%Q( i + 1, i ) = data%P( 2, i )
-           END DO
-           DO i = 1, k2 - 2
-             data%Q( i + 2, i ) = data%P( 3, i )
-           END DO
+           IF ( k2 >= n .AND. .NOT. data%invariant ) THEN
+             IF ( data%shifted ) THEN
+               CALL TREK_project( n, k2, data%k_max, data%H_shift, data%V,     &
+                      data%Q, out, error, data%unit_s, S = S )
+             ELSE
+               CALL TREK_project( n, k2, data%k_max, H, data%V,                &
+                      data%Q, out, error, data%unit_s, S = S )
+             END IF
+           ELSE
+             data%Q( 1 : k2, 1 : k2 ) = zero
+             DO i = 1, k2
+               data%Q( i, i ) = data%P( 1, i )
+             END DO
+             DO i = 1, k2 - 1
+               data%Q( i + 1, i ) = data%P( 2, i )
+             END DO
+             DO i = 1, k2 - 2
+               data%Q( i + 2, i ) = data%P( 3, i )
+             END DO
+           END IF
 
            IF ( printd ) THEN
              WRITE( out, "( ' P = ')" )
@@ -2458,11 +2582,67 @@
            IF ( printi ) WRITE( out, 2010 ) prefix, k, k2, s_norm, radius,     &
                                             shift, error_r, inform%obj
 
+!  record if the extended Krylov space has become invariant before filling
+!  the whole space, as the hard case may then have occurred
+
+           IF ( ABS( data%delta_k ) < delta_tiny .AND. k2 < n )                &
+             data%invariant = .TRUE.
+
 !  check for termination
 
            error_r = error_r / MAX( one, data%c_norm )
-           IF ( error_r < data%control%stop_residual .AND.                     &
-                violation <= violation_max ) THEN
+
+!  if the extended Krylov space has dimension n, it is the whole space (in
+!  exact arithmetic), so its solution is the required one, even though
+!  rounding may prevent the estimated residual from being small
+
+           IF ( ( error_r < data%control%stop_residual .AND.                   &
+                  violation <= violation_max ) .OR. k2 >= n ) THEN
+             IF ( k2 >= n .AND. printi ) WRITE( out, 2020 ) prefix
+
+!  if the extended Krylov space became invariant, the hard case may have
+!  occurred, and it has if H + shift S is indefinite. If so, restart with a
+!  perturbed c
+
+             IF ( data%invariant .AND. .NOT. data%perturb_c ) THEN
+               IF ( data%unit_s ) THEN
+                 CALL TREK_check_definite( n, H, .TRUE., shift,                &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status )
+               ELSE
+                 CALL TREK_check_definite( n, H, .FALSE., shift,               &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status, S = S )
+               END IF
+               IF ( check_status /= GALAHAD_ok ) THEN
+                 inform%status = check_status ; GO TO 920
+               END IF
+               IF ( indefinite ) GO TO 40
+
+!  if c has been perturbed because the hard case was found, continue until
+!  H + shift S is no longer indefinite (or the space is full)
+
+             ELSE IF ( data%hard_case .AND. k2 < n ) THEN
+               IF ( data%unit_s ) THEN
+                 CALL TREK_check_definite( n, H, .TRUE., shift,                &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status )
+               ELSE
+                 CALL TREK_check_definite( n, H, .FALSE., shift,               &
+                        control%linear_solver, data%H_check,                   &
+                        data%SLS_check_data, data%control%SLS_control,         &
+                        indefinite, check_status, S = S )
+               END IF
+               IF ( check_status /= GALAHAD_ok ) THEN
+                 inform%status = check_status ; GO TO 920
+               END IF
+               IF ( indefinite ) THEN
+                 data%re_enter = 0 ; GO TO 70
+               END IF
+             END IF
              inform%n_vec = k2
 
 !  recover the solution
@@ -2489,6 +2669,7 @@
            ELSE
              data%re_enter = 0
            END IF
+  70     CONTINUE
          END IF
 
 !  skip if this is the last pass
@@ -2659,6 +2840,267 @@
 !  end of subroutine TREK_solve
 
      END SUBROUTINE TREK_solve
+
+!-*-*-*-   T R E K _ c h e c k _ d e f i n i t e   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE TREK_check_definite( n, H, unit_s, lambda, solver, M,          &
+                                     sls_data, sls_control, indefinite,        &
+                                     status, S )
+
+!  form M = H + lambda S, and factorize it to see whether it is indefinite
+!  (a solver that requires a positive-definite matrix fails if it is not)
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
+     TYPE ( SMT_type ), INTENT( IN ) :: H
+     LOGICAL, INTENT( IN ) :: unit_s
+     REAL ( KIND = rp_ ), INTENT( IN ) :: lambda
+     CHARACTER ( LEN = * ), INTENT( IN ) :: solver
+     TYPE ( SMT_type ), INTENT( INOUT ) :: M
+     TYPE ( SLS_data_type ), INTENT( INOUT ) :: sls_data
+     TYPE ( SLS_control_type ), INTENT( IN ) :: sls_control
+     LOGICAL, INTENT( OUT ) :: indefinite
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+     TYPE ( SMT_type ), OPTIONAL, INTENT( IN ) :: S
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, l, h_ne, s_ne, alloc_status
+     TYPE ( SLS_control_type ) :: control
+     TYPE ( SLS_inform_type ) :: inform
+
+     indefinite = .FALSE.
+
+!  count the entries in the lower triangles of H and S
+
+     SELECT CASE ( SMT_get( H%type ) )
+     CASE ( 'ZERO', 'NONE' )
+       h_ne = 0
+     CASE ( 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY' )
+       h_ne = n
+     CASE ( 'DENSE' )
+       h_ne = ( n * ( n + 1 ) ) / 2
+     CASE ( 'SPARSE_BY_ROWS' )
+       h_ne = H%ptr( n + 1 ) - 1
+     CASE DEFAULT
+       h_ne = H%ne
+     END SELECT
+     IF ( unit_s ) THEN
+       s_ne = n
+     ELSE
+       SELECT CASE ( SMT_get( S%type ) )
+       CASE ( 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY' )
+         s_ne = n
+       CASE ( 'DENSE' )
+         s_ne = ( n * ( n + 1 ) ) / 2
+       CASE ( 'SPARSE_BY_ROWS' )
+         s_ne = S%ptr( n + 1 ) - 1
+       CASE DEFAULT
+         s_ne = S%ne
+       END SELECT
+     END IF
+
+!  allocate space for M in co-ordinate form
+
+     M%n = n ; M%ne = h_ne + s_ne
+     CALL SPACE_resize_array( M%ne, M%row, status, alloc_status )
+     IF ( status /= GALAHAD_ok ) RETURN
+     CALL SPACE_resize_array( M%ne, M%col, status, alloc_status )
+     IF ( status /= GALAHAD_ok ) RETURN
+     CALL SPACE_resize_array( M%ne, M%val, status, alloc_status )
+     IF ( status /= GALAHAD_ok ) RETURN
+     CALL SMT_put( M%type, 'COORDINATE', alloc_status )
+     IF ( alloc_status /= 0 ) THEN
+       status = GALAHAD_error_allocate ; RETURN
+     END IF
+
+!  introduce H ...
+
+     SELECT CASE ( SMT_get( H%type ) )
+     CASE ( 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY' )
+       DO i = 1, n
+         M%row( i ) = i ; M%col( i ) = i
+         IF ( SMT_get( H%type ) == 'DIAGONAL' ) THEN
+           M%val( i ) = H%val( i )
+         ELSE IF ( SMT_get( H%type ) == 'SCALED_IDENTITY' ) THEN
+           M%val( i ) = H%val( 1 )
+         ELSE
+           M%val( i ) = one
+         END IF
+       END DO
+     CASE ( 'DENSE' )
+       l = 0
+       DO i = 1, n
+         DO j = 1, i
+           l = l + 1
+           M%row( l ) = i ; M%col( l ) = j ; M%val( l ) = H%val( l )
+         END DO
+       END DO
+     CASE ( 'SPARSE_BY_ROWS' )
+       DO i = 1, n
+         DO l = H%ptr( i ), H%ptr( i + 1 ) - 1
+           M%row( l ) = i ; M%col( l ) = H%col( l ) ; M%val( l ) = H%val( l )
+         END DO
+       END DO
+     CASE ( 'COORDINATE' )
+       M%row( : h_ne ) = H%row( : h_ne ) ; M%col( : h_ne ) = H%col( : h_ne )
+       M%val( : h_ne ) = H%val( : h_ne )
+     END SELECT
+
+!  ... and lambda S
+
+     IF ( unit_s ) THEN
+       DO i = 1, n
+         M%row( h_ne + i ) = i ; M%col( h_ne + i ) = i
+         M%val( h_ne + i ) = lambda
+       END DO
+     ELSE
+       SELECT CASE ( SMT_get( S%type ) )
+       CASE ( 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY' )
+         DO i = 1, n
+           M%row( h_ne + i ) = i ; M%col( h_ne + i ) = i
+           IF ( SMT_get( S%type ) == 'DIAGONAL' ) THEN
+             M%val( h_ne + i ) = lambda * S%val( i )
+           ELSE IF ( SMT_get( S%type ) == 'SCALED_IDENTITY' ) THEN
+             M%val( h_ne + i ) = lambda * S%val( 1 )
+           ELSE
+             M%val( h_ne + i ) = lambda
+           END IF
+         END DO
+       CASE ( 'DENSE' )
+         l = 0
+         DO i = 1, n
+           DO j = 1, i
+             l = l + 1
+             M%row( h_ne + l ) = i ; M%col( h_ne + l ) = j
+             M%val( h_ne + l ) = lambda * S%val( l )
+           END DO
+         END DO
+       CASE ( 'SPARSE_BY_ROWS' )
+         DO i = 1, n
+           DO l = S%ptr( i ), S%ptr( i + 1 ) - 1
+             M%row( h_ne + l ) = i ; M%col( h_ne + l ) = S%col( l )
+             M%val( h_ne + l ) = lambda * S%val( l )
+           END DO
+         END DO
+       CASE ( 'COORDINATE' )
+         M%row( h_ne + 1 : M%ne ) = S%row( : s_ne )
+         M%col( h_ne + 1 : M%ne ) = S%col( : s_ne )
+         M%val( h_ne + 1 : M%ne ) = lambda * S%val( : s_ne )
+       END SELECT
+     END IF
+
+!  factorize M, and record whether it is indefinite
+
+     CALL SLS_terminate( sls_data, control, inform )
+     CALL SLS_initialize( solver, sls_data, control, inform, check = .TRUE. )
+     control = sls_control
+     CALL SLS_analyse( M, sls_data, control, inform )
+     IF ( inform%status < 0 ) THEN
+       status = GALAHAD_error_analysis ; RETURN
+     END IF
+     CALL SLS_factorize( M, sls_data, control, inform )
+     indefinite = inform%status < 0 .OR. inform%negative_eigenvalues > 0
+     status = GALAHAD_ok
+     RETURN
+
+!  End of subroutine TREK_check_definite
+
+     END SUBROUTINE TREK_check_definite
+
+!-*-*-*-*-*-*-*-   T R E K _ p r o j e c t   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE TREK_project( n, k, k_max, H, V, Q, out, error, unit_s, S )
+
+!  form the lower triangle of the projection V_k^T H V_k of H onto the space
+!  spanned by the first k of the extended Krylov basis vectors, which are
+!  stored as v_0, v_{-1}, v_1, v_{-2}, v_2, ... in the columns of V. As the
+!  vectors may have lost (S-)orthogonality, they are first reorthonormalized
+!  (by two passes of modified Gram-Schmidt, which leaves the direction of v_0
+!  unchanged)
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, k, k_max, out, error
+     TYPE ( SMT_type ), INTENT( IN ) :: H
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n, - k_max : k_max ) :: V
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : , : ) :: Q
+     LOGICAL, INTENT( IN ) :: unit_s
+     TYPE ( SMT_type ), OPTIONAL, INTENT( IN ) :: S
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, pass, ii, jj
+     REAL ( KIND = rp_ ) :: alpha
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: HV, SV
+
+!  reorthonormalize the vectors
+
+     DO j = 1, k
+       jj = TREK_basis_index( j )
+       DO pass = 1, 2
+         DO i = 1, j - 1
+           ii = TREK_basis_index( i )
+           IF ( unit_s ) THEN
+             alpha = DOT_PRODUCT( V( : , ii ), V( : , jj ) )
+           ELSE
+             CALL TREK_Mv( one, S, V( : , jj ), zero, SV, out, error,          &
+                           symmetric = .TRUE. )
+             alpha = DOT_PRODUCT( V( : , ii ), SV )
+           END IF
+           V( : , jj ) = V( : , jj ) - alpha * V( : , ii )
+         END DO
+       END DO
+       IF ( unit_s ) THEN
+         alpha = SQRT( DOT_PRODUCT( V( : , jj ), V( : , jj ) ) )
+       ELSE
+         CALL TREK_Mv( one, S, V( : , jj ), zero, SV, out, error,              &
+                       symmetric = .TRUE. )
+         alpha = SQRT( DOT_PRODUCT( V( : , jj ), SV ) )
+       END IF
+       IF ( alpha > zero ) V( : , jj ) = V( : , jj ) / alpha
+     END DO
+
+!  form the projection
+
+     DO j = 1, k
+       CALL TREK_Mv( one, H, V( : , TREK_basis_index( j ) ), zero, HV,         &
+                     out, error, symmetric = .TRUE. )
+       DO i = j, k
+         Q( i, j ) = DOT_PRODUCT( V( : , TREK_basis_index( i ) ), HV )
+       END DO
+     END DO
+     RETURN
+
+!  End of subroutine TREK_project
+
+     END SUBROUTINE TREK_project
+
+!-*-*-*-*-*-   T R E K _ b a s i s _ i n d e x   F U N C T I O N   -*-*-*-*-*-
+
+     FUNCTION TREK_basis_index( i )
+
+!  the column of V holding the i-th extended Krylov basis vector, in the
+!  order v_0, v_{-1}, v_1, v_{-2}, v_2, ...
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ) :: TREK_basis_index
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: i
+
+     IF ( i == 1 ) THEN
+       TREK_basis_index = 0
+     ELSE IF ( MOD( i, 2 ) == 0 ) THEN
+       TREK_basis_index = - i / 2
+     ELSE
+       TREK_basis_index = ( i - 1 ) / 2
+     END IF
+     RETURN
+
+!  End of function TREK_basis_index
+
+     END FUNCTION TREK_basis_index
 
 !-*-*-*-*-   T R E K _ H _ f i n d _ s h i f t   S U B R O U T I N E   -*-*-*-*-
 
@@ -2923,6 +3365,36 @@
         inform%bad_alloc = 'trek: data%SLS_S'
         IF ( control%deallocate_error_fatal ) RETURN
       END IF
+
+!  Deallocate all arrays allocated within SLS to check for the hard case
+
+      CALL SLS_terminate( data%SLS_check_data, control%SLS_control,            &
+                          inform%SLS_inform )
+      IF ( inform%SLS_inform%status /= 0 ) THEN
+        inform%status = GALAHAD_error_deallocate
+        inform%bad_alloc = 'trek: data%SLS_check'
+        IF ( control%deallocate_error_fatal ) RETURN
+      END IF
+      array_name = 'trek: data%H_check%row'
+      CALL SPACE_dealloc_array( data%H_check%row,                              &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+      array_name = 'trek: data%H_check%col'
+      CALL SPACE_dealloc_array( data%H_check%col,                              &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+      array_name = 'trek: data%H_check%val'
+      CALL SPACE_dealloc_array( data%H_check%val,                              &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+      IF ( ALLOCATED( data%H_check%type ) )                                    &
+        DEALLOCATE( data%H_check%type, STAT = inform%alloc_status )
 
 !  Deallocate all remaing allocated arrays
 

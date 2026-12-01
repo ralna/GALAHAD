@@ -1,7 +1,7 @@
 //* \file galahad_nrek.h */
 
 /*
- * THIS VERSION:  GALAHAD 5.4 - 2025-11-21 AT 15:50 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 11:27 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_NREK C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -266,6 +266,8 @@ struct nrek_control_type {
     /// \brief
     /// make a tiny perturbation to the term c to try to protect from the 
     /// hard case
+    /// (the hard case is also detected automatically, and c is then
+    /// perturbed)
     bool perturb_c;
 
     /// \brief
