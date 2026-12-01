@@ -46,6 +46,10 @@
       USE GALAHAD_FDC_precision
       USE GALAHAD_GLTR_precision
       USE GALAHAD_FIT_precision
+      USE GALAHAD_USERDATA_precision, ONLY: USERDATA_type
+      USE GALAHAD_BLLS_precision, ONLY: BLLS_data_type, BLLS_control_type,     &
+                                        BLLS_inform_type, BLLS_initialize,     &
+                                        BLLS_solve, BLLS_terminate
 
       IMPLICIT NONE
 
@@ -3579,6 +3583,16 @@
           END IF
         END DO
 
+!  the multipliers of the temporarily fixed bounds and constraints are
+!  unrestricted in sign. If any has the wrong sign, try to find multipliers
+!  with the correct signs that satisfy the dual feasibility conditions
+
+        IF ( inform%status == GALAHAD_ok ) THEN
+          CALL QPB_repair_multipliers( data%dims, prob, tiny_x, tiny_c,        &
+                                       data%Index_X_fixed, data%Index_C_fixed, &
+                                       control, inform )
+          IF ( inform%status /= GALAHAD_ok ) GO TO 800
+        END IF
       END IF
 
 !  If some of the constraints were freed during the computation, refix them now
@@ -7689,6 +7703,442 @@
 !  End of QPB_solve_main
 
       END SUBROUTINE QPB_solve_main
+
+!-*-*-  Q P B _ R E P A I R _ M U L T I P L I E R S   S U B R O U T I N E  -*-*-
+
+      SUBROUTINE QPB_repair_multipliers( dims, prob, tiny_x, tiny_c,           &
+                                         Index_X_fixed, Index_C_fixed,         &
+                                         control, inform )
+
+!  Bounds and constraints that are (nearly) active at the point found by
+!  the initial feasibility phase are temporarily fixed at the active bound,
+!  so their multipliers are unrestricted in sign. If any of these
+!  multipliers has (significantly) the wrong sign once the bounds have been
+!  released, find multipliers y_A for the active constraints and dual
+!  variables z_B for the active bounds that best satisfy the stationarity
+!  condition
+
+!     A_A^T y_A + I_B^T z_B = g + H x - A_I^T y_I - I_N^T z_N
+
+!  in the least-squares sense, subject to their having the correct signs,
+!  i.e., solve the bound-constrained linear least-squares problem
+
+!     minimize 1/2 || A_o w - b ||^2 subject to w_l <= w <= w_u
+
+!  with w = ( y_A, z_B ), A_o = ( A_A^T  I_B^T ) and b the right-hand side
+!  above, using BLLS; here y_I and z_N are the (unaltered) multipliers of
+!  the inactive constraints and bounds. A bound or constraint is judged to be
+!  active if it was temporarily fixed, if it is an equality, or if the
+!  magnitude of its multiplier exceeds its distance from the bound (the test
+!  used by control%feasol). The new multipliers are accepted if the
+!  resulting dual infeasibility is no larger than control%stop_d
+
+!  Arguments:
+
+!  dims holds the partition of the variables and constraints
+!  prob holds the (preprocessed) problem, its solution, and the restored
+!   bounds
+!  tiny_x and tiny_c are the numbers of temporarily fixed bounds and
+!   constraints
+!  Index_X_fixed and Index_C_fixed hold the indices of these. Index > 0
+!   indicates that the variable/constraint was fixed at its upper bound, and
+!   Index < 0 that it was fixed at its lower bound
+!  control and inform are as for QPB_solve. inform%status will be set
+!   to a nonzero value only if an allocation or deallocation error occurs
+
+!  Dummy arguments
+
+      TYPE ( LSQP_dims_type ), INTENT( IN ) :: dims
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: tiny_x, tiny_c
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( : ) :: Index_X_fixed
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( : ) :: Index_C_fixed
+      TYPE ( QPB_control_type ), INTENT( IN ) :: control
+      TYPE ( QPB_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, k, l, n, m, nw, ne, h_ne, a_ne
+      INTEGER ( KIND = ip_ ) :: dstat, dalloc
+      REAL ( KIND = rp_ ) :: wrong_max, res_old, res_new
+      REAL ( KIND = rp_ ) :: a_max, g_max
+      LOGICAL :: printi
+      CHARACTER ( LEN = 80 ) :: array_name
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_act, X_act
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: R, Y_new, Z_new
+      TYPE ( QPT_problem_type ) :: lls
+      TYPE ( BLLS_data_type ) :: blls_data
+      TYPE ( BLLS_control_type ) :: blls_control
+      TYPE ( BLLS_inform_type ) :: blls_inform
+      TYPE ( USERDATA_type ) :: userdata
+      REAL ( KIND = rp_ ), PARAMETER :: stabilisation_factor = 100.0_rp_
+      INTEGER ( KIND = ip_ ), PARAMETER :: blls_maxit = 50
+      CHARACTER ( LEN = LEN( TRIM( control%prefix ) ) - 2 ) :: prefix
+
+      n = prob%n ; m = prob%m
+      printi = control%out > 0 .AND. control%print_level >= 1
+      IF ( LEN( TRIM( control%prefix ) ) > 2 )                                 &
+        prefix = control%prefix( 2 : LEN( TRIM( control%prefix ) ) - 1 )
+
+!  find the largest wrong-signed multiplier of the temporarily fixed bounds
+!  and constraints. Multipliers of bounds fixed at their lower (upper)
+!  values should be non-negative (non-positive)
+
+      g_max = zero
+      IF ( n > 0 ) g_max = MAXVAL( ABS( prob%G( : n ) ) )
+      wrong_max = zero
+      DO i = 1, tiny_x
+        j = Index_X_fixed( i )
+        IF ( j < 0 ) THEN
+          wrong_max = MAX( wrong_max, - prob%Z( - j ) )
+        ELSE
+          wrong_max = MAX( wrong_max, prob%Z( j ) )
+        END IF
+      END DO
+      DO i = 1, tiny_c
+        j = Index_C_fixed( i )
+        IF ( j < 0 ) THEN
+          wrong_max = MAX( wrong_max, - prob%Y( - j ) )
+        ELSE
+          wrong_max = MAX( wrong_max, prob%Y( j ) )
+        END IF
+      END DO
+      IF ( wrong_max <= control%stop_d * ( one + g_max ) ) RETURN
+
+!  record the status of each bound and constraint: -1 = active at its lower
+!  bound, 1 = active at its upper bound, 2 = equality, 0 = inactive
+
+      array_name = 'qpb: C_act'
+      CALL SPACE_resize_array( m, C_act,                                       &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: X_act'
+      CALL SPACE_resize_array( n, X_act,                                       &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: R'
+      CALL SPACE_resize_array( n, R,                                           &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: Y_new'
+      CALL SPACE_resize_array( m, Y_new,                                       &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: Z_new'
+      CALL SPACE_resize_array( n, Z_new,                                       &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      DO i = 1, m
+        IF ( prob%C_l( i ) == prob%C_u( i ) ) THEN
+          C_act( i ) = 2
+        ELSE
+          IF ( prob%Y( i ) > zero .AND.                                        &
+               prob%Y( i ) > ABS( prob%C( i ) - prob%C_l( i ) ) ) THEN
+            C_act( i ) = - 1
+          ELSE IF ( prob%Y( i ) < zero .AND.                                   &
+               - prob%Y( i ) > ABS( prob%C_u( i ) - prob%C( i ) ) ) THEN
+            C_act( i ) = 1
+          ELSE
+            C_act( i ) = 0
+          END IF
+        END IF
+      END DO
+      DO i = 1, tiny_c
+        j = Index_C_fixed( i )
+        IF ( j < 0 ) THEN
+          C_act( - j ) = - 1
+        ELSE
+          C_act( j ) = 1
+        END IF
+      END DO
+
+      DO j = 1, n
+        IF ( prob%X_l( j ) == prob%X_u( j ) ) THEN
+          X_act( j ) = 2
+        ELSE IF ( prob%Z( j ) > zero .AND.                                     &
+                  prob%Z( j ) > ABS( prob%X( j ) - prob%X_l( j ) ) ) THEN
+          X_act( j ) = - 1
+        ELSE IF ( prob%Z( j ) < zero .AND.                                     &
+                  - prob%Z( j ) > ABS( prob%X_u( j ) - prob%X( j ) ) ) THEN
+          X_act( j ) = 1
+        ELSE
+          X_act( j ) = 0
+        END IF
+      END DO
+      DO i = 1, tiny_x
+        j = Index_X_fixed( i )
+        IF ( j < 0 ) THEN
+          X_act( - j ) = - 1
+        ELSE
+          X_act( j ) = 1
+        END IF
+      END DO
+
+!  compute the right-hand side b = g + H x - A_I^T y_I - I_N^T z_N, and
+!  the current dual infeasibility g + H x - A^T y - z
+
+      h_ne = prob%H%ptr( n + 1 ) - 1
+      R = prob%G( : n )
+      CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,       &
+                   prob%X, '+' )
+      Y_new = prob%Y( : m ) ; Z_new = prob%Z( : n )
+      WHERE ( C_act /= 0 ) Y_new = zero
+      WHERE ( X_act /= 0 ) Z_new = zero
+      a_ne = prob%A%ptr( m + 1 ) - 1
+      CALL QPB_AX( n, R, m, a_ne, prob%A%val, prob%A%col, prob%A%ptr, m,       &
+                   Y_new, '-T' )
+      R = R - Z_new
+
+!  count the unknowns (the multipliers of the active constraints and bounds)
+!  and the nonzeros in A_o
+
+      nw = COUNT( C_act /= 0 ) + COUNT( X_act /= 0 )
+      ne = COUNT( X_act /= 0 )
+      DO i = 1, m
+        IF ( C_act( i ) /= 0 ) ne = ne + prob%A%ptr( i + 1 ) - prob%A%ptr( i )
+      END DO
+
+!  allocate space for the least-squares problem
+
+      lls%n = nw ; lls%o = n
+      lls%Ao%m = n ; lls%Ao%n = nw ; lls%Ao%ne = ne
+
+      array_name = 'qpb: lls%B'
+      CALL SPACE_resize_array( n, lls%B,                                       &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%X'
+      CALL SPACE_resize_array( nw, lls%X,                                      &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%X_l'
+      CALL SPACE_resize_array( nw, lls%X_l,                                    &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%X_u'
+      CALL SPACE_resize_array( nw, lls%X_u,                                    &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%X_status'
+      CALL SPACE_resize_array( nw, lls%X_status,                               &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%Ao%val'
+      CALL SPACE_resize_array( ne, lls%Ao%val,                                 &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%Ao%row'
+      CALL SPACE_resize_array( ne, lls%Ao%row,                                 &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'qpb: lls%Ao%ptr'
+      CALL SPACE_resize_array( nw + 1, lls%Ao%ptr,                             &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+!  store A_o = ( A_A^T  I_B^T ) by columns; column k of A_o is the transpose
+!  of the k-th active row of A, or the k-th active column of the identity.
+!  Also set the bounds on, and the starting values of, the unknowns
+
+      CALL SMT_put( lls%Ao%type, 'SPARSE_BY_COLUMNS', inform%alloc_status )
+      IF ( inform%alloc_status /= 0 ) THEN
+        inform%status = GALAHAD_error_allocate ; GO TO 900
+      END IF
+      lls%B = R
+      k = 0 ; ne = 0
+      lls%Ao%ptr( 1 ) = 1
+      DO i = 1, m
+        IF ( C_act( i ) /= 0 ) THEN
+          k = k + 1
+          DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
+            ne = ne + 1
+            lls%Ao%row( ne ) = prob%A%col( l )
+            lls%Ao%val( ne ) = prob%A%val( l )
+          END DO
+          lls%Ao%ptr( k + 1 ) = ne + 1
+          IF ( C_act( i ) == 2 ) THEN
+            lls%X_l( k ) = - control%infinity
+            lls%X_u( k ) = control%infinity
+          ELSE IF ( C_act( i ) < 0 ) THEN
+            lls%X_l( k ) = zero
+            lls%X_u( k ) = control%infinity
+          ELSE
+            lls%X_l( k ) = - control%infinity
+            lls%X_u( k ) = zero
+          END IF
+          lls%X( k ) = MIN( MAX( prob%Y( i ), lls%X_l( k ) ), lls%X_u( k ) )
+        END IF
+      END DO
+      DO j = 1, n
+        IF ( X_act( j ) /= 0 ) THEN
+          k = k + 1
+          ne = ne + 1
+          lls%Ao%row( ne ) = j
+          lls%Ao%val( ne ) = one
+          lls%Ao%ptr( k + 1 ) = ne + 1
+          IF ( X_act( j ) == 2 ) THEN
+            lls%X_l( k ) = - control%infinity
+            lls%X_u( k ) = control%infinity
+          ELSE IF ( X_act( j ) < 0 ) THEN
+            lls%X_l( k ) = zero
+            lls%X_u( k ) = control%infinity
+          ELSE
+            lls%X_l( k ) = - control%infinity
+            lls%X_u( k ) = zero
+          END IF
+          lls%X( k ) = MIN( MAX( prob%Z( j ), lls%X_l( k ) ), lls%X_u( k ) )
+        END IF
+      END DO
+
+!  solve the least-squares problem
+
+      CALL BLLS_initialize( blls_data, blls_control, blls_inform )
+      blls_control%error = control%error
+      blls_control%out = control%out
+      blls_control%infinity = control%infinity
+      blls_control%stop_d = control%stop_d
+
+!  the least-squares problem is often rank deficient, so a small
+!  stabilisation, relative to the size of A_o, is used, as otherwise the
+!  factorization required by BLLS may fail
+
+      a_max = one
+      IF ( a_ne > 0 ) a_max = MAX( one, MAXVAL( ABS( prob%A%val( : a_ne ) ) ) )
+      blls_control%stabilisation_weight                                        &
+        = stabilisation_factor * epsmch * a_max ** 2
+      blls_control%maxit = blls_maxit
+      blls_control%space_critical = control%space_critical
+      blls_control%deallocate_error_fatal = control%deallocate_error_fatal
+      blls_inform%status = 1
+      CALL BLLS_solve( lls, blls_data, blls_control, blls_inform, userdata )
+
+!  if the solve succeeded, compute the dual infeasibility of the new
+!  multipliers, and accept them if this is small
+
+      IF ( blls_inform%status == GALAHAD_ok ) THEN
+        k = 0
+        DO i = 1, m
+          IF ( C_act( i ) /= 0 ) THEN
+            k = k + 1
+            Y_new( i ) = lls%X( k )
+          END IF
+        END DO
+        DO j = 1, n
+          IF ( X_act( j ) /= 0 ) THEN
+            k = k + 1
+            Z_new( j ) = lls%X( k )
+          END IF
+        END DO
+        R = prob%G( : n )
+        CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,     &
+                     prob%X, '+' )
+        R = R - prob%Z( : n )
+        CALL QPB_AX( n, R, m, a_ne, prob%A%val, prob%A%col, prob%A%ptr, m,     &
+                     prob%Y, '-T' )
+        res_old = MAXVAL( ABS( R ) )
+        R = prob%G( : n )
+        CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,     &
+                     prob%X, '+' )
+        R = R - Z_new
+        CALL QPB_AX( n, R, m, a_ne, prob%A%val, prob%A%col, prob%A%ptr, m,     &
+                     Y_new, '-T' )
+        res_new = MAXVAL( ABS( R ) )
+        IF ( res_new <= control%stop_d ) THEN
+          prob%Y( : m ) = Y_new ; prob%Z( : n ) = Z_new
+          IF ( printi ) WRITE( control%out, "( /, A, ' multipliers with',      &
+         &  ' wrong sign ', ES9.2, ' repaired: dual infeasibility ', ES9.2,    &
+         &  ' -> ', ES9.2 )" ) prefix, wrong_max, res_old, res_new
+        ELSE
+          IF ( printi ) WRITE( control%out, "( /, A, ' multipliers with',      &
+         &  ' wrong sign ', ES9.2, ' not repaired: dual infeasibility ',       &
+         &  ES9.2, ' would be ', ES9.2 )" ) prefix, wrong_max, res_old, res_new
+        END IF
+      ELSE
+        IF ( printi ) WRITE( control%out, "( /, A, ' multipliers with',        &
+       &  ' wrong sign ', ES9.2, ' not repaired: BLLS status ', I0 )" )        &
+          prefix, wrong_max, blls_inform%status
+      END IF
+
+!  delete workspace
+
+      CALL BLLS_terminate( blls_data, blls_control, blls_inform )
+      IF ( blls_inform%status /= GALAHAD_ok ) THEN
+        inform%status = GALAHAD_error_deallocate
+        inform%alloc_status = blls_inform%alloc_status
+        inform%bad_alloc = blls_inform%bad_alloc
+      END IF
+
+  900 CONTINUE
+      CALL SPACE_dealloc_array( C_act, dstat, dalloc )
+      CALL SPACE_dealloc_array( X_act, dstat, dalloc )
+      CALL SPACE_dealloc_array( R, dstat, dalloc )
+      CALL SPACE_dealloc_array( Y_new, dstat, dalloc )
+      CALL SPACE_dealloc_array( Z_new, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%B, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%X, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%X_l, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%X_u, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%X_status, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%Z, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%R, dstat, dalloc )
+      CALL SPACE_dealloc_array( lls%G, dstat, dalloc )
+      CALL SPACE_dealloc_smt_type( lls%Ao, dstat, dalloc )
+      RETURN
+
+!  End of subroutine QPB_repair_multipliers
+
+      END SUBROUTINE QPB_repair_multipliers
 
 !-*-*-*-*-*-*-   Q P B _ T E R M I N A T E   S U B R O U T I N E   -*-*-*-*-*-*
 
