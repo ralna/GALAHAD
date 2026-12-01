@@ -4076,6 +4076,12 @@
 
       INTEGER ( KIND = ip_ ), PARAMETER :: history = 5
       REAL, PARAMETER :: max_ratio = 2.0
+
+!  CPU times below time_min are dominated by the resolution of the clock, and
+!  are not used to decide between preconditioners, as otherwise the results
+!  would not be reproducible
+
+      REAL, PARAMETER :: time_min = 0.1
       REAL ( KIND = rp_ ), PARAMETER :: eta_1 = tenm2
       REAL ( KIND = rp_ ), PARAMETER :: eta_2 = point9
       REAL ( KIND = rp_ ), PARAMETER :: sigma = point1
@@ -4773,7 +4779,8 @@
 !  is better
 
               CASE ( 1 )
-                IF ( seq >= history .AND. time_ratio > max_ratio ) THEN
+                IF ( seq >= history .AND. time_ratio > max_ratio .AND.         &
+                     time_iter >= time_min ) THEN
                   IF ( printi )                                                &
                     WRITE( out, "( /, A, '  Iteration time (', 0P, F9.2,       &
                    &  ') exceeds', /, A, '    average time (',     F9.2,       &
@@ -4788,7 +4795,8 @@
 !  Revert to the latter
 
               CASE ( 2 )
-                IF ( got_time_kkt .AND. time_kkt > time_itsol ) THEN
+                IF ( got_time_kkt .AND. time_kkt > time_itsol .AND.            &
+                     time_kkt >= time_min ) THEN
                   IF ( printi ) WRITE( out, "( /, A, '  Time (', 0P, F9.2,     &
                  &    ') for full factorization exceeds ', /, A,               &
                  & '  time (',     F9.2, ') for barrier factorization' )" )    &
@@ -4801,7 +4809,7 @@
 !  Revert to the latter
 
               CASE ( 3 )
-                IF ( time_iter > time_kkt ) THEN
+                IF ( time_iter > time_kkt .AND. time_iter >= time_min ) THEN
                   IF ( printi ) WRITE( out, "( /, A, '  Time (', 0P, F9.2,     &
                  &   ') for barrier factorization exceeds', /, A,              &
                  &   '  time (',     F9.2, ') for full factorization')" )      &
