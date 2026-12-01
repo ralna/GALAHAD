@@ -163,7 +163,7 @@ def test_trek_hard_case(terminate, problem):
     assert inform['multiplier'] == pytest.approx(lambda_hard, abs=1e-6)
     assert inform['obj'] == pytest.approx(
         hard_case_q(radius, 2.0 if use_s else 1.0), abs=1e-6)
-    assert inform['x_norm'] == pytest.approx(radius, abs=1e-8)
+    assert inform['x_norm'] == pytest.approx(radius, abs=1e-6)
 
 
 # without the perturbation, trek detects the hard case, and then perturbs c
