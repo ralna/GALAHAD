@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-27 AT 16:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 11:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -4092,7 +4092,7 @@
       REAL ( KIND = rp_ ) :: obj, phi, phi_trial, theta_c, theta_d, rhs
       REAL ( KIND = rp_ ) :: phi_model, phi_slope, obj_slope, obj_curv, xx, zz
       REAL ( KIND = rp_ ) :: p_min, p_max, d_min, d_max, relative_pivot_tol
-      REAL ( KIND = rp_ ) :: initial_radius, small_x
+      REAL ( KIND = rp_ ) :: initial_radius, small_x, dist
 !     REAL ( KIND = rp_ ) :: comp_min, comp_max
       REAL ( KIND = rp_ ) :: x_p, z_l_p, z_u_p, c_p, y_l_p, y_u_p
       REAL ( KIND = rp_ ) :: mu_extrapolate, norm_cd, old_norm_cd
@@ -7434,6 +7434,58 @@
             Y_u( i ) = zero
           ELSE
             C( i ) = C_u( i )
+          END IF
+        END DO
+      END IF
+
+!  the convergence test measures dual feasibility in the barrier metric,
+!  which hides errors in the multipliers of the active bounds. On success,
+!  absorb the remaining dual residual, GRAD - A^T y - z_l - z_u, into the
+!  multipliers of the bounds that are active, i.e., those for which
+!  |z| > |x - bound| (the test used by feasol), provided that this does
+!  not change the sign of the multiplier
+
+      IF ( inform%status == GALAHAD_ok ) THEN
+        VECTOR( : dims%x_free ) = GRAD( : dims%x_free )
+        DO i = dims%x_free + 1, dims%x_u_start - 1
+          VECTOR( i ) = GRAD( i ) - Z_l( i )
+        END DO
+        DO i = dims%x_u_start, dims%x_l_end
+          VECTOR( i ) = GRAD( i ) - Z_l( i ) - Z_u( i )
+        END DO
+        DO i = dims%x_l_end + 1, n
+          VECTOR( i ) = GRAD( i ) - Z_u( i )
+        END DO
+        CALL QPB_AX( n, VECTOR( : n ), m, a_ne, A_val,                         &
+                     A_col, A_ptr, m, Y, '-T' )
+
+!  bounds x >= x_l
+
+        DO i = dims%x_free + 1, dims%x_l_end
+          IF ( i < dims%x_l_start ) THEN
+            dist = X( i )
+          ELSE
+            dist = DIST_X_l( i )
+          END IF
+          IF ( Z_l( i ) > ABS( dist ) .AND.                                    &
+               Z_l( i ) + VECTOR( i ) >= zero ) THEN
+            Z_l( i ) = Z_l( i ) + VECTOR( i )
+            VECTOR( i ) = zero
+          END IF
+        END DO
+
+!  bounds x <= x_u
+
+        DO i = dims%x_u_start, n
+          IF ( i > dims%x_u_end ) THEN
+            dist = X( i )
+          ELSE
+            dist = DIST_X_u( i )
+          END IF
+          IF ( - Z_u( i ) > ABS( dist ) .AND.                                  &
+               Z_u( i ) + VECTOR( i ) <= zero ) THEN
+            Z_u( i ) = Z_u( i ) + VECTOR( i )
+            VECTOR( i ) = zero
           END IF
         END DO
       END IF
