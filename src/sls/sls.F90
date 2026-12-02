@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 13:52 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 16:00 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -8115,7 +8115,7 @@
 
 !  local variables
 
-     INTEGER ( KIND = ip_ ) :: i, ip, k, pk
+     INTEGER ( KIND = ip_ ) :: i, ip, k
      REAL :: time_start, time_now
      REAL ( KIND = rp_ ) :: clock_start, clock_now, det
 !    INTEGER, DIMENSION( data%n ) :: INV
