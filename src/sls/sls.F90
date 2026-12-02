@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 11:15 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 13:52 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -5781,11 +5781,29 @@
            inform%status = GALAHAD_ok
 
 !  PaStiX does not detect rank deficiency, so a successful factorization is
-!  reported as having full rank. It does not report the inertia, which is
-!  flagged as unknown by setting negative_eigenvalues to - 1
+!  reported as having full rank. It does not report the inertia directly,
+!  but its LDL^T factorization (IPARM_FACTORIZATION = PastixFactLDLT, set
+!  when PaStiX is initialized) uses only 1x1 pivots, never 2x2 blocks, so D is
+!  diagonal and (by Sylvester's law of inertia) the number of negative
+!  eigenvalues is the number of negative entries of D. Pivots smaller than
+!  PaStiX's threshold are replaced by plus or minus the threshold, keeping
+!  their signs, and are counted as static pivots (IPARM_STATIC_PIVOTING); the
+!  signs of such pivots are unreliable, and callers relying on the inertia
+!  should check static_pivots. If D is not available, the inertia is flagged
+!  as unknown by setting negative_eigenvalues to - 1
 
            inform%rank = data%matrix%n
            inform%negative_eigenvalues = - 1
+           inform%static_pivots = INT( data%iparm_pastix( 46 ), KIND = ip_ )
+           CALL SPACE_resize_array( data%matrix%n, data%WORK,                  &
+                                    inform%status, inform%alloc_status )
+           IF ( inform%status /= GALAHAD_ok ) THEN
+             inform%bad_alloc = 'sls: data%WORK' ; GO TO 900 ; END IF
+           CALL pastixGetDiag( data%pastix_data,                               &
+                               data%WORK( : data%matrix%n ),                   &
+                               1_pastix_int_t, pastix_info )
+           IF ( pastix_info == PASTIX_SUCCESS ) inform%negative_eigenvalues    &
+             = COUNT( data%WORK( : data%matrix%n ) < 0.0_rp_ )
          ELSE IF ( pastix_info == PASTIX_ERR_BADPARAMETER ) THEN
            inform%status = GALAHAD_error_restrictions
          ELSE IF ( pastix_info == PASTIX_ERR_OUTOFMEMORY ) THEN
