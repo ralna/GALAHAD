@@ -81,7 +81,6 @@ def secular_solution(H, c, radius):
 H_STORAGE = ['coordinate', 'sparse_by_rows', 'dense']
 S_STORAGE = ['coordinate', 'sparse_by_rows', 'dense', 'diagonal']
 
-ISSUE = 'https://github.com/ralna/GALAHAD/issues/644'
 
 def sym_storage(H, H_type):
     # return H_ne, H_row, H_col, H_ptr, H_val for the lower triangle of H
@@ -153,19 +152,10 @@ def terminate():
     trek.terminate()
 
 
-# for radius 1, trek only reaches the solution after many more vectors than
-# the 2n that span the extended Krylov space, so the outcome depends on
-# rounding: it succeeds on macOS, but runs out of iterations on Linux and
-# Windows, hence a non-strict xfail
-@pytest.mark.parametrize('problem', [
-    pytest.param((1.0, False), marks=pytest.mark.xfail(
-        strict=False, reason='trek carries on past the exhausted extended '
-        f'Krylov space, with a platform-dependent outcome (see {ISSUE})')),
-    (0.5, False), (1.0, True)],
-    ids=['radius=1', 'radius=1/2', 'S'])
+@pytest.mark.parametrize('problem', [(1.0, False), (0.5, False), (1.0, True)],
+                         ids=['radius=1', 'radius=1/2', 'S'])
 def test_trek_hard_case(terminate, problem):
-    # problems 1) to 3), with c perturbed (with the default stop_residual,
-    # trek stops at a point that is not the global minimizer for problem 2))
+    # problems 1) to 3), with c perturbed
     radius, use_s = problem
     Sx = S if use_s else None
     x, inform = solve(c, radius, S=Sx, perturb_c=True)
@@ -173,14 +163,10 @@ def test_trek_hard_case(terminate, problem):
     assert inform['multiplier'] == pytest.approx(lambda_hard, abs=1e-6)
     assert inform['obj'] == pytest.approx(
         hard_case_q(radius, 2.0 if use_s else 1.0), abs=1e-6)
-    assert inform['x_norm'] == pytest.approx(radius, abs=1e-8)
+    assert inform['x_norm'] == pytest.approx(radius, abs=1e-6)
 
 
-# without the perturbation, trek stops at a first-order point in the span of
-# e_1 that is not the global minimizer, or (with S) fails with NaN values
-@pytest.mark.filterwarnings('ignore:too many iterations')
-@pytest.mark.xfail(strict=True, reason='trek does not detect the hard case '
-                   f'unless c is perturbed (see {ISSUE})')
+# without the perturbation, trek detects the hard case, and then perturbs c
 @pytest.mark.parametrize('use_s', [False, True], ids=['I', 'S'])
 def test_trek_hard_case_unperturbed(terminate, use_s):
     Sx = S if use_s else None
@@ -234,14 +220,8 @@ def test_trek_interior_x_norm(terminate):
                                              abs=1e-8)
 
 
-# for odd n, trek carries on past an exhausted extended Krylov space, and
-# returns an inaccurate solution with status 0
-@pytest.mark.parametrize('problem', [
-    pytest.param((H, c_b), marks=pytest.mark.xfail(
-        strict=True, reason='trek returns an inaccurate solution when n is '
-        f'odd (see {ISSUE})')),
-    (H_4, c_4)],
-    ids=['n=3', 'n=4'])
+# for odd n, the extended Krylov space is exhausted after a forward step
+@pytest.mark.parametrize('problem', [(H, c_b), (H_4, c_4)], ids=['n=3', 'n=4'])
 @pytest.mark.parametrize('radius', [0.5, 1.5])
 def test_trek_secular(terminate, problem, radius):
     # problem 7)

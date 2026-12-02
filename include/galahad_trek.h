@@ -1,7 +1,7 @@
 //* \file galahad_trek.h */
 
 /*
- * THIS VERSION:  GALAHAD 5.4 - 2025-11-17 AT 13:30 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 11:27 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_TREK C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -268,6 +268,8 @@ struct trek_control_type {
     /// \brief
     /// make a tiny perturbation to the term c to try to protect from the 
     /// hard case
+    /// (the hard case is also detected automatically, and c is then
+    /// perturbed)
     bool perturb_c;
 
     /// \brief

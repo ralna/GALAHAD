@@ -46,6 +46,9 @@ f_star = -1004.9172815557647
 def solution():
     options = bgo.initialize()
     options['attempts_max'] = 50
+    options['trb_options']['trs_options']['symmetric_linear_solver'] = 'sytr'
+    options['trb_options']['trs_options']['definite_linear_solver'] = 'potr'
+    options['trb_options']['psls_options']['definite_linear_solver'] = 'potr'
     bgo.load(n, x_l, x_u, H_type, H_ne, H_row, H_col, H_ptr, options=options)
     x0 = np.array([0., 0., 0.])
     x, g = bgo.solve(n, H_ne, x0, eval_f, eval_g, eval_h)
@@ -57,6 +60,7 @@ def solution():
 def test_bgo_status(solution):
     x, g, inform = solution
     assert inform['status'] == 0
+    assert inform['trb_inform']['status'] == 0
 
 
 def test_bgo_solution(solution):

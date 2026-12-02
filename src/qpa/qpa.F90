@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-11-10 AT 15:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 12:31 GMT.
 
 #include "galahad_modules.h"
 
@@ -3059,6 +3059,7 @@
       LOGICAL :: indefinite
       LOGICAL :: x_r0, y0, x_f0, z0, still_adding
       LOGICAL :: move_infeasible, move_infeas, check_dependent
+      LOGICAL :: eq_up, eq_upper
       CHARACTER ( LEN = 1 ) :: mo
       CHARACTER ( LEN = 10 ) :: addel
       CHARACTER ( LEN = 12 ) :: sc_data
@@ -4085,7 +4086,26 @@
 !  equality constraints
 
             DO i = 1, dims%c_equality
-              IF ( i == - j_del ) CYCLE
+
+!  an equality constraint removed from the working set is moved to the
+!  side of its bound given by the sign of j_del, and so penalized
+
+              IF ( i == ABS( j_del ) ) THEN
+                IF ( move_infeasible ) THEN
+                  IF ( j_del < 0 ) THEN
+                    DO ii = A_ptr( i ), A_ptr( i + 1 ) - 1
+                      j = A_col( ii )
+                      RHS( j ) = RHS( j ) + rho_g * A_val( ii )
+                    END DO
+                  ELSE
+                    DO ii = A_ptr( i ), A_ptr( i + 1 ) - 1
+                      j = A_col( ii )
+                      RHS( j ) = RHS( j ) - rho_g * A_val( ii )
+                    END DO
+                  END IF
+                END IF
+                CYCLE
+              END IF
               ll = C_stat( i )
               IF ( ll > 0 ) CYCLE
               IF ( ll < 0 ) THEN
@@ -4788,6 +4808,7 @@
                    MAXVAL( ABS( GRAD( : n ) - G( : n ) ) ),                    &
                    MAXVAL( ABS( S( n + 1 : n_all ) ) ) )
 
+            eq_up = .FALSE. ; eq_upper = .FALSE.
             SELECT CASE( control%deletion_strategy )
 
 !  Most-violated multiplier strategy used
@@ -4805,7 +4826,8 @@
                   mult = - S( K_part%k_ref + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -4827,6 +4849,7 @@
                   END IF
                   IF ( mult < mult_min ) THEN
                     mult_min = mult ; j_min = j ; move_infeasible = move_infeas
+                    eq_upper = eq_up
                     IF ( printd ) THEN
                        write(out,"( ' mult_min, j ', ES10.2, I6 )" ) mult, j
                     END IF
@@ -4842,7 +4865,8 @@
                   mult = - S( n + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -4864,6 +4888,7 @@
                   END IF
                   IF ( mult < mult_min ) THEN
                     mult_min = mult ; j_min = j ; move_infeasible = move_infeas
+                    eq_upper = eq_up
                     IF ( printd ) THEN
                        write(out,"( ' mult_min, j ', ES10.2, I6 )" ) mult, j
                     END IF
@@ -4897,7 +4922,8 @@
                   mult = - S( K_part%k_ref + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -4918,7 +4944,7 @@
                     IF ( move_infeas ) mult = rho_b - mult
                   END IF
                   IF ( mult < mult_zero ) THEN
-                    move_infeasible = move_infeas
+                    move_infeasible = move_infeas ; eq_upper = eq_up
                     IF ( printt ) THEN
                       IF ( j <= m ) THEN
                         WRITE( out, 2220 ) prefix, 'y', j, mult
@@ -4939,7 +4965,8 @@
                   mult = - S( n + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -4960,7 +4987,7 @@
                     IF ( move_infeas ) mult = rho_b - mult
                   END IF
                   IF ( mult < mult_zero ) THEN
-                    move_infeasible = move_infeas
+                    move_infeasible = move_infeas ; eq_upper = eq_up
                     IF ( printt ) THEN
                       IF ( j <= m ) THEN
                         WRITE( out, 2220 ) prefix, 'y', j, mult
@@ -4990,7 +5017,8 @@
                   mult = - S( K_part%k_ref + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -5013,7 +5041,7 @@
                   IF ( mult < mult_zero ) THEN
                     IF ( mult < mult_min ) THEN
                       mult_min = mult ; j_min = j
-                      move_infeasible = move_infeas
+                      move_infeasible = move_infeas ; eq_upper = eq_up
                     END IF
                     ll = ll + 1
                     IF ( ll >= control%deletion_strategy ) THEN
@@ -5039,7 +5067,8 @@
                   mult = - S( n + i )
                   IF ( j <= m ) THEN
                     IF ( j <= dims%c_equality ) THEN
-                      CYCLE
+                      IF ( control%solve_qp ) CYCLE
+                      eq_up = mult < zero ; mult = ABS( mult )
                     ELSE IF ( j > dims%c_l_end ) THEN
                       mult = - mult
                     ELSE IF ( j >= dims%c_u_start ) THEN
@@ -5062,7 +5091,7 @@
                   IF ( mult < mult_zero ) THEN
                     IF ( mult < mult_min ) THEN
                       mult_min = mult ; j_min = j
-                      move_infeasible = move_infeas
+                      move_infeasible = move_infeas ; eq_upper = eq_up
                     END IF
                     ll = ll + 1
                     IF ( ll >= control%deletion_strategy ) THEN
@@ -5278,6 +5307,11 @@
                    C_stat, B_stat, SC, REF, PERM, C_up_or_low, X_up_or_low,    &
                    B, RES, RES_print, VECTOR, PERT, SCU_mat,                   &
                    SCU_info, SCU_data, K, SLS_control, SLS_data )
+
+!  an equality constraint (only removed to make it infeasible, when the
+!  l_1 problem is solved) may be moved to either side, and j_del records which
+
+            IF ( j <= dims%c_equality .AND. eq_upper ) j_del = j
 
 !  Check for error exits
 

@@ -76,7 +76,10 @@ functions
              pseudo-random perturbations to the components of the term $c$ 
              to try to protect from the so-called (probability zero) "hard" 
              case. Perturbations are generally not needed, and should only 
-             be used in very exceptional cases.
+             be used in very exceptional cases. The hard case is also
+             detected automatically: if the extended Krylov space becomes
+             invariant and $H + \lambda S$ is indefinite at the computed
+             multiplier, $c$ is perturbed and the solution recomputed.
           stop_check_all_orders : bool
              should be set to True if the algorithm checks for termination
              for each new member of the extended Krylov space. Such checks 
