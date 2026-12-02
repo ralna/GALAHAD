@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-17 AT 15:29 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -161,6 +161,7 @@
     fcontrol%stop_if_singular = ccontrol%stop_if_singular
 
     ! Strings
+    fcontrol%prefix = ' '
     DO i = 1, LEN( fcontrol%prefix )
       IF ( ccontrol%prefix( i ) == C_NULL_CHAR ) EXIT
       fcontrol%prefix( i : i ) = ccontrol%prefix( i )
@@ -253,10 +254,12 @@
     CALL copy_gls_sinfo_in( cinform%gls_sinfo, finform%gls_sinfo )
 
     ! Strings
+    finform%bad_alloc = ' '
     DO i = 1, LEN( finform%bad_alloc )
       IF ( cinform%bad_alloc( i ) == C_NULL_CHAR ) EXIT
       finform%bad_alloc( i : i ) = cinform%bad_alloc( i )
     END DO
+    finform%solver = ' '
     DO i = 1, LEN( finform%solver )
       IF ( cinform%solver( i ) == C_NULL_CHAR ) EXIT
       finform%solver( i : i ) = cinform%solver( i )
@@ -433,7 +436,7 @@
   REAL ( KIND = rpc_ ), INTENT( IN ), DIMENSION( ne ) :: val
   INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ne ), OPTIONAL :: row
   INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ne ), OPTIONAL :: col
-  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( n + 1 ), OPTIONAL :: ptr
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( m + 1 ), OPTIONAL :: ptr
 
 !  local variables
 

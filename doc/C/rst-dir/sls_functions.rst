@@ -628,7 +628,7 @@ Solve the linear system $Ax=b$.
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` sol[]
 	)
 
-Given the factorization $A = L D U$ with $U = L^T$, solve the linear system $Mx=b$, where $M$ is one of $L$, $D$, $U$ or $S = L \sqrt{D}$.
+Given the factorization $A = L D U$ with $U = L^T$, solve the linear system $Mx=b$, where $M$ is one of $L$, $D$, $U$ or $S = L \sqrt{D}$. Here the factors include the pivot order $P$, and $b$ and $x$ are indexed by the original variables, i.e., $M$ is one of $P L P^T$, $P D P^T$, $P L^T P^T$ or $P L \sqrt{D} P^T$, where $A = P L D L^T P^T$.
 
 
 

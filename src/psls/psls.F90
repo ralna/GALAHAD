@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-11-08 AT 16:24 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 12:42 GMT.
 
 #include "galahad_modules.h"
 
@@ -393,6 +393,7 @@
         INTEGER ( KIND = ip_ ) :: n_pert, scu_status, p_ne, l_ne, mc61_lirn
         REAL ( KIND = rp_ ) :: perturbation
         LOGICAL :: sub_matrix, perturbed
+        LOGICAL :: factors_available = .FALSE.
         INTEGER ( KIND = ip_ ), DIMENSION( 10 ) :: mc61_ICNTL                  &
           = (/ 6, 6, 0, 0, 0, 0, 0, 0, 0, 0 /)
         REAL ( KIND = rp_ ), DIMENSION( 5 ) :: mc61_CNTL                       &
@@ -474,6 +475,9 @@
 
      control%SLS_control%prefix = '" - PSLS:"                    '
 
+!  no preconditioner is yet available
+
+     data%factors_available = .FALSE.
      RETURN
 
 !  End of PSLS_initialize
@@ -876,10 +880,15 @@
       data%n_fixed = 0
       inform%factorization_integer = 0 ; inform%factorization_real = 0
 
+!  the preconditioner is only available once it has been formed successfully
+
+      data%factors_available = .FALSE.
+
 !  return if no preconditioning (P=I) is required
 
       IF ( inform%preconditioner == preconditioner_none ) THEN
         inform%status = 0
+        data%factors_available = .TRUE.
         RETURN
       END IF
 
@@ -2199,6 +2208,10 @@
 !  Stage 2 - Factorize (and possibly modify) P
 !  -------------------------------------------
 
+!  (control returns here if the Schnabel-Eskow factorization is replaced by
+!  the GMPS one, see below)
+
+  220 CONTINUE
       SELECT CASE ( inform%preconditioner )
 
 !  The diagonal matrix needs not be factorized
@@ -2288,6 +2301,23 @@
          &  'SLS_factorize: status = ', I0 )" ) prefix,                        &
              inform%SLS_inform%status
           inform%status = GALAHAD_error_factorization ;  GO TO 930 ; END IF
+
+!  not every solver provides the Schnabel-Eskow modifications, and those that
+!  do may not modify every small or negative pivot. If the resulting P is not
+!  positive definite (as far as the solver can tell), use the GMPS
+!  modification of the indefinite factorization instead
+
+        IF ( inform%SLS_inform%negative_eigenvalues > 0 .OR.                   &
+             ( inform%SLS_inform%rank >= 0 .AND.                               &
+               inform%SLS_inform%rank < data%n_sub ) ) THEN
+          IF ( printi ) WRITE( out, "( /, A, ' SE factorization using ', A,    &
+         &  ' is not positive definite, so the GMPS one is used instead' )" )  &
+             prefix, TRIM( control%symmetric_linear_solver )
+          CALL SLS_terminate( data%SLS_data, data%SLS_control,                 &
+                              inform%SLS_inform )
+          inform%preconditioner = preconditioner_full_gmps
+          GO TO 220
+        END IF
 
         inform%factorization_integer =                                         &
           MAX( inform%factorization_integer,                                   &
@@ -2910,6 +2940,7 @@
       inform%time%total = inform%time%total + time_now - time_start
       inform%time%clock_total                                                  &
         = inform%time%clock_total + clock_now - clock_start
+      data%factors_available = .TRUE.
       RETURN
 
 !  Allocation error
@@ -3964,6 +3995,12 @@
 
 !  how many variables will be fixed?
 
+!  the preconditioner must have been formed successfully
+
+      IF ( .NOT. data%factors_available ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
+
       n_fix = SIZE( FIX )
 
 !  does this exceed the space alllowed for the Schur complement?
@@ -4157,6 +4194,12 @@
 
       IF ( control%print_level > 10 .AND. control%out > 0 )                    &
         WRITE( control%out, "( /, A, ' solve ' )" ) prefix
+
+!  the preconditioner must have been formed successfully
+
+      IF ( .NOT. data%factors_available ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
 
 !  - - - - - - - - - - - - - - - - - - - - - - - -
 !  Initial solve using the original factorization
@@ -4688,6 +4731,8 @@
 !  Local variables
 
       CHARACTER ( LEN = 80 ) :: array_name
+
+      data%factors_available = .FALSE.
 
 !  Deallocate all arrays allocated within SLS
 

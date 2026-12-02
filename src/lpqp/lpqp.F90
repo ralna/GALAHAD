@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-12 AT 13:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 09:13 GMT.
 
 #include "galahad_modules.h"
 
@@ -1047,7 +1047,7 @@
 
        ELSE IF ( cl > - control%infinity ) THEN
          IF ( cu < control%infinity ) THEN
-           IF ( cl <= cl ) THEN
+           IF ( cl <= cu ) THEN
              m = m + 2
              la = la + 1
              a_ne = a_ne + 5
@@ -1848,7 +1848,7 @@
 
          ELSE IF ( cl > - control%infinity ) THEN
            IF ( cu < control%infinity ) THEN
-             IF ( cl <= cl ) THEN
+             IF ( cl <= cu ) THEN
                n_c = n_c + 1 ; la = la + 1
                prob%A%row( la ) = i
                prob%A%col( la ) = n_c
@@ -2092,7 +2092,7 @@
 
          ELSE IF ( cl > - control%infinity ) THEN
            IF ( cu < control%infinity ) THEN
-             IF ( cl <= cl ) THEN
+             IF ( cl <= cu ) THEN
                prob%A%val( la ) = - one
                prob%A%col( la ) = n_c
                prob%C_l( i ) = zero
@@ -2552,18 +2552,18 @@
 !  Restore the constraint bounds
 
      DO l = 1, data%m_b
-       i = data%BOTH( 1, data%m_b )
-       k = data%BOTH( 2, data%m_b )
+       i = data%BOTH( 1, l )
+       k = data%BOTH( 2, l )
        prob%C_l( i ) =  prob%C_l( k )
        prob%C_u( i ) =  prob%C_u( k + 1 )
      END DO
 
-!  Mkae sure that the constraint status is accurate if required
+!  Make sure that the constraint status is accurate if required
 
      IF ( PRESENT( C_stat ) ) THEN
        DO l = 1, data%m_b
-         i = data%BOTH( 1, data%m_b )
-         k = data%BOTH( 2, data%m_b )
+         i = data%BOTH( 1, l )
+         k = data%BOTH( 2, l )
          IF ( C_stat( k ) == - 1 ) THEN
            C_stat( i ) = - 1
          ELSE IF ( C_stat( k + 1 ) == 1 ) THEN

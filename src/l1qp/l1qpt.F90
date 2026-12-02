@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-26 AT 20:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -15,10 +15,17 @@
    TYPE ( LMS_inform_type ) :: LMS_inform
    INTEGER ( KIND = ip_ ) :: n, m, h_ne, a_ne, tests, smt_stat
    INTEGER ( KIND = ip_ ) :: data_storage_type, i, status, scratch_out = 56
-   REAL ( KIND = rp_ ) :: delta
+   REAL ( KIND = rp_ ) :: delta, err, f, f_sol
    CHARACTER ( len = 1 ) :: st
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat, X_stat
+   INTEGER ( KIND = ip_ ) :: lp_trial, lp_errors
+   INTEGER ( KIND = i8_ ) :: lp_seed
+   REAL ( KIND = rp_ ) :: lp_f, lp_f_sol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
+   INTEGER ( KIND = ip_ ) :: l, a_ne_save
+   INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_row, A_col
+   REAL ( KIND = rp_ ) :: viol
+   REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: A_val, C_l, C_u, X_l, X_u
 
 !go to 77
 !go to 111
@@ -910,9 +917,438 @@
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, X_stat, C_stat )
    DEALLOCATE( p%H%ptr, p%A%ptr )
+
+!  ===============================================================
+!  check that CQP's pounce gives the exact solution of the problem
+!  minimize 1/2||x - e||^2 s.t. x_1 + x_2 <= 1 and x_3 <= 0, whose
+!  solution is x = (1/2,1/2,0), y = -1/2 and z = (0,0,-1)
+!  ===============================================================
+
+   WRITE( 6, "( /, ' pounce test ', / )" )
+   n = 3 ; m = 1
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ), p%C( m ), p%C_l( m ),          &
+             p%C_u( m ), p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( X_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_ ; p%G = - 1.0_rp_
+   p%X_l = - infty ; p%X_u = (/ infty, infty, 0.0_rp_ /)
+   p%C_l = - infty ; p%C_u = 1.0_rp_
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL SMT_put( p%H%type, 'COORDINATE', smt_stat ) ; p%H%ne = n
+   ALLOCATE( p%H%row( n ), p%H%col( n ), p%H%val( n ) )
+   p%H%row = (/ 1, 2, 3 /) ; p%H%col = (/ 1, 2, 3 /) ; p%H%val = 1.0_rp_
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat ) ; p%A%ne = 2
+   ALLOCATE( p%A%row( 2 ), p%A%col( 2 ), p%A%val( 2 ) )
+   p%A%row = (/ 1, 1 /) ; p%A%col = (/ 1, 2 /) ; p%A%val = 1.0_rp_
+   CALL L1QP_initialize( data, control, info )
+   control%infinity = infty
+
+!  use LAPACK solvers, as CQP cannot use some of the external ones
+
+   control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+   control%CQP_control%SBLS_pounce_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_pounce_control%definite_linear_solver = 'potr '
+   CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+   IF ( info%status == GALAHAD_ok ) THEN
+     err = MAX( MAXVAL( ABS( p%X - (/ 0.5_rp_, 0.5_rp_, 0.0_rp_ /) ) ),        &
+                ABS( p%Y( 1 ) + 0.5_rp_ ),                                     &
+                MAXVAL( ABS( p%Z - (/ 0.0_rp_, 0.0_rp_, - 1.0_rp_ /) ) ) )
+     IF ( err > EPSILON( 1.0_rp_ ) ** 0.75 ) THEN
+       WRITE( 6, "( ' pounce test: solution error = ', ES8.1, ' FAILED' )" ) err
+       STOP 1
+     END IF
+     WRITE( 6, "( ' pounce test: solution correct' )" )
+   ELSE
+     WRITE( 6, "( ' pounce test: L1QP_solve exit status = ', I0, ' FAILED' )" )&
+       info%status
+     STOP 1
+   END IF
+   CALL L1QP_terminate( data, control, info )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,            &
+               X_stat, C_stat )
+   DEALLOCATE( p%H%row, p%H%col, p%H%val, p%H%type )
+   DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type )
+
+
+!  ==================================================================
+!  check that an LP solved with refinement (for which CQP is given a
+!  diagonal Hessian, and does not pounce) runs to completion: minimize
+!  - x_1 - x_2 - x_3 s.t. x_1 + x_2 <= 1, x >= 0 and x_3 <= 0
+!  ==================================================================
+
+   WRITE( 6, "( /, ' LP refinement test ', / )" )
+   n = 3 ; m = 1
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ), p%C( m ), p%C_l( m ),          &
+             p%C_u( m ), p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( X_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_ ; p%G = - 1.0_rp_
+   p%X_l = 0.0_rp_ ; p%X_u = (/ infty, infty, 0.0_rp_ /)
+   p%C_l = - infty ; p%C_u = 1.0_rp_
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL SMT_put( p%H%type, 'ZERO', smt_stat )
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat ) ; p%A%ne = 2
+   ALLOCATE( p%A%row( 2 ), p%A%col( 2 ), p%A%val( 2 ) )
+   p%A%row = (/ 1, 1 /) ; p%A%col = (/ 1, 2 /) ; p%A%val = 1.0_rp_
+   CALL L1QP_initialize( data, control, info )
+   control%infinity = infty ; control%refine = .TRUE.
+   control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+   control%DQP_control%symmetric_linear_solver = 'sytr '
+   control%DQP_control%definite_linear_solver = 'potr '
+   CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+   IF ( info%status == GALAHAD_ok ) THEN
+     WRITE( 6, "( ' LP refinement test: solved' )" )
+   ELSE
+     WRITE( 6, "( ' LP refinement test: L1QP_solve exit status = ', I0,       &
+    &             ' FAILED' )" ) info%status
+     STOP 1
+   END IF
+   CALL L1QP_terminate( data, control, info )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,            &
+               X_stat, C_stat )
+   DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type, p%H%type )
+   IF ( ALLOCATED( p%H%val ) ) DEALLOCATE( p%H%val )
+
+!  ===================================================================
+!  tests of problems with a zero or singular Hessian: minimize
+!  - x_1 - x_2 / 10 - x_3 (+ x_1^2 / 2) s.t. x_1 + x_2 <= 1, x >= 0
+!  and x_3 <= 0 (x_3 <= 1). CQP pounces on these problems, so their
+!  solutions should be exact
+!  ===================================================================
+
+   WRITE( 6, "( /, ' zero and singular Hessian tests ', / )" )
+   n = 3 ; m = 1
+   DO i = 1, 1
+     ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ), p%C( m ), p%C_l( m ),        &
+               p%C_u( m ), p%X( n ), p%Y( m ), p%Z( n ) )
+     ALLOCATE( X_stat( n ), C_stat( m ) )
+     p%new_problem_structure = .TRUE.
+     p%n = n ; p%m = m ; p%f = 0.0_rp_
+     p%G = (/ - 1.0_rp_, - 0.1_rp_, - 1.0_rp_ /)
+     p%X_l = 0.0_rp_ ; p%C_l = - infty ; p%C_u = 1.0_rp_
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     CALL SMT_put( p%A%type, 'COORDINATE', smt_stat ) ; p%A%ne = 2
+     ALLOCATE( p%A%row( 2 ), p%A%col( 2 ), p%A%val( 2 ) )
+     p%A%row = (/ 1, 1 /) ; p%A%col = (/ 1, 2 /) ; p%A%val = 1.0_rp_
+     IF ( ALLOCATED( p%H%row ) ) DEALLOCATE( p%H%row )
+     IF ( ALLOCATED( p%H%col ) ) DEALLOCATE( p%H%col )
+     IF ( ALLOCATED( p%H%ptr ) ) DEALLOCATE( p%H%ptr )
+     IF ( ALLOCATED( p%H%val ) ) DEALLOCATE( p%H%val )
+     CALL SMT_put( p%H%type, 'COORDINATE', smt_stat )
+     IF ( i == 1 ) THEN
+
+!  an LP, with a Hessian with no entries; the solution is x = (1,0,0)
+
+       p%H%ne = 0
+       ALLOCATE( p%H%row( 0 ), p%H%col( 0 ), p%H%val( 0 ) )
+       p%X_u = (/ infty, infty, 0.0_rp_ /)
+       f_sol = - 1.0_rp_
+     ELSE
+
+!  a QP with positive semi-definite Hessian diag(1,0,0); the solution is
+!  x = (9/10,1/10,1)
+
+       p%H%ne = 1
+       ALLOCATE( p%H%row( 1 ), p%H%col( 1 ), p%H%val( 1 ) )
+       p%H%row = 1 ; p%H%col = 1 ; p%H%val = 1.0_rp_
+       p%X_u = (/ infty, infty, 1.0_rp_ /)
+       f_sol = - 1.505_rp_
+     END IF
+     CALL L1QP_initialize( data, control, info )
+     control%infinity = infty
+     control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+     control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+     control%DQP_control%symmetric_linear_solver = 'sytr '
+     control%DQP_control%definite_linear_solver = 'potr '
+
+!  refine the solution of the LP; the user's Hessian must be unchanged
+
+     control%refine = .TRUE.
+     CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+     f = DOT_PRODUCT( p%G, p%X ) + 0.5_rp_ * SUM( p%H%val( : p%H%ne ) )     &
+           * p%X( 1 ) ** 2
+     IF ( info%status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( ' case ', I0, ': L1QP_solve exit status = ', I0,          &
+      &             ' FAILED' )" ) i, info%status
+       STOP 1
+     ELSE IF ( ABS( f - f_sol ) > EPSILON( 1.0_rp_ ) ** 0.75 ) THEN
+       WRITE( 6, "( ' case ', I0, ': objective error = ', ES8.1,              &
+      &             ' FAILED' )" ) i, ABS( f - f_sol )
+       STOP 1
+     ELSE IF ( SMT_get( p%H%type ) /= 'COORDINATE' .OR. p%H%ne /= 0 ) THEN
+       WRITE( 6, "( ' case ', I0, ': Hessian not restored FAILED' )" ) i
+       STOP 1
+     ELSE
+       WRITE( 6, "( ' case ', I0, ': solution correct' )" ) i
+     END IF
+     CALL L1QP_terminate( data, control, info )
+     DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,          &
+                 X_stat, C_stat )
+     DEALLOCATE( p%H%row, p%H%col, p%H%val, p%H%type )
+     DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type )
+   END DO
+
+
+!  ======================================================================
+!  check that the refinement is abandoned if DQP fails. The first of the
+!  random LPs below (with its inactive constraints bounded on one side
+!  only) is solved as an l_1 penalty problem, and DQP is only allowed a
+!  single iteration for each perturbed problem, so the solution found
+!  before the refinement must be returned
+!  ======================================================================
+
+   WRITE( 6, "( /, ' failed refinement test ', / )" )
+   lp_seed = 12345 ; n = 20 ; m = n / 2
+   CALL LP_planted( p, n, m, lp_seed, lp_f_sol )
+   DO i = 1, m
+     IF ( p%C_l( i ) < p%C_u( i ) .AND. p%C_u( i ) < infty )                  &
+       p%C_u( i ) = infty
+   END DO
+   a_ne_save = p%A%ne
+   ALLOCATE( A_row( a_ne_save ), A_col( a_ne_save ), A_val( a_ne_save ),      &
+             C_l( m ), C_u( m ), X_l( n ), X_u( n ), X_stat( n ), C_stat( m ) )
+   A_row = p%A%row( : a_ne_save ) ; A_col = p%A%col( : a_ne_save )
+   A_val = p%A%val( : a_ne_save )
+   C_l = p%C_l( : m ) ; C_u = p%C_u( : m )
+   X_l = p%X_l( : n ) ; X_u = p%X_u( : n )
+   CALL L1QP_initialize( data, control, info )
+   control%infinity = infty
+   control%rho = 10.0_rp_
+   control%refine = .TRUE.
+   control%DLP_control%maxit = 1
+   control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+   control%DLP_control%symmetric_linear_solver = 'sytr '
+   control%DLP_control%definite_linear_solver = 'potr '
+   CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+
+!  compute the violation of the constraints and bounds, using a copy of
+!  the data (L1QP may change the storage of A)
+
+   p%C( : m ) = 0.0_rp_
+   DO l = 1, a_ne_save
+     p%C( A_row( l ) ) = p%C( A_row( l ) ) + A_val( l ) * p%X( A_col( l ) )
+   END DO
+   viol = MAX( 0.0_rp_, MAXVAL( C_l - p%C( : m ) ),                           &
+               MAXVAL( p%C( : m ) - C_u ), MAXVAL( X_l - p%X( : n ) ),        &
+               MAXVAL( p%X( : n ) - X_u ) )
+   IF ( info%status /= GALAHAD_ok ) THEN
+     WRITE( 6, "( ' failed refinement test: L1QP_solve exit status = ', I0,   &
+    &             ' FAILED' )" ) info%status
+     STOP 1
+   ELSE IF ( viol > control%stop_abs_p ) THEN
+     WRITE( 6, "( ' failed refinement test: infeasible solution,',            &
+    &             ' violation = ', ES8.1, ' FAILED' )" ) viol
+     STOP 1
+   ELSE
+     WRITE( 6, "( ' failed refinement test: feasible solution' )" )
+   END IF
+   CALL L1QP_terminate( data, control, info )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,            &
+               X_stat, C_stat, A_row, A_col, A_val, C_l, C_u, X_l, X_u )
+   DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type, p%H%type )
+   IF ( ALLOCATED( p%A%ptr ) ) DEALLOCATE( p%A%ptr )
+
+!  ======================================================================
+!  random LPs with known solutions, solved with refinement, many of which
+!  are degenerate, so that their perturbed solutions have constraints or
+!  bounds on their bounds but not in the active set
+!  ======================================================================
+
+   WRITE( 6, "( /, ' random LP tests ', / )" )
+   lp_errors = 0 ; lp_seed = 12345
+   DO lp_trial = 1, 6
+     n = 10 * ( 1 + ( lp_trial + 2 ) / 3 ) ; m = n / 2
+     CALL LP_planted( p, n, m, lp_seed, lp_f_sol )
+     ALLOCATE( X_stat( n ), C_stat( m ) )
+     CALL L1QP_initialize( data, control, info )
+     control%refine = .TRUE.
+     control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+     control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+     control%DLP_control%symmetric_linear_solver = 'sytr '
+     control%DLP_control%definite_linear_solver = 'potr '
+     control%infinity = infty
+     CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+     lp_f = DOT_PRODUCT( p%G( : n ), p%X( : n ) )
+     IF ( info%status /= GALAHAD_ok ) THEN
+       lp_errors = lp_errors + 1
+       WRITE( 6, "( ' LP ', I0, ': L1QP_solve exit status = ', I0,         &
+      &             ' FAILED' )" ) lp_trial, info%status
+     ELSE IF ( ABS( lp_f - lp_f_sol ) > EPSILON( 1.0_rp_ ) ** 0.75 *          &
+               MAX( 1.0_rp_, ABS( lp_f_sol ) ) ) THEN
+       lp_errors = lp_errors + 1
+       WRITE( 6, "( ' LP ', I0, ': objective error = ', ES8.1, ' FAILED' )" )  &
+         lp_trial, ABS( lp_f - lp_f_sol )
+     ELSE
+       WRITE( 6, "( ' LP ', I0, ': solution correct' )" ) lp_trial
+     END IF
+     CALL L1QP_terminate( data, control, info )
+     DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,          &
+                 X_stat, C_stat )
+     DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type, p%H%type )
+   END DO
+   IF ( lp_errors > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' random LP tests failed' )" ) lp_errors
+     STOP 1
+   END IF
+
+!  ======================================================================
+!  check that the bounds of constraints bounded on both sides are restored
+!  after solving an l_1 penalty problem, and that the refinement uses them.
+!  For minimize 2 x_1 + x_2 + 2 x_3 subject to 1 <= x_1 + x_2 <= 2,
+!  1 <= x_2 + x_3 <= 3 and 0 <= x <= 10, the solution is ( 0, 1, 0 ) for
+!  any penalty parameter rho > 2
+!  ======================================================================
+
+   WRITE( 6, "( /, ' penalty range constraint tests ', / )" )
+   n = 3 ; m = 2
+   DO i = 0, 1
+     ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ), p%C( m ), p%C_l( m ),        &
+               p%C_u( m ), p%X( n ), p%Y( m ), p%Z( n ), X_stat( n ),         &
+               C_stat( m ) )
+     p%new_problem_structure = .TRUE.
+     p%n = n ; p%m = m ; p%f = 0.0_rp_
+     p%G = (/ 2.0_rp_, 1.0_rp_, 2.0_rp_ /)
+     p%X_l = 0.0_rp_ ; p%X_u = 10.0_rp_
+     p%C_l = (/ 1.0_rp_, 1.0_rp_ /) ; p%C_u = (/ 2.0_rp_, 3.0_rp_ /)
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     CALL SMT_put( p%A%type, 'COORDINATE', smt_stat ) ; p%A%ne = 4
+     ALLOCATE( p%A%row( 4 ), p%A%col( 4 ), p%A%val( 4 ) )
+     p%A%row = (/ 1, 1, 2, 2 /) ; p%A%col = (/ 1, 2, 2, 3 /)
+     p%A%val = 1.0_rp_
+     CALL SMT_put( p%H%type, 'ZERO', smt_stat )
+     CALL L1QP_initialize( data, control, info )
+     control%infinity = infty
+     control%rho = 10.0_rp_
+     control%refine = i == 1
+     control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+     control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+     control%DLP_control%symmetric_linear_solver = 'sytr '
+     control%DLP_control%definite_linear_solver = 'potr '
+     CALL L1QP_solve( p, data, control, info, C_stat, X_stat )
+     IF ( info%status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( ' refine = ', L1, ': L1QP_solve exit status = ', I0,      &
+      &             ' FAILED' )" ) control%refine, info%status
+       STOP 1
+     ELSE IF ( ANY( p%C_l( : m ) /= (/ 1.0_rp_, 1.0_rp_ /) ) .OR.             &
+               ANY( p%C_u( : m ) /= (/ 2.0_rp_, 3.0_rp_ /) ) ) THEN
+       WRITE( 6, "( ' refine = ', L1, ': constraint bounds not restored,',    &
+      &             ' c_l = ', 2ES9.1, ' c_u = ', 2ES9.1, ' FAILED' )" )       &
+         control%refine, p%C_l( : m ), p%C_u( : m )
+       STOP 1
+     ELSE IF ( MAXVAL( ABS( p%X( : n ) - (/ 0.0_rp_, 1.0_rp_, 0.0_rp_ /) ) )  &
+               > SQRT( EPSILON( 1.0_rp_ ) ) ) THEN
+       WRITE( 6, "( ' refine = ', L1, ': wrong solution x = ', 3ES12.4,       &
+      &             ' FAILED' )" ) control%refine, p%X( : n )
+       STOP 1
+     ELSE
+       WRITE( 6, "( ' refine = ', L1, ': solution correct' )" ) control%refine
+     END IF
+     CALL L1QP_terminate( data, control, info )
+     DEALLOCATE( p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z,          &
+                 X_stat, C_stat )
+     DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type, p%H%type )
+     IF ( ALLOCATED( p%A%ptr ) ) DEALLOCATE( p%A%ptr )
+   END DO
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!  generate a random LP, minimize g^T x s.t. c_l <= A x <= c_u and
+!  x_l <= x <= x_u, with a known solution x_s, multipliers y_s and dual
+!  variables z_s, and optimal value f_s = g^T x_s; about 30% of the variables
+!  are free, 40% on a bound and 30% strictly between them, and about 15% of
+!  the constraints are equations, 50% active inequalities and 35% inactive
+
+     SUBROUTINE LP_planted( p, n, m, seed, f_s )
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: p
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m
+     INTEGER ( KIND = i8_ ), INTENT( INOUT ) :: seed
+     REAL ( KIND = rp_ ), INTENT( OUT ) :: f_s
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, nnzr, s
+     REAL ( KIND = rp_ ) :: r
+     INTEGER ( KIND = ip_ ), DIMENSION( MIN( n, 5 ) ) :: cols
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: x_s, z_s
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: y_s, c_s
+     nnzr = MIN( n, 5_ip_ )
+     p%n = n ; p%m = m ; p%f = 0.0_rp_ ; p%new_problem_structure = .TRUE.
+     ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ), p%C( m ), p%C_l( m ),        &
+               p%C_u( m ), p%X( n ), p%Y( m ), p%Z( n ) )
+     ALLOCATE( p%A%row( m * nnzr ), p%A%col( m * nnzr ), p%A%val( m * nnzr ) )
+     l = 0
+     DO i = 1, m
+       k = 0
+       DO WHILE ( k < nnzr )
+         j = MIN( n, 1 + INT( uniform( seed ) * n, ip_ ) )
+         IF ( ANY( cols( : k ) == j ) ) CYCLE
+         k = k + 1 ; cols( k ) = j
+         l = l + 1 ; p%A%row( l ) = i ; p%A%col( l ) = j
+         p%A%val( l ) = 2.0_rp_ * uniform( seed ) - 1.0_rp_
+       END DO
+     END DO
+     CALL SMT_put( p%A%type, 'COORDINATE', s ) ; p%A%ne = l
+     CALL SMT_put( p%H%type, 'ZERO', s )
+     DO j = 1, n
+       x_s( j ) = 2.0_rp_ * uniform( seed ) - 1.0_rp_
+     END DO
+     DO j = 1, n
+       r = uniform( seed ) ; z_s( j ) = 0.0_rp_
+       IF ( r < 0.3_rp_ ) THEN
+         p%X_l( j ) = - infty ; p%X_u( j ) = infty
+       ELSE IF ( r < 0.5_rp_ ) THEN
+         p%X_l( j ) = x_s( j ) ; p%X_u( j ) = x_s( j ) + 1.0_rp_
+         z_s( j ) = 0.1_rp_ + uniform( seed )
+       ELSE IF ( r < 0.7_rp_ ) THEN
+         p%X_u( j ) = x_s( j ) ; p%X_l( j ) = x_s( j ) - 1.0_rp_
+         z_s( j ) = - 0.1_rp_ - uniform( seed )
+       ELSE
+         p%X_l( j ) = x_s( j ) - 0.1_rp_ - uniform( seed )
+         p%X_u( j ) = x_s( j ) + 0.1_rp_ + uniform( seed )
+       END IF
+     END DO
+     c_s = 0.0_rp_
+     DO l = 1, p%A%ne
+       c_s( p%A%row( l ) ) = c_s( p%A%row( l ) )                              &
+         + p%A%val( l ) * x_s( p%A%col( l ) )
+     END DO
+     DO i = 1, m
+       r = uniform( seed ) ; y_s( i ) = 0.0_rp_
+       IF ( r < 0.15_rp_ ) THEN
+         p%C_l( i ) = c_s( i ) ; p%C_u( i ) = c_s( i )
+         y_s( i ) = 2.0_rp_ * uniform( seed ) - 1.0_rp_
+       ELSE IF ( r < 0.4_rp_ ) THEN
+         p%C_l( i ) = c_s( i ) ; p%C_u( i ) = infty
+         y_s( i ) = 0.1_rp_ + uniform( seed )
+       ELSE IF ( r < 0.65_rp_ ) THEN
+         p%C_u( i ) = c_s( i ) ; p%C_l( i ) = - infty
+         y_s( i ) = - 0.1_rp_ - uniform( seed )
+       ELSE
+         p%C_l( i ) = c_s( i ) - 0.1_rp_ - uniform( seed )
+         p%C_u( i ) = c_s( i ) + 0.1_rp_ + uniform( seed )
+       END IF
+     END DO
+
+!  g = A^T y_s + z_s
+
+     p%G = z_s
+     DO l = 1, p%A%ne
+       p%G( p%A%col( l ) ) = p%G( p%A%col( l ) )                              &
+         + p%A%val( l ) * y_s( p%A%row( l ) )
+     END DO
+     f_s = DOT_PRODUCT( p%G, x_s )
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     END SUBROUTINE LP_planted
+
+!  a uniform pseudo-random number in [0,1)
+
+     REAL ( KIND = rp_ ) FUNCTION uniform( seed )
+     INTEGER ( KIND = i8_ ), INTENT( INOUT ) :: seed
+     seed = MOD( 1103515245_i8_ * seed + 12345_i8_, 2147483648_i8_ )
+     uniform = REAL( seed, KIND = rp_ ) / 2147483648.0_rp_
+     END FUNCTION uniform
      SUBROUTINE WHICH_sls( control )
      TYPE ( L1QP_control_type ) :: control
 #include "galahad_sls_defaults.h"

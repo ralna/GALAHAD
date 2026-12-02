@@ -77,7 +77,10 @@ functions
              pseudo-random perturbations to the components of the term $c$ 
              to try to protect from the so-called (probability zero) "hard" 
              case. Perturbations are generally not needed, and should only 
-             be used in very exceptional cases.
+             be used in very exceptional cases. The hard case is also
+             detected automatically: if the extended Krylov space becomes
+             invariant and $H + \lambda S$ is indefinite at the computed
+             multiplier, $c$ is perturbed and the solution recomputed.
           stop_check_all_orders : bool
              should be set to True if the algorithm checks for termination
              for each new member of the extended Krylov space. Such checks 
@@ -157,26 +160,27 @@ functions
       n : int
           holds the number of variables.
       S_type : string
-          specifies the symmetric storage scheme used for the Hessian $H$.
+          specifies the symmetric storage scheme used for the scaling
+          matrix $S$.
           It should be one of 'coordinate', 'sparse_by_rows', 'dense',
-          'diagonal', 'scaled_identity', 'identity', 'zero'  or 'none'; 
+          'diagonal', 'scaled_identity' or 'identity'; 
           lower or upper case variants are allowed.
       S_ne : int
           holds the number of entries in the  lower triangular part of
-          $H$ in the sparse co-ordinate storage scheme. It need
+          $S$ in the sparse co-ordinate storage scheme. It need
           not be set for any of the other schemes.
       S_row : ndarray(S_ne)
-          holds the row indices of the lower triangular part of $H$
+          holds the row indices of the lower triangular part of $S$
           in the sparse co-ordinate storage scheme. It need not be set for
           any of the other schemes, and in this case can be None.
       S_col : ndarray(S_ne)
           holds the column indices of the  lower triangular part of
-          $H$ in either the sparse co-ordinate, or the sparse row-wise
+          $S$ in either the sparse co-ordinate, or the sparse row-wise
           storage scheme. It need not be set when the other storage schemes
           are used, and in this case can be None.
       S_ptr : ndarray(n+1)
           holds the starting position of each row of the lower triangular
-          part of $H$, as well as the total number of entries,
+          part of $S$, as well as the total number of entries,
           in the sparse row-wise storage scheme. It need not be set when the
           other schemes are used, and in this case can be None.
       options : dict, optional
@@ -206,19 +210,21 @@ functions
       H_val : ndarray(H_ne)
           holds the values of the nonzeros in the lower triangle of the Hessian
           $H$ in the same order as specified in the sparsity pattern in 
-          ``trek.load``.
+          ``trek.load``. It may be None for the 'identity', 'zero' and
+          'none' storage schemes, which have no values.
       c : ndarray(n)
           holds the values of the linear term $c$ in the objective function.
       radius : float
           holds the strictly positive trust-region radius, $\Delta$.
-      S_ne : int
+      S_ne : int, optional
           holds the number of entries in the lower triangular part of 
-          the scaling matrix $S$ if it is not the identity matrix. 
-          Otherwise it should be None.
-      S_val : ndarray(S_ne)
+          the scaling matrix $S$, if ``trek.load_s`` has been called.
+          Otherwise it may be omitted.
+      S_val : ndarray(S_ne), optional
           holds the values of the nonzeros in the lower triangle of the scaling
           matrix $S$ in the same order as specified in the sparsity pattern in 
-          ``trek.load_s`` if needed. Otherwise it should be None.
+          ``trek.load_s``, if that has been called. Otherwise it may be
+          omitted or None.
 
       **Returns:**
 
@@ -297,7 +303,7 @@ functions
             * **-18**
 
               Too many iterations have been required. This may happen if 
-              options['eks max'] is too small, but may also be symptomatic of 
+              options['eks_max'] is too small, but may also be symptomatic of 
               a badly scaled problem.
 
             * **-31** 

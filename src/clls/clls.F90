@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-16 AT 09:44 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-23 AT 07:05 GMT.
 
 #include "galahad_modules.h"
 
@@ -637,7 +637,7 @@
 !     control%stop_rel_c = epsmch ** 0.33
       control%stop_abs_d = epsmch ** 0.33
 !     control%stop_rel_d = epsmch ** 0.33
-      control%indicator_tol_p = control%stop_abs_p
+      control%indicator_tol_p = epsmch ** 0.165_rp_
 
 !  Initalize FDC components
 
@@ -764,7 +764,7 @@
 !  poor-iteration-tolerance                          0.98
 !  identical-bounds-tolerance                        1.0D-15
 !  required-barrier-value-before-pounce              1.0D-5
-!  primal-indicator-tolerance                        1.0D-5
+!  primal-indicator-tolerance                        2.6D-3
 !  primal-dual-indicator-tolerance                   1.0
 !  tapia-indicator-tolerance                         0.9
 !  maximum-cpu-time-limit                            -1.0
@@ -2267,6 +2267,30 @@
   700 CONTINUE
       data%trans = data%trans - 1
       IF ( data%trans == 0 ) THEN
+
+!  add the contributions to the objective function from the observations
+!  that involve only fixed variables, 1/2 sum w_i b_i^2 (b has been adjusted
+!  to remove the contributions from the fixed variables), and from the
+!  regularization of the fixed variables, sigma/2 sum ( x_j - x_sj )^2
+
+        DO i = data%LSP_map%o_reordered + 1, data%LSP_map%o
+          IF ( present_weights ) THEN
+            inform%obj = inform%obj + half * prob%W( i ) * prob%B( i ) ** 2
+          ELSE
+            inform%obj = inform%obj + half * prob%B( i ) ** 2
+          END IF
+        END DO
+        IF ( weight > zero ) THEN
+          DO j = data%LSP_map%n_reordered + 1, data%LSP_map%n
+            IF ( present_shifts ) THEN
+              inform%obj = inform%obj                                          &
+                + half * weight * ( prob%X( j ) - prob%X_s( j ) ) ** 2
+            ELSE
+              inform%obj = inform%obj + half * weight * prob%X( j ) ** 2
+            END IF
+          END DO
+        END IF
+
         CALL CPU_TIME( time_record ) ; CALL CLOCK_time( clock_record )
         prob%C_status( prob%m + 1 : data%LSP_map%m ) = 0
         CALL SORT_inverse_permute( data%LSP_map%m, data%LSP_map%c_map,         &
@@ -2615,7 +2639,8 @@
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: Y, Y_last
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: Z, Z_last
       REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( m ) :: C_RES, C_last
-      REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( dims%v_e ) :: RHS
+      REAL ( KIND = rp_ ), INTENT( OUT ),                                      &
+                           DIMENSION( MAX( dims%v_e, 2 * n + o + m ) ) :: RHS
       REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( dims%c_e ) :: GRAD_L
       REAL ( KIND = rp_ ), INTENT( OUT ),                                      &
                           DIMENSION( dims%x_l_start : dims%x_l_end ) :: DIST_X_l
@@ -2691,6 +2716,7 @@
 !  Local variables
 
       INTEGER ( KIND = ip_ ) :: Ao_ne, A_ne, i, ii, j, k, l, b_change, c_change
+      INTEGER ( KIND = ip_ ) :: status_before_pounce
       INTEGER ( KIND = ip_ ) :: start_print, stop_print, print_level
       INTEGER ( KIND = ip_ ) :: nbnds, nbnds_x, nbnds_c, muzero_fixed, nbact
       INTEGER ( KIND = ip_ ) :: out, error, it_best, infeas_max, iorder, sorder
@@ -2702,6 +2728,8 @@
       REAL ( KIND = rp_ ) :: clock_record, clock_start, clock_now, clock_solve
       REAL ( KIND = rp_ ) :: clock_analyse, clock_factorize
       REAL ( KIND = rp_ ) :: pjgnrm, mu, aomax, amax, gamma_f, bik, slope
+      REAL ( KIND = rp_ ) :: bmax, wmax, cbnd, xbnd, gscale, hscale
+      REAL ( KIND = rp_ ) :: stop_scale_p, stop_scale_d, stop_scale_c
       REAL ( KIND = rp_ ) :: cs, slknes, slkmin, reduce_infeas, tau, comp
       REAL ( KIND = rp_ ) :: slknes_x, slknes_c, slkmax_x, slkmax_c, res_cs
       REAL ( KIND = rp_ ) :: slkmin_x, slkmin_c, res_primal, res_primal_dual
@@ -3603,14 +3631,52 @@
       END IF
       merit_best = merit ; it_best = 0
 
-!  compute stopping tolerances
+!  compute stopping tolerances. The relative tolerances are applied to
+!  fixed scales computed from the problem data: s_p, the size of the
+!  constraint bounds, for the primal infeasibility, s_d, the size of the
+!  gradient Ao^T W b + weight x_s and Hessian Ao^T W Ao + weight I of the
+!  objective at the origin, and of A, for the dual infeasibility, and s_c,
+!  s_d times the size of all the bounds, for the complementary slackness.
+!  (The residuals at the starting point are not used, as this is
+!  deliberately far from the bounds)
 
-      stop_p = MAX( control%stop_abs_p,                                        &
-                    control%stop_rel_p * inform%primal_infeasibility )
-      stop_d = MAX( control%stop_abs_d,                                        &
-                    control%stop_rel_d * inform%dual_infeasibility )
-      stop_c = MAX( control%stop_abs_c,                                        &
-                    control%stop_rel_c * inform%complementary_slackness )
+      cbnd = zero
+      IF ( dims%c_equality > 0 )                                               &
+        cbnd = MAXVAL( ABS( C_l( : dims%c_equality ) ) )
+      IF ( dims%c_l_end >= dims%c_l_start ) cbnd = MAX( cbnd,                  &
+        MAXVAL( ABS( C_l( dims%c_l_start : dims%c_l_end ) ) ) )
+      IF ( dims%c_u_end >= dims%c_u_start ) cbnd = MAX( cbnd,                  &
+        MAXVAL( ABS( C_u( dims%c_u_start : dims%c_u_end ) ) ) )
+      xbnd = zero
+      IF ( dims%x_l_end >= dims%x_l_start ) xbnd = MAX( xbnd,                  &
+        MAXVAL( ABS( X_l( dims%x_l_start : dims%x_l_end ) ) ) )
+      IF ( dims%x_u_end >= dims%x_u_start ) xbnd = MAX( xbnd,                  &
+        MAXVAL( ABS( X_u( dims%x_u_start : dims%x_u_end ) ) ) )
+
+!  estimate the sizes of the gradient and Hessian from those of the data
+
+      IF ( o > 0 ) THEN
+        bmax = MAXVAL( ABS( B( : o ) ) )
+      ELSE
+        bmax = zero
+      END IF
+      IF ( present_weights .AND. o > 0 ) THEN
+        wmax = MAXVAL( ABS( W( : o ) ) )
+      ELSE
+        wmax = one
+      END IF
+      gscale = wmax * aomax * bmax
+      IF ( present_shifts .AND. n > 0 )                                        &
+        gscale = gscale + weight * MAXVAL( ABS( X_s( : n ) ) )
+      hscale = wmax * aomax ** 2 + weight
+
+      stop_scale_p = MAX( one, cbnd )
+      stop_scale_d = MAX( one, gscale, hscale, amax )
+      stop_scale_c = stop_scale_d * MAX( one, xbnd, cbnd )
+
+      stop_p = MAX( control%stop_abs_p, control%stop_rel_p * stop_scale_p )
+      stop_d = MAX( control%stop_abs_d, control%stop_rel_d * stop_scale_d )
+      stop_c = MAX( control%stop_abs_c, control%stop_rel_c * stop_scale_c )
 
 !  test for convergence
 
@@ -4038,7 +4104,7 @@
 
 !  test that the factorization succeeded
 
-        inform%factorization_status = inform%status
+        inform%factorization_status = inform%SLS_inform%status
         IF ( inform%factorization_status < 0 ) THEN
           IF ( printe ) WRITE( error, "( A, '    ** Error return ', I0,        &
          &  ' from ', A )" ) prefix, inform%factorization_status,              &
@@ -5160,7 +5226,7 @@
           time_solve = time_solve + time_now - time_record
           clock_solve = clock_solve + clock_now - clock_record
 
-          inform%status = inform%status
+          inform%status = inform%SLS_inform%status
           IF ( inform%status /= GALAHAD_ok ) GO TO 600
 
           IF ( printd ) THEN
@@ -5394,7 +5460,7 @@
               WRITE( out, 2100 ) prefix, ' SOL_y ', RHS( dims%y_s : dims%y_e )
           END IF
 
-          inform%status = inform%status
+          inform%status = inform%SLS_inform%status
           IF ( inform%status /= GALAHAD_ok ) GO TO 600
 
 
@@ -5865,7 +5931,7 @@
                                          DIST_X_l, DIST_X_u,                   &
                                          DIST_C_l, DIST_C_u,                   &
                                          GRAD_L( dims%x_s : dims%x_e ),        &
-                                         control%getdua, dufeas, W, X_s )
+                                         .FALSE., dufeas, W, X_s )
 
 !  evaluate the primal and dual infeasibility and merit function
 
@@ -6111,7 +6177,7 @@
                                        A_ne, A_val, A_col, A_ptr,              &
                                        DIST_X_l, DIST_X_u, DIST_C_l, DIST_C_u, &
                                        GRAD_L( dims%x_s : dims%x_e ),          &
-                                       control%getdua, dufeas, W, X_s )
+                                       .FALSE., dufeas, W, X_s )
 
 !  update the values of the merit function, the gradient of the Lagrangian,
 !  and the constraint residuals
@@ -6372,6 +6438,11 @@
               "( A, '  changes in predicted X/C_stat = ',                      &
             &    I0, ', ', I0, ', pouncing for solution ...' )" )              &
                prefix, b_change, c_change
+
+!  CLLS_pounce sets inform%status, so record it, and restore it if the
+!  pounce fails
+
+            status_before_pounce = inform%status
             CALL CLLS_pounce( n, o, m, weight, Ao_val, Ao_row, Ao_ptr,         &
                               B, A_val, A_col, A_ptr, C_l, C_u, X_l, X_u,      &
                               X_last, R_last, C_last, Y_last, Z_last,          &
@@ -6400,6 +6471,7 @@
             ELSE
               IF ( printi ) WRITE( out, "( A,                                  &
              &   '  pounce unsuccessful, continuing' )" ) prefix
+              inform%status = status_before_pounce
             END IF
           END IF
         END IF
@@ -6470,7 +6542,11 @@
 !  ---------------------------------------------------------------------
 
   600 CONTINUE
-      IF ( optimal ) GO TO 800
+
+!  if the pounce succeeded, its dual variables are retained, and the solution
+!  is processed in the same way as one found by the final pounce below
+
+      IF ( optimal ) GO TO 610
 
 !  Set the dual variables
 
@@ -6490,6 +6566,8 @@
       DO i = dims%x_l_end + 1, n
         Z( i ) = Z_u( i )
       END DO
+
+  610 CONTINUE
 
 !  Unscale the constraint bounds
 
@@ -7562,7 +7640,7 @@
       INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m ) :: C_stat
       INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( n ) :: X_stat
       INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( n ) :: X_free
-      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n + o + m ) :: SOL
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( 2 * n + o + m ) :: SOL
       TYPE ( SMT_type ), INTENT( INOUT ) :: K_sls
       TYPE ( CLLS_control_type ), INTENT( IN ) :: control
       TYPE ( CLLS_inform_type ), INTENT( INOUT ) :: inform
@@ -7729,11 +7807,17 @@
         IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  initialize the first terms in the right hand sides
-!    (       0        )
+!    (  weight x_sF   )
 !    (  b - Ao_B x_b  )
 !    ( c_A - A_AB x_b )
 
-        SOL( 1 : n_free ) = zero
+        IF ( PRESENT( X_s ) ) THEN
+          DO j = 1, n
+            IF ( X_free( j ) > 0 ) SOL( X_free( j ) ) = weight * X_s( j )
+          END DO
+        ELSE
+          SOL( 1 : n_free ) = zero
+        END IF
         SOL( n_free + 1 : nfpo ) = B( 1 : o )
 
 
@@ -7879,10 +7963,14 @@
         IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  set the right hand sides
-!     (  0  )
-!     (  b  )
+!     ( weight x_s )
+!     (     b      )
 
-        SOL( 1 : n ) = zero
+        IF ( PRESENT( X_s ) ) THEN
+          SOL( 1 : n ) = weight * X_s( 1 : n )
+        ELSE
+          SOL( 1 : n ) = zero
+        END IF
         SOL( n + 1 : npo ) = B( 1 : o )
 
 !  fill in the values of K: the 1,1 block weight I
@@ -7942,9 +8030,9 @@
           END IF
         END DO
 
-!  the 4,1 block I_B
+!  the 4,1 block I_B, whose rows follow those of A_A
 
-        next = npo
+        next = npo + m_active
         DO j = 1, n
           IF ( X_stat( j ) /= 0 ) THEN ! fixed variable
             l = l + 1
@@ -8049,7 +8137,7 @@
 
         next = nfpo
         DO i = 1, m
-         IF ( C_stat( i ) == 1 .OR. C_stat( i ) == - 1 ) THEN
+         IF ( C_stat( i ) /= 0 ) THEN
             next = next + 1
             Y( i ) = - SOL( next )
           ELSE
@@ -8101,7 +8189,7 @@
 
         next = npo
         DO i = 1, m
-         IF ( C_stat( i ) == 1 .OR. C_stat( i ) == - 1 ) THEN
+         IF ( C_stat( i ) /= 0 ) THEN
             next = next + 1
             Y( i ) = - SOL( next )
           ELSE
@@ -8112,7 +8200,7 @@
 !  recover z
 
         DO j = 1, n
-          IF ( X_stat( j ) == 1 .OR. X_stat( j ) == - 1 ) THEN
+          IF ( X_stat( j ) /= 0 ) THEN
             next = next + 1
             Z( j ) = - SOL( next )
           ELSE
@@ -8120,6 +8208,12 @@
           END IF
         END DO
       END IF
+
+!  the residual block of the pounce system is - W^{-1}, so the recovered r is
+!  the weighted residual W ( A_o x - b ) (as required to recover z_B above);
+!  convert it to the residual A_o x - b
+
+      IF ( PRESENT( W ) ) R( : o ) = R( : o ) / W( : o )
 
 ! 4. Check if the pounced solution is feasibile
 
@@ -8154,14 +8248,14 @@
 
 !  incorrect Lagrange multiplier of active constraint at lower bound
 
-        ELSE IF ( C( i ) < C_l( i ) + ei ) THEN
+        ELSE IF ( C( i ) <= C_l( i ) + ei ) THEN
           IF ( Y( i ) < - feas ) THEN
             y_feas = .FALSE. ; EXIT
           END IF
 
 !  incorrect Lagrange multiplier of active counstraint at upper bound
 
-        ELSE IF ( C( i ) > C_u( i ) - ei ) THEN
+        ELSE IF ( C( i ) >= C_u( i ) - ei ) THEN
           IF ( Y( i ) > feas ) THEN
             y_feas = .FALSE. ; EXIT
           END IF
@@ -8542,8 +8636,11 @@
              bad_alloc = bad_alloc, out = error )
       IF ( status /= GALAHAD_ok ) RETURN
 
+!  RHS is also used to hold the right-hand side and solution of the full
+!  pounce system, of order at most 2 n + o + m
+
       array_name = 'clls: RHS'
-      CALL SPACE_resize_array( dims%v_e, RHS,                                  &
+      CALL SPACE_resize_array( MAX( dims%v_e, 2 * n + o + m ), RHS,            &
              status, alloc_status, array_name = array_name,                    &
              deallocate_error_fatal = deallocate_error_fatal,                  &
              exact_size = space_critical,                                      &

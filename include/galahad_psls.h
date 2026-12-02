@@ -1,7 +1,7 @@
 //* \file galahad_psls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 07:21 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_PSLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -287,7 +287,8 @@ struct psls_control_type {
     ///         as HSL_MI28 from HSL.
     /// \li 8  \f$P\f$ is an incomplete factorization of \f$A\f$ due
     ///         to Munskgaard (forthcoming).
-    /// \li >8 treated as 0.
+    /// \li other values (including 8, which is not yet available) give an
+    ///     error return with status = -45 (unknown preconditioner).
     ///
     /// <b>N.B.</b> Options 3-8 may require additional external software that
     /// is not part of the package, and that must be obtained separately.
@@ -768,8 +769,6 @@ void psls_form_subset_preconditioner( void **data,
 
 void psls_update_preconditioner( void **data,
                                  ipc_ *status,
-                                 ipc_ ne,
-                                 const rpc_ val[],
                                  ipc_ n_del,
                                  const ipc_ del[] );
 
@@ -794,17 +793,10 @@ void psls_update_preconditioner( void **data,
   \li -26. The requested solver is not available.
   \li -29. This option is not available with this solver.
 
- @param[in] ne is a scalar variable of type ipc_, that holds the number of
-    entries in the lower triangular part of the symmetric matrix \f$A\f$.
-
- @param[in] val is a one-dimensional array of size ne and type rpc_,
-    that holds the values of the entries of the lower triangular part of the
-    symmetric matrix \f$A\f$ in any of the supported storage schemes.
-
  @param[in] n_del is a scalar variable of type ipc_, that holds the number of
     rows (and columns) of (sub) matrix that are to be deleted.
 
- @param[in] del is a one-dimensional array of size n_fix and type ipc_,
+ @param[in] del is a one-dimensional array of size n_del and type ipc_,
     that holds the indices of the rows that are to be deleted.
 */
 

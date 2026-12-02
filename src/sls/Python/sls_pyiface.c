@@ -646,6 +646,8 @@ PyObject* sls_make_inform_dict(const struct sls_inform_type *inform){
                          PyFloat_FromDouble(inform->forward_error));
     PyDict_SetItemString(py_inform, "alternative",
                          PyBool_FromLong(inform->alternative));
+    PyDict_SetItemString(py_inform, "solver",
+                         PyUnicode_FromString(inform->solver));
     PyDict_SetItemString(py_inform, "sils_ainfo",
                          sils_make_ainfo_dict(&inform->sils_ainfo));
     PyDict_SetItemString(py_inform, "sils_finfo",
@@ -825,7 +827,7 @@ static PyObject* py_sls_analyse_matrix(PyObject *self, PyObject *args, PyObject 
 
 static PyObject* py_sls_factorize_matrix(PyObject *self, PyObject *args, PyObject *keywds){
     PyArrayObject *py_A_val;
-    double *A_val;
+    double *A_val = NULL;
     int A_ne;
 
     // Check that package has been initialised
@@ -840,12 +842,12 @@ static PyObject* py_sls_factorize_matrix(PyObject *self, PyObject *args, PyObjec
         return NULL;
 
     // Check that array inputs are of correct type, size, and shape
-
-    if(!(check_array_double("A_val", py_A_val, A_ne)))
-        return NULL;
-
-    // Get array data pointers
-    A_val = (double *) PyArray_DATA(py_A_val);
+    // (A_val may be None when A_ne = 0)
+    if(A_ne > 0 || (PyObject *) py_A_val != Py_None){
+        if(!check_array_double("A_val", py_A_val, A_ne))
+            return NULL;
+        A_val = (double *) PyArray_DATA(py_A_val);
+    }
 
     // Call sls_factorize_matrix
     sls_factorize_matrix(&data, &status, A_ne, A_val);
@@ -894,7 +896,7 @@ static PyObject* py_sls_solve_system(PyObject *self, PyObject *args, PyObject *k
     if(!check_error_codes(status))
         return NULL;
 
-    // Return x
+    // Return x (b overwritten)
     return Py_BuildValue("O", py_sol);
 }
 
@@ -902,7 +904,7 @@ static PyObject* py_sls_solve_system(PyObject *self, PyObject *args, PyObject *k
 
 static PyObject* py_sls_partial_solve_system(PyObject *self, PyObject *args, PyObject *keywds){
     PyArrayObject *py_b;
-    const char part;
+    const char *part;
     double *sol;
     int n;
 
@@ -916,14 +918,14 @@ static PyObject* py_sls_partial_solve_system(PyObject *self, PyObject *args, PyO
         return NULL;
 
     // Check that array inputs are of correct type, size, and shape
-    if(!check_array_double("g", py_b, n))
+    if(!check_array_double("b", py_b, n))
         return NULL;
 
     // Get array data pointer
     sol = (double *) PyArray_DATA(py_b);
 
     // Call sls_solve_direct
-    sls_partial_solve_system(&part, &data, &status, n, sol);
+    sls_partial_solve_system(part, &data, &status, n, sol);
     // for( int i = 0; i < n; i++) printf("x %f\n", x[i]);
 
     // Propagate any errors with the callback function
@@ -934,13 +936,8 @@ static PyObject* py_sls_partial_solve_system(PyObject *self, PyObject *args, PyO
     if(!check_error_codes(status))
         return NULL;
 
-    // Wrap C arrays as NumPy arrays
-    npy_intp ndim[] = {n}; // size of x
-    PyObject *py_x = PyArray_SimpleNewFromData(1, ndim,
-                        NPY_DOUBLE, (void *) sol); // create NumPy x array
-
-    // Return x
-    return Py_BuildValue("N", py_x);
+    // Return x (b overwritten)
+    return Py_BuildValue("O", py_b);
 }
 
 //  *-*-*-*-*-*-*-*-*-*-   SLS_INFORMATION   -*-*-*-*-*-*-*-*

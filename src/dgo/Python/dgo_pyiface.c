@@ -23,9 +23,10 @@ bool ugo_update_control(struct ugo_control_type *control,
                         PyObject *py_options);
 PyObject* ugo_make_options_dict(const struct ugo_control_type *control);
 PyObject* ugo_make_inform_dict(const struct ugo_inform_type *inform);
-//bool trb_update_control(struct trb_control_type *control,
-//                        PyObject *py_options);
-//PyObject* trb_make_inform_dict(const struct trb_inform_type *inform);
+bool trb_update_control(struct trb_control_type *control,
+                        PyObject *py_options);
+PyObject* trb_make_options_dict(const struct trb_control_type *control);
+PyObject* trb_make_inform_dict(const struct trb_inform_type *inform);
 bool hash_update_control(struct hash_control_type *control,
                          PyObject *py_options);
 PyObject* hash_make_options_dict(const struct hash_control_type *control);
@@ -339,11 +340,11 @@ bool dgo_update_control(struct dgo_control_type *control,
         }
 
         // Parse nested control
-        //if(strcmp(key_name, "trb_options") == 0){
-        //    if(!trb_update_control(&control->trb_control, value))
-        //        return false;
-        //    continue;
-        //}
+        if(strcmp(key_name, "trb_options") == 0){
+            if(!trb_update_control(&control->trb_control, value))
+                return false;
+            continue;
+        }
         if(strcmp(key_name, "ugo_options") == 0){
             if(!ugo_update_control(&control->ugo_control, value))
                 return false;
@@ -427,8 +428,8 @@ PyObject* dgo_make_options_dict(const struct dgo_control_type *control){
                          hash_make_options_dict(&control->hash_control));
     PyDict_SetItemString(py_options, "ugo_options",
                          ugo_make_options_dict(&control->ugo_control));
-    // PyDict_SetItemString(py_options, "trb_options",
-    //                     trb_make_options_dict(&control->trb_control));
+    PyDict_SetItemString(py_options, "trb_options",
+                         trb_make_options_dict(&control->trb_control));
 
     return py_options;
 }
@@ -498,8 +499,8 @@ PyObject* dgo_make_inform_dict(const struct dgo_inform_type *inform){
     PyDict_SetItemString(py_inform, "time", dgo_make_time_dict(&inform->time));
 
     // Set TRB, UGO and LHS nested dictionaries
-    //PyDict_SetItemString(py_inform, "trb_inform",
-    //                     trb_make_inform_dict(&inform->trb_inform));
+    PyDict_SetItemString(py_inform, "trb_inform",
+                         trb_make_inform_dict(&inform->trb_inform));
     PyDict_SetItemString(py_inform, "ugo_inform",
                          ugo_make_inform_dict(&inform->ugo_inform));
     PyDict_SetItemString(py_inform, "hash_inform",
@@ -706,6 +707,9 @@ static PyObject* py_dgo_terminate(PyObject *self){
 
     // Call dgo_terminate
     dgo_terminate(&data, &control, &inform);
+
+    // require future calls start with dgo_initialize
+    init_called = false;
 
     // Return None boilerplate
     Py_INCREF(Py_None);

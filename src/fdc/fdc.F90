@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 10:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:38 GMT.
 
 #include "galahad_modules.h"
 
@@ -702,6 +702,8 @@
 !  Local variables
 
       INTEGER ( KIND = ip_ ) :: A_ne, i, ii, l, nroots, out, pmax, pmin
+      INTEGER ( KIND = ip_ ) :: n_found, dstat, dalloc
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: FOUND
       REAL :: time_now, time_record
       REAL ( KIND = rp_ ) :: clock_now, clock_record
       REAL ( KIND = rp_ ) :: root1, root2, dmax, dmin, dmax_allowed
@@ -780,8 +782,10 @@
 
 !  Allocate the arrays for the analysis phase
 
+!  allow room for unit diagonals in the rows of any dependent constraints
+
       array_name = 'fdc: data%K%row'
-      CALL SPACE_resize_array( data%K%ne, data%K%row, inform%status,           &
+      CALL SPACE_resize_array( data%K%ne + m, data%K%row, inform%status,       &
              inform%alloc_status, array_name = array_name,                     &
              deallocate_error_fatal = data%control%deallocate_error_fatal,     &
              exact_size = data%control%space_critical,                         &
@@ -789,7 +793,7 @@
       IF ( inform%status /= GALAHAD_ok ) RETURN
 
       array_name = 'fdc: data%K%col'
-      CALL SPACE_resize_array( data%K%ne, data%K%col, inform%status,           &
+      CALL SPACE_resize_array( data%K%ne + m, data%K%col, inform%status,       &
              inform%alloc_status, array_name = array_name,                     &
              deallocate_error_fatal = data%control%deallocate_error_fatal,     &
              exact_size = data%control%space_critical,                         &
@@ -797,7 +801,7 @@
       IF ( inform%status /= GALAHAD_ok ) RETURN
 
       array_name = 'fdc: data%K%val'
-      CALL SPACE_resize_array( data%K%ne, data%K%val, inform%status,           &
+      CALL SPACE_resize_array( data%K%ne + m, data%K%val, inform%status,       &
              inform%alloc_status, array_name = array_name,                     &
              deallocate_error_fatal = data%control%deallocate_error_fatal,     &
              exact_size = data%control%space_critical,                         &
@@ -952,8 +956,20 @@
              bad_alloc = inform%bad_alloc, out = data%control%error )
       IF ( inform%status /= GALAHAD_ok ) RETURN
 
+!  FOUND will hold the indices of the dependent constraints found so far
+
+      array_name = 'fdc: FOUND'
+      CALL SPACE_resize_array( m, FOUND, inform%status,                        &
+             inform%alloc_status, array_name = array_name,                     &
+             deallocate_error_fatal = data%control%deallocate_error_fatal,     &
+             exact_size = data%control%space_critical,                         &
+             bad_alloc = inform%bad_alloc, out = data%control%error )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      n_found = 0
+
 !  Determine the block diagonal part of the factors and the pivot order
 
+  100 CONTINUE
       CALL SLS_enquire( data%SLS_data, inform%SLS_inform, PIVOTS = data%P,     &
                         D = data%D )
       IF ( inform%SLS_inform%status == GALAHAD_error_access_pivots .OR.        &
@@ -964,7 +980,7 @@
             "( A, '   **  The requested linear solver does not return',        &
            & ' required factor details' )" ) prefix
         inform%status = GALAHAD_unavailable_option
-        RETURN   
+        GO TO 800
       END IF
 
       IF ( out > 0 .AND. data%control%print_level >= 4 ) THEN
@@ -1130,7 +1146,7 @@
                deallocate_error_fatal = data%control%deallocate_error_fatal,   &
                exact_size = data%control%space_critical,                       &
                bad_alloc = inform%bad_alloc, out = data%control%error )
-        IF ( inform%status /= GALAHAD_ok ) RETURN
+        IF ( inform%status /= GALAHAD_ok ) GO TO 800
 
 !  A second loop over the diagonal blocks
 
@@ -1155,10 +1171,13 @@
                                     one, epsmch, nroots, root1, root2, .FALSE. )
 
 !write(6,*) ' fdc: 2 x 2 ', data%P( i ), data%P( i + 1 ), root1, root2
-              IF ( ABS( root2 ) >= big .OR.                                    &
-                   root1 == zero .OR. root2 == zero ) THEN
-                IF ( ABS( root1 ) >= big .OR.                                  &
-                     ( root1 == zero .AND. root2 == zero ) ) THEN
+
+!  classify the roots by their magnitudes, as in the first loop
+
+              rmax = MAX( ABS( root1 ), ABS( root2 ) )
+              rmin = MIN( ABS( root1 ), ABS( root2 ) )
+              IF ( rmax >= big .OR. rmin == zero ) THEN
+                IF ( rmin >= big .OR. rmax == zero ) THEN
                   n_depen = n_depen + 1
                   DEPEN( n_depen )                                             &
                     = MIN( ABS( data%P( i ) ), ABS( data%P( i + 1 ) ) ) - n
@@ -1203,18 +1222,77 @@
 !          DEPEN( n_depen ) = data%P( i ) - n
 !        END DO
 
-!  Reset "small" pivots to zero
+!  Record the newly-found dependent constraints. Resetting their "small"
+!  pivots to zero and solving with the existing factors is unreliable, as
+!  the factors may have huge entries in the columns of these pivots (as
+!  happens with the Bunch-Kaufman pivoting used by LAPACK's sytrf), and
+!  these amplify rounding errors in the solution; the same errors may also
+!  mask further dependencies. So instead decouple the dependent constraints,
+!  by replacing their rows of A by zeros and adding unit diagonals in their
+!  places, refactorize, and look for further dependencies in the new factors
 
-       CALL SLS_alter_d( data%SLS_data, data%D, inform%SLS_inform )
+        DO i = 1, n_depen
+          ii = DEPEN( i )
+          n_found = n_found + 1
+          FOUND( n_found ) = ii
+          data%K%val( A_ptr( ii ) : A_ptr( ii + 1 ) - 1 ) = zero
+          l = data%K%ne + i
+          data%K%row( l ) = n + ii ; data%K%col( l ) = n + ii
+          data%K%val( l ) = one
+        END DO
+        data%K%ne = data%K%ne + n_depen
 
-!  Check to see if the constraints are consistent
+        CALL CPU_TIME( time_record ) ; CALL CLOCK_time( clock_record )
+        CALL SLS_analyse( data%K, data%SLS_data, data%control%SLS_control,     &
+                          inform%SLS_inform )
+        CALL CPU_TIME( time_now ); CALL CLOCK_time( clock_now )
+        inform%time%analyse = inform%time%analyse + time_now - time_record
+        inform%time%clock_analyse =                                            &
+          inform%time%clock_analyse + clock_now - clock_record
+        inform%factorization_status = inform%SLS_inform%status
+        IF ( inform%SLS_inform%status < 0 ) THEN
+          IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )    &
+             WRITE( data%control%error,                                        &
+             "( A, '   **  Error return ', I0, ' from SLS_analyse' )")         &
+            prefix, inform%SLS_inform%status
+          inform%status = GALAHAD_error_analysis ; GO TO 800
+        END IF
 
+        CALL CPU_TIME( time_record ) ; CALL CLOCK_time( clock_record )
+        CALL SLS_factorize( data%K, data%SLS_data, data%control%SLS_control,   &
+                            inform%SLS_inform )
+        CALL CPU_TIME( time_now ); CALL CLOCK_time( clock_now )
+        inform%time%factorize = inform%time%factorize + time_now - time_record
+        inform%time%clock_factorize =                                          &
+          inform%time%clock_factorize + clock_now - clock_record
+        inform%factorization_status = inform%SLS_inform%status
+        IF ( inform%SLS_inform%status < 0 .AND.                                &
+             inform%SLS_inform%status /= GALAHAD_error_inertia ) THEN
+          IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )    &
+             WRITE( data%control%error,                                        &
+              "( A, '   **  Error return ', I0, ' from SLS_factorize' )")      &
+                prefix, inform%SLS_inform%status
+          inform%status = GALAHAD_error_factorization ; GO TO 800
+        END IF
+        GO TO 100
+      END IF
+
+!  No further dependencies were found. If there are any, check to see if the
+!  constraints are consistent by solving the decoupled system with zero
+!  right-hand sides for the dependent constraints
+
+      IF ( n_found > 0 ) THEN
         data%SOL( : n ) = zero
         data%SOL( n + 1 : data%K%n ) = C( : m ) / data%SCALE( : m )
+        data%SOL( n + FOUND( : n_found ) ) = zero
         CALL SLS_solve( data%K, data%SOL, data%SLS_data,                       &
                         data%control%SLS_control, inform%SLS_inform )
-        IF ( inform%SLS_inform%status == GALAHAD_error_primal_infeasible ) THEN
-          inform%status = GALAHAD_error_primal_infeasible ; GO TO 800
+        IF ( inform%SLS_inform%status < 0 ) THEN
+          IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )    &
+             WRITE( data%control%error,                                        &
+              "( A, '   **  Error return ', I0, ' from SLS_solve' )")          &
+                prefix, inform%SLS_inform%status
+          inform%status = GALAHAD_error_solve ; GO TO 800
         END IF
 
         res_max = zero
@@ -1238,13 +1316,25 @@
           inform%status = GALAHAD_error_primal_infeasible ; GO TO 800
         END IF
 
+!  Return the indices of all of the dependent constraints
+
+        array_name = 'fdc: data%DEPEN'
+        CALL SPACE_resize_array( n_found, DEPEN, inform%status,                &
+               inform%alloc_status, array_name = array_name,                   &
+               deallocate_error_fatal = data%control%deallocate_error_fatal,   &
+               exact_size = data%control%space_critical,                       &
+               bad_alloc = inform%bad_alloc, out = data%control%error )
+        IF ( inform%status /= GALAHAD_ok ) GO TO 800
+        DEPEN( : n_found ) = FOUND( : n_found )
       END IF
+      n_depen = n_found
 
 !  Successful call
 
       inform%status = GALAHAD_ok
 
   800 CONTINUE
+      CALL SPACE_dealloc_array( FOUND, dstat, dalloc )
       IF ( out > 0 .AND. data%control%print_level >= 1 ) WRITE( out,           &
        "( A, 4( ' -' ), ' end of SLS test for rank defficiency', 4( ' - ' ) )")&
            prefix
@@ -1509,6 +1599,18 @@
         CALL ULS_solve( data%A, C( : m ) / data%SCALE( : m ), data%SOL,        &
                         data%ULS_data, data%control%ULS_control,               &
                         inform%ULS_inform, .FALSE. )
+
+!  Test that the solve succeeded (it may not, e.g. as getr cannot solve
+!  systems with a rectangular A)
+
+        IF ( inform%ULS_inform%status < 0 ) THEN
+          IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )    &
+             WRITE( data%control%error,                                        &
+              "( A, '   **  Error return ', I6, ' from ULS_solve' )")          &
+                prefix, inform%ULS_inform%status
+          inform%status = GALAHAD_error_solve
+          RETURN
+        END IF
 
         res_max = zero
         DO i = 1, m

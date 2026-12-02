@@ -167,7 +167,7 @@ should be set to true if Algorithm 5.2 in the paper is used to generate the exte
 
 	bool perturb_c
           
-should be set to true if the user wishes to make a tiny pseudo-random perturbations to the components of the term $c$ to try to protect from the so-called (probability zero) "hard" case. Perturbations are generally not needed, and should only be used in very exceptional cases
+should be set to true if the user wishes to make a tiny pseudo-random perturbations to the components of the term $c$ to try to protect from the so-called (probability zero) "hard" case. Perturbations are generally not needed, and should only be used in very exceptional cases. The hard case is also detected automatically: if the extended Krylov space becomes invariant and $H + \lambda S$ is indefinite at the computed multiplier, $c$ is perturbed and the solution recomputed.
 
 .. index:: pair: variable; stop_check_all_orders
 .. _doxid-structnrek__control__type_stop_check_all_orders:

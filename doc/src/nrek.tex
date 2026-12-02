@@ -278,7 +278,10 @@ may be set \true\ if the user wishes the package make a tiny
 pseudo-random perturbations to the components of the term $\bmc$ 
 to try to protect from the so-called (probability zero) ``hard case''.
 Perturbations are generally not needed, and should only be used in
-very exceptional cases.
+very exceptional cases. The hard case is also detected automatically: if the
+extended Krylov space becomes invariant and $\bmH + \lambda \bmS$ is
+indefinite at the computed multiplier $\lambda$, $\bmc$ is perturbed and the
+solution recomputed.
 The default is {\tt perturb\_c = \false}.
 
 \itt{stop\_check\_all\_orders} is a scalar variable of type default \logical, 

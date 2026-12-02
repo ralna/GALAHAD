@@ -1,7 +1,7 @@
 project(
   'GALAHAD',
   'c', 'fortran',
-  version: '5.5.3',
+  version: '5.5.4',
   license: 'BSD-3',
   meson_version: '>= 0.63.0',
   default_options: [
@@ -373,7 +373,6 @@ subdir('src/bqp')
 subdir('src/bqpb')
 subdir('src/bsc')
 subdir('src/buildspec')
-subdir('src/ccqp')
 subdir('src/cdqp')
 subdir('src/check')
 subdir('src/checkpoint')

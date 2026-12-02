@@ -1,7 +1,7 @@
 //* \file cqp_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.5 - 2026-03-06 AT 12:50 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-11-18 AT 10:54 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_CQP PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -357,6 +357,18 @@ bool cqp_update_control(struct cqp_control_type *control,
                 return false;
             continue;
         }
+        if(strcmp(key_name, "pounce") == 0){
+            if(!parse_bool_option(value, "pounce",
+                                  &control->pounce))
+                return false;
+            continue;
+        }
+        if(strcmp(key_name, "reduced_pounce_system") == 0){
+            if(!parse_bool_option(value, "reduced_pounce_system",
+                                  &control->reduced_pounce_system))
+                return false;
+            continue;
+        }
         if(strcmp(key_name, "space_critical") == 0){
             if(!parse_bool_option(value, "space_critical",
                                   &control->space_critical))
@@ -409,6 +421,11 @@ bool cqp_update_control(struct cqp_control_type *control,
         }
         if(strcmp(key_name, "sbls_options") == 0){
             if(!sbls_update_control(&control->sbls_control, value))
+                return false;
+            continue;
+        }
+        if(strcmp(key_name, "sbls_pounce_options") == 0){
+            if(!sbls_update_control(&control->sbls_pounce_control, value))
                 return false;
             continue;
         }
@@ -540,6 +557,10 @@ PyObject* cqp_make_options_dict(const struct cqp_control_type *control){
                          PyBool_FromLong(control->balance_initial_complentarity));
     PyDict_SetItemString(py_options, "crossover",
                          PyBool_FromLong(control->crossover));
+    PyDict_SetItemString(py_options, "pounce",
+                         PyBool_FromLong(control->pounce));
+    PyDict_SetItemString(py_options, "reduced_pounce_system",
+                         PyBool_FromLong(control->reduced_pounce_system));
     PyDict_SetItemString(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
     PyDict_SetItemString(py_options, "deallocate_error_fatal",
@@ -558,6 +579,8 @@ PyObject* cqp_make_options_dict(const struct cqp_control_type *control){
                          fdc_make_options_dict(&control->fdc_control));
     PyDict_SetItemString(py_options, "sbls_options",
                          sbls_make_options_dict(&control->sbls_control));
+    PyDict_SetItemString(py_options, "sbls_pounce_options",
+                         sbls_make_options_dict(&control->sbls_pounce_control));
     PyDict_SetItemString(py_options, "fit_options",
                          fit_make_options_dict(&control->fit_control));
     PyDict_SetItemString(py_options, "roots_options",
@@ -659,7 +682,7 @@ PyObject* cqp_make_inform_dict(const struct cqp_inform_type *inform){
     // include checkpoint arrays
     npy_intp cdim[] = {16};
     PyArrayObject *py_iter =
-      (PyArrayObject*) PyArray_SimpleNew(1, cdim, NPY_INT);
+      (PyArrayObject*) PyArray_ZEROS(1, cdim, NPY_INT, 0);
     int *iter = (int *) PyArray_DATA(py_iter);
     for(int i=0; i<16; i++) iter[i] = inform->checkpointsIter[i];
     PyDict_SetItemString(py_inform, "checkpointsIter", (PyObject *) py_iter);
@@ -678,6 +701,8 @@ PyObject* cqp_make_inform_dict(const struct cqp_inform_type *inform){
                          fdc_make_inform_dict(&inform->fdc_inform));
     PyDict_SetItemString(py_inform, "sbls_inform",
                         sbls_make_inform_dict(&inform->sbls_inform));
+    PyDict_SetItemString(py_inform, "sbls_pounce_inform",
+                        sbls_make_inform_dict(&inform->sbls_pounce_inform));
     PyDict_SetItemString(py_inform, "fit_inform",
                          fit_make_inform_dict(&inform->fit_inform));
     PyDict_SetItemString(py_inform, "roots_inform",
@@ -839,7 +864,7 @@ static PyObject* py_cqp_solve_qp(PyObject *self, PyObject *args, PyObject *keywd
     PyArrayObject *py_g, *py_H_val, *py_A_val;
     PyArrayObject *py_c_l, *py_c_u, *py_x_l, *py_x_u;
     PyArrayObject *py_x, *py_y, *py_z;
-    double *g, *H_val, *A_val, *c_l, *c_u, *x_l, *x_u, *x, *y, *z;
+    double *g, *H_val = NULL, *A_val, *c_l, *c_u, *x_l, *x_u, *x, *y, *z;
     int n, m, H_ne, A_ne;
     double f;
 
@@ -861,8 +886,13 @@ static PyObject* py_cqp_solve_qp(PyObject *self, PyObject *args, PyObject *keywd
     // Check that array inputs are of correct type, size, and shape
     if(!check_array_double("g", py_g, n))
         return NULL;
-    if(!check_array_double("H_val", py_H_val, H_ne))
-        return NULL;
+    // H_val may be None if there are no Hessian values to give (H_ne = 0),
+    // as for the 'identity', 'zero' and 'none' storage schemes
+    if(H_ne > 0 || (PyObject *) py_H_val != Py_None){
+        if(!check_array_double("H_val", py_H_val, H_ne))
+            return NULL;
+        H_val = (double *) PyArray_DATA(py_H_val);
+    }
     if(!check_array_double("A_val", py_A_val, A_ne))
         return NULL;
     if(!check_array_double("c_l", py_c_l, m))
@@ -882,7 +912,6 @@ static PyObject* py_cqp_solve_qp(PyObject *self, PyObject *args, PyObject *keywd
 
     // Get array data pointer
     g = (double *) PyArray_DATA(py_g);
-    H_val = (double *) PyArray_DATA(py_H_val);
     A_val = (double *) PyArray_DATA(py_A_val);
     c_l = (double *) PyArray_DATA(py_c_l);
     c_u = (double *) PyArray_DATA(py_c_u);
@@ -899,10 +928,10 @@ static PyObject* py_cqp_solve_qp(PyObject *self, PyObject *args, PyObject *keywd
       (PyArrayObject *) PyArray_SimpleNew(1, mdim, NPY_DOUBLE);
     double *c = (double *) PyArray_DATA(py_c);
     PyArrayObject *py_x_stat =
-      (PyArrayObject *) PyArray_SimpleNew(1, ndim, NPY_INT);
+      (PyArrayObject *) PyArray_ZEROS(1, ndim, NPY_INT, 0);
     int *x_stat = (int *) PyArray_DATA(py_x_stat);
     PyArrayObject *py_c_stat =
-      (PyArrayObject *) PyArray_SimpleNew(1, mdim, NPY_INT);
+      (PyArrayObject *) PyArray_ZEROS(1, mdim, NPY_INT, 0);
     int *c_stat = (int *) PyArray_DATA(py_c_stat);
 
     // Call cqp_solve_direct
@@ -993,10 +1022,10 @@ static PyObject* py_cqp_solve_sldqp(PyObject *self, PyObject *args, PyObject *ke
       (PyArrayObject *) PyArray_SimpleNew(1, mdim, NPY_DOUBLE);
     double *c = (double *) PyArray_DATA(py_c);
     PyArrayObject *py_x_stat =
-      (PyArrayObject *) PyArray_SimpleNew(1, ndim, NPY_INT);
+      (PyArrayObject *) PyArray_ZEROS(1, ndim, NPY_INT, 0);
     int *x_stat = (int *) PyArray_DATA(py_x_stat);
     PyArrayObject *py_c_stat =
-      (PyArrayObject *) PyArray_SimpleNew(1, mdim, NPY_INT);
+      (PyArrayObject *) PyArray_ZEROS(1, mdim, NPY_INT, 0);
     int *c_stat = (int *) PyArray_DATA(py_c_stat);
 
     // Call cqp_solve_direct
@@ -1047,6 +1076,9 @@ static PyObject* py_cqp_terminate(PyObject *self){
 
     // Call cqp_terminate
     cqp_terminate(&data, &control, &inform);
+
+    // require future calls start with cqp_initialize
+    init_called = false;
 
     // Return None boilerplate
     Py_INCREF(Py_None);

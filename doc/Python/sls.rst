@@ -318,11 +318,13 @@ functions
 
       A_ne : int
           holds the number of entries in the lower triangular part of 
-          the matrix $A$.
+          the matrix $A$, that is n(n+1)/2 for the dense scheme, n for
+          the diagonal scheme, 1 for the scaled_identity scheme, and 0 for
+          the identity, zero and none schemes.
       A_val : ndarray(A_ne)
           holds the values of the nonzeros in the lower triangle of the matrix
           $A$ in the same order as specified in the sparsity pattern in 
-          ``sls.analayse_matrix``.
+          ``sls.analyse_matrix``. It may be None when A_ne is 0.
 
    .. function:: sls.solve_system(n, b)
 
@@ -332,20 +334,23 @@ functions
 
       n : int
           holds the dimension of the system, $n$.
-          holds the number of variables.
       b : ndarray(n)
-          holds the values of the right-hand side vector $b$
+          holds the values of the right-hand side vector $b$. It is
+          overwritten by the solution $x$.
 
       **Returns:**
 
       x : ndarray(n)
-          holds the values of the solution $x$ after a successful call.
+          holds the values of the solution $x$ after a successful call
+          (this is the array ``b``).
 
    .. function:: sls.partial_solve_system(part, n, b)
 
       Given the factorization $A = PLDUP^T$ where $U = L^T$, 
       solve the system of linear equations 
       $Mx=b$, where $M$ is one of $PL,$ $D,$ $UP^T$ or $S = PL\sqrt{D}$.
+      Here $b$ and $x$ are indexed by the original variables, i.e.,
+      $M$ is one of $PLP^T,$ $PDP^T,$ $PUP^T$ or $PL\sqrt{D}P^T$.
 
       **Parameters:**
 
@@ -372,14 +377,15 @@ functions
           lower or upper case variants are allowed.
       n : int
           holds the dimension of the system, $n$.
-          holds the number of variables.
       b : ndarray(n)
-          holds the values of the right-hand side vector $b$
+          holds the values of the right-hand side vector $b$. It is
+          overwritten by the solution $x$.
 
       **Returns:**
 
       x : ndarray(n)
-          holds the values of the solution $x$ after a successful call.
+          holds the values of the solution $x$ after a successful call
+          (this is the array ``b``).
 
    .. function:: [optional] sls.information()
 
@@ -566,6 +572,8 @@ functions
           alternative : bool
              has an "alternative" y: A y = 0 and yT b > 0 been found
              when trying to solve A x = b ?.
+          solver : str
+             name of external solver used to factorize and solve.
           time : dict
              timings (see above).
           sils_ainfo : dict

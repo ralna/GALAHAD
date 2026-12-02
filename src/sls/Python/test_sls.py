@@ -33,7 +33,7 @@ sls.factorize_matrix(A_ne, A_val)
 
 # solve system
 print(" solve system")
-x = sls.solve_system(n, b)
+x = sls.solve_system(n, b.copy())
 print(" x:", x)
 
 # partially solve system
@@ -45,6 +45,11 @@ print(" x:", x)
 inform = sls.information()
 print(" rank:",inform['rank'])
 print('** sls exit status:', inform['status'])
+
+# check that the solver used is the one requested
+print(" solver:", inform['solver'].strip())
+if inform['solver'].strip() != solver:
+    raise SystemExit("** sls reported solver " + repr(inform['solver']))
 
 # deallocate internal data
 sls.terminate()

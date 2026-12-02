@@ -10,6 +10,10 @@ options = bgo.initialize()
 # set some non-default options
 options['print_level'] = 0
 options['ugo_options']['print_level'] = 0
+options['attempts_max'] = 50
+options['trb_options']['trs_options']['symmetric_linear_solver'] = 'sytr'
+options['trb_options']['trs_options']['definite_linear_solver'] = 'potr'
+options['trb_options']['psls_options']['definite_linear_solver'] = 'potr'
 #print("options:", options)
 
 # set parameters

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-30 AT 12:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 07:54 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -15,7 +15,8 @@
    TYPE ( LMS_inform_type ) :: LMS_inform
    INTEGER ( KIND = ip_ ) :: n, m, h_ne, a_ne, tests, smt_stat
    INTEGER ( KIND = ip_ ) :: data_storage_type, i, status, scratch_out = 56
-   REAL ( KIND = rp_ ) :: delta
+   INTEGER ( KIND = ip_ ) :: pounce_failures
+   REAL ( KIND = rp_ ) :: delta, tol
    CHARACTER ( len = 1 ) :: st
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat, B_stat
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
@@ -901,6 +902,298 @@
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
    DEALLOCATE( p%H%ptr, p%A%ptr )
 
+!  ============
+!  pounce tests
+!  ============
+
+!  minimize x_1^2 + x_1 x_2 + x_2^2 subject to x_2 >= 1 and x_1 + x_2 >= -10,
+!  whose solution is x = ( -0.5, 1 ), with objective 0.75. Pounce early (with
+!  the default reduced and the full pounce system), with and without the
+!  exit status, and also solve without pouncing. The dense LAPACK solvers,
+!  which are always available, are used whatever the solvers selected for the
+!  other tests, as CQP cannot use some of the latter (e.g., MUMPS and PaStiX)
+
+   WRITE( 6, "( /, ' pounce tests', / )" )
+   n = 2 ; m = 1 ; h_ne = 3 ; a_ne = 2
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_
+   p%G = 0.0_rp_
+   p%X_l = (/ - infty, 1.0_rp_ /) ; p%X_u = infty
+   p%C_l = - 10.0_rp_ ; p%C_u = infty
+   CALL SMT_put( p%H%type, 'COORDINATE', smt_stat )
+   p%H%ne = h_ne
+   ALLOCATE( p%H%val( h_ne ), p%H%row( h_ne ), p%H%col( h_ne ) )
+   p%H%row = (/ 1, 2, 2 /) ; p%H%col = (/ 1, 1, 2 /)
+   p%H%val = (/ 2.0_rp_, 1.0_rp_, 2.0_rp_ /)
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+   p%A%ne = a_ne
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   p%A%row = 1 ; p%A%col = (/ 1, 2 /) ; p%A%val = 1.0_rp_
+   pounce_failures = 0
+   DO i = 1, 4
+     CALL CQP_initialize( data, control, info )
+     CALL WHICH_sls( control )
+     control%SBLS_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_control%definite_linear_solver = 'potr'
+     control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_pounce_control%definite_linear_solver = 'potr'
+     control%FDC_control%symmetric_linear_solver = 'sytr'
+     control%infinity = infty
+     control%mu_pounce = 0.1_rp_
+     IF ( i == 3 ) control%pounce = .FALSE.
+     IF ( i == 4 ) control%reduced_pounce_system = .FALSE.
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     IF ( i == 2 ) THEN
+       CALL CQP_solve( p, data, control, info )
+     ELSE
+       CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+     END IF
+     WRITE( 6, "( I2, ':', I6, ' iterations. Optimal objective value = ',      &
+    &       F6.2, ' status = ', I6 )" ) i, info%iter, info%obj, info%status
+!  the pounce gives the exact solution, while without it the accuracy is
+!  limited by the stopping tolerances
+
+     IF ( i == 3 ) THEN
+       tol = EPSILON( 1.0_rp_ ) ** 0.25_rp_
+     ELSE
+       tol = SQRT( EPSILON( 1.0_rp_ ) )
+     END IF
+     IF ( info%status /= 0 .OR. ABS( info%obj - 0.75_rp_ ) > tol ) THEN
+       WRITE( 6, "( ' pounce test ', I0, ' failed' )" ) i
+       pounce_failures = pounce_failures + 1
+     END IF
+     CALL CQP_terminate( data, control, info )
+   END DO
+   DEALLOCATE( p%H%val, p%H%row, p%H%col )
+   DEALLOCATE( p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  ======================================================================
+!  a convex QP from FISQP, on which, in single precision, a step along a
+!  higher-order arc put a variable on its bound, after which CQP stopped
+!  with a tiny step. The reference objective value was computed in double
+!  precision, which limits the accuracy that can be required
+!  ======================================================================
+
+   WRITE( 6, "( /, ' strictly interior step test', / )" )
+   n = 7 ; m = 2 ; h_ne = 4 ; a_ne = 11
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 16.60989189147949_rp_
+   p%G = (/ 14.314302444458_rp_, 1.348736166954041_rp_,                        &
+            2.34873628616333_rp_, 9.613122940063477_rp_,                       &
+            10.0_rp_, 10.0_rp_, 10.0_rp_ /)
+   p%X_l = (/ 0.0_rp_, - 3.968796730041504_rp_, - 2.644325733184814_rp_,       &
+              - 0.3487361669540405_rp_, 0.0_rp_, 0.0_rp_, 0.0_rp_ /)
+   p%X_u = (/ 4.0_rp_, 0.03120326995849609_rp_, 1.355674266815186_rp_,         &
+              3.65126371383667_rp_, infty, infty, infty /)
+   p%C_l = (/ 0.5772018432617188_rp_, - 0.7891387939453125_rp_ /)
+   p%C_u = (/ infty, - 0.7891387939453125_rp_ /)
+   CALL SMT_put( p%H%type, 'COORDINATE', smt_stat )
+   p%H%ne = h_ne
+   ALLOCATE( p%H%val( h_ne ), p%H%row( h_ne ), p%H%col( h_ne ) )
+   p%H%row = (/ 1, 2, 3, 4 /) ; p%H%col = (/ 1, 2, 3, 4 /)
+   p%H%val = 2.98827052116394_rp_
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+   p%A%ne = a_ne
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   p%A%row = (/ 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2 /)
+   p%A%col = (/ 1, 2, 3, 4, 5, 1, 2, 3, 4, 6, 7 /)
+   p%A%val = (/ 24.42279815673828_rp_, 4.915234088897705_rp_,                  &
+                6.701595783233643_rp_, 18.10791397094727_rp_, 1.0_rp_,         &
+                2.0_rp_, 9.937593460083008_rp_, 7.288651466369629_rp_,         &
+                2.697472333908081_rp_, - 1.0_rp_, 1.0_rp_ /)
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CQP_initialize( data, control, info )
+   control%SBLS_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_control%definite_linear_solver = 'potr'
+   control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_pounce_control%definite_linear_solver = 'potr'
+   control%FDC_control%symmetric_linear_solver = 'sytr'
+   control%infinity = infty
+   CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+   WRITE( 6, "( I6, ' iterations. Optimal objective value = ', F9.4,           &
+  &       ' status = ', I6 )" ) info%iter, info%obj, info%status
+   tol = MAX( EPSILON( 1.0_rp_ ), REAL( EPSILON( 1.0_dp_ ), rp_ ) )           &
+           ** 0.75_rp_ * 17.050812122374513_rp_
+   IF ( info%status /= 0 .OR.                                                  &
+        ABS( info%obj - 17.050812122374513_rp_ ) > tol ) THEN
+     WRITE( 6, "( ' strictly interior step test failed' )" )
+     pounce_failures = pounce_failures + 1
+   END IF
+   CALL CQP_terminate( data, control, info )
+   DEALLOCATE( p%H%val, p%H%row, p%H%col )
+   DEALLOCATE( p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  pounce using the full system (reduced_pounce_system = .FALSE.) when there
+!  are more active constraints and bounds than general constraints: at the
+!  solution x = 0 of min 1/2 ||x||^2 + g^T x, x >= 0, x_1 + x_2 + x_3 >= 0,
+!  all three bounds and the constraint are active. This used to write beyond
+!  the end of the n + m workspace used by the pounce
+
+   WRITE( 6, "( /, ' full-system pounce test', / )" )
+   n = 3 ; m = 1 ; h_ne = 3 ; a_ne = 3
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_
+   p%G = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_ /)
+   p%X_l = 0.0_rp_ ; p%X_u = infty
+   p%C_l = 0.0_rp_ ; p%C_u = infty
+   CALL SMT_put( p%H%type, 'COORDINATE', smt_stat )
+   p%H%ne = h_ne
+   ALLOCATE( p%H%val( h_ne ), p%H%row( h_ne ), p%H%col( h_ne ) )
+   p%H%row = (/ 1, 2, 3 /) ; p%H%col = (/ 1, 2, 3 /) ; p%H%val = 1.0_rp_
+   CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+   p%A%ne = a_ne
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   p%A%row = (/ 1, 1, 1 /) ; p%A%col = (/ 1, 2, 3 /) ; p%A%val = 1.0_rp_
+   p%X = 1.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CQP_initialize( data, control, info )
+   control%SBLS_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_control%definite_linear_solver = 'potr'
+   control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_pounce_control%definite_linear_solver = 'potr'
+   control%FDC_control%symmetric_linear_solver = 'sytr'
+   control%infinity = infty
+   control%reduced_pounce_system = .FALSE.
+   CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+   WRITE( 6, "( I6, ' iterations. Optimal objective value = ', F9.4,           &
+  &       ' status = ', I6 )" ) info%iter, info%obj, info%status
+   tol = 10.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.33_rp_
+   IF ( info%status /= 0 .OR. MAXVAL( ABS( p%X ) ) > tol ) THEN
+     WRITE( 6, "( ' full-system pounce test failed' )" )
+     pounce_failures = pounce_failures + 1
+   END IF
+   CALL CQP_terminate( data, control, info )
+   DEALLOCATE( p%H%val, p%H%row, p%H%col )
+   DEALLOCATE( p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  infeasible and unbounded problems: (1) x_1 + x_2 >= 1 and x_1 + x_2 <= 0
+!  is infeasible, (2) min x_1 + x_2 subject to x_1 + x_2 <= 1 and (3)
+!  min x_1 + x_2 / 2 subject to x_1 - x_2 <= 1 are feasible but unbounded
+
+   WRITE( 6, "( /, ' infeasible and unbounded problem tests', / )" )
+   n = 2 ; m = 2 ; a_ne = 4
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   ALLOCATE( p%A%val( a_ne ), p%A%row( a_ne ), p%A%col( a_ne ) )
+   ALLOCATE( p%H%val( n ) )
+   DO i = 1, 3
+     p%new_problem_structure = .TRUE.
+     p%n = n ; p%m = m ; p%f = 0.0_rp_
+     p%X_l = - infty ; p%X_u = infty
+     CALL SMT_put( p%A%type, 'COORDINATE', smt_stat )
+     p%A%ne = a_ne ; p%A%row = (/ 1, 1, 2, 2 /) ; p%A%col = (/ 1, 2, 1, 2 /)
+     p%A%val = 1.0_rp_
+     IF ( i == 1 ) THEN
+       CALL SMT_put( p%H%type, 'DIAGONAL', smt_stat )
+       p%H%val = 1.0_rp_ ; p%G = 1.0_rp_
+       p%C_l = (/ 1.0_rp_, - infty /) ; p%C_u = (/ infty, 0.0_rp_ /)
+     ELSE
+       CALL SMT_put( p%H%type, 'ZERO', smt_stat )
+       p%C_l = - infty ; p%C_u = (/ 1.0_rp_, infty /)
+       IF ( i == 2 ) THEN
+         p%G = 1.0_rp_
+       ELSE
+         p%G = (/ 1.0_rp_, 0.5_rp_ /) ; p%A%val( 2 ) = - 1.0_rp_
+       END IF
+     END IF
+     p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+     CALL CQP_initialize( data, control, info )
+     control%SBLS_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_control%definite_linear_solver = 'potr'
+     control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+     control%SBLS_pounce_control%definite_linear_solver = 'potr'
+     control%FDC_control%symmetric_linear_solver = 'sytr'
+     control%infinity = infty
+     CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+     WRITE( 6, "( ' problem ', I0, ': CQP_solve exit status = ', I0 )" )       &
+       i, info%status
+     IF ( ( i == 1 .AND.                                                       &
+            info%status /= GALAHAD_error_primal_infeasible ) .OR.              &
+          ( i > 1 .AND. info%status /= GALAHAD_error_unbounded ) ) THEN
+       WRITE( 6, "( ' infeasible or unbounded problem test failed' )" )
+       pounce_failures = pounce_failures + 1
+     END IF
+     CALL CQP_terminate( data, control, info )
+     DEALLOCATE( p%A%type, p%H%type )
+   END DO
+   DEALLOCATE( p%H%val, p%A%val, p%A%row, p%A%col )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  a problem whose objective is small: min s ( 1/2 ||x||^2 - 2 x_1 - 2 x_2 )
+!  subject to x_1 + x_2 <= 1 with s = 10^-6, for which x = ( 1/2, 1/2 ) and
+!  y = - 3 s / 2. Without scaling the objective, the absolute stopping
+!  tolerances exceed its coefficients, and an inaccurate x is returned
+
+   WRITE( 6, "( /, ' small objective test', / )" )
+   n = 2 ; m = 1 ; h_ne = 2 ; a_ne = 2
+   ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
+   ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
+   ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ) )
+   ALLOCATE( B_stat( n ), C_stat( m ) )
+   p%new_problem_structure = .TRUE.
+   p%n = n ; p%m = m ; p%f = 0.0_rp_
+   delta = 0.000001_rp_
+   p%G = - 2.0_rp_ * delta ; p%X_l = - infty ; p%X_u = infty
+   p%C_l = - infty ; p%C_u = 1.0_rp_
+   CALL SMT_put( p%H%type, 'DIAGONAL', smt_stat )
+   ALLOCATE( p%H%val( h_ne ) ) ; p%H%val = delta
+   CALL SMT_put( p%A%type, 'DENSE', smt_stat )
+   ALLOCATE( p%A%val( a_ne ) ) ; p%A%val = 1.0_rp_
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CQP_initialize( data, control, info )
+   control%SBLS_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_control%definite_linear_solver = 'potr'
+   control%SBLS_pounce_control%symmetric_linear_solver = 'sytr'
+   control%SBLS_pounce_control%definite_linear_solver = 'potr'
+   control%FDC_control%symmetric_linear_solver = 'sytr'
+   control%infinity = infty
+   CALL CQP_solve( p, data, control, info, C_stat, B_stat )
+   WRITE( 6, "( I6, ' iterations. Optimal objective value = ', ES12.4,         &
+  &       ' status = ', I6 )" ) info%iter, info%obj, info%status
+   tol = 10.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.33_rp_
+   IF ( info%status /= 0 .OR. MAXVAL( ABS( p%X - 0.5_rp_ ) ) > tol .OR.        &
+        ABS( p%Y( 1 ) + 1.5_rp_ * delta ) > tol * delta ) THEN
+     WRITE( 6, "( ' small objective test failed' )" )
+     pounce_failures = pounce_failures + 1
+   END IF
+   CALL CQP_terminate( data, control, info )
+   DEALLOCATE( p%H%val, p%A%val, p%A%type, p%H%type )
+   DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
+   DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+
+!  report any failures of the pounce, strictly interior step, infeasible and
+!  unbounded problem, and small objective tests through the exit status
+
+   IF ( pounce_failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' of the pounce, strictly interior step,',        &
+    &   ' infeasible and unbounded problem, and small objective tests',        &
+    &   ' failed' )" ) pounce_failures
+     STOP 1
+   END IF
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -911,6 +1204,10 @@
      control%FDC_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
+     control%SBLS_pounce_control%symmetric_linear_solver                       &
+       = symmetric_linear_solver
+     control%SBLS_pounce_control%definite_linear_solver                        &
+       = definite_linear_solver
 !control%FDC_control%symmetric_linear_solver = 'ma97 '
 !control%SBLS_control%symmetric_linear_solver = 'ma97 '
 !control%SBLS_control%definite_linear_solver = 'ma97 '

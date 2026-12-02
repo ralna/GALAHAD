@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-11-08 AT 16:24 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
 
 #include "galahad_modules.h"
 
@@ -521,6 +521,7 @@
         INTEGER ( KIND = ip_ ) :: last_n = no_last
         INTEGER ( KIND = ip_ ) :: last_npm = no_last
         INTEGER ( KIND = ip_ ) :: len_sol
+        LOGICAL :: factors_available = .FALSE.
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: G
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: P
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: R
@@ -598,6 +599,7 @@
       data%efactors%len_part_sol_workspace = - 1
       data%ifactors%len_sol_workspace = - 1
       data%nfactors%len_sol_workspace = - 1
+      data%factors_available = .FALSE.
 
       inform%status = GALAHAD_ok
       RETURN
@@ -1007,6 +1009,7 @@
       data%last_factorization = no_last
       data%last_n = no_last
       data%last_npm = no_last
+      data%factors_available = .FALSE.
 
 !  Deallocate all arrays allocated within SLS and ULS
 
@@ -1929,6 +1932,10 @@
       inform%perturbed = .FALSE.
       inform%norm_residual = - one
 
+!  the factors are only available once they have been formed successfully
+
+      data%factors_available = .FALSE.
+
 !  Check for faulty dimensions
 
       IF ( n <= 0 .OR. m < 0 .OR.                                              &
@@ -2036,6 +2043,7 @@
 
       data%last_preconditioner = inform%preconditioner
       data%last_factorization = inform%factorization
+      data%factors_available = inform%status >= GALAHAD_ok
 
 !  record total time
 
@@ -5133,6 +5141,12 @@
         WRITE( control%out, "( A, ' rhs = ', /, ( 5ES16.8 ) )" )               &
           prefix, SOL( : n + m )
 
+!  the factors must have been formed successfully
+
+      IF ( .NOT. data%factors_available ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
+
 !  start timimg
 
       CALL CPU_TIME( time_start ) ; CALL CLOCK_time( clock_start )
@@ -5198,6 +5212,12 @@
 
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now
+
+!  the factors must have been formed successfully
+
+      IF ( .NOT. data%factors_available ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
 
 !  start timimg
 
@@ -7370,9 +7390,9 @@
               nfactors%H22%val( nfactors%H22%ne ) = H%val( l )
             ELSE
               nfactors%H11%ne = nfactors%H11%ne + 1
-              nfactors%H21%row( nfactors%H21%ne ) = i
-              nfactors%H21%col( nfactors%H21%ne ) = j
-              nfactors%H21%val( nfactors%H21%ne ) = H%val( l )
+              nfactors%H11%row( nfactors%H11%ne ) = i
+              nfactors%H11%col( nfactors%H11%ne ) = j
+              nfactors%H11%val( nfactors%H11%ne ) = H%val( l )
             END IF
           END DO
         CASE ( 'SCALED_IDENTITY' )
@@ -7386,9 +7406,9 @@
               nfactors%H22%val( nfactors%H22%ne ) = H%val( 1 )
             ELSE
               nfactors%H11%ne = nfactors%H11%ne + 1
-              nfactors%H21%row( nfactors%H21%ne ) = i
-              nfactors%H21%col( nfactors%H21%ne ) = j
-              nfactors%H21%val( nfactors%H21%ne ) = H%val( 1 )
+              nfactors%H11%row( nfactors%H11%ne ) = i
+              nfactors%H11%col( nfactors%H11%ne ) = j
+              nfactors%H11%val( nfactors%H11%ne ) = H%val( 1 )
             END IF
           END DO
         CASE ( 'IDENTITY' )
@@ -7402,9 +7422,9 @@
               nfactors%H22%val( nfactors%H22%ne ) = one
             ELSE
               nfactors%H11%ne = nfactors%H11%ne + 1
-              nfactors%H21%row( nfactors%H21%ne ) = i
-              nfactors%H21%col( nfactors%H21%ne ) = j
-              nfactors%H21%val( nfactors%H21%ne ) = one
+              nfactors%H11%row( nfactors%H11%ne ) = i
+              nfactors%H11%col( nfactors%H11%ne ) = j
+              nfactors%H11%val( nfactors%H11%ne ) = one
             END IF
           END DO
         CASE ( 'DENSE' )
@@ -7414,6 +7434,33 @@
             DO jj = 1, ii
               j = nfactors%A_COLS_order( jj )
               l = l + 1
+              IF ( i > nfactors%rank_a .AND. j > nfactors%rank_a ) THEN
+                nfactors%H22%ne = nfactors%H22%ne + 1
+                nfactors%H22%row( nfactors%H22%ne ) = i - nfactors%rank_a
+                nfactors%H22%col( nfactors%H22%ne ) = j - nfactors%rank_a
+                nfactors%H22%val( nfactors%H22%ne ) = H%val( l )
+                IF ( i /= j ) THEN
+                  nfactors%H22%ne = nfactors%H22%ne + 1
+                  nfactors%H22%row( nfactors%H22%ne ) = j - nfactors%rank_a
+                  nfactors%H22%col( nfactors%H22%ne ) = i - nfactors%rank_a
+                  nfactors%H22%val( nfactors%H22%ne ) = H%val( l )
+                END IF
+              ELSE IF ( i <= nfactors%rank_a .AND. j <= nfactors%rank_a ) THEN
+                nfactors%H11%ne = nfactors%H11%ne + 1
+                nfactors%H11%row( nfactors%H11%ne ) = i
+                nfactors%H11%col( nfactors%H11%ne ) = j
+                nfactors%H11%val( nfactors%H11%ne ) = H%val( l )
+              ELSE
+                nfactors%H21%ne = nfactors%H21%ne + 1
+                IF ( i > nfactors%rank_a ) THEN
+                  nfactors%H21%row( nfactors%H21%ne ) = i - nfactors%rank_a
+                  nfactors%H21%col( nfactors%H21%ne ) = j
+                ELSE
+                  nfactors%H21%row( nfactors%H21%ne ) = j - nfactors%rank_a
+                  nfactors%H21%col( nfactors%H21%ne ) = i
+                END IF
+                nfactors%H21%val( nfactors%H21%ne ) = H%val( l )
+              END IF
             END DO
           END DO
         CASE ( 'SPARSE_BY_ROWS' )
@@ -7421,6 +7468,33 @@
             i = nfactors%A_COLS_order( ii )
             DO l = H%ptr( ii ), H%ptr( ii + 1 ) - 1
               j = nfactors%A_COLS_order( H%col( l ) )
+              IF ( i > nfactors%rank_a .AND. j > nfactors%rank_a ) THEN
+                nfactors%H22%ne = nfactors%H22%ne + 1
+                nfactors%H22%row( nfactors%H22%ne ) = i - nfactors%rank_a
+                nfactors%H22%col( nfactors%H22%ne ) = j - nfactors%rank_a
+                nfactors%H22%val( nfactors%H22%ne ) = H%val( l )
+                IF ( i /= j ) THEN
+                  nfactors%H22%ne = nfactors%H22%ne + 1
+                  nfactors%H22%row( nfactors%H22%ne ) = j - nfactors%rank_a
+                  nfactors%H22%col( nfactors%H22%ne ) = i - nfactors%rank_a
+                  nfactors%H22%val( nfactors%H22%ne ) = H%val( l )
+                END IF
+              ELSE IF ( i <= nfactors%rank_a .AND. j <= nfactors%rank_a ) THEN
+                nfactors%H11%ne = nfactors%H11%ne + 1
+                nfactors%H11%row( nfactors%H11%ne ) = i
+                nfactors%H11%col( nfactors%H11%ne ) = j
+                nfactors%H11%val( nfactors%H11%ne ) = H%val( l )
+              ELSE
+                nfactors%H21%ne = nfactors%H21%ne + 1
+                IF ( i > nfactors%rank_a ) THEN
+                  nfactors%H21%row( nfactors%H21%ne ) = i - nfactors%rank_a
+                  nfactors%H21%col( nfactors%H21%ne ) = j
+                ELSE
+                  nfactors%H21%row( nfactors%H21%ne ) = j - nfactors%rank_a
+                  nfactors%H21%col( nfactors%H21%ne ) = i
+                END IF
+                nfactors%H21%val( nfactors%H21%ne ) = H%val( l )
+              END IF
             END DO
           END DO
         CASE ( 'COORDINATE' )
@@ -7477,9 +7551,6 @@
              exact_size = control%space_critical,                              &
              bad_alloc = inform%bad_alloc, out = control%error )
           IF ( inform%status /= GALAHAD_ok ) RETURN
-
-          nfactors%A2%col( : nfactors%A2%ne ) =                                &
-            nfactors%A2%col( : nfactors%A2%ne ) - nfactors%rank_a
 
           CALL SORT_reorder_by_rows(                                           &
             nfactors%n_r, nfactors%rank_a, nfactors%H21%ne, nfactors%H21%row,  &
@@ -9546,7 +9617,14 @@
             IF ( control%out > 0 .AND. control%print_level > 0 )               &
               WRITE( control%out, "( A, ' solve exit status = ', I0 )" )       &
                 prefix, inform%sls_solve_status
-            inform%status = GALAHAD_error_solve
+
+!  report if the solver cannot provide the Fredholm alternative
+
+            IF ( inform%sls_solve_status == GALAHAD_unavailable_option ) THEN
+              inform%status = GALAHAD_unavailable_option
+            ELSE
+              inform%status = GALAHAD_error_solve
+            END IF
             RETURN
           END IF
 
@@ -9591,7 +9669,14 @@
           IF ( control%out > 0 .AND. control%print_level > 0 )                 &
             WRITE( control%out, "( A, ' solve exit status = ', I0 )" )         &
               prefix, inform%sls_solve_status
-          inform%status = GALAHAD_error_solve
+
+!  report if the solver cannot provide the Fredholm alternative
+
+          IF ( inform%sls_solve_status == GALAHAD_unavailable_option ) THEN
+            inform%status = GALAHAD_unavailable_option
+          ELSE
+            inform%status = GALAHAD_error_solve
+          END IF
           RETURN
         END IF
       END IF
@@ -10013,6 +10098,40 @@
        CALL SMT_put( data%A%type, 'DENSE',                                     &
                      data%sbls_inform%alloc_status )
        data%A%ne = m * n
+
+       array_name = 'sbls: data%A%val'
+       CALL SPACE_resize_array( data%A%ne, data%A%val,                         &
+              data%sbls_inform%status, data%sbls_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%sbls_inform%bad_alloc, out = error )
+       IF ( data%sbls_inform%status /= 0 ) GO TO 900
+
+!  A is absent (m = 0): store it as a matrix without entries
+
+     CASE ( 'absent', 'ABSENT' )
+       CALL SMT_put( data%A%type, 'COORDINATE',                                &
+                     data%sbls_inform%alloc_status )
+       data%A%ne = 0
+
+       array_name = 'sbls: data%A%row'
+       CALL SPACE_resize_array( data%A%ne, data%A%row,                         &
+              data%sbls_inform%status, data%sbls_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%sbls_inform%bad_alloc, out = error )
+       IF ( data%sbls_inform%status /= 0 ) GO TO 900
+
+       array_name = 'sbls: data%A%col'
+       CALL SPACE_resize_array( data%A%ne, data%A%col,                         &
+              data%sbls_inform%status, data%sbls_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%sbls_inform%bad_alloc, out = error )
+       IF ( data%sbls_inform%status /= 0 ) GO TO 900
 
        array_name = 'sbls: data%A%val'
        CALL SPACE_resize_array( data%A%ne, data%A%val,                         &

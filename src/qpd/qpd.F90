@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 07:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -322,6 +322,10 @@
 !  CCQP allocatable components
 
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_free
+
+!  CQP allocatable components
+
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: SOL_pounce
 
 !  DQP allocatable components
 

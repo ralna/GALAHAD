@@ -1,9 +1,10 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 15:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SBLS_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_SBLS_precision
    USE GALAHAD_LMS_precision
+   USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    TYPE ( SMT_type ) :: H, A, C
    TYPE ( SBLS_data_type ) :: data
@@ -90,6 +91,41 @@
    CALL SBLS_terminate( data, control, info )
    DEALLOCATE( H%ptr, A%ptr )
    DEALLOCATE( C%val, C%row, C%col )
+
+!  check that a solve after a failed factorization is reported as an error.
+!  The null-space factorization is only available with preconditioner 2
+
+   WRITE( 6, "( /, ' solve after failure test' )" )
+   n = 3 ; m = 2 ; h_ne = 3 ; a_ne = 4
+   ALLOCATE( H%val( h_ne ), H%row( h_ne ), H%col( h_ne ) )
+   ALLOCATE( A%val( a_ne ), A%row( a_ne ), A%col( a_ne ) )
+   ALLOCATE( C%val( 0 ), C%row( 0 ), C%col( 0 ), SOL( n + m ) )
+   IF ( ALLOCATED( H%type ) ) DEALLOCATE( H%type )
+   CALL SMT_put( H%type, 'COORDINATE', smt_stat )
+   IF ( ALLOCATED( A%type ) ) DEALLOCATE( A%type )
+   CALL SMT_put( A%type, 'COORDINATE', smt_stat )
+   H%ne = h_ne ; A%ne = a_ne ; C%ne = 0
+   H%row = (/ 1, 2, 3 /) ; H%col = (/ 1, 2, 3 /)
+   H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_ /)
+   A%row = (/ 1, 1, 2, 2 /) ; A%col = (/ 1, 2, 2, 3 /)
+   A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+   CALL SBLS_initialize( data, control, info )
+   CALL WHICH_sls( control )
+   control%factorization = 3 ; control%preconditioner = 1
+   CALL SBLS_form_and_factorize( n, m, H, A, C, data, control, info )
+   status = info%status
+   SOL = 1.0_rp_
+   CALL SBLS_solve( n, m, A, C, data, control, info, SOL )
+   WRITE( 6, "( ' factorize status = ', I0, ', solve status = ', I0 )" )     &
+     status, info%status
+   IF ( status == GALAHAD_ok .OR.                                              &
+        info%status /= GALAHAD_error_call_order ) THEN
+     WRITE( 6, "( ' solve after failure test FAILED' )" )
+     STOP 1
+   END IF
+   CALL SBLS_terminate( data, control, info )
+   DEALLOCATE( H%val, H%row, H%col, A%val, A%row, A%col )
+   DEALLOCATE( C%val, C%row, C%col, SOL )
 
 !  =====================================
 !  basic test of various storage formats
@@ -1024,6 +1060,50 @@
 !  DEALLOCATE( SOL1 )
 
 50 CONTINUE
+
+!  check the status from SBLS_fredholm_alternative for the singular system
+!  with H = diag( 1, 0 ), A = ( 1  0 ) and C = 0, in which x_2 does not
+!  appear, and an inconsistent right-hand side. Only some solvers provide
+!  the Fredholm alternative, and the others must report that it is
+!  unavailable, rather than that the solve failed
+
+   WRITE( 6, "( /, ' Fredholm alternative test ' )" )
+   n = 2 ; m = 1 ; h_ne = 1 ; a_ne = 1
+   ALLOCATE( SOL( n + m ) )
+   ALLOCATE( H%val( h_ne ), H%row( h_ne ), H%col( h_ne ) )
+   ALLOCATE( A%val( a_ne ), A%row( a_ne ), A%col( a_ne ) )
+   IF ( ALLOCATED( H%type ) ) DEALLOCATE( H%type )
+   CALL SMT_put( H%type, 'COORDINATE', smt_stat )
+   IF ( ALLOCATED( A%type ) ) DEALLOCATE( A%type )
+   CALL SMT_put( A%type, 'COORDINATE', smt_stat )
+   H%ne = h_ne ; A%ne = a_ne
+   H%val = (/ 1.0_rp_ /) ; H%row = (/ 1 /) ; H%col = (/ 1 /)
+   A%val = (/ 1.0_rp_ /) ; A%row = (/ 1 /) ; A%col = (/ 1 /)
+   SOL = 1.0_rp_
+   CALL SBLS_initialize( data, control, info )
+   CALL WHICH_sls( control )
+   control%preconditioner = 2 ; control%factorization = 2
+   CALL SBLS_form_and_factorize( n, m, H, A, C, data, control, info )
+   IF ( info%status /= GALAHAD_ok ) THEN
+     WRITE( 6, "( ' factorization status = ', I0, ', test skipped' )" )       &
+       info%status
+   ELSE
+     CALL SBLS_fredholm_alternative( n, m, A, data%efactors, control, info,    &
+                                     SOL )
+     IF ( info%status == GALAHAD_ok .OR.                                       &
+          info%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' status = ', I0 )" ) info%status
+     ELSE
+       WRITE( 6, "( ' SBLS_fredholm_alternative status = ', I0, ' FAILED' )" ) &
+         info%status
+       STOP 1
+     END IF
+   END IF
+   CALL SBLS_terminate( data, control, info )
+   DEALLOCATE( H%val, H%row, H%col, H%type )
+   DEALLOCATE( A%val, A%row, A%col, A%type )
+   DEALLOCATE( SOL )
+
    DEALLOCATE( C%val, C%row, C%col, C%type )
    WRITE( 6, "( /, ' tests completed' )" )
 

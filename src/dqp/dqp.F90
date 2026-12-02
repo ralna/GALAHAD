@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-14 AT 10:44 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 11:26 GMT.
 
 #include "galahad_modules.h"
 
@@ -322,7 +322,10 @@
 
 !   if %subspace_direct is true, the subspace step will be calculated
 !    using a direct (factorization) method, while if it is false, an
-!    iterative (conjugate-gradient) method will be used.
+!    iterative (conjugate-gradient) method will be used. When the factorized
+!    system is singular, the direct method needs a linear solver that
+!    provides the Fredholm alternative (currently MA57, MA77 or MA97);
+!    with other solvers, the iterative method is used for such steps
 
         LOGICAL :: subspace_direct = .FALSE.
 
@@ -1489,7 +1492,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: i, j, l, n_depen, nzc, nv, lbd
+      INTEGER ( KIND = ip_ ) :: i, j, l, n_depen, nzc, nv, lbd, n_ones
       INTEGER ( KIND = ip_ ) :: dual_starting_point
       REAL :: time_start, time_record, time_now
       REAL ( KIND = rp_ ) :: time_analyse, time_factorize
@@ -2232,15 +2235,26 @@
         diagonal_h = .TRUE. ; identity_h = .TRUE.
         scaled_identity_h = SMT_get( prob%H%type ) == 'SCALED_IDENTITY'
         IF ( prob%Hessian_kind < 0 ) THEN
+          n_ones = 0
   H_loop: DO i = 1, prob%n
             DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
               j = prob%H%col( l )
               IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                 diagonal_h = .FALSE. ; EXIT H_loop
               END IF
-              IF ( i == j .AND. prob%H%val( l ) /= one ) identity_h = .FALSE.
+              IF ( i == j ) THEN
+                IF ( prob%H%val( l ) == one ) THEN
+                  n_ones = n_ones + 1
+                ELSE
+                  identity_h = .FALSE.
+                END IF
+              END IF
             END DO
           END DO H_loop
+
+!  H is the identity only if each of its diagonal entries is present
+
+          IF ( n_ones < prob%n ) identity_h = .FALSE.
         END IF
       ELSE IF ( prob%hessian_kind == 0 ) THEN
         diagonal_h = .TRUE. ; identity_h = .TRUE.
@@ -2250,7 +2264,8 @@
         scaled_identity_h = .FALSE.
       ELSE
         diagonal_h = .TRUE. ; identity_h = .FALSE.
-        scaled_identity_h = .TRUE.
+        scaled_identity_h =                                                    &
+          COUNT( prob%WEIGHT( : prob%n ) /= prob%WEIGHT( 1 ) ) == 0
       END IF
 
       CALL DQP_workspace( prob%m, prob%n, data%dims, prob%A, prob%H,           &
@@ -3187,6 +3202,7 @@
       INTEGER ( KIND = ip_ ) :: ip, mpn, change_subspace, ce_end, no_change
       INTEGER ( KIND = ip_ ) :: yl_start, yl_end, yu_start, yu_end, change
       INTEGER ( KIND = ip_ ) :: zl_start, zl_end, zu_start, zu_end, ce_start
+      INTEGER ( KIND = ip_ ) :: n_ones
       INTEGER ( KIND = ip_ ) :: start_ce, start_yl, start_yu, start_zl, start_zu
       INTEGER ( KIND = ip_ ) :: arc_search_iter, l_start, u_start, print_gap
       INTEGER ( KIND = ip_ ) :: max_row_length, added, deleted, len_list
@@ -3203,6 +3219,8 @@
       LOGICAL :: stat_required, dolid, diagonal_h, composite_g
       LOGICAL :: identity_h, scaled_identity_h, fresh_start, first_iteration
       LOGICAL :: subspace_direct, subspace_direct_save, penalty_objective
+      LOGICAL :: direct_step, direct_failed
+      LOGICAL :: active_set_recorded
       CHARACTER ( LEN = 1 ) :: skip
       CHARACTER ( LEN = 80 ) :: array_name
 
@@ -3469,15 +3487,26 @@
         ELSE
 !         identity_h = .FALSE.
           h_ne = H_ptr( n + 1 ) - 1
+          n_ones = 0
  H_loop : DO i = 1, n
             DO l = H_ptr( i ), H_ptr( i + 1 ) - 1
               j = H_col( l )
               IF ( i /= j .AND. H_val( l ) /= zero ) THEN
                 diagonal_h = .FALSE. ; EXIT H_loop
               END IF
-              IF ( i == j .AND. H_val( l ) /= one ) identity_h = .FALSE.
+              IF ( i == j ) THEN
+                IF ( H_val( l ) == one ) THEN
+                  n_ones = n_ones + 1
+                ELSE
+                  identity_h = .FALSE.
+                END IF
+              END IF
             END DO
           END DO H_loop
+
+!  H is the identity only if each of its diagonal entries is present
+
+          IF ( n_ones < n ) identity_h = .FALSE.
         END IF
       ELSE
         h_ne = 0
@@ -4401,6 +4430,9 @@
 !  ---------------------- Start of Major Iteration ---------------------
 !  ---------------------------------------------------------------------
 
+!  the active set is recorded after each arc search
+
+      active_set_recorded = .FALSE.
       DO
 
 !write(6,*) ' Y_l(5) ', Y_l(5)
@@ -4571,7 +4603,6 @@
         clock_now = clock_now - clock_start + clock_total
         IF ( printi ) THEN
           IF ( first_iteration ) THEN
-            first_iteration = .FALSE.
             WRITE( out, 2000 ) prefix, prefix
             WRITE( out, 2020 ) prefix, inform%iter,                            &
               dual_f, dual_g_norm, clock_now
@@ -4584,6 +4615,11 @@
           END IF
         END IF
 
+!  the stopping tolerances are only computed on the first iteration (this
+!  must not depend on whether the iteration is printed)
+
+        first_iteration = .FALSE.
+
 !  test for optimality
 
         CALL CPU_TIME( time_record  )
@@ -4593,6 +4629,54 @@
 
         IF ( dual_g_norm <= stop_d .OR.                                        &
              ( no_change > 2 .AND. dual_g_norm <= stop_reasonable ) ) THEN
+
+!  if the starting point is optimal, no arc search has been performed, and
+!  the active set has not been recorded. Record it from the starting dual
+!  variables: as after an arc search, a constraint or bound is active if its
+!  dual variable lies strictly between its bounds
+
+          IF ( .NOT. active_set_recorded ) THEN
+            C_status = 0 ; X_status = 0
+            m_active = 0 ; n_active = 0
+            DO i = 1, dims%c_l_end
+              IF ( Y_l( i ) - V_bnd( i, 1 ) > feas_tol .AND.                   &
+                   V_bnd( i, 2 ) - Y_l( i ) > feas_tol ) THEN
+                C_status( i ) = 1
+                m_active = m_active + 1
+                C_active( m_active ) = - i
+              END IF
+            END DO
+
+            DO i = dims%c_u_start, dims%c_u_end
+              ii = i - dims%c_u_start + yu_start
+              IF ( Y_u( i ) - V_bnd( ii, 1 ) > feas_tol .AND.                  &
+                   V_bnd( ii, 2 ) - Y_u( i ) > feas_tol ) THEN
+                C_status( i ) = C_status( i ) + 2
+                m_active = m_active + 1
+                C_active( m_active ) = i
+              END IF
+            END DO
+
+            DO i = dims%x_free + 1, dims%x_l_end
+              ii = i - dims%x_free - 1 + zl_start
+              IF ( Z_l( i ) - V_bnd( ii, 1 ) > feas_tol .AND.                  &
+                   V_bnd( ii, 2 ) - Z_l( i ) > feas_tol ) THEN
+                X_status( i ) = 1
+                n_active = n_active + 1
+                X_active( n_active ) = - i
+              END IF
+            END DO
+
+            DO i = dims%x_u_start, n
+              ii = i - dims%x_u_start + zu_start
+              IF ( Z_u( i ) - V_bnd( ii, 1 ) > feas_tol .AND.                  &
+                   V_bnd( ii, 2 ) - Z_u( i ) > feas_tol ) THEN
+                X_status( i ) = X_status( i ) + 2
+                n_active = n_active + 1
+                X_active( n_active ) = i
+              END IF
+            END DO
+          END IF
 
 !  if required, form and factorize the matrix K_0 = (   H     J^T_F_k )
 !                                                   ( J_F_k      0    )
@@ -5091,6 +5175,7 @@
             X_active( n_active ) = i
           END IF
         END DO
+        active_set_recorded = .TRUE.
 
 !write(6,*) ' C_status ', C_status( : m )
 !write(6,*) ' X_status ', X_status( : n )
@@ -5443,7 +5528,8 @@
             "( A, ' direct exploration of subspace' )" ) prefix
         END IF
 
-        IF ( subspace_direct ) THEN
+        direct_step = subspace_direct ; direct_failed = .FALSE.
+        IF ( direct_step ) THEN
           IF ( control%subspace_alternate )                                    &
              subspace_direct = .NOT. subspace_direct
 
@@ -5679,6 +5765,19 @@
 !  prefix, MAXVAL( ABS( SOL( : n + m_sbls ) ) )
               growth = MAXVAL( ABS( SOL( : n + m_sbls ) ) ) / growth
               IF ( growth > control%max_growth ) refactor = .TRUE.
+            END IF
+
+!  if the linear solver cannot provide the Fredholm alternative for the
+!  singular system, compute the subspace step iteratively instead
+
+            IF ( inform%SBLS_inform%rank_def .AND.                             &
+                 inform%SBLS_inform%sls_solve_status ==                        &
+                   GALAHAD_unavailable_option ) THEN
+              IF ( printt ) WRITE( out, "( A, ' Fredholm alternative',         &
+             &  ' unavailable, so the subspace step is computed',              &
+             &  ' iteratively' )" ) prefix
+              direct_step = .FALSE. ; direct_failed = .TRUE.
+              GO TO 420
             END IF
             IF ( inform%SBLS_inform%status < 0 ) THEN
               IF ( printi ) WRITE( out,                                        &
@@ -5991,11 +6090,14 @@
           END IF
 !write(6,"( 'sol_y ', / ( 5ES12.4 ) )" ) SOL( n + 1 : n + m_sbls )
 
-!  use an iterative method to find the subspace
+  420   END IF
+
+!  use an iterative method to find the subspace (this is also used if the
+!  direct method cannot handle a singular system)
 !  . . . . . . . . . . . . . . . . . . . . . . .
 
-        ELSE
-          IF ( control%subspace_alternate )                                    &
+        IF ( .NOT. direct_step ) THEN
+          IF ( control%subspace_alternate .AND. .NOT. direct_failed )          &
              subspace_direct = .NOT. subspace_direct
 
 !  compute the dual residual r_k = g - J_F_k^T v_k  and store in SOL

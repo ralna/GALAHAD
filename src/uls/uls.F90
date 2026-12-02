@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-11-18 AT 15:00 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 07:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -318,6 +318,7 @@
        INTEGER ( KIND = ip_ ) :: m, n, ne, matrix_ne, pardiso_mtype
        CHARACTER ( LEN = len_solver ) :: solver = '                    '
        LOGICAL :: set_res = .FALSE.
+       INTEGER ( KIND = ip_ ) :: getr_rank = - 1
 
        INTEGER ( KIND = ip_ ), DIMENSION( 64 ) :: PARDISO_PT
        INTEGER ( KIND = ip_ ), DIMENSION( 64 ) :: pardiso_iparm = - 1
@@ -851,7 +852,7 @@
      CASE ( 'COORDINATE' )
        data%matrix_ne = matrix%ne
      CASE ( 'SPARSE_BY_ROWS' )
-       data%matrix_ne = matrix%PTR( matrix%n + 1 ) - 1
+       data%matrix_ne = matrix%PTR( matrix%m + 1 ) - 1
      CASE ( 'DENSE' )
        data%matrix_ne = matrix%m * matrix%n
      END SELECT
@@ -876,7 +877,7 @@
        CASE ( 'SPARSE_BY_ROWS' )
          data%matrix%m = matrix%m
          data%matrix%n = matrix%n
-         data%matrix%ne = matrix%PTR( matrix%n + 1 ) - 1
+         data%matrix%ne = matrix%PTR( matrix%m + 1 ) - 1
          CALL STRING_put( data%matrix%type, 'COORDINATE', inform%alloc_status )
          CALL SPACE_resize_array( data%matrix%ne, data%matrix%ROW,             &
                                   inform%status, inform%alloc_status )
@@ -888,7 +889,7 @@
          IF ( inform%status /= GALAHAD_ok ) THEN
            inform%bad_alloc = 'sls: data%matrix%col' ; GO TO 900 ; END IF
 
-         DO i = 1, matrix%n
+         DO i = 1, matrix%m
            DO l = matrix%PTR( i ), matrix%PTR( i + 1 ) - 1
              data%matrix%ROW( l ) = i
              data%matrix%COL( l ) = matrix%COL( l )
@@ -1123,6 +1124,15 @@
          IF ( ABS( data%matrix_dense( i, i ) ) > epsmch ** 0.9 )               &
            inform%rank = inform%rank + 1
        END DO
+
+!  record the rank, as getr cannot solve with a rank-deficient matrix
+
+       data%getr_rank = inform%rank
+       IF ( inform%rank < MIN( data%m, data%n ) .AND.                          &
+            control%out > 0 .AND. control%print_level > 0 )                    &
+         WRITE( control%out, "( ' ULS warning: the matrix has rank ', I0,      &
+        &  ' < ', I0, ', so systems with it cannot be solved by getr' )" )     &
+           inform%rank, MIN( data%m, data%n )
        inform%entries_in_factors = INT( data%m * data%n, KIND = long_ )
        inform%status = GALAHAD_ok
 
@@ -1435,6 +1445,19 @@
          inform%alloc_status = data%ma48_sinfo%stat
        END IF
      CASE ( 'getr' )
+
+!  getr can factorize a rectangular matrix (see ULS_enquire), but only
+!  solve square systems
+
+       IF ( data%m /= data%n ) THEN
+         inform%status = GALAHAD_unavailable_option ; RETURN
+       END IF
+
+!  getr cannot solve systems with a rank-deficient (singular) matrix
+
+       IF ( data%getr_rank < data%n ) THEN
+         inform%status = GALAHAD_error_solve ; RETURN
+       END IF
        data%RHS( : data%n, 1 ) = RHS( : data%n )
        IF ( PRESENT( trans ) ) THEN
          trans_true = trans == 1
@@ -2067,16 +2090,17 @@
      IF ( data%matrix%ne > 0 )                                                 &
        data%matrix%val( : data%matrix%ne ) = matrix_val( : data%matrix%ne )
 
-!  factorize the matrix
-
-     CALL ULS_factorize( data%matrix, data%uls_data, data%uls_control,         &
-                         data%uls_inform )
-
-!  set up space for the solution vector
+!  set up space for the solution vector, before the factorization so that
+!  its status is not overwritten
 
      CALL SPACE_resize_array( MAX( m, n ), data%RHS,                           &
             data%uls_inform%status, data%uls_inform%alloc_status )
      IF ( data%uls_inform%status /= 0 ) GO TO 900
+
+!  factorize the matrix
+
+     CALL ULS_factorize( data%matrix, data%uls_data, data%uls_control,         &
+                         data%uls_inform )
 
      status = data%uls_inform%status
      RETURN

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-14 AT 10:44 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
 
 #include "galahad_modules.h"
 
@@ -59,6 +59,8 @@
       USE GALAHAD_SBLS_precision
       USE GALAHAD_GLTR_precision
       USE GALAHAD_NORMS_precision, ONLY: TWO_norm
+      USE GALAHAD_CQP_precision, ONLY: CQP_control_type, CQP_inform_type,      &
+                                       CQP_pounce_multipliers
       USE GALAHAD_DQP_precision, DLP_control_type => DQP_control_type,         &
                                  DLP_time_type => DQP_time_type,               &
                                  DLP_inform_type => DQP_inform_type
@@ -66,7 +68,8 @@
 
       PRIVATE
       PUBLIC :: DLP_initialize, DLP_read_specfile, DLP_solve,                  &
-                DLP_next_perturbation, DLP_terminate, QPT_problem_type,        &
+                DLP_next_perturbation, DLP_pounce, DLP_terminate,              &
+                QPT_problem_type,                                              &
                 SMT_type, SMT_put, SMT_get, DLP_Ax, DLP_data_type,             &
                 DLP_dims_type, DLP_control_type, DLP_time_type, DLP_inform_type
 
@@ -86,7 +89,27 @@
       REAL ( KIND = rp_ ), PARAMETER :: relative_pivot_default = 0.01_rp_
       REAL ( KIND = rp_ ), PARAMETER :: gzero = ten ** ( - 10 )
       REAL ( KIND = rp_ ), PARAMETER :: hzero = ten ** ( - 10 )
-      REAL ( KIND = rp_ ), PARAMETER :: infeas = ten ** ( - 10 )
+
+!  the extrapolated solution is accepted if it remains valid for all
+!  perturbations larger than accept_rel_tol times the current one
+
+      REAL ( KIND = rp_ ), PARAMETER :: accept_rel_tol = epsmch ** 0.5_rp_
+
+!  a component of x or Ax is regarded as unchanged along the extrapolation
+!  if it changes by at most a tolerance skip_tol. The computed change in a
+!  component that is actually unchanged is of the order of the residual
+!  r_a of the active constraints and bounds at the current point, while
+!  the genuine changes are usually much larger. Except in single precision,
+!  skip_tol is therefore the larger of skip_rel_tol relative to the size of
+!  the component and skip_kappa times r_a, but at most skip_cap relative to
+!  the size of the component. In single precision, the two cannot be
+!  separated reliably, and skip_tol is 1000 EPSILON
+
+#ifndef REAL_32
+      REAL ( KIND = rp_ ), PARAMETER :: skip_rel_tol = epsmch ** 0.75_rp_
+      REAL ( KIND = rp_ ), PARAMETER :: skip_cap = epsmch ** 0.5_rp_
+      REAL ( KIND = rp_ ), PARAMETER :: skip_kappa = 100.0_rp_
+#endif
 
 !  the trust-region radius for the subspace step; any finite value is
 !  allowed by the theory, and it is smaller in single precision to limit the
@@ -118,16 +141,28 @@
 !  Arguments:
 !
 !  data     private internal data
-!  control  a structure containing control information. See preamble for DQP
+!  control  a structure containing control information. See preamble for
+!           DQP, except that the default primal accuracies stop_abs_p and
+!           stop_rel_p are EPSILON^0.5 rather than EPSILON^0.33
 !  inform   a structure containing output information. See preamble for DQP
 !
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
 
       TYPE ( DLP_data_type ), INTENT( INOUT ) :: data
       TYPE ( DLP_control_type ), INTENT( OUT ) :: control
       TYPE ( DLP_inform_type ), INTENT( OUT ) :: inform
 
       CALL DQP_initialize( data, control, inform )
+
+!  the solutions of the perturbed problems must be more accurate than DQP's
+!  default EPSILON^0.33 if their active sets are to identify that of the
+!  linear program reliably in single precision, so tighten the primal
+!  accuracies (the only ones used by DQP's stopping rule)
+
+      control%stop_abs_p = epsmch ** 0.5_rp_
+      control%stop_rel_p = epsmch ** 0.5_rp_
       RETURN
 
 !  End of DLP_initialize
@@ -461,7 +496,9 @@
       REAL ( KIND = rp_ ), DIMENSION( 1 ) :: H_val
       LOGICAL :: composite_g, diagonal_h, identity_h, scaled_identity_h
       LOGICAL :: printi, remap_freed, reset_bnd, stat_required
-      LOGICAL :: extrapolation_ok, initial
+      LOGICAL :: extrapolation_ok, initial, pounced, perturbation_exhausted
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat_pounce
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_stat_pounce
       CHARACTER ( LEN = 80 ) :: array_name
       TYPE ( DLP_control_type ) :: dqp_control
 
@@ -1025,6 +1062,7 @@
 
 !  loop over a sequence of decreasing perturbations until optimal
 
+      perturbation_exhausted = .FALSE.
       DO
         IF ( printi ) WRITE( control%out, "( /,  A, 2X, 25( '-' ),             &
        &  ' perturbation = ', ES7.1, 1X, 25( '-' ) )" ) prefix, H_val( 1 )
@@ -1093,6 +1131,70 @@
 !write(6,"( A, ( 10I4 ) )" ) ' C_stat ', C_stat
         IF ( inform%status /= GALAHAD_ok ) EXIT
 
+!  try to find the solution of the LP directly from that of the perturbed
+!  problem (this is not available for an l_1 penalty problem)
+
+        IF ( dqp_control%rho == zero ) THEN
+          IF ( stat_required ) THEN
+            CALL DLP_pounce( prob%n, prob%m, data%dims, prob%A%val,            &
+                             prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
+                             prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
+                             prob%C, prob%gradient_kind, C_stat, X_stat,       &
+                             dqp_control, inform, pounced, G = prob%G )
+
+!  otherwise, recover the active set from DQP's internal record of it
+
+          ELSE
+            ALLOCATE( C_stat_pounce( prob%m ), X_stat_pounce( prob%n ),        &
+                      STAT = inform%alloc_status )
+            IF ( inform%alloc_status /= 0 ) THEN
+              inform%status = GALAHAD_error_allocate
+              inform%bad_alloc = 'dlp: pounce status' ; EXIT
+            END IF
+            DO i = 1, prob%n
+              IF ( data%X_status( i ) == 1 .OR. data%X_status( i ) == 3 ) THEN
+                X_stat_pounce( i ) = - 1
+              ELSE IF ( data%X_status( i ) > 0 ) THEN
+                X_stat_pounce( i ) = 1
+              ELSE
+                X_stat_pounce( i ) = 0
+              END IF
+            END DO
+            DO i = 1, prob%m
+              IF ( data%C_status( i ) == - 1 .OR. data%C_status( i ) == 1 .OR. &
+                   data%C_status( i ) == 3 ) THEN
+                C_stat_pounce( i ) = - 1
+              ELSE IF ( data%C_status( i ) > 0 ) THEN
+                C_stat_pounce( i ) = 1
+              ELSE
+                C_stat_pounce( i ) = 0
+              END IF
+            END DO
+            CALL DLP_pounce( prob%n, prob%m, data%dims, prob%A%val,            &
+                             prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
+                             prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
+                             prob%C, prob%gradient_kind, C_stat_pounce,        &
+                             X_stat_pounce, dqp_control, inform, pounced,      &
+                             G = prob%G )
+            DEALLOCATE( C_stat_pounce, X_stat_pounce,                          &
+                        STAT = inform%alloc_status )
+          END IF
+          IF ( inform%status /= GALAHAD_ok ) EXIT
+          IF ( pounced ) THEN
+            IF ( printi ) WRITE( control%out, "( /, A, ' pounce successful,',  &
+           &   ' optimal solution found' )" ) prefix
+            IF ( prob%gradient_kind == 0 ) THEN
+              inform%obj = prob%f
+            ELSE IF ( prob%gradient_kind == 1 ) THEN
+              inform%obj = prob%f + SUM( prob%X( : prob%n ) )
+            ELSE
+              inform%obj = prob%f +                                            &
+                DOT_PRODUCT( prob%G( : prob%n ), prob%X( : prob%n ) )
+            END IF
+            EXIT
+          END IF
+        END IF
+
 !  reduce the perturbation, and prepare to warm start if the value is above
 !  its lower limit
 
@@ -1117,6 +1219,10 @@
                                     G = prob%G, C_stat = C_stat,               &
                                     X_stat = X_stat )
 
+!  stop if the extrapolation failed
+
+        IF ( inform%status /= GALAHAD_ok ) EXIT
+
 !  exit if the extrapolation leads to the optimal solution
 
         IF ( extrapolation_ok ) THEN
@@ -1132,14 +1238,28 @@
                             0.99_rp_ * perturbation )
 !         H_val( 1 ) = perturbation * control%perturbation_reduction
 
-!  don't allow the perturbation to be too small
+!  don't allow the perturbation to be too small. The solution found is then
+!  only that of a perturbed problem, and may be far from that of the LP
 
-          IF ( H_val( 1 ) <= control%final_perturbation ) EXIT
+          IF ( H_val( 1 ) <= control%final_perturbation ) THEN
+            perturbation_exhausted = .TRUE. ; EXIT
+          END IF
           dual_starting_point = 0
           initial = .FALSE.
         END IF
 
       END DO
+
+!  if the perturbations were exhausted before the solution of the LP was
+!  found, report failure (the point returned is the extrapolation of the
+!  solution of the last perturbed problem to the next perturbation at which
+!  its active set changes)
+
+      IF ( perturbation_exhausted .AND. inform%status == GALAHAD_ok ) THEN
+        inform%status = GALAHAD_error_tiny_step
+        IF ( printi ) WRITE( control%out, "( /, A, ' the perturbation',        &
+       &  ' reached its lower limit before the solution was found' )" ) prefix
+      END IF
 
 !  record the times taken
 
@@ -1428,9 +1548,10 @@
 
       INTEGER ( KIND = ip_ ) :: i, ii, j, l, out
       REAL ( KIND = rp_ ) :: d_v, d_x, vc, xc, pxd, qt, obj, rho, ratio
-      REAL ( KIND = rp_ ) :: new_perturbation, this_perturbation, skip_tol
+      REAL ( KIND = rp_ ) :: new_perturbation, this_perturbation, r_a
       LOGICAL :: printi, printt, printp, printd
       LOGICAL :: c_stat_required, x_stat_required, penalty_objective, skip
+      LOGICAL :: direct_step
 
       out = control%out
       printi = out > 0 .AND. control%print_level >= 1
@@ -1451,7 +1572,8 @@
 !  use a direct method
 !  . . . . . . . . . .
 
-      IF ( control%subspace_direct ) THEN
+      direct_step = control%subspace_direct
+      IF ( direct_step ) THEN
         IF ( refactor ) THEN
 
 !  form the vector of primal-active right-hand sides of (S) in sol
@@ -1490,6 +1612,17 @@
           CALL SBLS_fredholm_alternative( n, A_sbls%m, A_sbls,                 &
                                           SBLS_data%efactors, SBLS_control,    &
                                           inform%SBLS_inform, SOL )
+
+!  if the linear solver cannot provide the Fredholm alternative, use the
+!  iterative method instead
+
+          IF ( inform%SBLS_inform%sls_solve_status ==                          &
+                 GALAHAD_unavailable_option ) THEN
+            IF ( printt ) WRITE( out, "( A, ' Fredholm alternative',           &
+           &  ' unavailable, so the iterative method is used' )" ) prefix
+            direct_step = .FALSE.
+            GO TO 110
+          END IF
           IF ( inform%SBLS_inform%status < 0 ) THEN
             IF ( printi ) WRITE( out,                                          &
                "( A, ' SBLS_fredholm_alternative, status = ', I0 )" )          &
@@ -1638,10 +1771,13 @@
           END IF
         END IF
 
-!  use an iterative method
+  110 END IF
+
+!  use an iterative method (this is also used if the direct method cannot
+!  provide the Fredholm alternative)
 !  . . . . . . . . . . . .
 
-      ELSE
+      IF ( .NOT. direct_step ) THEN
 
 !  record the dual gradient gc^d_k = b_F_k of q_k^d(y_F)
 
@@ -1842,12 +1978,52 @@
 !  or, in the penalty case,
 !  P = { x:  x_l <= x <= x }
 
+!  compute the residual r_a of the active constraints and bounds at the
+!  current point; the variables before x_l_start and after x_u_end have
+!  bounds of zero
+
+      r_a = zero
+      DO ii = 1, m_active
+        i = C_active( ii )
+        IF ( i < 0 ) THEN
+          r_a = MAX( r_a, ABS( C( - i ) - C_l( - i ) ) )
+        ELSE
+          r_a = MAX( r_a, ABS( C( i ) - C_u( i ) ) )
+        END IF
+      END DO
+      DO ii = 1, n_active
+        j = X_active( ii )
+        IF ( j < 0 ) THEN
+          IF ( - j < dims%x_l_start ) THEN
+            r_a = MAX( r_a, ABS( X( - j ) ) )
+          ELSE
+            r_a = MAX( r_a, ABS( X( - j ) - X_l( - j ) ) )
+          END IF
+        ELSE
+          IF ( j > dims%x_u_end ) THEN
+            r_a = MAX( r_a, ABS( X( j ) ) )
+          ELSE
+            r_a = MAX( r_a, ABS( X( j ) - X_u( j ) ) )
+          END IF
+        END IF
+      END DO
+
+!  the general constraints need only be checked if some component of x
+!  changes along the extrapolation. The free variables have no bounds, but
+!  a change in one of them may lead to a constraint becoming violated
+
+      skip = .TRUE.
+      DO j = 1, dims%x_free
+        IF ( ABS( X( j ) - SOL( j ) ) > skip_tol( X( j ) ) ) THEN
+          skip = .FALSE. ; EXIT
+        END IF
+      END DO
+
 !  components from the simple bounds
 
-      skip = .TRUE. ; skip_tol = thousand * epsmch
       DO j = dims%x_free + 1, n
         xc = X( j ) ; d_x = SOL( j )
-        IF ( ABS( xc - d_x ) > skip_tol ) THEN
+        IF ( ABS( xc - d_x ) > skip_tol( xc ) ) THEN
           skip = .FALSE.
           pxd = perturbation * ( xc - d_x )
           IF ( j <= dims%x_l_start - 1 ) THEN
@@ -1897,7 +2073,7 @@
           DO l = A_ptr( i ) , A_ptr( i + 1 ) - 1
             d_x = d_x + A_val( l ) * SOL( A_col( l ) )
           END DO
-          IF ( ABS( xc - d_x ) > skip_tol ) THEN
+          IF ( ABS( xc - d_x ) > skip_tol( xc ) ) THEN
             pxd = perturbation * ( xc - d_x )
             IF ( i <= dims%c_l_end ) THEN
               IF ( C_l( i ) - d_x /= zero ) THEN
@@ -1928,7 +2104,7 @@
       c_stat_required = PRESENT( C_stat )
       x_stat_required = PRESENT( X_stat )
 
-      IF ( new_perturbation < infeas ) THEN
+      IF ( new_perturbation <= accept_rel_tol * perturbation ) THEN
         extrapolation_ok = .TRUE.
         perturbation = zero
         IF ( x_stat_required ) X_stat  = 0
@@ -1981,7 +2157,7 @@
 
         ratio = perturbation / new_perturbation
         DO j = dims%x_free + 1, n
-          X( j ) = d_x + ratio * ( X( j ) - SOL( j ) )
+          X( j ) = SOL( j ) + ratio * ( X( j ) - SOL( j ) )
         END DO
 
 !  compute the new v = v_current + ( sigma / sigma_current - 1 ) d_v
@@ -2060,9 +2236,368 @@
   900 CONTINUE
       RETURN
 
+!  internal function
+
+      CONTAINS
+
+!  the tolerance below which a change in a component of size v is regarded
+!  as the effect of rounding errors
+
+        FUNCTION skip_tol( v )
+        REAL ( KIND = rp_ ) :: skip_tol
+        REAL ( KIND = rp_ ), INTENT( IN ) :: v
+#ifdef REAL_32
+        skip_tol = thousand * epsmch
+#else
+        skip_tol = MIN( MAX( skip_rel_tol * ( one + ABS( v ) ),                &
+                             skip_kappa * r_a ),                               &
+                        skip_cap * ( one + ABS( v ) ) )
+#endif
+        END FUNCTION skip_tol
+
 !  end of subroutine DLP_next_perturbation
 
       END SUBROUTINE DLP_next_perturbation
+
+!-*-*-*-*-*-*-*-*-   D L P _ P O U N C E   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+      SUBROUTINE DLP_pounce( n, m, dims, A_val, A_col, A_ptr, C_l, C_u,        &
+                             X_l, X_u, X, Y, Z, C, gradient_kind, C_stat,      &
+                             X_stat, control, inform, optimal, G )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+!
+!  Given an approximate solution (x,y,z) of the perturbed LP
+!
+!    minimize g^T x + 1/2 sigma ||x||^2 s.t. c_l <= A x <= c_u, x_l <= x <= x_u
+!
+!  together with its active set, try to find the solution of the LP itself
+!  (sigma = 0) directly, rather than by extrapolation along a fixed active set
+!  (as in DLP_next_perturbation), which may fail when constraints or bounds
+!  lie on their bounds without being in the active set. As sigma decreases to
+!  zero, the solution of the perturbed problem converges to the solution of
+!  the LP of least norm, and this is predicted as follows.
+!
+!  The predicted active set A comprises the constraints and bounds in the
+!  active set, together with those that lie on their bounds to within a
+!  small tolerance, and the predicted solution is the point of least norm
+!  that satisfies the constraints and bounds in A as equations, i.e.,
+!
+!    x_B = (the active bounds) and ( I    A_AF^T ) ( x_F ) = (      0       )
+!                                   ( A_AF   0   ) ( -w  )   ( b_A - A_AB x_B ),
+!
+!  where B and F are the fixed and free variables. If x is feasible, the
+!  multipliers y_A and dual variables z_B of the correct signs that best
+!  satisfy the stationarity condition A_A^T y_A + z_B = g are found (by
+!  CQP_pounce_multipliers), and x is accepted as the solution if the
+!  stationarity residual is small
+!
+!  Arguments:
+!
+!  n, m, dims, A_val, A_col, A_ptr, C_l, C_u, X_l, X_u, X, Y, Z, C,
+!   gradient_kind and G are as for DLP_next_perturbation, and X, Y, Z and C
+!   hold the solution of the perturbed problem. If optimal is .TRUE., they
+!   will have been replaced by the solution of the LP
+!  C_stat and X_stat are INTEGER arrays of lengths m and n that hold the
+!   active set of the perturbed problem (as described for DLP_solve). If
+!   optimal is .TRUE., they will have been replaced by that of the LP
+!  control and inform are as for DLP_solve. inform%status will be set to a
+!   nonzero value only if an allocation or deallocation error occurs
+!  optimal is set .TRUE. if the solution of the LP has been found, and
+!   .FALSE. otherwise
+!
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m, gradient_kind
+      TYPE ( DLP_dims_type ), INTENT( IN ) :: dims
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m + 1 ) :: A_ptr
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( A_ptr( m + 1 ) - 1 ) :: &
+                                            A_col
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( A_ptr( m + 1 ) - 1 ) ::    &
+                                         A_val
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( m ) :: C_l, C_u
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n ) :: X_l, X_u
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: X, Z
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: Y, C
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( m ) :: C_stat
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( n ) :: X_stat
+      TYPE ( DLP_control_type ), INTENT( IN ) :: control
+      TYPE ( DLP_inform_type ), INTENT( INOUT ) :: inform
+      LOGICAL, INTENT( OUT ) :: optimal
+      REAL ( KIND = rp_ ), INTENT( IN ), OPTIONAL, DIMENSION( n ) :: G
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, k, l, n_free, m_active, ne, smt_stat
+      INTEGER ( KIND = ip_ ) :: alloc_status
+      REAL ( KIND = rp_ ) :: bound, c_i, g_max, r_max, tol
+      LOGICAL :: success
+      CHARACTER ( LEN = 80 ) :: array_name
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat_p
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_stat_p, FREE
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_p, C_p, Y_p, Z_p
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: GRAD, SOL
+      TYPE ( SMT_type ) :: K_pounce
+      TYPE ( SLS_data_type ) :: sls_data
+      TYPE ( SLS_control_type ) :: sls_control
+      TYPE ( SLS_inform_type ) :: sls_inform
+      TYPE ( CQP_control_type ) :: cqp_control
+      TYPE ( CQP_inform_type ) :: cqp_inform
+
+!  the relative tolerances used to identify constraints and bounds that lie
+!  on their bounds, and to accept the stationarity residual (as for CQP's
+!  pounce). The multipliers are computed by BLLS, whose subspace steps are
+!  stabilised by a proximal term of weight 100 EPSILON times the square of
+!  the largest entry of A (see CQP_pounce_multipliers); BLLS stalls if asked
+!  for a projected gradient below that level, so the stationarity tolerance
+!  is at least ten times as large (this floor only matters in single
+!  precision). Rounding in the multipliers leaves stationarity residuals
+!  of order 10^5 EPSILON for problems with a few hundred variables, so
+!  the stationarity tolerance is EPSILON^0.6 rather than the EPSILON^0.75
+!  used for the active constraints and bounds
+
+      REAL ( KIND = rp_ ), PARAMETER :: tol_act = epsmch ** 0.75_rp_
+      REAL ( KIND = rp_ ), PARAMETER ::                                        &
+        tol_stat = MAX( epsmch ** 0.6_rp_, thousand * epsmch )
+
+      optimal = .FALSE.
+      ALLOCATE( C_stat_p( m ), X_stat_p( n ), FREE( n ), X_p( n ), C_p( m ),   &
+                Y_p( m ), Z_p( n ), GRAD( n ), STAT = alloc_status )
+      IF ( alloc_status /= 0 ) THEN
+        inform%status = GALAHAD_error_allocate
+        inform%alloc_status = alloc_status
+        inform%bad_alloc = 'dlp: pounce workspace' ; RETURN
+      END IF
+
+!  predict the active constraints: equality constraints, those in the active
+!  set, and those that lie on one of their bounds
+
+      DO i = 1, m
+        c_i = C( i ) ; tol = tol_act * ( one + ABS( c_i ) )
+        C_stat_p( i ) = 0
+        IF ( i <= dims%c_equality ) THEN
+          C_stat_p( i ) = - 1
+        ELSE
+          IF ( i <= dims%c_l_end ) THEN
+            IF ( C_stat( i ) < 0 .OR. c_i - C_l( i ) <= tol )                  &
+              C_stat_p( i ) = - 1
+          END IF
+          IF ( C_stat_p( i ) == 0 .AND. i >= dims%c_u_start ) THEN
+            IF ( C_stat( i ) > 0 .OR. C_u( i ) - c_i <= tol )                  &
+              C_stat_p( i ) = 1
+          END IF
+        END IF
+      END DO
+
+!  and likewise the active bounds; record the free variables
+
+      n_free = 0
+      DO j = 1, n
+        tol = tol_act * ( one + ABS( X( j ) ) )
+        X_stat_p( j ) = 0
+        IF ( j > dims%x_free .AND. j <= dims%x_l_end ) THEN
+          IF ( j < dims%x_l_start ) THEN
+            bound = zero
+          ELSE
+            bound = X_l( j )
+          END IF
+          IF ( X_stat( j ) < 0 .OR. X( j ) - bound <= tol ) THEN
+            X_stat_p( j ) = - 1 ; X_p( j ) = bound
+          END IF
+        END IF
+        IF ( X_stat_p( j ) == 0 .AND. j >= dims%x_u_start ) THEN
+          IF ( j > dims%x_u_end ) THEN
+            bound = zero
+          ELSE
+            bound = X_u( j )
+          END IF
+          IF ( X_stat( j ) > 0 .OR. bound - X( j ) <= tol ) THEN
+            X_stat_p( j ) = 1 ; X_p( j ) = bound
+          END IF
+        END IF
+        IF ( X_stat_p( j ) == 0 ) THEN
+          n_free = n_free + 1 ; FREE( j ) = n_free
+        ELSE
+          FREE( j ) = 0
+        END IF
+      END DO
+
+!  count the number of entries in the matrix ( I  A_AF^T ; A_AF  0 )
+
+      m_active = COUNT( C_stat_p /= 0 )
+      ne = n_free
+      DO i = 1, m
+        IF ( C_stat_p( i ) == 0 ) CYCLE
+        DO l = A_ptr( i ), A_ptr( i + 1 ) - 1
+          IF ( FREE( A_col( l ) ) > 0 ) ne = ne + 1
+        END DO
+      END DO
+
+!  if there are no free variables, the active bounds determine x
+
+      IF ( n_free > 0 ) THEN
+        K_pounce%n = n_free + m_active ; K_pounce%ne = ne
+        CALL SMT_put( K_pounce%type, 'COORDINATE', smt_stat )
+        ALLOCATE( K_pounce%row( ne ), K_pounce%col( ne ), K_pounce%val( ne ),  &
+                  SOL( K_pounce%n ), STAT = alloc_status )
+        IF ( alloc_status /= 0 ) THEN
+          inform%status = GALAHAD_error_allocate
+          inform%alloc_status = alloc_status
+          inform%bad_alloc = 'dlp: pounce matrix' ; GO TO 900
+        END IF
+
+!  the identity block, and the right-hand side
+
+        DO j = 1, n_free
+          K_pounce%row( j ) = j ; K_pounce%col( j ) = j
+          K_pounce%val( j ) = one
+        END DO
+        SOL( : n_free ) = zero
+        ne = n_free ; k = n_free
+        DO i = 1, m
+          IF ( C_stat_p( i ) == 0 ) CYCLE
+          k = k + 1
+          IF ( C_stat_p( i ) < 0 ) THEN
+            SOL( k ) = C_l( i )
+          ELSE
+            SOL( k ) = C_u( i )
+          END IF
+          DO l = A_ptr( i ), A_ptr( i + 1 ) - 1
+            j = A_col( l )
+            IF ( FREE( j ) > 0 ) THEN
+              ne = ne + 1
+              K_pounce%row( ne ) = k ; K_pounce%col( ne ) = FREE( j )
+              K_pounce%val( ne ) = A_val( l )
+            ELSE
+              SOL( k ) = SOL( k ) - A_val( l ) * X_p( j )
+            END IF
+          END DO
+        END DO
+
+!  solve the system
+
+        CALL SLS_initialize( control%symmetric_linear_solver, sls_data,        &
+                             sls_control, sls_inform )
+        sls_control%error = - 1 ; sls_control%out = - 1
+        sls_control%print_level = 0
+        CALL SLS_analyse( K_pounce, sls_data, sls_control, sls_inform )
+        IF ( sls_inform%status == GALAHAD_ok )                                 &
+          CALL SLS_factorize( K_pounce, sls_data, sls_control, sls_inform )
+        IF ( sls_inform%status == GALAHAD_ok )                                 &
+          CALL SLS_solve( K_pounce, SOL, sls_data, sls_control, sls_inform )
+        success = sls_inform%status == GALAHAD_ok
+        CALL SLS_terminate( sls_data, sls_control, sls_inform )
+        IF ( .NOT. success ) GO TO 900
+        DO j = 1, n
+          IF ( FREE( j ) > 0 ) X_p( j ) = SOL( FREE( j ) )
+        END DO
+      END IF
+
+!  check that x is feasible
+
+      DO j = 1, n
+        tol = tol_act * ( one + ABS( X_p( j ) ) )
+        IF ( j > dims%x_free .AND. j <= dims%x_l_end ) THEN
+          IF ( j < dims%x_l_start ) THEN
+            bound = zero
+          ELSE
+            bound = X_l( j )
+          END IF
+          IF ( X_p( j ) < bound - tol ) GO TO 900
+        END IF
+        IF ( j >= dims%x_u_start ) THEN
+          IF ( j > dims%x_u_end ) THEN
+            bound = zero
+          ELSE
+            bound = X_u( j )
+          END IF
+          IF ( X_p( j ) > bound + tol ) GO TO 900
+        END IF
+      END DO
+      DO i = 1, m
+        c_i = zero
+        DO l = A_ptr( i ), A_ptr( i + 1 ) - 1
+          c_i = c_i + A_val( l ) * X_p( A_col( l ) )
+        END DO
+        C_p( i ) = c_i ; tol = tol_act * ( one + ABS( c_i ) )
+        IF ( i <= dims%c_equality ) THEN
+          IF ( ABS( c_i - C_l( i ) ) > tol ) GO TO 900
+        ELSE
+          IF ( i <= dims%c_l_end ) THEN
+            IF ( c_i < C_l( i ) - tol ) GO TO 900
+          END IF
+          IF ( i >= dims%c_u_start ) THEN
+            IF ( c_i > C_u( i ) + tol ) GO TO 900
+          END IF
+        END IF
+      END DO
+
+!  find the multipliers and dual variables of the correct signs that best
+!  satisfy A_A^T y_A + z_B = g
+
+      IF ( gradient_kind == 0 ) THEN
+        GRAD = zero
+      ELSE IF ( gradient_kind == 1 ) THEN
+        GRAD = one
+      ELSE
+        GRAD = G( : n )
+      END IF
+      g_max = MAXVAL( ABS( GRAD ) )
+      cqp_control%error = control%error ; cqp_control%out = control%out
+      cqp_control%print_level = 0
+      cqp_control%space_critical = control%space_critical
+      cqp_control%deallocate_error_fatal = control%deallocate_error_fatal
+      Y_p = zero ; Z_p = zero
+      CALL CQP_pounce_multipliers( n, m, A_val, A_col, A_ptr, C_l, C_u,        &
+                                   X_l, X_u, C_stat_p, X_stat_p, GRAD, Y, Z,   &
+                                   Y_p, Z_p, tol_stat * ( one + g_max ),       &
+                                   cqp_control, cqp_inform, success )
+      IF ( cqp_inform%status /= GALAHAD_ok ) THEN
+        inform%status = cqp_inform%status
+        inform%alloc_status = cqp_inform%alloc_status
+        inform%bad_alloc = cqp_inform%bad_alloc ; GO TO 900
+      END IF
+      IF ( .NOT. success ) GO TO 900
+
+!  check that the stationarity residual g - A^T y - z is small
+
+      GRAD = GRAD - Z_p
+      DO i = 1, m
+        IF ( Y_p( i ) == zero ) CYCLE
+        DO l = A_ptr( i ), A_ptr( i + 1 ) - 1
+          GRAD( A_col( l ) ) = GRAD( A_col( l ) ) - A_val( l ) * Y_p( i )
+        END DO
+      END DO
+      r_max = MAXVAL( ABS( GRAD ) )
+      IF ( r_max > tol_stat * ( one + g_max ) ) GO TO 900
+
+!  the pounce has succeeded
+
+      X = X_p ; C = C_p ; Y = Y_p ; Z = Z_p
+      C_stat = C_stat_p ; X_stat = X_stat_p
+      optimal = .TRUE.
+
+!  deallocate workspace
+
+  900 CONTINUE
+      DEALLOCATE( C_stat_p, X_stat_p, FREE, X_p, C_p, Y_p, Z_p, GRAD,          &
+                  STAT = alloc_status )
+      IF ( ALLOCATED( SOL ) ) DEALLOCATE( SOL, STAT = alloc_status )
+      IF ( ALLOCATED( K_pounce%row ) )                                         &
+        DEALLOCATE( K_pounce%row, STAT = alloc_status )
+      IF ( ALLOCATED( K_pounce%col ) )                                         &
+        DEALLOCATE( K_pounce%col, STAT = alloc_status )
+      IF ( ALLOCATED( K_pounce%val ) )                                         &
+        DEALLOCATE( K_pounce%val, STAT = alloc_status )
+      IF ( ALLOCATED( K_pounce%type ) )                                        &
+        DEALLOCATE( K_pounce%type, STAT = alloc_status )
+      RETURN
+
+!  end of subroutine DLP_pounce
+
+      END SUBROUTINE DLP_pounce
 
 !  end of module DLP
 

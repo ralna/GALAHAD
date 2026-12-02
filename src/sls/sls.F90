@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-16 AT 09:44 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 11:15 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -47,7 +47,7 @@
      USE GALAHAD_KINDS_precision
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
-     USE GALAHAD_STRING, ONLY: STRING_lower_word
+     USE GALAHAD_STRING, ONLY: STRING_lower_word, STRING_upper_word
      USE GALAHAD_AMD_precision
      USE GALAHAD_SORT_precision
      USE GALAHAD_SPACE_precision
@@ -805,6 +805,11 @@
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: ORDER, MAPS
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PIVOTS, MAPS_scale
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: INVP, MRP
+
+!  for sytr, the original index of the i-th pivot, after both the ordering
+!  and SYTRF's interchanges, negative if it is part of a 2 x 2 block
+
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PIVOT_ORDER
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: MAP
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: mc64_PERM
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: mc61_IW, mc77_IW
@@ -3418,12 +3423,20 @@
        IF ( inform%status /= GALAHAD_ok ) THEN
          inform%bad_alloc = 'sls: data%ORDER' ; GO TO 900 ; END IF
 
+!  if the ordering has not been set (for example, when control was not
+!  initialized by SLS_initialize), use the default that SLS_initialize would
+!  have chosen for the solver. In particular, this avoids requiring the HSL
+!  package MC68 for solvers whose default is the freely-available METIS
+
        IF ( control%ordering > 7 .OR.control%ordering < 1 ) THEN
-         IF ( data%solver( 1 : data%len_solver ) == 'pbtr' ) THEN
+         SELECT CASE( data%solver( 1 : data%len_solver ) )
+         CASE ( 'pbtr' )
            ordering = 6
-         ELSE
+         CASE ( 'ma86', 'ma87', 'ma97', 'slblt' )
+           ordering = 3
+         CASE DEFAULT
            ordering = 1
-         END IF
+         END SELECT
        ELSE
          ordering = control%ordering
        END IF
@@ -6017,6 +6030,15 @@
            DO i = 1, data%n
              data%INVP( data%ORDER( i ) ) = i
            END DO
+
+!  record the overall pivot order
+
+           CALL SPACE_resize_array( data%n, data%PIVOT_ORDER,                  &
+                                    inform%status, inform%alloc_status )
+           IF ( inform%status /= GALAHAD_ok ) THEN
+             inform%bad_alloc = 'sls: data%PIVOT_ORDER' ; GO TO 900 ; END IF
+           CALL SLS_sytr_pivot_order( data%n, data%PIVOTS, data%INVP,          &
+                                      data%PIVOT_ORDER )
          CASE DEFAULT
            inform%status = GALAHAD_error_lapack
          END SELECT
@@ -7946,6 +7968,8 @@
      CALL SPACE_dealloc_array( data%MAPS, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%MRP, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%INVP, inform%status, inform%alloc_status )
+     CALL SPACE_dealloc_array( data%PIVOT_ORDER, inform%status,               &
+                               inform%alloc_status )
      CALL SPACE_dealloc_array( data%LFLAG, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%ORDER, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%PIVOTS, inform%status, inform%alloc_status )
@@ -8336,12 +8360,10 @@
          DO                                   ! run through the pivots
            IF ( k > data%n ) EXIT
            IF ( data%PIVOTS( k ) > 0 ) THEN   ! a 1 x 1 pivot
-             IF ( data%matrix_dense( k, k ) < 0.0_rp_ ) THEN
-               inform%negative_eigenvalues =                                   &
-                 inform%negative_eigenvalues + 1
-             ELSE IF ( data%matrix_dense( k, k ) == 0.0_rp_ ) THEN
-               inform%rank = inform%rank - 1
-             END IF
+
+!  the inertia and rank were recorded by SLS_factorize. As for the other
+!  solvers, a zero pivot is reported as a zero entry in D^-1
+
 !            D( 1, k ) = data%matrix_dense( k, k )
              IF ( data%matrix_dense( k, k ) /= 0.0_rp_ ) THEN
                D( 1, k ) = 1.0_rp_ / data%matrix_dense( k, k )
@@ -8365,36 +8387,7 @@
            END IF
          END DO
        END IF
-       IF ( PRESENT( PIVOTS ) ) THEN
-         DO k = 1, data%n
-           PIVOTS( k ) = k
-         END DO
-         k = 1
-         DO                                   ! run through the pivots
-           IF ( k > data%n ) EXIT
-           ip = data%PIVOTS( k )
-           IF ( ip > 0 ) THEN   ! a 1 x 1 pivot, swap columns k and ip
-             pk = PIVOTS( k )
-             PIVOTS( k ) = PIVOTS( ip )
-             PIVOTS( ip ) = pk
-             k = k + 1
-           ELSE ! a 2 x 2 pivot, swap columns k + 1 and -ip
-             pk = PIVOTS( k + 1 )
-             PIVOTS( k ) = - PIVOTS( k )
-             PIVOTS( k + 1 ) = - PIVOTS( - ip )
-             PIVOTS( - ip ) = pk
-             k = k + 2
-           END IF
-         END DO
-         DO i = 1, data%n
-           k = PIVOTS( i )
-           IF ( k > 0 ) then
-             PIVOTS( i ) = data%INVP( k )
-           ELSE
-             PIVOTS( i ) = - data%INVP( - k )
-           END IF
-         END DO
-       END IF
+       IF ( PRESENT( PIVOTS ) ) PIVOTS = data%PIVOT_ORDER( : data%n )
        IF ( PRESENT( PERTURBATION ) ) inform%status = GALAHAD_error_access_pert
 
 !  = PBTR =
@@ -8526,18 +8519,8 @@
        DO                                   ! run through the pivots
          IF ( k > data%n ) EXIT
          IF ( data%PIVOTS( k ) > 0 ) THEN   ! a 1 x 1 pivot
-           IF ( data%matrix_dense( k, k ) < 0.0_rp_ ) THEN
-             inform%negative_eigenvalues =                                     &
-               inform%negative_eigenvalues + 1
-           ELSE IF ( data%matrix_dense( k, k ) == 0.0_rp_ ) THEN
-             inform%rank = inform%rank - 1
-           END IF
 !          data%matrix_dense( k, k ) = D( 1, k )
-           IF ( D( 1, k ) /= 0.0_rp_ ) THEN
-             data%matrix_dense( k, k ) = 1.0_rp_ / D( 1, k )
-           ELSE
-             data%matrix_dense( k, k ) = 0.0_rp_
-           END IF
+           data%matrix_dense( k, k ) = 1.0_rp_ / D( 1, k )
            k = k + 1
          ELSE                               ! a 2 x 2 pivot
 !          data%matrix_dense( k, k ) = D( 1, k )
@@ -8583,7 +8566,8 @@
 
 !  Solve a system involving individual factors. The matrix A is presumed
 !  to have been factorized as A = L D U (with U = L^T).  The character
-!  "part" is one of 'L', 'D', 'U' or 'S', where 'S' refers to L * SQRT(D)
+!  "part" is one of 'L', 'D', 'U' or 'S', where 'S' refers to L * SQRT(D);
+!  any other value gives inform%status = GALAHAD_error_restrictions
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
@@ -8604,6 +8588,14 @@
 !  start timimg
 
      CALL CPU_time( time_start ) ; CALL CLOCK_time( clock_start )
+
+!  check that part is valid
+
+     IF ( part /= 'L' .AND. part /= 'D' .AND. part /= 'U' .AND.               &
+          part /= 'S' ) THEN
+       inform%status = GALAHAD_error_restrictions
+       GO TO 900
+     END IF
 
 !  trivial cases
 
@@ -9190,23 +9182,7 @@
 
      CASE ( 'sytr' )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( data%reordered ) THEN
-         CALL SPACE_resize_array( data%n, data%B, inform%status,               &
-                                  inform%alloc_status )
-         IF ( inform%status /= GALAHAD_ok ) THEN
-           inform%bad_alloc = 'sls: data%B' ; GO TO 900 ; END IF
-!        data%B( : data%n ) = X( data%ORDER( : data%n ) )
-         data%B( data%ORDER( : data%n ) ) = X( : data%n )
-         CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-
-         CALL SLS_sytr_part_solve( part, data%n, data%n, data%matrix_dense,    &
-                                   data%PIVOTS, data%B, inform%status )
-!        X( data%ORDER( : data%n ) ) = data%B( : data%n )
-         X( : data%n ) = data%B( data%ORDER( : data%n ) )
-       ELSE
-         CALL SLS_sytr_part_solve( part, data%n, data%n, data%matrix_dense,    &
-                                   data%PIVOTS, X, inform%status )
-       END IF
+       CALL SLS_sytr_perm_part_solve( part, X, data, inform )
 
 !  = PBTR =
 
@@ -9338,7 +9314,7 @@
 
 !  skip solvers that have sparse option
 
-     CASE ( 'ma57', 'ma87', 'ma97', 'slblt' )
+     CASE ( 'ma57', 'ma87', 'ma97' )
 
 !  those that don't
 
@@ -9608,9 +9584,12 @@
 
 !  = SLBLT =
 
+!  SLBLT does not provide a sparse forward solve, so use its dense solve
+!  with S
+
      CASE ( 'slblt' )
-       inform%status = GALAHAD_unavailable_option
-       GO TO 900
+       CALL SLS_part_solve( 'S', X( : data%n ), data, control, inform )
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
 !      CALL CPU_time( time ) ; CALL CLOCK_time( clock )
 !      CALL SLBLT_sparse_fwd_solve( nnz_b, INDEX_b, B, data%ORDER, data%LFLAG, &
 !                                   nnz_x, INDEX_x, X,                         &
@@ -9784,23 +9763,7 @@
 
      CASE ( 'sytr' )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( data%reordered ) THEN
-         CALL SPACE_resize_array( data%n, data%B, inform%status,               &
-                                  inform%alloc_status )
-         IF ( inform%status /= GALAHAD_ok ) THEN
-           inform%bad_alloc = 'sls: data%B' ; GO TO 900 ; END IF
-!        data%B( : data%n ) = X( data%ORDER( : data%n ) )
-         data%B( data%ORDER( : data%n ) ) = X( : data%n )
-         CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-
-         CALL SLS_sytr_part_solve( 'S', data%n, data%n, data%matrix_dense,     &
-                                   data%PIVOTS, data%B, inform%status )
-!        X( data%ORDER( : data%n ) ) = data%B( : data%n )
-         X( : data%n ) = data%B( data%ORDER( : data%n ) )
-       ELSE
-         CALL SLS_sytr_part_solve( 'S', data%n, data%n, data%matrix_dense,     &
-                                   data%PIVOTS, X, inform%status )
-       END IF
+       CALL SLS_sytr_perm_part_solve( 'S', X, data, inform )
 
 !  = PBTR =
 
@@ -9846,7 +9809,7 @@
 
 !  skip solvers that have sparse option
 
-     CASE ( 'ma57', 'ma87', 'ma97', 'slblt' )
+     CASE ( 'ma57', 'ma87', 'ma97' )
 
 !  those that don't
 
@@ -10169,6 +10132,131 @@
 !  End of SLS_fredholm_alternative
 
      END SUBROUTINE SLS_fredholm_alternative
+
+!-*-*-   S L S _ S Y T R _ P I V O T _ O R D E R   S U B R O U T I N E   -*-*-
+
+     SUBROUTINE SLS_sytr_pivot_order( n, IPIV, INVP, PIVOT_ORDER )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Find the original index of each pivot in the factorization of the
+!  reordered matrix found by the LAPACK routine SYTRF. Its interchanges
+!  are given in IPIV, and the inverse of the ordering in INVP. The index
+!  is negative if the pivot is part of a 2 x 2 block
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
+     INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( n ) :: IPIV, INVP
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( n ) :: PIVOT_ORDER
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, ip, k, pk
+
+!  apply the interchanges, in order, to the identity
+
+     DO k = 1, n
+       PIVOT_ORDER( k ) = k
+     END DO
+     k = 1
+     DO                                   ! run through the pivots
+       IF ( k > n ) EXIT
+       ip = IPIV( k )
+       IF ( ip > 0 ) THEN   ! a 1 x 1 pivot, swap columns k and ip
+         pk = PIVOT_ORDER( k )
+         PIVOT_ORDER( k ) = PIVOT_ORDER( ip )
+         PIVOT_ORDER( ip ) = pk
+         k = k + 1
+       ELSE ! a 2 x 2 pivot, swap columns k + 1 and -ip
+         pk = PIVOT_ORDER( k + 1 )
+         PIVOT_ORDER( k ) = - PIVOT_ORDER( k )
+         PIVOT_ORDER( k + 1 ) = - PIVOT_ORDER( - ip )
+         PIVOT_ORDER( - ip ) = pk
+         k = k + 2
+       END IF
+     END DO
+
+!  map the reordered indices back to the original ones
+
+     DO i = 1, n
+       k = PIVOT_ORDER( i )
+       IF ( k > 0 ) THEN
+         PIVOT_ORDER( i ) = INVP( k )
+       ELSE
+         PIVOT_ORDER( i ) = - INVP( - k )
+       END IF
+     END DO
+     RETURN
+
+!  End of SLS_sytr_pivot_order
+
+     END SUBROUTINE SLS_sytr_pivot_order
+
+!-   S L S _ S Y T R _ P E R M _ P A R T _ S O L V E   S U B R O U T I N E   -
+
+     SUBROUTINE SLS_sytr_perm_part_solve( part, X, data, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Solve one of P L P^T x = b, P D P^T x = b, P L^T P^T x = b or
+!  P L sqrt(D) P^T x = b, where A = P L D L^T P^T, using the factors found
+!  by the LAPACK routine SYTRF. These are of the form P_o^T L_s D L_s^T P_o,
+!  where P_o is the ordering and L_s includes SYTRF's interchanges. The
+!  overall pivot order P is given by PIVOT_ORDER. As for the other solvers,
+!  b is input, and x returned, in X, both indexed by the original variables
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     CHARACTER ( LEN = 1 ), INTENT( IN ) :: part
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: X
+     TYPE ( SLS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( SLS_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: n
+
+     n = data%n
+     CALL SPACE_resize_array( n, data%B, inform%status, inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'sls: data%B' ; RETURN ; END IF
+
+!  L_s and L_s sqrt(D) act on the reordered variables, and give their result
+!  in pivot order
+
+     IF ( part == 'L' .OR. part == 'S' ) THEN
+       data%B( data%ORDER( : n ) ) = X( : n )
+       CALL SLS_sytr_part_solve( part, n, n, data%matrix_dense,               &
+                                 data%PIVOTS, data%B, inform%status )
+       X( ABS( data%PIVOT_ORDER( : n ) ) ) = data%B( : n )
+
+!  L_s^T acts on vectors in pivot order, and gives its result in the
+!  reordered variables
+
+     ELSE IF ( part == 'U' ) THEN
+       data%B( : n ) = X( ABS( data%PIVOT_ORDER( : n ) ) )
+       CALL SLS_sytr_part_solve( part, n, n, data%matrix_dense,               &
+                                 data%PIVOTS, data%B, inform%status )
+       X( : n ) = data%B( data%ORDER( : n ) )
+
+!  D acts on vectors in pivot order
+
+     ELSE
+       data%B( : n ) = X( ABS( data%PIVOT_ORDER( : n ) ) )
+       CALL SLS_sytr_part_solve( part, n, n, data%matrix_dense,               &
+                                 data%PIVOTS, data%B, inform%status )
+       X( ABS( data%PIVOT_ORDER( : n ) ) ) = data%B( : n )
+     END IF
+     RETURN
+
+!  End of SLS_sytr_perm_part_solve
+
+     END SUBROUTINE SLS_sytr_perm_part_solve
 
 !-*-*-*-   S L S _ S Y T R _ P A R T _ S O L V E   S U B R O U T I N E   -*-*-*-
 
@@ -11623,6 +11711,7 @@
 !  Given the factorization A = L D U (with U = L^T), solve one of the
 !  linear system M x = b, where M is L, D, U or S = L * SQRT(D), and
 !  SOL holds the right-hand side b on input, and the solution x on output.
+!  part may be given in lower or upper case.
 !  See SLS_part_solve for a description of the required arguments
 
 !--------------------------------
@@ -11634,9 +11723,15 @@
      TYPE ( SLS_full_data_type ), INTENT( INOUT ) :: data
      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: SOL
 
+!  local variables
+
+     CHARACTER ( LEN = 1 ) :: upper_part
+
 !  solve the block linear system
 
-     CALL SLS_part_solve( part, SOL, data%sls_data, data%sls_control,          &
+     upper_part = part
+     CALL STRING_upper_word( upper_part )
+     CALL SLS_part_solve( upper_part, SOL, data%sls_data, data%sls_control,    &
                           data%sls_inform )
 
      status = data%sls_inform%status
