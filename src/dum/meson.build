@@ -35,22 +35,33 @@ if not (libblas_name == 'mkl_rt' or liblapack_name == 'mkl_rt')
 endif
 libgalahad_quadruple_src += files('mkl_pardiso.F90')
 
-if not libhighs.found()
-  libgalahad_single_src += files('C/highs_c_api.cpp')
-  libgalahad_double_src += files('C/highs_c_api.cpp')
-  galahad_headers += files('include/highs_c_api.h')
-endif
-libgalahad_quadruple_src += files('C/highs_c_api.cpp')
 
-if not libnag.found()
-  libgalahad_single_src += files('naglib.F90')
-  libgalahad_double_src += files('naglib.F90')
-endif
-libgalahad_quadruple_src += files('naglib.F90')
+# external QP solvers used by the QP ubersolver: dummy versions are used if
+# the libraries are not found (and always in quadruple precision)
 
-if not libbpmpd.found()
-  libgalahad_single_src += files('bpmpd.F90')
-  libgalahad_double_src += files('bpmpd.F90')
-endif
-libgalahad_quadruple_src += files('bpmpd.F90')
+foreach stub : [[libbpmpd, 'dummy_bpmpd.F90'],
+                [libbqpd, 'dummy_bqpd.F90'],
+                [libnag, 'naglib.F90'],
+                [libosqp, 'dummy_osqp.F90'],
+                [libqpalm, 'dummy_qpalm.F90'],
+                [libscs, 'dummy_scs.F90']]
+  if not stub[0].found()
+    libgalahad_single_src += files(stub[1])
+    libgalahad_double_src += files(stub[1])
+  endif
+  libgalahad_quadruple_src += files(stub[1])
+endforeach
 
+# the HiGHS C API dummy is plain C and independent of the precision
+
+if libhighs.found()
+  libgalahad_quadruple_deps += libhighs
+else
+  libgalahad_cc_src += files('C/highs_c_api.c')
+endif
+
+if not libqpoases.found()
+  libgalahad_single_src += files('qpoases_f.F90')
+  libgalahad_double_src += files('qpoases_f.F90')
+endif
+libgalahad_quadruple_src += files('qpoases_f.F90')

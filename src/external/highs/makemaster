@@ -160,9 +160,9 @@ lapack_inter:
 
 highs_c_api.o: $(HILG)(highs_c_api.o)
 
-$(HILG)(highs_c_api.o): ../../dum/C/highs_c_api.cpp
+$(HILG)(highs_c_api.o): ../../dum/C/highs_c_api.c
 	@printf ' %-9s %-15s\t\t' "Compiling" "dummy highs"
-	$(CP) ../../dum/C/highs_c_api.cpp $(OBJ)/highs_c_api.c
+	$(CP) ../../dum/C/highs_c_api.c $(OBJ)/highs_c_api.c
 	$(CP) ../../dum/include/highs_c_api.h $(OBJ)/highs_c_api.h
 	cd $(OBJ); $(CC) -o highs_c_api.o $(CFLAGS) highs_c_api.c
 	cd $(OBJ); $(HIARR) highs_c_api.o ; \

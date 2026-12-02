@@ -137,9 +137,9 @@ lapack_inter:
 
 bqpd_dummy.o: $(BQLG)(bqpd.o)
 
-$(BQLG)(bqpd.o): ../../dum/bqpd.F90
+$(BQLG)(bqpd.o): ../../dum/dummy_bqpd.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "dummy bqpd"
-	$(CP) ../../dum/bqpd.F90 $(OBJ)/bqpd.F90
+	$(CP) ../../dum/dummy_bqpd.F90 $(OBJ)/bqpd.F90
 	cd $(OBJ); $(FORTRAN) -o bqpd.o $(FFLAGS) bqpd.F90
 	cd $(OBJ); $(BQARR) bqpd.o ; $(RM) bqpd.F90 bqpd.o
 	$(RANLIB) $(BQLG)

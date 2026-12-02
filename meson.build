@@ -122,6 +122,37 @@ libspmf = fc.find_library(libspmf_name, dirs : libspmf_path, required : false)
 libsmumps = fc.find_library(libsmumps_name, dirs : libmumps_path, required : false)
 libdmumps = fc.find_library(libdmumps_name, dirs : libmumps_path, required : false)
 libasl = fc.find_library(libasl_name, dirs : libasl_path, required : false)
+
+# external QP solvers used by the QP ubersolver (stubs are used if absent)
+libbpmpd_name = get_option('libbpmpd')
+libbpmpd_path = get_option('libbpmpd_path')
+libbqpd_name = get_option('libbqpd')
+libbqpd_path = get_option('libbqpd_path')
+libhighs_name = get_option('libhighs')
+libhighs_path = get_option('libhighs_path')
+libnag_name = get_option('libnag')
+libnag_path = get_option('libnag_path')
+libosqp_name = get_option('libosqp')
+libosqp_path = get_option('libosqp_path')
+libqpalm_name = get_option('libqpalm')
+libqpalm_path = get_option('libqpalm_path')
+libqpoases_name = get_option('libqpoases')
+libqpoases_path = get_option('libqpoases_path')
+libscs_name = get_option('libscs')
+libscs_path = get_option('libscs_path')
+libclarabel_name = get_option('libclarabel')
+libclarabel_path = get_option('libclarabel_path')
+libbpmpd = fc.find_library(libbpmpd_name, dirs : libbpmpd_path, required : false)
+libbqpd = fc.find_library(libbqpd_name, dirs : libbqpd_path, required : false)
+libhighs = fc.find_library(libhighs_name, dirs : libhighs_path, required : false)
+libnag = fc.find_library(libnag_name, dirs : libnag_path, required : false)
+libosqp = fc.find_library(libosqp_name, dirs : libosqp_path, required : false)
+libqpalm = fc.find_library(libqpalm_name, dirs : libqpalm_path, required : false)
+libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required : false)
+libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
+libclarabel = fc.find_library(libclarabel_name, dirs : libclarabel_path, required : false)
+libosqp_modules = include_directories(get_option('libosqp_modules'))
+libqpalm_modules = include_directories(get_option('libqpalm_modules'))
 lm = cc.find_library('m', required : false)
 
 # Quadmath
@@ -181,11 +212,13 @@ endif
 
 libgalahad_single_deps = [libsmumps, libcutest_single, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
-                          libasl]
+                          libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm, libqpoases,
+                          libscs, libclarabel]
 
 libgalahad_double_deps = [libdmumps, libcutest_double, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
-                          libasl]
+                          libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm, libqpoases,
+                          libscs, libclarabel]
 
 libgalahad_quadruple_deps = [libcutest_quadruple, libhsl, libquadmath]
 
@@ -250,7 +283,8 @@ libgalahad_include = [include_directories('include'),
                       include_directories('src/nodend/metis51/include'),
                       include_directories('src/nodend/metis52/include'),
                       include_directories('src/ampl')]
-libgalahad_include = libgalahad_include + libasl_include + libhsl_modules + libcutest_modules
+libgalahad_include = (libgalahad_include + libasl_include + libhsl_modules +
+                      libcutest_modules + libosqp_modules + libqpalm_modules)
 
 # HSL
 if libhsl.found()

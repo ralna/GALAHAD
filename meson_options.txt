@@ -173,6 +173,108 @@ option('libcutest_modules',
        value : [],
        description : 'Additional directories to search for the CUTEST modules')
 
+# external QP solvers used by the QP ubersolver; stubs are used if not found
+
+option('libbpmpd',
+       type : 'string',
+       value : 'bpmpd',
+       description : 'BPMPD interior-point QP solver library against which to link')
+
+option('libbpmpd_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the BPMPD interior-point QP solver library')
+
+option('libbqpd',
+       type : 'string',
+       value : 'bqpd',
+       description : 'BQPD active-set QP solver library against which to link')
+
+option('libbqpd_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the BQPD active-set QP solver library')
+
+option('libhighs',
+       type : 'string',
+       value : 'highs',
+       description : 'HiGHS optimization suite library against which to link')
+
+option('libhighs_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the HiGHS optimization suite library')
+
+option('libnag',
+       type : 'string',
+       value : 'nag_nag',
+       description : 'NAG library (for e04nqf) library against which to link')
+
+option('libnag_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the NAG library (for e04nqf) library')
+
+option('libosqp',
+       type : 'string',
+       value : 'osqpf',
+       description : 'OSQP Fortran interface (osqp-fortran) library against which to link')
+
+option('libosqp_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the OSQP Fortran interface (osqp-fortran) library')
+
+option('libqpalm',
+       type : 'string',
+       value : 'qpalm_fortran',
+       description : 'QPALM Fortran interface library against which to link')
+
+option('libqpalm_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the QPALM Fortran interface library')
+
+option('libqpoases',
+       type : 'string',
+       value : 'qpOASES',
+       description : 'qpOASES QP solver library against which to link')
+
+option('libqpoases_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the qpOASES QP solver library')
+
+option('libscs',
+       type : 'string',
+       value : 'scsdir',
+       description : 'SCS conic solver library against which to link')
+
+option('libscs_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the SCS conic solver library')
+
+option('libclarabel',
+       type : 'string',
+       value : 'clarabel',
+       description : 'Clarabel conic solver library against which to link')
+
+option('libclarabel_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the Clarabel conic solver library')
+
+option('libosqp_modules',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the OSQP Fortran modules')
+
+option('libqpalm_modules',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the QPALM Fortran modules')
+
 option('int64',
        type : 'boolean',
        value : false,

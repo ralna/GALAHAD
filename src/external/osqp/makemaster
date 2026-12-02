@@ -169,9 +169,9 @@ lapack_inter:
 
 osqp_dummy.o: $(OSLG)(osqp.o)
 
-$(OSLG)(osqp.o): ../../dum/osqp.F90
+$(OSLG)(osqp.o): ../../dum/dummy_osqp.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "dummy osqp"
-	$(CP) ../../dum/osqp.F90 $(OBJ)/osqp.F90
+	$(CP) ../../dum/dummy_osqp.F90 $(OBJ)/osqp.F90
 	cd $(OBJ); $(FORTRAN) -o osqp.o $(FFLAGS) osqp.F90
 	cd $(OBJ); $(OSARR) osqp.o ; $(RM) osqp.F90 osqp.o
 	$(RANLIB) $(OSLG)
