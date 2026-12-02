@@ -118,6 +118,7 @@
 #define GALAHAD_QPOASES_precision GALAHAD_QPOASES_quadruple_64
 #define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_quadruple_64
 #define GALAHAD_SCS_precision GALAHAD_SCS_quadruple_64
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_quadruple_64
 #define GALAHAD_QPP_precision GALAHAD_QPP_quadruple_64
 #define GALAHAD_QPS_precision GALAHAD_QPS_quadruple_64
 #define GALAHAD_QPT_precision GALAHAD_QPT_quadruple_64
@@ -593,6 +594,7 @@
 #define GALAHAD_QPOASES_precision GALAHAD_QPOASES_quadruple
 #define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_quadruple
 #define GALAHAD_SCS_precision GALAHAD_SCS_quadruple
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_quadruple
 #define GALAHAD_QPP_precision GALAHAD_QPP_quadruple
 #define GALAHAD_QPS_precision GALAHAD_QPS_quadruple
 #define GALAHAD_QPT_precision GALAHAD_QPT_quadruple

@@ -131,9 +131,9 @@ $(LG)(scs_types.o): ../scs/scs_types.F90
 
 scs.o: $(SLG)(scs.o)
 
-$(SLG)(scs.o): ../../dum/scs.F90
+$(SLG)(scs.o): ../../dum/dummy_scs.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "dummy scs"
-	$(CP) ../../dum/scs.F90 $(OBJ)/scs.F90
+	$(CP) ../../dum/dummy_scs.F90 $(OBJ)/scs.F90
 	cd $(OBJ); $(FORTRAN) -o scs.o $(FFLAGS) scs.F90
 	cd $(OBJ); $(QOARR) scs.o ; $(RM) scs.F90 scs.o
 	$(MVMODS)

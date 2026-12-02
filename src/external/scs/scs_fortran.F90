@@ -1,35 +1,51 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-08-10 AT 13:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 15:52 GMT.
 
 #include "galahad_modules.h"
 
 !-*-*-*-*-*-*-*-*-*-  G A L A H A D  -  S C S    M O D U L E -*-*-*-*-*-*-*-*-
 
+!  module to provide Fortran interfaces to the C functions of SCS
+!  (https://github.com/cvxgrp/scs). scs_int and scs_float correspond to
+!  ipc_ and rpc_, and must match the integer and real types for which SCS
+!  was built
+
+!  Copyright reserved, GALAHAD productions
+!  Principal authors: Alexis Montoison, Nick Gould and their pet AIs
+
+!  History -
+!   originally released in GALAHAD Version 5.6. August 10th 2026
+
   MODULE GALAHAD_SCS_precision
 
-    USE GALAHAD_KINDS_precision, ONLY: ipc_, rpc_
-    USE, INTRINSIC :: iso_c_binding, ONLY: c_ptr, c_int, c_char, c_loc
+    USE GALAHAD_KINDS_precision, ONLY: ipc_
+    USE, INTRINSIC :: ISO_C_BINDING, ONLY: C_PTR
     USE SCS_TYPES_precision, ONLY: ScsData, ScsCone, ScsSettings,              &
                                    ScsSolution, ScsInfo
 
     IMPLICIT NONE ( TYPE, EXTERNAL )
 
+    PRIVATE
+    PUBLIC :: scs_init, scs_update, scs_solve, scs_finish, scs,                &
+              scs_set_default_settings, scs_version
+
 !----------------------
 !   I n t e r f a c e s
 !----------------------
 
-!  interface blocks for C functions
+!  interface blocks for the C functions
 
     INTERFACE
 
 !---------------------------------------------
 ! scs_init
 !---------------------------------------------
+
 !  Initialize SCS and allocate memory.
-!
+
 !  All the inputs must be already allocated in memory before calling. After
-!  this function returns then the memory associated with `d`, `k`, and `stgs`
+!  this function returns then the memory associated with d, k and stgs
 !  can be freed as SCS maintains deep copies of these internally.
-!
+
 !  It performs:
 !  - data and settings validation
 !  - problem data scaling
@@ -37,140 +53,138 @@
 !  - setup linear system solver:
 !       - direct solver: KKT matrix factorization is performed here
 !       - indirect solver: KKT matrix preconditioning is performed here.
-!
-!
-!  @param d - Problem data.
-!  @param k - Cone data.
-!  @param stgs - SCS solve settings.
-!  @return        Solver workspace.
 
-      FUNCTION scs_init(d, k, stgs) &
-         RESULT( init ) &
-         BIND( C, name = "scs_init" )
-         IMPORT :: ScsData, ScsCone, ScsSettings, c_ptr
-         TYPE ( ScsData ) :: d
-         TYPE ( ScsCone ) :: k
-         TYPE ( ScsSettings ) :: stgs
-         TYPE ( c_ptr ) :: init
+!  d - Problem data.
+!  k - Cone data.
+!  stgs - SCS solve settings.
+!  returns the solver workspace (C_NULL_PTR on failure).
+
+      FUNCTION scs_init( d, k, stgs ) RESULT( init )                           &
+                         BIND( C, NAME = "scs_init" )
+        IMPORT :: ScsData, ScsCone, ScsSettings, C_PTR
+        TYPE ( ScsData ), INTENT( IN ) :: d
+        TYPE ( ScsCone ), INTENT( IN ) :: k
+        TYPE ( ScsSettings ), INTENT( IN ) :: stgs
+        TYPE ( C_PTR ) :: init
       END FUNCTION scs_init
 
 !---------------------------------------------
 ! scs_update
 !---------------------------------------------
-!  Update the `b` vector, `c` vector, or both, before another solve call.
-!
-!  After a solve we can reuse the SCS workspace in another solve if the only
-!  problem data that has changed are the `b` and `c` vectors.
-!
-!  @param w - SCS workspace from scs_init (modified in-place).
-!  @param b - New `b` vector (can be `SCS_NULL` if unchanged).
-!  @param c - New `c` vector (can be `SCS_NULL` if unchanged).
-!
-!  @return              0 if update successful.
 
-      FUNCTION scs_update(w, b, c) &
-         RESULT( update ) &
-         BIND( C, name = "scs_update" )
-         IMPORT :: c_ptr, c_int
-         TYPE ( c_ptr ), value :: w
-         TYPE ( c_ptr ), value :: b
-         TYPE ( c_ptr ), value :: c
-         INTEGER ( c_int ) :: update
+!  Update the b vector, c vector, or both, before another solve call.
+
+!  After a solve we can reuse the SCS workspace in another solve if the only
+!  problem data that has changed are the b and c vectors.
+
+!  w - SCS workspace from scs_init (modified in-place).
+!  b - New b vector (C_NULL_PTR if unchanged).
+!  c - New c vector (C_NULL_PTR if unchanged).
+!  returns 0 if update successful.
+
+      FUNCTION scs_update( w, b, c ) RESULT( update )                          &
+                           BIND( C, NAME = "scs_update" )
+        IMPORT :: C_PTR, ipc_
+        TYPE ( C_PTR ), VALUE :: w
+        TYPE ( C_PTR ), VALUE :: b
+        TYPE ( C_PTR ), VALUE :: c
+        INTEGER ( KIND = ipc_ ) :: update
       END FUNCTION scs_update
 
 !---------------------------------------------
 ! scs_solve
 !---------------------------------------------
-!  Solve quadratic cone program initialized by scs_init.
-!
-!  @param w - Workspace allocated by scs_init.
-!  @param sol - Solution will be stored here. If members `x`, `y`, `s`
-!                       are NULL then SCS will allocate memory for them which
-!                       must be freed by the caller.
-!  @param myInfo - Information about the solve will be stored here.
-!  @param warm_start - Whether to use the entries of `sol` as warm-start for
-!                       the solve.
-!
-!  @return       Flag containing problem status (see \a glbopts.h).
 
-      FUNCTION scs_solve(w, sol, myInfo, warm_start) &
-         RESULT( solve ) &
-         BIND( C, name = "scs_solve" )
-         IMPORT :: c_ptr, ScsSolution, ScsInfo, c_int
-         TYPE ( c_ptr ), value :: w
-         TYPE ( ScsSolution ) :: sol
-         TYPE ( ScsInfo ) :: myInfo
-         INTEGER ( c_int ), value :: warm_start
-         INTEGER ( c_int ) :: solve
+!  Solve quadratic cone program initialized by scs_init.
+
+!  w - Workspace allocated by scs_init.
+!  sol - Solution will be stored here. If members x, y, s are C_NULL_PTR
+!        then SCS will allocate memory for them which must be freed by the
+!        caller.
+!  info - Information about the solve will be stored here.
+!  warm_start - Whether to use the entries of sol as warm-start for
+!               the solve.
+!  returns the exit flag, one of the SCS_... values in SCS_TYPES.
+
+      FUNCTION scs_solve( w, sol, info, warm_start ) RESULT( solve )           &
+                          BIND( C, NAME = "scs_solve" )
+        IMPORT :: C_PTR, ScsSolution, ScsInfo, ipc_
+        TYPE ( C_PTR ), VALUE :: w
+        TYPE ( ScsSolution ), INTENT( INOUT ) :: sol
+        TYPE ( ScsInfo ), INTENT( INOUT ) :: info
+        INTEGER ( KIND = ipc_ ), VALUE :: warm_start
+        INTEGER ( KIND = ipc_ ) :: solve
       END FUNCTION scs_solve
 
 !---------------------------------------------
 ! scs_finish
 !---------------------------------------------
-!  Clean up allocated SCS workspace.
-!
-!  @param w - Workspace allocated by init, will be deallocated.
 
-      SUBROUTINE scs_finish(w) &
-         BIND( C, name = "scs_finish" )
-         IMPORT :: c_ptr
-         TYPE ( c_ptr ), value :: w
+!  Clean up allocated SCS workspace.
+
+!  w - Workspace allocated by scs_init, will be deallocated.
+
+      SUBROUTINE scs_finish( w ) BIND( C, NAME = "scs_finish" )
+        IMPORT :: C_PTR
+        TYPE ( C_PTR ), VALUE :: w
       END SUBROUTINE scs_finish
 
 !---------------------------------------------
 ! scs
 !---------------------------------------------
-!  Solve quadratic cone program defined by data in d and cone k.
-!
-!  All the inputs must already be allocated in memory before calling.
-!
-!  @param d - Problem data.
-!  @param k - Cone data.
-!  @param stgs - SCS solver settings.
-!  @param sol - Solution will be stored here. If members `x`, `y`, `s` are
-!                 NULL then SCS will allocate memory for them.
-!  @param myInfo - Information about the solve will be stored here.
-!  @return        Flag containing problem status (see \a glbopts.h).
 
-      FUNCTION scs(d, k, stgs, sol, myInfo) &
-         RESULT( scs_ret ) &
-         BIND( C, name = "scs" )
-         IMPORT :: ScsData, ScsCone, ScsSettings, ScsSolution, ScsInfo, c_int
-         TYPE ( ScsData ) :: d
-         TYPE ( ScsCone ) :: k
-         TYPE ( ScsSettings ) :: stgs
-         TYPE ( ScsSolution ) :: sol
-         TYPE ( ScsInfo ) :: myInfo
-         INTEGER ( c_int ) :: scs_ret
+!  Solve quadratic cone program defined by data in d and cone k.
+
+!  All the inputs must already be allocated in memory before calling.
+
+!  d - Problem data.
+!  k - Cone data.
+!  stgs - SCS solver settings.
+!  sol - Solution will be stored here. If members x, y, s are C_NULL_PTR
+!        then SCS will allocate memory for them.
+!  info - Information about the solve will be stored here.
+!  returns the exit flag, one of the SCS_... values in SCS_TYPES.
+
+      FUNCTION scs( d, k, stgs, sol, info ) RESULT( scs_ret )                  &
+                    BIND( C, NAME = "scs" )
+        IMPORT :: ScsData, ScsCone, ScsSettings, ScsSolution, ScsInfo, ipc_
+        TYPE ( ScsData ), INTENT( IN ) :: d
+        TYPE ( ScsCone ), INTENT( IN ) :: k
+        TYPE ( ScsSettings ), INTENT( IN ) :: stgs
+        TYPE ( ScsSolution ), INTENT( INOUT ) :: sol
+        TYPE ( ScsInfo ), INTENT( INOUT ) :: info
+        INTEGER ( KIND = ipc_ ) :: scs_ret
       END FUNCTION scs
 
 !---------------------------------------------
 ! scs_set_default_settings
 !---------------------------------------------
-!  Helper function to set all settings to default values (see \a glbopts.h).
-!
-!  @param stgs - Settings struct that will be populated.
 
-      SUBROUTINE scs_set_default_settings(stgs) &
-         BIND( C, name = "scs_set_default_settings" )
-         IMPORT :: ScsSettings
-         TYPE ( ScsSettings ) :: stgs
+!  Helper function to set all settings to default values.
+
+!  stgs - Settings struct that will be populated.
+
+      SUBROUTINE scs_set_default_settings( stgs )                              &
+                   BIND( C, NAME = "scs_set_default_settings" )
+        IMPORT :: ScsSettings
+        TYPE ( ScsSettings ), INTENT( OUT ) :: stgs
       END SUBROUTINE scs_set_default_settings
 
 !---------------------------------------------
 ! scs_version
 !---------------------------------------------
-!  Helper function simply returns the current version of SCS as a string.
-!
-!  @return       SCS version as a string.
 
-      FUNCTION scs_version() &
-         RESULT( version ) &
-         BIND( C, name = "scs_version" )
-         IMPORT :: c_char
-         CHARACTER ( c_char ) :: version
+!  Helper function that returns the current version of SCS as a pointer to
+!  a null-terminated C string (use C_F_POINTER to access it).
+
+      FUNCTION scs_version( ) RESULT( version )                                &
+                            BIND( C, NAME = "scs_version" )
+        IMPORT :: C_PTR
+        TYPE ( C_PTR ) :: version
       END FUNCTION scs_version
 
-  END INTERFACE
+    END INTERFACE
 
-END MODULE GALAHAD_SCS_precision
+!  End of module GALAHAD_SCS
+
+  END MODULE GALAHAD_SCS_precision

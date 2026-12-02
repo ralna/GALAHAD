@@ -133,6 +133,7 @@
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single_64
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single_64
 #define GALAHAD_SCS_precision GALAHAD_SCS_single_64
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single_64
 #define GALAHAD_SCU_precision GALAHAD_SCU_single_64
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single_64
 #define GALAHAD_TR1_precision GALAHAD_TR1_single_64
@@ -608,6 +609,7 @@
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single
 #define GALAHAD_SCS_precision GALAHAD_SCS_single
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single
 #define GALAHAD_SCU_precision GALAHAD_SCU_single
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single
 #define GALAHAD_TR1_precision GALAHAD_TR1_single
