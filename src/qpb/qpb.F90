@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 11:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1261,6 +1261,56 @@
 !-*-*-*-*-*-*-*-*-   Q P B _ S O L V E  S U B R O U T I N E   -*-*-*-*-*-*-*-*-
 
       SUBROUTINE QPB_solve( prob, data, control, inform, C_stat, B_stat )
+
+!  Solve the quadratic program. See QPB_solve_pass for details of the
+!  arguments.
+
+!  QPB_solve_pass fixes those bounds and constraints that are (nearly) active
+!  at the point found by its initial feasibility phase. If, at the solution,
+!  any of these has a multiplier of the wrong sign that cannot be repaired,
+!  the decision to fix it was wrong. QPB_solve_pass is then called once
+!  more, with these bounds and constraints exempt from fixing
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( QPB_data_type ), INTENT( INOUT ) :: data
+      TYPE ( QPB_control_type ), INTENT( IN ) :: control
+      TYPE ( QPB_inform_type ), INTENT( OUT ) :: inform
+      INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL,                         &
+                DIMENSION( prob%m ) :: C_stat
+      INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL,                         &
+                DIMENSION( prob%n ) :: B_stat
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: iter, cg_iter
+
+      data%no_fix_active = .FALSE. ; data%retry_needed = .FALSE.
+      CALL QPB_solve_pass( prob, data, control, inform, C_stat, B_stat )
+
+!  re-solve if required, with the offending bounds and constraints exempt
+
+      IF ( data%retry_needed .AND. inform%status == GALAHAD_ok ) THEN
+        iter = inform%iter ; cg_iter = inform%cg_iter
+        IF ( control%out > 0 .AND. control%print_level >= 1 )                  &
+          WRITE( control%out, "( /, ' re-solving with the bounds and',         &
+         &  ' constraints whose multipliers have the wrong sign not fixed' )" )
+        data%no_fix_active = .TRUE. ; data%retry_needed = .FALSE.
+        CALL QPB_solve_pass( prob, data, control, inform, C_stat, B_stat )
+        inform%iter = inform%iter + iter
+        inform%cg_iter = inform%cg_iter + cg_iter
+        data%no_fix_active = .FALSE.
+      END IF
+      RETURN
+
+!  End of subroutine QPB_solve
+
+      END SUBROUTINE QPB_solve
+
+!-*-*-*-*-*-   Q P B _ S O L V E _ P A S S   S U B R O U T I N E   -*-*-*-*-*-
+
+      SUBROUTINE QPB_solve_pass( prob, data, control, inform, C_stat, B_stat )
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 !
@@ -2530,23 +2580,33 @@
 !  Check to see if any variables/constraints are flagged as being fixed
 
         tol = MIN( control%stop_p / ten, SQRT( epsmch ) )
-        tiny_x = COUNT( prob%X( data%dims%x_free + 1 : data%dims%x_l_start - 1)&
-                        < tol ) +                                              &
-                 COUNT( prob%X( data%dims%x_l_start: data%dims%x_l_end ) -     &
-                        prob%X_l( data%dims%x_l_start : data%dims%x_l_end )    &
-                        < tol ) +                                              &
-                 COUNT( prob%X( data%dims%x_u_start: data%dims%x_u_end ) -     &
-                        prob%X_u( data%dims%x_u_start : data%dims%x_u_end )    &
-                        > - tol ) +                                            &
-                 COUNT( prob%X( data%dims%x_u_end + 1 : prob%n )          &
-                        > - tol )
+        tiny_x = 0
+        DO i = data%dims%x_free + 1, data%dims%x_l_start - 1
+          IF ( prob%X( i ) < tol .AND. .NOT. QPB_exempt_x( i ) )               &
+            tiny_x = tiny_x + 1
+        END DO
+        DO i = data%dims%x_l_start, data%dims%x_l_end
+          IF ( prob%X( i ) - prob%X_l( i ) < tol .AND.                         &
+               .NOT. QPB_exempt_x( i ) ) tiny_x = tiny_x + 1
+        END DO
+        DO i = data%dims%x_u_start, data%dims%x_u_end
+          IF ( prob%X( i ) - prob%X_u( i ) > - tol .AND.                       &
+               .NOT. QPB_exempt_x( i ) ) tiny_x = tiny_x + 1
+        END DO
+        DO i = data%dims%x_u_end + 1, prob%n
+          IF ( prob%X( i ) > - tol .AND. .NOT. QPB_exempt_x( i ) )             &
+            tiny_x = tiny_x + 1
+        END DO
 
-        tiny_c = COUNT( prob%C( data%dims%c_l_start: data%dims%c_l_end ) -     &
-                        prob%C_l( data%dims%c_l_start : data%dims%c_l_end )    &
-                        < tol ) +                                              &
-                 COUNT( prob%C( data%dims%c_u_start: data%dims%c_u_end ) -     &
-                        prob%C_u( data%dims%c_u_start : data%dims%c_u_end )    &
-                        > - tol )
+        tiny_c = 0
+        DO i = data%dims%c_l_start, data%dims%c_l_end
+          IF ( prob%C( i ) - prob%C_l( i ) < tol .AND.                         &
+               .NOT. QPB_exempt_c( i ) ) tiny_c = tiny_c + 1
+        END DO
+        DO i = data%dims%c_u_start, data%dims%c_u_end
+          IF ( prob%C( i ) - prob%C_u( i ) > - tol .AND.                       &
+               .NOT. QPB_exempt_c( i ) ) tiny_c = tiny_c + 1
+        END DO
 
         remap_fixed = tiny_x > 0 .OR. tiny_c > 0
         IF ( remap_fixed ) THEN
@@ -2604,7 +2664,7 @@
 
             DO i = data%dims%x_free + 1, data%dims%x_l_start - 1
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'l', prob%X( i )
-              IF ( prob%X( i ) < tol ) THEN
+              IF ( prob%X( i ) < tol .AND. .NOT. QPB_exempt_x( i ) ) THEN
                 tiny_x = tiny_x + 1
                 data%X_fixed( tiny_x ) = prob%X_u( i )
                 data%Index_X_fixed( tiny_x ) = - i
@@ -2614,6 +2674,7 @@
 
             DO i = data%dims%x_l_start, data%dims%x_u_start - 1
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'l', prob%X( i ) - prob%X_l( i )
+              IF ( QPB_exempt_x( i ) ) CYCLE
               IF ( prob%X( i ) - prob%X_l( i ) < tol ) THEN
                 tiny_x = tiny_x + 1
                 data%X_fixed( tiny_x ) = prob%X_u( i )
@@ -2625,6 +2686,7 @@
             DO i = data%dims%x_u_start, data%dims%x_l_end
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'l', prob%X( i ) - prob%X_l( i )
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'u', prob%X_u( i ) - prob%X( i )
+              IF ( QPB_exempt_x( i ) ) CYCLE
               IF ( prob%X( i ) - prob%X_l( i ) < tol ) THEN
                 tiny_x = tiny_x + 1
                 data%X_fixed( tiny_x ) = prob%X_u( i )
@@ -2640,6 +2702,7 @@
 
             DO i = data%dims%x_l_end + 1, data%dims%x_u_end
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'u', prob%X_u( i ) - prob%X( i )
+              IF ( QPB_exempt_x( i ) ) CYCLE
               IF ( prob%X( i ) - prob%X_u( i ) > - tol ) THEN
                 tiny_x = tiny_x + 1
                 data%X_fixed( tiny_x ) = prob%X_l( i )
@@ -2650,7 +2713,7 @@
 
             DO i = data%dims%x_u_end + 1, prob%n
 !             write(6,"( I6, A1, ES12.4 )" ) i, 'u', - prob%X( i )
-              IF ( prob%X( i ) > - tol ) THEN
+              IF ( prob%X( i ) > - tol .AND. .NOT. QPB_exempt_x( i ) ) THEN
                 tiny_x = tiny_x + 1
                 data%X_fixed( tiny_x ) = prob%X_l( i )
                 data%Index_X_fixed( tiny_x ) = i
@@ -2665,6 +2728,7 @@
             tiny_c = 0
 
             DO i = data%dims%c_l_start, data%dims%c_u_start - 1
+              IF ( QPB_exempt_c( i ) ) CYCLE
               IF ( prob%C( i ) - prob%C_l( i ) < tol ) THEN
                 tiny_c = tiny_c + 1
                 data%C_fixed( tiny_c ) = prob%C_u( i )
@@ -2674,6 +2738,7 @@
             END DO
 
             DO i = data%dims%c_u_start, data%dims%c_l_end
+              IF ( QPB_exempt_c( i ) ) CYCLE
               IF ( prob%C( i ) - prob%C_l( i ) < tol ) THEN
                 tiny_c = tiny_c + 1
                 data%C_fixed( tiny_c ) = prob%C_u( i )
@@ -2688,6 +2753,7 @@
             END DO
 
             DO i = data%dims%c_l_end + 1, data%dims%c_u_end
+              IF ( QPB_exempt_c( i ) ) CYCLE
               IF ( prob%C( i ) - prob%C_u( i ) > - tol ) THEN
                 tiny_c = tiny_c + 1
                 data%C_fixed( tiny_c ) = prob%C_l( i )
@@ -3588,9 +3654,8 @@
 !  with the correct signs that satisfy the dual feasibility conditions
 
         IF ( inform%status == GALAHAD_ok ) THEN
-          CALL QPB_repair_multipliers( data%dims, prob, tiny_x, tiny_c,        &
-                                       data%Index_X_fixed, data%Index_C_fixed, &
-                                       control, inform )
+          CALL QPB_repair_multipliers( prob, tiny_x, tiny_c, data, control,    &
+                                       inform )
           IF ( inform%status /= GALAHAD_ok ) GO TO 800
         END IF
       END IF
@@ -3715,9 +3780,40 @@
  2020 FORMAT( /, A, '  Warning: an entry from strict upper triangle of H given')
  2040 FORMAT( A, '   **  Error return ', I0, ' from ', A )
 
-!  End of QPB_solve
 
-      END SUBROUTINE QPB_solve
+!  internal functions
+
+      CONTAINS
+
+        LOGICAL FUNCTION QPB_exempt_x( i )
+
+!  is the bound on the i-th variable exempt from fixing?
+
+        INTEGER ( KIND = ip_ ), INTENT( IN ) :: i
+        QPB_exempt_x = .FALSE.
+        IF ( .NOT. data%no_fix_active ) RETURN
+        IF ( .NOT. ALLOCATED( data%X_no_fix ) ) RETURN
+        IF ( i > SIZE( data%X_no_fix ) ) RETURN
+        QPB_exempt_x = data%X_no_fix( i )
+        RETURN
+        END FUNCTION QPB_exempt_x
+
+        LOGICAL FUNCTION QPB_exempt_c( i )
+
+!  are the bounds on the i-th constraint exempt from fixing?
+
+        INTEGER ( KIND = ip_ ), INTENT( IN ) :: i
+        QPB_exempt_c = .FALSE.
+        IF ( .NOT. data%no_fix_active ) RETURN
+        IF ( .NOT. ALLOCATED( data%C_no_fix ) ) RETURN
+        IF ( i > SIZE( data%C_no_fix ) ) RETURN
+        QPB_exempt_c = data%C_no_fix( i )
+        RETURN
+        END FUNCTION QPB_exempt_c
+
+!  End of QPB_solve_pass
+
+      END SUBROUTINE QPB_solve_pass
 
 !-*-*-*-*-   Q P B _ S O L V E _ M A I N   S U B R O U T I N E   -*-*-*-*-*
 
@@ -7714,9 +7810,8 @@
 
 !-*-*-  Q P B _ R E P A I R _ M U L T I P L I E R S   S U B R O U T I N E  -*-*-
 
-      SUBROUTINE QPB_repair_multipliers( dims, prob, tiny_x, tiny_c,           &
-                                         Index_X_fixed, Index_C_fixed,         &
-                                         control, inform )
+      SUBROUTINE QPB_repair_multipliers( prob, tiny_x, tiny_c, data, control,  &
+                                         inform )
 
 !  Bounds and constraints that are (nearly) active at the point found by
 !  the initial feasibility phase are temporarily fixed at the active bound,
@@ -7739,28 +7834,29 @@
 !  active if it was temporarily fixed, if it is an equality, or if the
 !  magnitude of its multiplier exceeds its distance from the bound (the test
 !  used by control%feasol). The new multipliers are accepted if the
-!  resulting dual infeasibility is no larger than control%stop_d
+!  resulting dual infeasibility is no larger than control%stop_d. Otherwise,
+!  the decision to fix those with multipliers of the wrong sign was wrong,
+!  and they are recorded in data%X_no_fix and data%C_no_fix so that the
+!  problem may be re-solved without fixing them (once only)
 
 !  Arguments:
 
-!  dims holds the partition of the variables and constraints
 !  prob holds the (preprocessed) problem, its solution, and the restored
 !   bounds
 !  tiny_x and tiny_c are the numbers of temporarily fixed bounds and
 !   constraints
-!  Index_X_fixed and Index_C_fixed hold the indices of these. Index > 0
-!   indicates that the variable/constraint was fixed at its upper bound, and
-!   Index < 0 that it was fixed at its lower bound
+!  data holds the partition dims of the variables and constraints, and the
+!   indices Index_X_fixed and Index_C_fixed of the fixed bounds and
+!   constraints. Index > 0 indicates that the variable/constraint was fixed
+!   at its upper bound, and Index < 0 that it was fixed at its lower bound
 !  control and inform are as for QPB_solve. inform%status will be set
 !   to a nonzero value only if an allocation or deallocation error occurs
 
 !  Dummy arguments
 
-      TYPE ( LSQP_dims_type ), INTENT( IN ) :: dims
       TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: tiny_x, tiny_c
-      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( : ) :: Index_X_fixed
-      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( : ) :: Index_C_fixed
+      TYPE ( QPB_data_type ), INTENT( INOUT ) :: data
       TYPE ( QPB_control_type ), INTENT( IN ) :: control
       TYPE ( QPB_inform_type ), INTENT( INOUT ) :: inform
 
@@ -7796,7 +7892,7 @@
       IF ( n > 0 ) g_max = MAXVAL( ABS( prob%G( : n ) ) )
       wrong_max = zero
       DO i = 1, tiny_x
-        j = Index_X_fixed( i )
+        j = data%Index_X_fixed( i )
         IF ( j < 0 ) THEN
           wrong_max = MAX( wrong_max, - prob%Z( - j ) )
         ELSE
@@ -7804,7 +7900,7 @@
         END IF
       END DO
       DO i = 1, tiny_c
-        j = Index_C_fixed( i )
+        j = data%Index_C_fixed( i )
         IF ( j < 0 ) THEN
           wrong_max = MAX( wrong_max, - prob%Y( - j ) )
         ELSE
@@ -7872,7 +7968,7 @@
         END IF
       END DO
       DO i = 1, tiny_c
-        j = Index_C_fixed( i )
+        j = data%Index_C_fixed( i )
         IF ( j < 0 ) THEN
           C_act( - j ) = - 1
         ELSE
@@ -7894,7 +7990,7 @@
         END IF
       END DO
       DO i = 1, tiny_x
-        j = Index_X_fixed( i )
+        j = data%Index_X_fixed( i )
         IF ( j < 0 ) THEN
           X_act( - j ) = - 1
         ELSE
@@ -7907,8 +8003,8 @@
 
       h_ne = prob%H%ptr( n + 1 ) - 1
       R = prob%G( : n )
-      CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,       &
-                   prob%X, '+' )
+      CALL QPB_HX( data%dims, n, R, h_ne, prob%H%val, prob%H%col,              &
+                   prob%H%ptr, prob%X, '+' )
       Y_new = prob%Y( : m ) ; Z_new = prob%Z( : n )
       WHERE ( C_act /= 0 ) Y_new = zero
       WHERE ( X_act /= 0 ) Z_new = zero
@@ -8089,15 +8185,15 @@
           END IF
         END DO
         R = prob%G( : n )
-        CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,     &
-                     prob%X, '+' )
+        CALL QPB_HX( data%dims, n, R, h_ne, prob%H%val, prob%H%col,            &
+                     prob%H%ptr, prob%X, '+' )
         R = R - prob%Z( : n )
         CALL QPB_AX( n, R, m, a_ne, prob%A%val, prob%A%col, prob%A%ptr, m,     &
                      prob%Y, '-T' )
         res_old = MAXVAL( ABS( R ) )
         R = prob%G( : n )
-        CALL QPB_HX( dims, n, R, h_ne, prob%H%val, prob%H%col, prob%H%ptr,     &
-                     prob%X, '+' )
+        CALL QPB_HX( data%dims, n, R, h_ne, prob%H%val, prob%H%col,            &
+                     prob%H%ptr, prob%X, '+' )
         R = R - Z_new
         CALL QPB_AX( n, R, m, a_ne, prob%A%val, prob%A%col, prob%A%ptr, m,     &
                      Y_new, '-T' )
@@ -8111,12 +8207,15 @@
           IF ( printi ) WRITE( control%out, "( /, A, ' multipliers with',      &
          &  ' wrong sign ', ES9.2, ' not repaired: dual infeasibility ',       &
          &  ES9.2, ' would be ', ES9.2 )" ) prefix, wrong_max, res_old, res_new
+          CALL QPB_mark_no_fix( inform%status )
         END IF
       ELSE
         IF ( printi ) WRITE( control%out, "( /, A, ' multipliers with',        &
        &  ' wrong sign ', ES9.2, ' not repaired: BLLS status ', I0 )" )        &
           prefix, wrong_max, blls_inform%status
+        CALL QPB_mark_no_fix( inform%status )
       END IF
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  delete workspace
 
@@ -8143,6 +8242,69 @@
       CALL SPACE_dealloc_array( lls%G, dstat, dalloc )
       CALL SPACE_dealloc_smt_type( lls%Ao, dstat, dalloc )
       RETURN
+
+!  internal procedure
+
+      CONTAINS
+
+        SUBROUTINE QPB_mark_no_fix( status )
+
+!  record the temporarily fixed bounds and constraints whose multipliers have
+!  the wrong sign (by more than stop_d (1 + ||g||)) as exempt from fixing,
+!  unless this is already the second attempt
+
+!  Dummy argument
+
+        INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+
+!  Local variables
+
+        INTEGER ( KIND = ip_ ) :: i, j
+        REAL ( KIND = rp_ ) :: wrong_tol
+
+        status = GALAHAD_ok
+        IF ( data%no_fix_active ) RETURN
+
+        array_name = 'qpb: data%X_no_fix'
+        CALL SPACE_resize_array( n, data%X_no_fix,                             &
+               status, inform%alloc_status, array_name = array_name,           &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( status /= GALAHAD_ok ) RETURN
+
+        array_name = 'qpb: data%C_no_fix'
+        CALL SPACE_resize_array( m, data%C_no_fix,                             &
+               status, inform%alloc_status, array_name = array_name,           &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( status /= GALAHAD_ok ) RETURN
+
+        data%X_no_fix = .FALSE. ; data%C_no_fix = .FALSE.
+        wrong_tol = control%stop_d * ( one + g_max )
+        DO i = 1, tiny_x
+          j = data%Index_X_fixed( i )
+          IF ( j < 0 ) THEN
+            IF ( - prob%Z( - j ) > wrong_tol ) data%X_no_fix( - j ) = .TRUE.
+          ELSE
+            IF ( prob%Z( j ) > wrong_tol ) data%X_no_fix( j ) = .TRUE.
+          END IF
+        END DO
+        DO i = 1, tiny_c
+          j = data%Index_C_fixed( i )
+          IF ( j < 0 ) THEN
+            IF ( - prob%Y( - j ) > wrong_tol ) data%C_no_fix( - j ) = .TRUE.
+          ELSE
+            IF ( prob%Y( j ) > wrong_tol ) data%C_no_fix( j ) = .TRUE.
+          END IF
+        END DO
+        data%retry_needed = COUNT( data%X_no_fix ) + COUNT( data%C_no_fix ) > 0
+        RETURN
+
+!  End of subroutine QPB_mark_no_fix
+
+        END SUBROUTINE QPB_mark_no_fix
 
 !  End of subroutine QPB_repair_multipliers
 
@@ -8271,6 +8433,20 @@
 
       array_name = 'qpb: data%Index_X_fixed'
       CALL SPACE_dealloc_array( data%Index_X_fixed,                            &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'qpb: data%X_no_fix'
+      CALL SPACE_dealloc_array( data%X_no_fix,                                 &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'qpb: data%C_no_fix'
+      CALL SPACE_dealloc_array( data%C_no_fix,                                 &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
