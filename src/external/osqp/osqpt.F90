@@ -42,7 +42,7 @@ PROGRAM GALAHAD_OSQP_test
    prob%G = [ 0.0_rp_, 2.0_rp_, 0.0_rp_ ]        ! objective gradient
    CALL SMT_put( prob%H%type, 'SPARSE_BY_ROWS', status ) ! Specify Hessian
    prob%H%val = [ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ ]   ! H, column storage
-   prob%H%col = [ 1, 2, 2, 3 ]                           ! NB upper triangle =
+   prob%H%col = [ 1, 2, 1, 3 ]                           ! NB upper triangle =
    prob%H%ptr = [ 1, 2, 3, 5 ]                           ! lower triangle byrows
    CALL SMT_put( prob%A%type, 'SPARSE_BY_COLUMNS', status ) ! Specify Jacobian A
    prob%A%val = [ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ ]      ! column storage
@@ -50,6 +50,9 @@ PROGRAM GALAHAD_OSQP_test
    prob%A%ptr =  [ 1, 2, 4, 5 ]                            ! NB row pointers
    prob%C_l = [ 1.0_rp_, 2.0_rp_ ]                  ! constraint lower bound
    prob%C_u = [ 2.0_rp_, 2.0_rp_ ]                  ! constraint upper bound
+
+   prob%C_u = (/ 4.0_rp_, infinity /)
+
    prob%X_l = [ - 1.0_rp_, - infinity, - infinity ] ! variable lower bound
    prob%X_u = [ 1.0_rp_, infinity, 2.0_rp_ ]        ! variable upper bound
 

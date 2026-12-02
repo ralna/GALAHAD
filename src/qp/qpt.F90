@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-20 AT 14:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 09:20 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -9,9 +9,9 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: cco_storage = 1 ! coordinate
    INTEGER ( KIND = ip_ ), PARAMETER :: csr_storage = 2 ! sparse row
    INTEGER ( KIND = ip_ ), PARAMETER :: csc_storage = 3 ! sparse column
-   INTEGER ( KIND = ip_ ), PARAMETER :: di_storage = 4 ! diagonal
-   INTEGER ( KIND = ip_ ), PARAMETER :: dr_storage = 5 ! dense row
-   INTEGER ( KIND = ip_ ), PARAMETER :: dc_storage = 6 ! dense column
+   INTEGER ( KIND = ip_ ), PARAMETER :: dr_storage = 4 ! dense row
+   INTEGER ( KIND = ip_ ), PARAMETER :: dc_storage = 5 ! dense column
+   INTEGER ( KIND = ip_ ), PARAMETER :: di_storage = 6 ! diagonal
    INTEGER ( KIND = ip_ ), PARAMETER :: qpa_solver = 1
    INTEGER ( KIND = ip_ ), PARAMETER :: qpb_solver = 2
    INTEGER ( KIND = ip_ ), PARAMETER :: qpc_solver = 3
@@ -25,6 +25,7 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: osqp_solver = 11
    INTEGER ( KIND = ip_ ), PARAMETER :: qpalm_solver = 12
    INTEGER ( KIND = ip_ ), PARAMETER :: qpoases_solver = 13
+   INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = qpoases_solver
    TYPE ( QPT_problem_type ) :: p
    TYPE ( QP_data_type ) :: data
    TYPE ( QP_control_type ) :: control
@@ -46,10 +47,10 @@
                              "cdqp" // REPEAT( ' ', 16 ),                      &
                              "bpmpd" // REPEAT( ' ', 15 ),                     &
                              "bqpd" // REPEAT( ' ', 16 ),                      &
-                             "e04nqf" // REPEAT( ' ', 14 ),                    &
                              "highs" // REPEAT( ' ', 15 ),                     &
+                             "e04nqf" // REPEAT( ' ', 14 ),                    &
                              "osqp" // REPEAT( ' ', 16 ),                      &
-                             "qalmp" // REPEAT( ' ', 15 ),                     &
+                             "qpalm" // REPEAT( ' ', 15 ),                     &
                              "qpoases" // REPEAT( ' ', 13 ) ]
    n = 3 ; m = 2 ; h_ne = 4 ; a_ne = 4
    ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
@@ -162,19 +163,24 @@
    p%X_l = (/ - 1.0_rp_, - infty, - infty /)
    p%X_u = (/ 1.0_rp_, infty, 2.0_rp_ /)
 
-   DO solver_number = 1, 13
+   DO solver_number = 1, all_solvers
+!  DO solver_number = highs_solver, highs_solver
+!  DO solver_number = naglib_solver, naglib_solver
+!  DO solver_number = osqp_solver, osqp_solver
+!  DO solver_number = qpalm_solver, qpalm_solver
+!  DO solver_number = qpoases_solver, qpoases_solver
      solver = solver_list( solver_number )
      DO data_storage_type = 1, 6
-!      solver = solver_default
        CALL QP_initialize( solver, data, control, info )
        CALL WHICH_sls( control )
        control%infinity = infty
 !      control%out = 6 ; control%print_level = 11
 !      control%out = 6 ; control%print_level = 1
-       control%QPA_control%print_level = 1
+!      control%QPA_control%print_level = 1
 !      control%QPC_control%print_level = 1
 !      control%QPC_control%QPB_control%print_level = 1
 !      control%QPC_control%QPB_control%SBLS_control%print_level = 1
+!      control%BPMPD_control%print_level = 1
        p%new_problem_structure = .TRUE.
        IF ( data_storage_type == cco_storage ) THEN ! sparse co-ordinate storage
          st = 'CCO'
@@ -204,22 +210,39 @@
          p%A%ptr = (/ 1, 3, 5 /) 
        ELSE IF ( data_storage_type == csc_storage ) THEN ! sparse column storage
          st = 'CSC'
-           ! to do
-         CYCLE
+         IF ( solver_number < bpmpd_solver ) CYCLE
+         ALLOCATE( p%H%ptr( n + 1 ), p%A%ptr( n + 1 ) )
+         ALLOCATE( p%H%val( h_ne ), p%H%col( 0 ), p%H%row( h_ne ) )
+         ALLOCATE( p%A%val( a_ne ), p%A%col( 0 ), p%A%row( a_ne ) )
+         IF ( ALLOCATED( p%H%type ) ) DEALLOCATE( p%H%type )
+         CALL SMT_put( p%H%type, 'SPARSE_BY_COLUMNS', smt_stat )
+         p%H%row = (/ 1, 3, 2, 3 /)
+         p%H%ptr = (/ 1, 3, 4, 5 /)
+         IF ( ALLOCATED( p%A%type ) ) DEALLOCATE( p%A%type )
+         CALL SMT_put( p%A%type, 'SPARSE_BY_COLUMNS', smt_stat )
+         p%A%row = (/ 1, 1, 2, 2 /)
+         p%A%ptr = (/ 1, 2, 4, 5 /) 
        ELSE IF ( data_storage_type == dr_storage ) THEN ! dense (row) storage
          st = 'DRO'
          ALLOCATE( p%H%ptr( 0 ), p%A%ptr( 0 ) )
          ALLOCATE( p%H%val( n * ( n + 1 ) / 2 ) )
          ALLOCATE( p%H%row( 0 ) , p%H%col( n * ( n + 1 ) / 2 ) )
-         ALLOCATE( p%A%val( n * m ), p%A%row(0), p%A%col( n * m ) )
+         ALLOCATE( p%A%val( n * m ), p%A%row( 0 ), p%A%col( 0 ) )
          IF ( ALLOCATED( p%H%type ) ) DEALLOCATE( p%H%type )
          CALL SMT_put( p%H%type, 'DENSE', smt_stat )
          IF ( ALLOCATED( p%A%type ) ) DEALLOCATE( p%A%type )
          CALL SMT_put( p%A%type, 'DENSE', smt_stat )
        ELSE IF ( data_storage_type == dc_storage ) THEN ! dense (column) storage
          st = 'DCO'
-           ! to do
-         CYCLE
+         IF ( solver_number < bpmpd_solver ) CYCLE
+         ALLOCATE( p%H%ptr( 0 ), p%A%ptr( 0 ) )
+         ALLOCATE( p%H%val( n * ( n + 1 ) / 2 ) )
+         ALLOCATE( p%H%row( 0 ) , p%H%col( n * ( n + 1 ) / 2 ) )
+         ALLOCATE( p%A%val( n * m ), p%A%row( 0 ), p%A%col( 0 ) )
+         IF ( ALLOCATED( p%H%type ) ) DEALLOCATE( p%H%type )
+         CALL SMT_put( p%H%type, 'DENSE_BY_COLUMNS', smt_stat )
+         IF ( ALLOCATED( p%A%type ) ) DEALLOCATE( p%A%type )
+         CALL SMT_put( p%A%type, 'DENSE_BY_COLUMNS', smt_stat )
        ELSE IF ( data_storage_type == di_storage ) THEN ! diagonal H, dense A
          st = 'DIA'
          ALLOCATE( p%H%ptr( 0 ), p%A%ptr( 0 ) )
@@ -235,23 +258,34 @@
 
        DO i = 1, 2
          IF ( data_storage_type == cco_storage ) THEN
-           p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 4.0_rp_ /)
+!          p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 4.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 1.0_rp_ /)
            p%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
          ELSE IF ( data_storage_type == csr_storage ) THEN
-           p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 4.0_rp_ /)
+!          p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 4.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 1.0_rp_ /)
            p%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
          ELSE IF ( data_storage_type == csc_storage ) THEN
            ! to do
+!          p%H%val = (/ 1.0_rp_, 4.0_rp_, 2.0_rp_, 3.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 1.0_rp_, 2.0_rp_, 3.0_rp_ /)
+           p%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
          ELSE IF ( data_storage_type == dr_storage ) THEN
-           p%H%val = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_, 4.0_rp_, 0.0_rp_, 3.0_rp_ /)
+!          p%H%val = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_, 4.0_rp_, 0.0_rp_, 3.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_, 1.0_rp_, 0.0_rp_, 3.0_rp_ /)
            p%A%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
          ELSE IF ( data_storage_type == dc_storage ) THEN
            ! to do
+!          p%H%val = (/ 1.0_rp_, 0.0_rp_, 4.0_rp_, 2.0_rp_, 0.0_rp_, 3.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 0.0_rp_, 1.0_rp_, 2.0_rp_, 0.0_rp_, 3.0_rp_ /)
+           p%A%val = (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_, 1.0_rp_ /)
          ELSE IF ( data_storage_type == di_storage ) THEN
-           p%H%val = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_ /)
+!          p%H%val = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_ /)
+           p%H%val = (/ 1.0_rp_, 1.0_rp_, 2.0_rp_ /)
            p%A%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
          END IF
          p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+!write(6,*) ' type = ', st
          CALL QP_solve( p, data, control, info, C_stat, B_stat )
 
         IF ( info%status == 0 ) THEN
@@ -264,14 +298,16 @@
          END IF
        END DO
        CALL QP_terminate( data, control, info )
-       DEALLOCATE( p%H%ptr, p%A%ptr )
-       DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%type )
-       DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type )
+       DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%ptr, p%H%type )
+       DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%ptr, p%A%type )
 !      STOP
      END DO
+!    IF ( solver_number == 2 ) STOP
    END DO
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
+   DEALLOCATE( p%X_status, p%C_status, STAT = status )
+!stop
 
 !  =============================
 !  basic test of various options
@@ -485,11 +521,10 @@
      END IF
    END DO
    CALL QP_terminate( data, control, info )
-   DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%type )
-   DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type )
+   DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%ptr, p%H%type )
+   DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%ptr, p%A%type )
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
-   DEALLOCATE( p%H%ptr, p%A%ptr )
 
 !  ============================
 !  full test of generic problem

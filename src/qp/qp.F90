@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-15 AT 10:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 09:20 GMT.
 
 #include "galahad_modules.h"
 
@@ -1166,6 +1166,7 @@
       LOGICAL :: printi, stat_required, presolve, lbfgs
       CHARACTER ( LEN = 80 ) :: array_name
 !     CHARACTER ( LEN = 30 ) :: a_format, h_format
+      TYPE ( QPA_control_type ) :: QPA_control
 
 !  prefix for all output
 
@@ -1517,13 +1518,14 @@
         CASE ( 'qpa', 'QPA' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD QPA solver used **' )" ) prefix
+          QPA_control = control%QPA_control
+          QPA_control%solve_qp = .TRUE.
           IF ( stat_required ) THEN
             CALL QPA_solve( prob, C_stat, B_stat, data%QPD_data,               &
-                            control%QPA_control, inform%QPA_inform )
+                            QPA_control, inform%QPA_inform )
           ELSE
             CALL QPA_solve( prob, data%QPD_data%C_stat, data%QPD_data%B_stat,  &
-                            data%QPD_data, control%QPA_control,                &
-                            inform%QPA_inform )
+                            data%QPD_data, QPA_control, inform%QPA_inform )
           END IF
           IF ( inform%QPA_inform%status /= GALAHAD_ok .AND.                    &
                inform%QPA_inform%status /= GALAHAD_error_ill_conditioned .AND. &
@@ -1627,31 +1629,9 @@
               "( A, ' ** BPMPD solver used **' )" ) prefix
           CALL BPMPD_solve( prob, data%BPMPD_data, control%BPMPD_control,      &
                             inform%BPMPD_inform )
-
-!  record the exit status
-
-          SELECT CASE ( inform%BPMPD_inform%status )
-          CASE ( 0 )
-            inform%status = GALAHAD_ok
-          CASE ( - 1 )
-            inform%status = GALAHAD_error_allocate
-            inform%alloc_status = inform%BPMPD_inform%alloc_status
-            inform%bad_alloc = inform%BPMPD_inform%bad_alloc
-          CASE ( 1 )
-            inform%status = GALAHAD_error_unbounded
-          CASE ( 2, 4, 6 )
-            inform%status = GALAHAD_error_restrictions
-          CASE ( 3 )
-            inform%status = GALAHAD_error_primal_infeasible
-          CASE ( 5, 7 )
-            inform%status = GALAHAD_error_real_ws
-          CASE ( 8 )
-            inform%status = GALAHAD_error_max_iterations
-          CASE DEFAULT
-            inform%status = GALAHAD_error_bpmpd
-          END SELECT
           inform%iter = inform%BPMPD_inform%iter
           inform%obj = inform%BPMPD_inform%obj
+          inform%status = inform%E04NQF_inform%status
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' BPMPD solve error status = ', I0 )" ) prefix, inform%status

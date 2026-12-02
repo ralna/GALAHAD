@@ -1455,21 +1455,57 @@
 !  A is a dense matrix (stored by rows)
 
         CASE ( 'DENSE', 'DENSE_BY_ROWS' )
-          l = 1
-          DO i = 1, m
-            k = i
-            A_out_ptr( i ) = l
-            DO j = 1, n
-              val = A%val( k )
-              IF ( map_vals ) MAP( k ) = l
+          l = 0
+          A_out_ptr( : m ) = 0
+          DO j = 1, n
+            DO i = 1, m
+              l = l + 1
+              val = A%val( l )
               IF ( val /= zero .OR. map_vals ) THEN
-                A_out_col( l ) = j ; A_out_val( l ) = val
-                l = l + 1
+                A_out_ptr( i ) = A_out_ptr( i ) + 1
               END IF
-              k = k + m
             END DO
           END DO
-          A_out_ptr( m + 1 ) = l
+          l = 1
+          DO i = 1, m
+            j = A_out_ptr( i ) + l
+            A_out_ptr( i ) = l
+            l = j
+          END DO
+          l = 0
+          DO j = 1, n
+            DO i = 1, m
+              l = l + 1
+              val = A%val( l )
+              IF ( val /= zero .OR. map_vals ) THEN
+                k = A_out_ptr( i )
+                A_out_col( k ) = j ; A_out_val( k ) = A%val( l )
+                A_out_ptr( i ) = k + 1
+                IF ( map_vals ) MAP( l ) = k
+              END IF
+            END DO
+          END DO
+          DO i = m, 1, - 1
+            A_out_ptr( i + 1 ) = A_out_ptr( i )
+          END DO
+          A_out_ptr( 1 ) = 1
+
+
+!!$          l = 1
+!!$          DO i = 1, m
+!!$            k = i
+!!$            A_out_ptr( i ) = l
+!!$            DO j = 1, n
+!!$              val = A%val( k )
+!!$              IF ( map_vals ) MAP( k ) = l
+!!$              IF ( val /= zero .OR. map_vals ) THEN
+!!$                A_out_col( l ) = j ; A_out_val( l ) = val
+!!$                l = l + 1
+!!$              END IF
+!!$              k = k + m
+!!$            END DO
+!!$          END DO
+!!$          A_out_ptr( m + 1 ) = l
 
 !  A is a dense matrix stored by columns
 
@@ -1558,21 +1594,40 @@
 !  A is a dense matrix stored by columns
 
         CASE ( 'DENSE_BY_COLUMNS' )
-          l = 1
-          DO i = 1, m
-            k = i
-            A_out_ptr( i ) = l
-            DO j = 1, n
-              val = A%val( k )
-              IF ( map_vals ) MAP( k ) = l
+          l = 0
+          A_out_ptr( : m ) = 0
+          DO j = 1, n
+            DO i = 1, m
+              l = l + 1
+              val = A%val( l )
               IF ( val /= zero .OR. map_vals ) THEN
-                A_out_col( l ) = j ; A_out_val( l ) = val
-                l = l + 1
+                A_out_ptr( i ) = A_out_ptr( i ) + 1
               END IF
-              k = k + m
             END DO
           END DO
-          A_out_ptr( m + 1 ) = l
+          l = 1
+          DO i = 1, m
+            j = A_out_ptr( i ) + l
+            A_out_ptr( i ) = l
+            l = j
+          END DO
+          l = 0
+          DO j = 1, n
+            DO i = 1, m
+              l = l + 1
+              val = A%val( l )
+              IF ( val /= zero .OR. map_vals ) THEN
+                k = A_out_ptr( i )
+                A_out_col( k ) = j ; A_out_val( k ) = A%val( l )
+                A_out_ptr( i ) = k + 1
+                IF ( map_vals ) MAP( l ) = k
+              END IF
+            END DO
+          END DO
+          DO i = m, 1, - 1
+            A_out_ptr( i + 1 ) = A_out_ptr( i )
+          END DO
+          A_out_ptr( 1 ) = 1
 
 !  A is a sparse matrix stored by rows
 
@@ -1614,6 +1669,7 @@
           A_out_ptr( 1 ) = 1
         END SELECT
       END IF
+      A_out_ne = A_out_ptr( m + 1 ) - 1
 
 !  if the mapping array is present, make sure that it is adjusted if the matrix
 !  is to be stored so that the column indices in each row appear in increasing 
@@ -1964,21 +2020,40 @@
 !  A is a dense matrix stored by columns
 
         CASE ( 'DENSE_BY_COLUMNS' )
-          l = 1
-          DO j = 1, n
-            k = j
-            A_out_ptr( j ) = l
-            DO i = 1, m
-              val = A%val( k )
-              IF ( map_vals ) MAP( k ) = l
+          l = 0
+          A_out_ptr( : n ) = 0
+          DO i = 1, m
+            DO j = 1, n
+              l = l + 1
+              val = A%val( l )
               IF ( val /= zero .OR. map_vals ) THEN
-                A_out_row( l ) = i ; A_out_val( l ) = val
-                l = l + 1
+                A_out_ptr( j ) = A_out_ptr( j ) + 1
               END IF
-              k = k + n
             END DO
           END DO
-          A_out_ptr( n + 1 ) = l
+          l = 1
+          DO j = 1, n
+            i = A_out_ptr( j ) + l
+            A_out_ptr( j ) = l
+            l = i
+          END DO
+          l = 0
+          DO i = 1, m
+            DO j = 1, n
+              l = l + 1
+              val = A%val( l )
+              IF ( val /= zero .OR. map_vals ) THEN
+                k = A_out_ptr( j )
+                A_out_row( k ) = i ; A_out_val( k ) = A%val( l )
+                A_out_ptr( j ) = k + 1
+                IF ( map_vals ) MAP( l ) = k
+              END IF
+            END DO
+          END DO
+          DO j = n, 1, - 1
+            A_out_ptr( j + 1 ) = A_out_ptr( j )
+          END DO
+          A_out_ptr( 1 ) = 1
 
 !  A is a sparse matrix stored by rows
 
@@ -2031,21 +2106,40 @@
 !  A is a dense matrix (stored by rows)
 
         CASE ( 'DENSE', 'DENSE_BY_ROWS' )
-          l = 1
-          DO j = 1, n
-            k = j
-            A_out_ptr( j ) = l
-            DO i = 1, m
-              val = A%val( k )
-              IF ( map_vals ) MAP( k ) = l
+          l = 0
+          A_out_ptr( : n ) = 0
+          DO i = 1, m
+            DO j = 1, n
+              l = l + 1
+              val = A%val( l )
               IF ( val /= zero .OR. map_vals ) THEN
-                A_out_row( l ) = i ; A_out_val( l ) = val
-                l = l + 1
+                A_out_ptr( j ) = A_out_ptr( j ) + 1
               END IF
-              k = k + n
             END DO
           END DO
-          A_out_ptr( n + 1 ) = l
+          l = 1
+          DO j = 1, n
+            i = A_out_ptr( j ) + l
+            A_out_ptr( j ) = l
+            l = i
+          END DO
+          l = 0
+          DO i = 1, m
+            DO j = 1, n
+              l = l + 1
+              val = A%val( l )
+              IF ( val /= zero .OR. map_vals ) THEN
+                k = A_out_ptr( j )
+                A_out_row( k ) = i ; A_out_val( k ) = A%val( l )
+                A_out_ptr( j ) = k + 1
+                IF ( map_vals ) MAP( l ) = k
+              END IF
+            END DO
+          END DO
+          DO j = n, 1, - 1
+            A_out_ptr( j + 1 ) = A_out_ptr( j )
+          END DO
+          A_out_ptr( 1 ) = 1
 
 !  A is a dense matrix stored by columns
 
@@ -2105,6 +2199,7 @@
           A_out_ptr( 1 ) = 1
         END SELECT
       END IF
+      A_out_ne = A_out_ptr( n + 1 ) - 1
 
 !  if the mapping array is present, make sure that it is adjusted if
 !  the matrix is to be stored so that the row indices in each column appear
@@ -3364,24 +3459,40 @@
 !  A is a dense matrix stored by columns
 
       CASE ( 'DENSE_BY_COLUMNS' )
-        k = 0 ; l = 1
-        A_out_ptr( 2 : n + 1 ) = 0
+        l = 0
+        A_out_ptr( : n ) = 0
         DO j = 1, n
           DO i = j, n
-            k = k + 1
-            val = A%val( k )
-            IF ( map_vals ) MAP( k ) = l
+            l = l + 1
+            val = A%val( l )
             IF ( val /= zero .OR. map_vals ) THEN
-              A_out_col( l ) = j ; A_out_val( l ) = val
-              A_out_ptr( i + 1 ) = A_out_ptr( i + 1 ) + 1
-              l = l + 1
+              A_out_ptr( i ) = A_out_ptr( i ) + 1
             END IF
           END DO
         END DO
-        A_out_ptr( 1 ) = 1
-        DO i = 2, n + 1
-          A_out_ptr( i ) = A_out_ptr( i ) + A_out_ptr( i - 1 )
+        l = 1
+        DO i = 1, n
+          j = A_out_ptr( i ) + l
+          A_out_ptr( i ) = l
+          l = j
         END DO
+        l = 0
+        DO j = 1, n
+          DO i = j, n
+            l = l + 1
+            val = A%val( l )
+            IF ( val /= zero .OR. map_vals ) THEN
+              k = A_out_ptr( i )
+              A_out_col( k ) = j ; A_out_val( k ) = A%val( l )
+              A_out_ptr( i ) = k + 1
+              IF ( map_vals ) MAP( l ) = k
+            END IF
+          END DO
+        END DO
+        DO i = n, 1, - 1
+          A_out_ptr( i + 1 ) = A_out_ptr( i )
+        END DO
+        A_out_ptr( 1 ) = 1
 
 !  A is a sparse matrix stored by rows
 
@@ -3442,6 +3553,7 @@
       CASE ( 'ZERO', 'NONE' )
         A_out_ptr( 1 : n + 1 ) = 1
       END SELECT
+      A_out_ne = A_out_ptr( n + 1 ) - 1
 
 !  if the mapping array is present, make sure that it is adjusted if the matrix
 !  is to be stored so that the column indices in each row appear in increasing 
@@ -3763,24 +3875,40 @@
 !  A is a dense matrix (stored by rows)
 
       CASE ( 'DENSE', 'DENSE_BY_ROWS' )
-        k = 0 ; l = 1
-        A_out_ptr( 2 : n + 1 ) = 0
+        l = 0
+        A_out_ptr( : n ) = 0
         DO i = 1, n
           DO j = 1, i
-            k = k + 1
-            val = A%val( k )
-            IF ( map_vals ) MAP( k ) = l
+            l = l + 1
+            val = A%val( l )
             IF ( val /= zero .OR. map_vals ) THEN
-              A_out_row( l ) = i ; A_out_val( l ) = val
-              A_out_ptr( j + 1 ) = A_out_ptr( j + 1 ) + 1
-              l = l + 1
+              A_out_ptr( j ) = A_out_ptr( j ) + 1
             END IF
           END DO
         END DO
-        A_out_ptr( 1 ) = 1
-        DO i = 2, n + 1
-          A_out_ptr( i ) = A_out_ptr( i ) + A_out_ptr( i - 1 )
+        l = 1
+        DO j = 1, n
+          i = A_out_ptr( j ) + l
+          A_out_ptr( j ) = l
+          l = i
         END DO
+        l = 0
+        DO i = 1, n
+          DO j = 1, i
+            l = l + 1
+            val = A%val( l )
+            IF ( val /= zero .OR. map_vals ) THEN
+              k = A_out_ptr( j )
+              A_out_row( k ) = i ; A_out_val( k ) = A%val( l )
+              A_out_ptr( j ) = k + 1
+              IF ( map_vals ) MAP( l ) = k
+            END IF
+          END DO
+        END DO
+        DO j = n, 1, - 1
+          A_out_ptr( j + 1 ) = A_out_ptr( j )
+        END DO
+        A_out_ptr( 1 ) = 1
 
 !  A is a dense matrix stored by columns
 
@@ -3859,6 +3987,7 @@
       CASE ( 'ZERO', 'NONE' )
         A_out_ptr( 1 : n + 1 ) = 1
       END SELECT
+      A_out_ne = A_out_ptr( n + 1 ) - 1
 
 !  if the mapping array is present, make sure that it is adjusted if
 !  the matrix is to be stored so that the row indices in each column appear
@@ -4286,21 +4415,25 @@
 !  A is a diagonal matrix
 
       CASE ( 'DIAGONAL' )
+        A_out_ne = n
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 : n )
         IF ( map_vals ) MAP( 1 : n ) = [ ( i, i = 1, n ) ]
       CASE ( 'SCALED-IDENTITY' )
+        A_out_ne = n
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 )
         IF ( map_vals ) MAP( : n ) = n + 1
       CASE ( 'IDENTITY' )
+        A_out_ne = n
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = 1.0_rp_
         IF ( map_vals ) MAP( : n ) = n + 1
       CASE ( 'ZERO', 'NONE' )
+        A_out_ne = 0
 !       A_out_ptr( 1 : n + 1 ) = 1
       END SELECT
 

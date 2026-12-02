@@ -752,6 +752,11 @@
       CASE ( 127 : 130 )
         inform%status = GALAHAD_error_io
 
+!  unavailable solver
+
+      CASE ( - 199 )
+        inform%status = GALAHAD_unavailable_solver
+
 !  all other internal, homotopy, or working-set errors (including 
 !  simple status -1)
 

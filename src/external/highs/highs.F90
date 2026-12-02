@@ -592,6 +592,7 @@
         REAL ( KIND = rpc_ ), ALLOCATABLE, DIMENSION( : ) :: A_val
         REAL ( KIND = rpc_ ), ALLOCATABLE, DIMENSION( : ) :: H_val
         LOGICAL :: new_structure = .TRUE.
+        LOGICAL :: highs_created = .FALSE.
         TYPE ( c_ptr ) :: highs
       END TYPE HIGHS_data_type
 
@@ -632,6 +633,7 @@
       TYPE ( HIGHS_control_type ), INTENT( OUT ) :: control
       TYPE ( HIGHS_inform_type ), INTENT( OUT ) :: inform
 
+      data%highs_created = .FALSE.
       inform%status = GALAHAD_ok
 
       RETURN
@@ -1229,6 +1231,10 @@
                                             data%a_ne, data%A_val,             &
                                             data%A_row, data%A_ptr,            &
                                             control_convert, inform_convert )
+!write(6,*) ' m, n, ne ', data%a_m, data%a_n, data%a_ne
+!write(6,*) ' ptr ', data%A_ptr( : n + 1 )
+!write(6,*) ' row ', data%A_row( : data%a_ne )
+!write(6,*) ' val ', data%A_val( : data%a_ne )
 
 !  convert one-based indices to zero-based
 
@@ -1262,6 +1268,10 @@
                                                         data%H_row, data%H_ptr,&
                                                         control_convert,       &
                                                         inform_convert )
+!write(6,*) ' n, ne ', data%h_n, data%h_ne
+!write(6,*) ' ptr ', data%h_ptr( : n + 1 )
+!write(6,*) ' row ', data%h_row( : data%h_ne )
+!write(6,*) ' val ', data%h_val( : data%h_ne )
 
 !  convert one-based indices to zero-based
 
@@ -1325,16 +1335,19 @@
 
 !  create the HiGHS environment
 
-      CALL Highs_create( data%highs )
+      IF ( .NOT. data%highs_created ) THEN
+        CALL Highs_create( data%highs )
 
 !  make sure that HiGHS is available
 
-      IF ( .NOT. C_ASSOCIATED( data%highs ) ) THEN
-        inform%status = GALAHAD_unavailable_solver
-        IF ( control%error > 0 .AND. control%print_level > 0 )                 &
-          WRITE( control%error,                                                &
-            "( ' call to HiGHS failed, substitute dummy package called' )" )
-        RETURN
+        IF ( .NOT. C_ASSOCIATED( data%highs ) ) THEN
+          inform%status = GALAHAD_unavailable_solver
+          IF ( control%error > 0 .AND. control%print_level > 0 )               &
+            WRITE( control%error,                                              &
+              "( ' call to HiGHS failed, substitute dummy package called' )" )
+          RETURN
+        END IF
+        data%highs_created = .TRUE.
       END IF
 
 !  detect whether the hipo solver is preferred
@@ -1635,9 +1648,9 @@
 !  now pass in the quadratic part of the problem data (if any)
 
       IF ( qp ) THEN
-        CALL Highs_passHessian( data%highs, data%a_n, data%h_ne, h_triangular, &
+        CALL Highs_passHessian( data%highs, data%h_n, data%h_ne, h_triangular, &
                                 data%H_ptr( : n ), data%H_row( : data%h_ne ),  &
-                                data%H_val( : data%a_ne ),                     &
+                                data%H_val( : data%h_ne ),                     &
                                 inform%highs_pass_status )
 
 !  record the model status
@@ -1812,6 +1825,11 @@
 
      CHARACTER ( LEN = 80 ) :: array_name
 
+!  destroy the HiGHS environment
+
+     CALL Highs_destroy( data%highs )
+     data%highs_created = .FALSE.
+
 !  deallocate arrays
 
      array_name = 'highs: data%A_val'
@@ -1849,10 +1867,6 @@
             inform%alloc_status, array_name = array_name,                      &
             bad_alloc = inform%bad_alloc, out = control%error )
      IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
-
-!  destroy the HiGHS environment
-
-     CALL Highs_destroy( data%highs )
 
 !  ensure that the structure will be re-initialised on any subsequent call
 
@@ -1943,6 +1957,18 @@
 
      array_name = 'highs: data%prob%C_u'
      CALL SPACE_dealloc_array( data%prob%C_u,                                  &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'highs: data%prob%X_status'
+     CALL SPACE_dealloc_array( data%prob%X_status,                             &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'highs: data%prob%C_status'
+     CALL SPACE_dealloc_array( data%prob%C_status,                             &
         inform%status, inform%alloc_status, array_name = array_name,           &
         bad_alloc = inform%bad_alloc, out = control%error )
      IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN

@@ -1478,6 +1478,12 @@
 !  solve the problem
 
       loglevel = 0 ! turn off the log file and output generation
+!write(6,*) ' data%A%ptr ', data%A%ptr
+!write(6,*) ' data%A%row ', data%A%row( : nea )
+!write(6,*) ' data%A%val ', data%A%val( : nea )
+!write(6,*) ' dath%h%ptr ', data%h%ptr
+!write(6,*) ' data%h%row ', data%h%row( : neh )
+!write(6,*) ' data%h%val ', data%h%val( : neh )
       CALL BPMPDX( m, n, nea, qn, neh, data%A%ptr, data%A%row, data%A%val,     &
                    data%H%ptr, data%H%row, data%H%val, data%RHS, prob%G,       &
                    data%LBOUND, data%UBOUND, data%PRIMAL, data%DUAL,           &

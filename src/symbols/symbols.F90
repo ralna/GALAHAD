@@ -920,6 +920,46 @@
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   Function call budget limit reached' )" )                     &
          prefix, routine, prefix
+     CASE( GALAHAD_error_bpmpd )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   BPMPD failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_bqpd )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   BQPD failure: check its return status' )" )                  &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_clarabel )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   CLARABEL failure: check its return status' )" )              &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_highs )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   HiGHS failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_naglib )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   NAGLib failure: check its return status' )" )                &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_osqp )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   OSQP failure: check its return status' )" )                  &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_qpalm )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   QPALM failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_qpoases )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   QPoases failure: check its return status' )" )               &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_scs )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   SCS failure: check its return status' )" )                   &
+         prefix, routine, prefix
+     CASE( GALAHAD_unavailable_solver )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   required solver is unavailable' )" )                         &
+         prefix, routine, prefix
      CASE( 1 : )
        WRITE( out, "( /, A,  ' Intermediate return from ', A, /, A,            &
       &       '   awaiting user interaction (see package documentation)' )" )  &

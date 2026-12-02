@@ -30,6 +30,7 @@ If you wish to use OSQP ...
    (here ./build/pc64.lnx.gfo for a gfortran build) using Cmake
 
     cmake -B build/pc64.lnx.gfo \
+     -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-Bsymbolic-functions \
      -DCMAKE_BUILD_TYPE=Release \
      -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
      -DOSQP_USE_FLOAT=OFF \

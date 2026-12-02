@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-10-06 AT 07:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-11-26 AT 07:50 GMT.
 
 #include "galahad_modules.h"
 
@@ -538,41 +538,66 @@
       data%B_u( : n ) = prob%X_u( : n )
       data%B_u( np1 : npm ) = prob%C_u( : m )
 
+!!$!  find the number of nonzeros in A
+!!$
+!!$      SELECT CASE ( SMT_get( prob%A%type ) )
+!!$      CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+!!$        a_ne = m * n
+!!$      CASE ( 'SPARSE_BY_ROWS' )
+!!$        a_ne = prob%A%ptr( m + 1 ) - 1
+!!$      CASE ( 'SPARSE_BY_COLUMNS' )
+!!$        a_ne = prob%A%ptr( n + 1 ) - 1
+!!$      CASE ( 'COORDINATE' )
+!!$        a_ne = prob%A%ne
+!!$      CASE DEFAULT
+!!$        a_ne = 0
+!!$      END SELECT
+!!$
+!!$!  find the number of nonzeros in H
+!!$
+!!$      SELECT CASE ( SMT_get( prob%H%type ) )
+!!$      CASE ( 'IDENTITY', 'SCALED_IDENTITY', 'DIAGONAL' )
+!!$        h_ne = n
+!!$      CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+!!$        h_ne = ( n * ( n + 1 ) ) / 2
+!!$      CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
+!!$        h_ne = prob%H%ptr( n + 1 ) - 1
+!!$      CASE ( 'COORDINATE' )
+!!$        h_ne = prob%H%ne
+!!$      CASE DEFAULT
+!!$        h_ne = 0
+!!$      END SELECT
+
+!  if necessary, convert the input A into by sparse-row format. Additionally 
 !  find the number of nonzeros in A
 
-      SELECT CASE ( SMT_get( prob%A%type ) )
-      CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
-        a_ne = m * n
-      CASE ( 'SPARSE_BY_ROWS' )
+      data%original_a = SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS'
+      IF ( data%original_a ) THEN
         a_ne = prob%A%ptr( m + 1 ) - 1
-      CASE ( 'SPARSE_BY_COLUMNS' )
-        a_ne = prob%A%ptr( n + 1 ) - 1
-      CASE ( 'COORDINATE' )
-        a_ne = prob%A%ne
-      CASE DEFAULT
-        a_ne = 0
-      END SELECT
+      ELSE
+        prob%A%m = m ; prob%A%n = n
+        CALL CONVERT_to_sparse_row_format( prob%A, data%A, control_convert,    &
+                                           inform_convert )
+        a_ne = data%A%ptr( m + 1 ) - 1
+      END IF
 
-!  find the number of nonzeros in H
+!  if necessary, convert the input H into by sparse-co-ordinate format.
+!  Additionally find the number of nonzeros in H
 
-      SELECT CASE ( SMT_get( prob%H%type ) )
-      CASE ( 'IDENTITY', 'SCALED_IDENTITY', 'DIAGONAL' )
-        h_ne = n
-      CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
-        h_ne = ( n * ( n + 1 ) ) / 2
-      CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
-        h_ne = prob%H%ptr( n + 1 ) - 1
-      CASE ( 'COORDINATE' )
+      data%original_h = SMT_get( prob%H%type ) == 'COORDINATE'
+      IF ( data%original_h ) THEN
         h_ne = prob%H%ne
-      CASE DEFAULT
-        h_ne = 0
-      END SELECT
-
-
+      ELSE
+        prob%H%m = n ; prob%H%n = n
+        CALL CONVERT_to_symmetric_coordinate_format( prob%H, data%H,           &
+                                                     control_convert,          &
+                                                     inform_convert )
+        h_ne = data%H%ne
+      END IF
 
 !  set space for gradients
 
-      maxa = a_ne + n
+      maxa = n + a_ne
       IF ( data%new_structure ) THEN
         array_name = 'bqpd: data%GA'
         CALL SPACE_resize_array( maxa, data%GA, inform%status,                 &
@@ -595,34 +620,17 @@
 
 !  include the Jacobian A in GA and IGA
 
-      data%original_a = SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS'
       IF ( data%original_a ) THEN
-        data%GA( n + 1 : n + a_ne ) = prob%A%val( : a_ne )
-        data%IGA( n + 1 : n + a_ne ) = prob%A%col( : a_ne )
-        data%IGA( n + a_ne + 1 ) = 1
-        data%IGA( n + a_ne + 2 : n + a_ne + m + 2 ) = prob%A%ptr( : m + 1 ) + n
-
-!  if necessary, convert the input A into by sparse-row format
-
+        data%GA( np1 : maxa ) = prob%A%val( : a_ne )
+        data%IGA( np1 : maxa ) = prob%A%col( : a_ne )
+        data%IGA( maxa + 1 ) = 1
+        data%IGA( maxa + 2 : maxa + m + 2 ) = prob%A%ptr( : m + 1 ) + n
       ELSE
-        prob%A%m = m ; prob%A%n = n
-        CALL CONVERT_to_sparse_row_format( prob%A, data%A, control_convert,    &
-                                           inform_convert )
-        data%GA( n + 1 : n + a_ne ) = data%A%val( : a_ne )
-        data%IGA( n + 1 : n + a_ne ) = data%A%col( : a_ne )
-        data%IGA( n + a_ne + 1 ) = 1
-        data%IGA( n + a_ne + 2 : n + a_ne + m + 2 ) = data%A%ptr( : m + 1 ) + n
+        data%GA( np1 : maxa ) = data%A%val( : a_ne )
+        data%IGA( np1 : maxa ) = data%A%col( : a_ne )
+        data%IGA( maxa + 1 ) = 1
+        data%IGA( maxa + 2 : maxa + m + 2 ) = data%A%ptr( : m + 1 ) + n
      END IF
-
-!  if necessary, convert the input H into by sparse-co-ordinate format
-
-      data%original_h = SMT_get( prob%H%type ) == 'COORDINATE'
-      IF ( .NOT. data%original_h ) THEN
-        prob%H%m = n ; prob%H%n = n
-        CALL CONVERT_to_symmetric_coordinate_format( prob%H, data%H,           &
-                                                     control_convert,          &
-                                                     inform_convert )
-      END IF
 
 !  assign default and non-default settings prior to solution
 
@@ -706,7 +714,7 @@
         IF ( inform%status /= GALAHAD_ok ) RETURN
       END IF
 
-!  fill bqpd workspace arrays
+!  fill bqpd workspace arrays to hold H
 
       data%LWS( 1 ) = h_ne
       IF ( data%original_h ) THEN
@@ -952,7 +960,7 @@
              inform%status /= GALAHAD_ok ) RETURN
 
         array_name = 'bqpd: data%A%col'
-        CALL SPACE_dealloc_array( data%A%row, inform%status,                   &
+        CALL SPACE_dealloc_array( data%A%col, inform%status,                   &
                inform%alloc_status, array_name = array_name,                   &
                bad_alloc = inform%bad_alloc, out = control%error )
         IF ( control%deallocate_error_fatal .AND.                              &

@@ -11,7 +11,9 @@
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: MAP
    LOGICAL :: testdc, testdr, testsc, testsr, testco
 
-   WRITE( 6, "( /, ' tests for unsymmetric matices')" )
+   WRITE( 6, "( /, 1X, 30( '-' ) )" )
+   WRITE( 6, "( ' tests for unsymmetric matrices')" )
+   WRITE( 6, "( 1X, 30( '-' ) )" )
 
 !  first try specific interfaces
 
@@ -321,12 +323,14 @@
          WRITE( 6, "( ' error return, status = ', I0 )" ) inform%status
        END IF
        CALL DEALLOCATE_A( type, A )
-       DEALLOCATE( A_out%val, stat = i )
+       DEALLOCATE( A_out%val, A_out%type, stat = i )
      END DO
    END DO
 
 !  ==================================================
-   WRITE( 6, "( /, ' tests for symmetric matices')" )
+   WRITE( 6, "( /, 1X, 28( '-' ) )" )
+   WRITE( 6, "( ' tests for symmetric matrices')" )
+   WRITE( 6, "( 1X, 28( '-' ) )" )
 !  ==================================================
 
 !  first try specific interfaces
@@ -544,7 +548,7 @@
        WRITE( 6, "( ' error return, status = ', I0 )" ) inform%status
      END IF
      CALL DEALLOCATE_H( type, H ) 
-     DEALLOCATE( H_out%val, stat = i )
+     DEALLOCATE( H_out%val, STAT = i )
    END DO
 
    control%order = .TRUE.
@@ -565,14 +569,17 @@
        WRITE( 6, "( ' error return, status = ', I0 )" ) inform%status
      END IF
      CALL DEALLOCATE_H( type, H ) 
-     DEALLOCATE( H_out%val, stat = i )
+     DEALLOCATE( H_out%val,  H_out%type, STAT = i )
    END DO
 
 !  ================
 !  error exit tests
 !  ================
 
-   WRITE( 6, "( /, ' error exit tests, status should be -ve', / )" )
+   WRITE( 6, "( /, 1X, 38( '-' ) )" )
+   WRITE( 6, "( ' error exit tests, status should be -ve' )" )
+   WRITE( 6, "( 1X, 38( '-' ), / )" )
+
    CALL SET_A( 3, A ) ! sparse by rows
 
    testdc = .TRUE. ; testdr = .TRUE.
@@ -609,9 +616,12 @@
      END IF
    END DO
 
+   CALL DEALLOCATE_A( 3, A ) 
    DEALLOCATE( A%ptr, A%col, A%val, STAT = i )
 
-   WRITE( 6, "( /, ' error tests for symmetric matices', /)" )
+   WRITE( 6, "( /, 1X, 34( '-' ) )" )
+   WRITE( 6, "( ' error tests for symmetric matrices' )" )
+   WRITE( 6, "( 1X, 34( '-' ), / )" )
 
    CALL SET_H( 4, H ) ! sparse by rows
 
@@ -652,6 +662,7 @@
      END IF
    END DO
 
+   CALL DEALLOCATE_H( 4, H ) 
    DEALLOCATE( H%ptr, H%col, H%val, STAT = i )
 
    WRITE( 6, "( /, ' tests completed' )" )
@@ -712,13 +723,13 @@
      TYPE ( SMT_type ), INTENT( INOUT ) :: A
      SELECT CASE ( type ) ! deallocate space
      CASE ( 1, 2 ) ! dense + dense by columns
-       DEALLOCATE( A%val )
+       DEALLOCATE( A%val, A%type )
      CASE ( 3 ) ! sparse by rows
-       DEALLOCATE( A%ptr, A%col, A%val )
+       DEALLOCATE( A%ptr, A%col, A%val, A%type )
      CASE ( 4 ) ! sparse by columns
-       DEALLOCATE( A%ptr, A%row, A%val )
+       DEALLOCATE( A%ptr, A%row, A%val, A%type )
      CASE ( 5 ) ! sparse co-ordinate
-       DEALLOCATE( A%row, A%col, A%val )
+       DEALLOCATE( A%row, A%col, A%val, A%type )
      END SELECT
      END SUBROUTINE DEALLOCATE_A
 
@@ -768,13 +779,13 @@
      TYPE ( SMT_type ), INTENT( INOUT ) :: H
      SELECT CASE ( type ) ! deallocate space
      CASE ( 1, 2 ) ! dense + dense by columns
-       DEALLOCATE( H%val )
+       DEALLOCATE( H%val, H%type )
      CASE ( 3 ) ! sparse by rows
-       DEALLOCATE( H%ptr, H%col, H%val )
+       DEALLOCATE( H%ptr, H%col, H%val, H%type )
      CASE ( 4 ) ! sparse by columns
-       DEALLOCATE( H%ptr, H%row, H%val )
+       DEALLOCATE( H%ptr, H%row, H%val, H%type )
      CASE ( 5 ) ! sparse co-ordinate
-       DEALLOCATE( H%row, H%col, H%val )
+       DEALLOCATE( H%row, H%col, H%val, H%type )
      END SELECT
      END SUBROUTINE DEALLOCATE_H
 

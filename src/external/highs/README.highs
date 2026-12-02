@@ -1,0 +1,65 @@
+The package HiGHS
+
+  https://github.com/ERGO-Code/HiGHS
+
+is not included as part of GALAHAD, but may be
+called optionally from GALAHAD's ubersolver QP package.
+
+GALAHAD relies on an environment variable, and if HIGHS
+has not been installed, these is set by default as
+
+  HIGHS = -lgalahad_highs
+
+This allows GALAHAD to function, but any attempt
+to use HIGHS will result in an error return code.
+
+If you wish to use HIGHS ...
+
+1. Download HIGHS via git to a suitable location via
+
+    git clone https://github.com/ERGO-Code/HiGHS
+
+  and then move into the HIGHS fortran directory using
+
+     cd ./HiGHS
+
+   we shall refer to this through the shell variable $HIGHS
+
+2. Install the package into a suitable subdirectory
+   (here ./build/pc64.lnx.gfo for a gfortran build) using Cmake
+
+    cmake -B build/pc64.lnx.gfo \
+     -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-Bsymbolic-functions \
+     -DFORTRAN=ON -DHIPO=ON \
+     -DBUILD_OPENBLAS=ON \
+     -DALLOW_METIS=ON
+    cmake --build build/pc64.lnx.gfo --config Release -j
+
+   This is appropriate for default GALAHAD interactions, but
+   -DHIGHS_USE_FLOAT=ON and -DHIGHS_USE_LONG=ON change from 
+   double- to single-precision reals and 64- rather than 32-bit
+   integers
+   
+   You can use other compilers by, e.g., resetting them prior to
+   the first call, e.g. (in the bash shell)
+
+      CC=icx CXX=icpx FC=ifx cmake ....
+   
+   or by using the flags
+
+     -DCMAKE_C_COMPILER=icx \
+     -DCMAKE_CXX_COMPILER=icpx \ 
+     -DCMAKE_Fortran_COMPILER=ifx \
+
+   but remember to change the name of the build directory (to, e.g.,
+   build/pc64.lnx.ifx) if you want to have two or more separate builds
+
+3. Now call GALAHAD with the envirnment variables
+
+      HIGHS_BUILD = $(HIGHS)/build/pc64.lnx.gfo
+      HIGHS = -lhighs -I $(HIGHS_BUILD)/modules -L$(HIGHS_BUILD)/lib \
+         -Wl,-R$(HIGHS_BUILD)/lib -lstdc++
+
+Nick Gould
+For GALAHAD productions
+November 27th 2026
