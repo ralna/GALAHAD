@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-10-26 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 15:48 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CONVERT_TEST
    USE GALAHAD_KINDS_precision
@@ -580,7 +580,7 @@
    WRITE( 6, "( ' error exit tests, status should be -ve' )" )
    WRITE( 6, "( 1X, 38( '-' ), / )" )
 
-   CALL SET_A( 3, A ) ! sparse by rows
+   CALL SET_A( 3_ip_, A ) ! sparse by rows
 
    testdc = .TRUE. ; testdr = .TRUE.
    testsc = .TRUE. ; testsr = .TRUE. ; testco = .TRUE.
@@ -616,14 +616,14 @@
      END IF
    END DO
 
-   CALL DEALLOCATE_A( 3, A ) 
+   CALL DEALLOCATE_A( 3_ip_, A ) 
    DEALLOCATE( A%ptr, A%col, A%val, STAT = i )
 
    WRITE( 6, "( /, 1X, 34( '-' ) )" )
    WRITE( 6, "( ' error tests for symmetric matrices' )" )
    WRITE( 6, "( 1X, 34( '-' ), / )" )
 
-   CALL SET_H( 4, H ) ! sparse by rows
+   CALL SET_H( 4_ip_, H ) ! sparse by rows
 
    testdc = .TRUE. ; testdr = .TRUE.
    testsc = .TRUE. ; testsr = .TRUE. ; testco = .TRUE.
@@ -662,7 +662,7 @@
      END IF
    END DO
 
-   CALL DEALLOCATE_H( 4, H ) 
+   CALL DEALLOCATE_H( 4_ip_, H ) 
    DEALLOCATE( H%ptr, H%col, H%val, STAT = i )
 
    WRITE( 6, "( /, ' tests completed' )" )

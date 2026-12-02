@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-26 AT 07:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 15:48 GMT.
 
 #include "galahad_modules.h"
 
@@ -606,7 +606,7 @@
         IF ( inform%status /= GALAHAD_ok ) RETURN
 
         array_name = 'bqpd: data%IGA'
-        CALL SPACE_resize_array( 0, maxa + m + 3, data%IGA, inform%status,     &
+        CALL SPACE_resize_array( 0_ip_, maxa + m + 3, data%IGA, inform%status, &
                inform%alloc_status, array_name = array_name,                   &
                bad_alloc = inform%bad_alloc )
         IF ( inform%status /= GALAHAD_ok ) RETURN

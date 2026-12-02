@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-10-26 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 15:37 GMT.
 
 #include "galahad_modules.h"
 
@@ -937,6 +937,7 @@
 
       INTEGER ( KIND = ip_ ) :: n, m, np1, npm, nea, neh, summary_unit, status
       INTEGER ( KIND = i4_ ) :: spec_unit, i
+      INTEGER ( KIND = ip_ ) :: nerr
       INTEGER ( KIND = ip_ ), PARAMETER :: len_c_w = 600
       INTEGER ( KIND = ip_ ), PARAMETER :: len_r_w = 600
       INTEGER ( KIND = ip_ ), PARAMETER :: len_i_w = 600
@@ -1039,7 +1040,7 @@
         neh = prob%H%ptr( np1 ) - 1
         IF ( data%new_structure ) THEN
           array_name = 'e04nqf: data%C_user'
-          CALL SPACE_resize_array( 1, data%C_user, inform%status,              &
+          CALL SPACE_resize_array( 1_ip_, data%C_user, inform%status,          &
                  inform%alloc_status, array_name = array_name,                 &
                  bad_alloc = inform%bad_alloc )
           IF ( inform%status /= GALAHAD_ok ) RETURN
@@ -1071,7 +1072,7 @@
         neh = data%H%ptr( np1 ) - 1
         IF ( data%new_structure ) THEN
           array_name = 'e04nqf: data%C_user'
-          CALL SPACE_resize_array( 1, data%C_user, inform%status,              &
+          CALL SPACE_resize_array( 1_ip_, data%C_user, inform%status,          &
                  inform%alloc_status, array_name = array_name,                 &
                  bad_alloc = inform%bad_alloc )
           IF ( inform%status /= GALAHAD_ok ) RETURN
@@ -1153,7 +1154,7 @@
       IF ( summary ) THEN
         inform%ifail = - 1
         summary_unit = 25
-        CALL X04ACF( summary_unit, 'e04nqf_summary.txt', 1, inform%ifail )
+        CALL X04ACF( summary_unit, 'e04nqf_summary.txt', 1_ip_, inform%ifail )
         IF ( inform%ifail /= 0 ) THEN
           WRITE( control%out, "( ' NAG X04ACF failed to open the summary',     &
          & ' file. Error code: ', I0 )" ) inform%ifail
@@ -1163,8 +1164,8 @@
 
 !  record the unit for errr messages
 
-     i = control%error
-     CALL X04AAF( 1, i )
+     nerr = control%error
+     CALL X04AAF( 1_ip_, nerr )
 
 !  read options file, if required and present
 
@@ -1175,7 +1176,8 @@
                 STATUS = 'OLD' )
           REWIND( spec_unit )
           inform%ifail = - 1
-          CALL E04NRF( spec_unit, data%C_w, data%I_w, data%R_w, inform%ifail )
+          CALL E04NRF( INT( spec_unit, KIND = ip_ ), data%C_w, data%I_w,       &
+                       data%R_w, inform%ifail )
           IF ( inform%ifail /= 0 ) THEN
             inform%status = GALAHAD_error_file ; RETURN
           END IF
@@ -1221,7 +1223,7 @@
       inform%ns = 0
       inform%ifail = - 1
       IF ( data%original_a ) THEN
-        CALL E04NQF( 'C', E04NQ_qphx, m, n, nea, 1, n, n, 0, prob%f,           &
+        CALL E04NQF( 'C', E04NQ_qphx, m, n, nea, 1_ip_, n, n, 0_ip_, prob%f,   &
                      prob%p_name( 1 : 8 ), prob%A%val, prob%A%row, prob%A%ptr, &
                      data%B_l, data%B_u, prob%G, c_dummy,                      &
                      data%HELAST, data%HS, data%X, prob%Y, data%Z, inform%ns,  &
@@ -1229,7 +1231,7 @@
                      data%C_w, len_c_w, data%I_w, len_i_w, data%R_w, len_r_w,  &
                      data%C_user, data%I_user, data%R_user, inform%ifail )
       ELSE
-        CALL E04NQF( 'C', E04NQ_qphx, m, n, nea, 1, n, n, 0, prob%f,           &
+        CALL E04NQF( 'C', E04NQ_qphx, m, n, nea, 1_ip_, n, n, 0_ip_, prob%f,   &
                      prob%p_name( 1 : 8 ), data%A%val, data%A%row, data%A%ptr, &
                      data%B_l, data%B_u, prob%G, c_dummy,                      &
                      data%HELAST, data%HS, data%X, prob%Y, data%Z, inform%ns,  &
@@ -1256,7 +1258,7 @@
                bad_alloc = inform%bad_alloc )
         IF ( inform%status /= GALAHAD_ok ) RETURN
 
-        CALL E04NQ_qphx( n, prob%X, prob%R, 0, data%C_user, data%I_user,       &
+        CALL E04NQ_qphx( n, prob%X, prob%R, 0_ip_, data%C_user, data%I_user,   &
                          data%R_user )
         prob%R( : n ) = prob%R( : n ) + prob%G( : n ) - prob%Z( : n )
         CALL MOP_Ax( one, prob%A, prob%X, zero, prob%C, control%out,           &
