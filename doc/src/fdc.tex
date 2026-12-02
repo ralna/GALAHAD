@@ -697,6 +697,16 @@ factors $\bmK = \bmP \bmL \bmD \bmL^T \bmP^T$ are used to determine
 whether $\bmA$ has dependent rows. In particular, in exact arithmetic
 dependencies in $\bmA$ will correspond to zero pivots in the block
 diagonal matrix $\bmD$.
+In floating-point arithmetic, the pivots corresponding to dependencies
+will usually be tiny rather than zero, and some symmetric factorizations,
+such as the Bunch-Kaufman one used by the LAPACK solver {\tt sytr},
+may then have huge entries in $\bmL$, which may mask further
+dependencies. So, once dependent rows are found, they are decoupled from
+the remaining rows of $\bmK$, by replacing them by zeros and adding unit
+diagonal entries in their places, and the resulting matrix is refactorized
+and checked for further dependencies. This is repeated until no further
+dependencies are found, and the final factors are then used to check
+whether the system is consistent.
 
 The second choice of method finds factors
 $\bmA = \bmP \bmL \bmU \bmQ$ of the rectangular matrix $\bmA$
