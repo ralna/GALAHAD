@@ -16,7 +16,7 @@ typedef int ipc_;
 #ifdef REAL_32
 typedef float rpc_;
 #elif REAL_128
-__float128 rpc_;
+typedef __float128 rpc_;
 #else
 typedef double rpc_;
 #endif
