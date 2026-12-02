@@ -16,18 +16,19 @@ NLIBS = $(LIBS) -lgalahad_problem
 
 BASICZ = blas lapack symbols dummy blas_inter lapack_inter
 
-SCSS = $(BASICSZ) $(LGS)(scs_types.o) $(QOLGS)(scs.o) \
-           $(QOFLGS)(scs_fortran.o)
-SCSD = $(BASICSZ) $(LGD)(scs_types.o) $(QOLGD)(scs.o) \
-           $(QOFLGD)(scs_fortran.o)
-SCSQ = $(BASICSZ) $(LGSQ)(scs_types.o) $(QOLGQ)(scs.o) \
-           $(QOFLGQ)(scs_fortran.o)
-SCSS64 = $(BASICSZ) $(LGS64)(scs_types.o) $(QOLGS64)(scs.o) \
-           $(QOFLGS64)(scs_fortran.o)
-SCSD64 = $(BASICSZ) $(LGD64)(scs_types.o) $(QOLGD64)(scs.o) \
-           $(QOFLGD64)(scs_fortran.o)
-SCSQ64 = $(BASICSZ) $(LGSQ64)(scs_types.o) $(QOLGQ64)(scs.o) \
-           $(QOFLGQ64)(scs_fortran.o)
+SCS_DUMS = $(BASICSZ) $(LGS)(scs_types.o) $(SLGS)(scs.o)
+SCS_DUMD = $(BASICSZ) $(LGD)(scs_types.o) $(SLGD)(scs.o)
+SCS_DUMQ = $(BASICSZ) $(LGSQ)(scs_types.o) $(SLGQ)(scs.o)
+SCS_DUMS64 = $(BASICSZ) $(LGS64)(scs_types.o) $(SLGS64)(scs.o)
+SCS_DUMD64 = $(BASICSZ) $(LGD64)(scs_types.o) $(SLGD64)(scs.o)
+SCS_DUMQ64 = $(BASICSZ) $(LGSQ64)(scs_types.o) $(SLGQ64)(scs.o)
+
+SCSS = $(SCS_DUMS) $(LGS)(scs.o)
+SCSD = $(SCS_DUMD) $(LGD)(scs.o)
+SCSQ = $(SCS_DUMQ) $(LGQ)(scs.o)
+SCSS64 = $(SCS_DUMS64) $(LGS64)(scs.o)
+SCSD64 = $(SCS_DUMD64) $(LGD64)(scs.o)
+SCSQ64 = $(SCS_DUMQ64) $(LGQ64)(scs.o)
 
 SCSST = $(SCSS) $(OBJ)/scst.o
 SCSDT = $(SCSD) $(OBJ)/scst.o
@@ -49,17 +50,17 @@ scs_silent: scs_$(PRECIS)
 scs: scs_$(PRECIS)
 	@printf ' %-21s\n' "GALAHAD: $(SCS) ($(PRECIS) $(SUCC)"
 scs_single: $(SCSS)
-	$(RANLIB) $(QOLGS)
+	$(RANLIB) $(SLGS)
 scs_double: $(SCSD)
-	$(RANLIB) $(QOLGD)
+	$(RANLIB) $(SLGD)
 scs_quadruple: $(SCSQ)
-	$(RANLIB) $(QOLGQ)
+	$(RANLIB) $(SLGQ)
 scs_single_64: $(SCSS64)
-	$(RANLIB) $(QOLGS64)
+	$(RANLIB) $(SLGS64)
 scs_double_64: $(SCSD64)
-	$(RANLIB) $(QOLGD64)
+	$(RANLIB) $(SLGD64)
 scs_quadruple_64: $(SCSQ64)
-	$(RANLIB) $(QOLGQ64)
+	$(RANLIB) $(SLGQ64)
 
 #  tests
 
@@ -128,26 +129,13 @@ $(LG)(scs_types.o): ../scs/scs_types.F90
           $(RM) scs_types.F90 scs_types.o
 	@printf '[ OK ]\n'
 
-scs.o: $(QOLG)(scs.o)
+scs.o: $(SLG)(scs.o)
 
-$(QOLG)(scs.o): ../../dum/scs.F90
+$(SLG)(scs.o): ../../dum/scs.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "dummy scs"
 	$(CP) ../../dum/scs.F90 $(OBJ)/scs.F90
 	cd $(OBJ); $(FORTRAN) -o scs.o $(FFLAGS) scs.F90
 	cd $(OBJ); $(QOARR) scs.o ; $(RM) scs.F90 scs.o
-	$(MVMODS)
-	@printf '[ OK ]\n'
-
-scs_fortran.o: $(QOFLG)(scs_fortran.o)
-
-$(QOFLG)(scs_fortran.o): ../scs//scs_fortran.F90
-	@printf ' %-9s %-15s\t\t' "Compiling" "fortran scs"
-	$(CP) ../scs/scs_fortran.F90 $(OBJ)/scs_fortran.F90
-	cd $(OBJ); $(FORTRAN) -o scs_fortran.o \
-                     $(FFLAGS) scs_fortran.F90
-	cd $(OBJ); $(QOFARR) scs_fortran.o ; \
-           $(RM) scs_fortran.F90 scs_fortran.o
-	$(RANLIB) $(QOFLG)
 	$(MVMODS)
 	@printf '[ OK ]\n'
 
@@ -165,7 +153,7 @@ $(OBJ)/scst.o: ../scs/scst.F90
 
 clean:
 	@printf ' %-9s\t\t' "Cleaning"
-	$(RM) $(QOLG) $(OBJ)/scss.o $(OBJ)/scst.o
+	$(RM) $(SLG) $(OBJ)/scss.o $(OBJ)/scst.o
 	@printf '[ OK ]\n'
 
 cleanall:
