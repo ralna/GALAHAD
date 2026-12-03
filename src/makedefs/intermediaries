@@ -1,7 +1,7 @@
 #  GALAHAD makefile intermediaries
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2025-11-16
+#  This version: 2026-12-03
 
 ########################
 #  basic packages alone
@@ -106,6 +106,11 @@ make_check:
 	( cd $(GALAHAD)/src/check ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) check.o \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/check )
+
+make_clarabel:
+	( cd $(GALAHAD)/src/external/clarabel ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) clarabel_silent \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/clarabel )
 
 make_clls:
 	( cd $(GALAHAD)/src/clls ; \

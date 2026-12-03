@@ -1,7 +1,7 @@
 # Main body of the installation makefile for all the GALAHAD QP packages
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2024-11-19
+#  This version: 2026-12-03
 
 #  ===========================================================================
 #  ====================  package-dependent parts  ============================
@@ -19,7 +19,7 @@ DEPENDENCIES = make_qpd_deps make_qpd make_lls make_lsp make_mi28 \
                make_qpb make_eqp make_rpd make_userdata make_reverse \
                make_blls make_cqp make_qpc make_dqp make_cdqp make_dlp \
                make_l1qp make_bpmpd make_bqpd make_highs make_naglib \
-               make_osqp make_qpalm make_qpoases \
+               make_osqp make_qpalm make_qpoases make_clarabel \
                make_qp make_clls make_bllsb \
                make_slls make_sllsb make_bqp make_bqpb \
                make_la04 make_lpa make_lpb make_icfs \

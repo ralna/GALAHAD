@@ -5,14 +5,18 @@ The package CLARABEL
 is not included as part of GALAHAD, but may be
 called optionally from GALAHAD's ubersolver QP package.
 
-GALAHAD relies on an environment variable,
-and if CLARABEL has not been installed, this
-is set by default as
+GALAHAD relies on two variables in its makefiles,
+and if CLARABEL has not been installed, these
+are set by default as
 
+  CLARABELINCLUDE =
   CLARABEL = -lgalahad_clarabel
 
 This allows GALAHAD to function, but any attempt
-to use CLARABEL will result in an error return code.
+to use CLARABEL will result in an error return code
+(GALAHAD_unavailable_solver = -199). The same
+happens in quadruple precision, for which there
+is no version of Clarabel.
 
 GALAHAD calls Clarabel through its C interface, which is provided by
 the library libclarabel_c (Clarabel itself is written in Rust, and
@@ -80,17 +84,29 @@ If you wish to use clarabel ...
    FEATURE_PARDISO_PANUA (and FEATURE_PARDISO_ANY with either pardiso
    feature). The default build, without features, needs none of these.
 
-4. Now call GALAHAD with the environment variables
+4. For the makefile build, set the variables
 
-      CLARABEL_LIB = $(CLARABEL_CPP)/rust_wrapper/target/release
-      CLARABEL_INCLUDE = $(CLARABEL_CPP)/include
-      CLARABEL = -L$(CLARABEL_LIB) -lclarabel_c
+      CLARABELINCLUDE = $CLARABEL_CPP/include
+      CLARABEL = -lgalahad_clarabel \
+                 -L$CLARABEL_CPP/rust_wrapper/target/release -lclarabel_c
 
-   GALAHAD's C interface to Clarabel is compiled using the header
-   clarabel.h in $(CLARABEL_INCLUDE). If the shared library is used,
-   $(CLARABEL_LIB) must also be on LD_LIBRARY_PATH (DYLD_LIBRARY_PATH on
+   (with $CLARABEL_CPP replaced by its value) in the file
+   $GALAHAD/makefiles/<architecture> (or set them as environment
+   variables before running install_galahad).
+   GALAHAD's C interface to Clarabel, in the library libgalahad_clarabel,
+   is then compiled using the header clarabel.h in $(CLARABELINCLUDE),
+   rather than as a dummy. If the C interface has already been compiled
+   as a dummy, first remove it by issuing
+
+      make -f $GALAHAD/makefiles/<architecture> clean
+
+   (with PRECIS=single, etc, as appropriate) in the directory
+   $GALAHAD/src/external/clarabel.
+
+   If the shared library libclarabel_c.so is used, the directory
+   containing it must also be on LD_LIBRARY_PATH (DYLD_LIBRARY_PATH on
    macOS) when GALAHAD programs are run, unless an rpath is added, e.g.,
-   with -Wl,-rpath,$(CLARABEL_LIB).
+   by appending -Wl,-rpath,<directory> to CLARABEL.
 
    For a meson build, use the options
 

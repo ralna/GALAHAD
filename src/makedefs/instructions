@@ -1,7 +1,7 @@
 #  standard GALAHAD compilation and run instructions
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2026-01-07
+#  This version: 2026-12-03
 
 #  compilation agenda for package
 
@@ -92,12 +92,12 @@ ifeq "$(HSL_64)" "_64"
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
              $(METIS4ND64) $(METIS5ND64) $(PASTIX) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
-             $(QPALM) $(QPOASES) $(LAPACK) $(BLAS) -lstdc++
+             $(QPALM) $(QPOASES) $(CLARABEL) $(LAPACK) $(BLAS) -lstdc++
 else
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
              $(METIS4ND)  $(METIS5ND) $(PASTIX) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
-             $(QPALM) $(QPOASES) $(LAPACK) $(BLAS) -lstdc++
+             $(QPALM) $(QPOASES) $(CLARABEL) $(LAPACK) $(BLAS) -lstdc++
 endif
 PLIBS = $(LIBS) -lgalahad_problem
 CLIBS = -lgalahad_c $(HSL_C) $(LIBS)

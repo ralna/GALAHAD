@@ -579,6 +579,9 @@ fi
 if [[ "$QPOASES" == "" ]]; then
   QPOASES="-lgalahad_qpoases"
 fi
+if [[ "$CLARABEL" == "" ]]; then
+  CLARABEL="-lgalahad_clarabel"
+fi
 if [[ $QUADREAL == "yes" ]] ; then
   QUADFLAG="-DQUAD_REALS_EXIST"
 else
@@ -637,6 +640,8 @@ echo 'NAGLIB="'$NAGLIB'"'                                          >> $SYSFILE
 echo 'OSQP="'$OSQP'"'                                              >> $SYSFILE
 echo 'QPALM="'$QPALM'"'                                            >> $SYSFILE
 echo 'QPOASES="'$QPOASES'"'                                        >> $SYSFILE
+echo 'CLARABELINCLUDE="'$CLARABELINCLUDE'"'                        >> $SYSFILE
+echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'PLPLOT="'$PLPLOT'"'                                          >> $SYSFILE
 
 #  write out the galahad/makefile/ file for this architecture
@@ -853,6 +858,11 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  -- QPOASES --'                                            >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'QPOASES = '$QPOASES                                          >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo '#  -- CLARABEL -- (see src/external/clarabel/README.clarabel)' >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'CLARABELINCLUDE = '$CLARABELINCLUDE                          >> $MAKEFILE
+echo 'CLARABEL = '$CLARABEL                                        >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- PLplot --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
