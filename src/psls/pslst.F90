@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 12:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-03 AT 08:03 GMT.
 #include "galahad_modules.h"
    PROGRAM PSLS_TEST_PROGRAM
    USE GALAHAD_KINDS_precision
@@ -38,11 +38,13 @@
    control%preconditioner = 4
    CALL PSLS_form_and_factorize( A3, data, control, inform )
 
-!  skip the test if the solver cannot provide the GMPS modification, or
-!  cannot tell whether P is positive definite
+!  skip the test if the solver cannot provide the GMPS modification (for
+!  example, PaStiX detects that P is indefinite, but cannot provide the
+!  pivots needed to modify it), or cannot tell whether P is positive definite
 
    skip = inform%status == GALAHAD_unavailable_option .OR.                     &
           inform%status == GALAHAD_error_unknown_solver .OR.                   &
+          inform%status == GALAHAD_error_access_pivots .OR.                    &
           ( inform%status == GALAHAD_ok .AND. inform%preconditioner == 4 .AND. &
             inform%SLS_inform%negative_eigenvalues < 0 )
    IF ( skip ) THEN
