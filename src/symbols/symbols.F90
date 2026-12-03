@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-08-03 AT 08:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-03 AT 13:31 GMT.
 
 #include "galahad_modules.h"
 
@@ -273,6 +273,8 @@
                               GALAHAD_no_licence = - 399
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_warning_data = 1
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_warning_inaccurate_solution = 2
 
 !     General integers
 
@@ -960,7 +962,11 @@
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   required solver is unavailable' )" )                         &
          prefix, routine, prefix
-     CASE( 1 : )
+     CASE( GALAHAD_warning_inaccurate_solution )
+       WRITE( out, "( /, A,  ' Warning return from ', A, ' -', /, A,           &
+      &       '   the problem has only been solved to reduced accuracy' )" )   &
+         prefix, routine, prefix
+     CASE( 1, GALAHAD_warning_inaccurate_solution + 1 : )
        WRITE( out, "( /, A,  ' Intermediate return from ', A, /, A,            &
       &       '   awaiting user interaction (see package documentation)' )" )  &
          prefix, routine, prefix
