@@ -609,6 +609,16 @@ echo 'MUMPS="'$MUMPS'"'                                            >> $SYSFILE
 echo 'UMFPACK="'$UMFPACK'"'                                        >> $SYSFILE
 echo 'PLPLOT="'$PLPLOT'"'                                          >> $SYSFILE
 
+#  find numpy's C headers from numpy itself, as their location varies (it
+#  moved from numpy/core/include to numpy/_core/include in numpy 2.0, and
+#  numpy may be installed in the user's or the system's site-packages)
+
+NUMPYINCLUDE=`python3 -c "import numpy ; print(numpy.get_include())" \
+                2>/dev/null`
+if [[ "$NUMPYINCLUDE" == "" ]]; then
+  NUMPYINCLUDE=/usr/lib/python3/dist-packages/numpy/core/include
+fi
+
 #  write out the galahad/makefile/ file for this architecture
 
 MAKEFILE=$GALAHAD/makefiles/$VERSION
@@ -722,7 +732,7 @@ echo 'CUDAOPENMP = '$CUDAOPENMP                                    >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'PYTHONVERSION = '$PYTHONVERSION                              >> $MAKEFILE
 echo 'PYTHONINCLUDE = /usr/include/python$(PYTHONVERSION)'         >> $MAKEFILE
-echo 'NUMPYINCLUDE  = /usr/lib/python3/dist-packages/numpy/core/include' >> $MAKEFILE
+echo 'NUMPYINCLUDE  = '$NUMPYINCLUDE                               >> $MAKEFILE
 echo 'SOABI         = '$SOABI                                      >> $MAKEFILE
 echo 'PYSITEPACKDIR = '$PYSITEPACKDIR                              >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
