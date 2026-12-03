@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 16:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-03 AT 11:31 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -74,7 +74,8 @@
      USE galahad_spmf_interfaces
      USE galahad_pastixf_enums, MPI_COMM_WORLD_pastix_duplic8 => MPI_COMM_WORLD
      USE galahad_pastixf_interfaces
-!    USE omp_lib
+!$   USE omp_lib, ONLY: OMP_GET_CANCELLATION, OMP_GET_PROC_BIND,            &
+!$                      OMP_GET_NUM_THREADS
 
      IMPLICIT NONE
 
@@ -1644,8 +1645,6 @@
      INTEGER ( KIND = ip_ ), DIMENSION( 30 ) :: ICNTL_ma27
      REAL ( KIND = rp_ ), DIMENSION( 5 ) :: CNTL_ma27
      TYPE ( MA57_control ) :: control_ma57
-!$   LOGICAL :: OMP_GET_CANCELLATION
-!$   INTEGER ( KIND = i4_ ) :: OMP_GET_PROC_BIND
 !$   INTEGER ( KIND = i4_ ) :: omp_status
 
 !  record the solver
@@ -3174,7 +3173,6 @@
      CHARACTER ( LEN = 400 ), DIMENSION( 1 ) :: path
      CHARACTER ( LEN = 400 ), DIMENSION( 4 ) :: filename
      TYPE ( MA77_keep ) :: fresh_ma77_keep
-!$   INTEGER ( KIND = i4_ ) :: OMP_GET_NUM_THREADS
 
      CHARACTER ( LEN = LEN( TRIM( control%prefix ) ) - 2 ) :: prefix
      IF ( LEN( TRIM( control%prefix ) ) > 2 )                                  &
