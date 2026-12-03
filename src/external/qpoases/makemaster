@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for any optional qpOASES procedures
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-11-17
+#  This version: 2026-12-03
 
 #  include standard GALAHAD makefile definitions
 
@@ -16,22 +16,22 @@ NLIBS = $(LIBS) -lgalahad_problem
 
 BASICZ = blas lapack symbols dummy blas_inter lapack_inter
 
-QPOASES_DUMS = $(BASICSZ) $(LGS)(qpoases_c_interface.o) \
+QPOASES_DUMS = $(BASICSZ) $(QOFLGS)(qpoases_c_interface.o) \
            $(LGS)(qpoases_types.o) $(QOLGS)(qpoases_f.o) \
            $(QOFLGS)(qpoases_f_interface.o)
-QPOASES_DUMD = $(BASICSZ) $(LGD)(qpoases_c_interface.o) \
+QPOASES_DUMD = $(BASICSZ) $(QOFLGD)(qpoases_c_interface.o) \
            $(LGD)(qpoases_types.o) $(QOLGD)(qpoases_f.o) \
            $(QOFLGD)(qpoases_f_interface.o)
-QPOASES_DUMQ = $(BASICSZ) $(LGQ)(qpoases_c_interface.o) \
+QPOASES_DUMQ = $(BASICSZ) $(QOFLGQ)(qpoases_c_interface.o) \
            $(LGSQ)(qpoases_types.o) $(QOLGQ)(qpoases_f.o) \
            $(QOFLGQ)(qpoases_f_interface.o)
-QPOASES_DUMS64 = $(BASICSZ) $(LGS64)(qpoases_c_interface.o) \
+QPOASES_DUMS64 = $(BASICSZ) $(QOFLGS64)(qpoases_c_interface.o) \
            $(LGS64)(qpoases_types.o) $(QOLGS64)(qpoases_f.o) \
            $(QOFLGS64)(qpoases_f_interface.o)
-QPOASES_DUMD64 = $(BASICSZ) $(LGD64)(qpoases_c_interface.o) \
+QPOASES_DUMD64 = $(BASICSZ) $(QOFLGD64)(qpoases_c_interface.o) \
            $(LGD64)(qpoases_types.o) $(QOLGD64)(qpoases_f.o) \
            $(QOFLGD64)(qpoases_f_interface.o)
-QPOASES_DUMQ64 = $(BASICSZ) $(LGQ64)(qpoases_c_interface.o) \
+QPOASES_DUMQ64 = $(BASICSZ) $(QOFLGQ64)(qpoases_c_interface.o) \
            $(LGSQ64)(qpoases_types.o) $(QOLGQ64)(qpoases_f.o) \
            $(QOFLGQ64)(qpoases_f_interface.o)
 
@@ -170,18 +170,24 @@ lapack_inter:
 
 #  individual compilations
 
-qpoases_c_interface.o: $(LG)(qpoases_c_interface.o)
+#  the C interface to qpOASES goes with the Fortran interface that calls it
+#  into libqpoases_fortran, so that libgalahad does not depend on qpOASES
 
-$(LG)(qpoases_c_interface.o): ../qpoases/qpoases_c_interface.cpp
+qpoases_c_interface.o: $(QOFLG)(qpoases_c_interface.o)
+
+$(QOFLG)(qpoases_c_interface.o): ../qpoases/qpoases_c_interface.cpp
 	@printf ' %-9s %-15s\t\t' "Compiling" "qpoases_c_interface"
 	$(CP) ../qpoases/qpoases_c_interface.cpp $(OBJ)/qpoases_c_interface.cpp
 	$(CP) ../qpoases/qpoases_c_interface.hpp $(OBJ)/qpoases_c_interface.hpp
 	$(LN) -fs $(PWD)/include $(OBJ)/
 	cd $(OBJ); $(CXX) -o qpoases_c_interface.o $(CXXFLAGS) \
              qpoases_c_interface.cpp
-	cd $(OBJ); $(ARR) qpoases_c_interface.o ; \
+	cd $(OBJ); $(QOFARR) qpoases_c_interface.o ; \
           $(RM) qpoases_c_interface.cpp qpoases_c_interface.hpp \
             qpoases_c_interface.o include
+	$(RANLIB) $(QOFLG)
+	$(RMARFILE) qpoases_c_interface.o
+	$(RANLIB) $(LG)
 	@printf '[ OK ]\n'
 
 qpoases_types.o: $(LG)(qpoases_types.o)
