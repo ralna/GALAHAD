@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 16:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -2334,7 +2334,6 @@
       INTEGER ( KIND = ip_ ) :: alloc_status
       REAL ( KIND = rp_ ) :: bound, c_i, g_max, r_max, tol
       LOGICAL :: success
-      CHARACTER ( LEN = 80 ) :: array_name
       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat_p
       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_stat_p, FREE
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_p, C_p, Y_p, Z_p
