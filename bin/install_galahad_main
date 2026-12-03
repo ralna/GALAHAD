@@ -522,8 +522,12 @@ fi
 if [[ "$HSL" == "" ]]; then
   HSL="-lhsl"
 fi
+
+#  the C interfaces to HSL (libhsl_c) are built with HSL (libhsl) from the
+#  HSL subset, and must be used together with it
+
 if [[ "$HSL_C" == "" ]]; then
-  HSL_C="-lgalahad_hsl_c"
+  HSL_C="-lhsl_c"
 fi
 if [[ "$METISVERSION" == "" ]]; then
   METISVERSION="52"
