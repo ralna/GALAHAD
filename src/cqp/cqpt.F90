@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 07:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 11:37 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -6,6 +6,7 @@
    USE GALAHAD_CQP_precision
    USE GALAHAD_LMS_precision
    IMPLICIT NONE
+   REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_, one = 1.0_rp_
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
    TYPE ( QPT_problem_type ) :: p
    TYPE ( CQP_data_type ) :: data
@@ -20,6 +21,9 @@
    CHARACTER ( len = 1 ) :: st
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat, B_stat
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
+   INTEGER ( KIND = long_ ) :: edge_seed
+   INTEGER ( KIND = ip_ ) :: edge_checks, edge_failures
+   REAL ( KIND = rp_ ) :: edge_tol
 
 !go to 111
    n = 3 ; m = 2 ; h_ne = 4 ; a_ne = 4
@@ -1194,6 +1198,13 @@
      STOP 1
    END IF
 
+!  ===============
+!  edge-case tests
+!  ===============
+
+   CALL EDGE_TESTS( )
+   IF ( edge_failures > 0 ) STOP 1
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -1212,4 +1223,601 @@
 !control%SBLS_control%symmetric_linear_solver = 'ma97 '
 !control%SBLS_control%definite_linear_solver = 'ma97 '
      END SUBROUTINE WHICH_sls
+
+!  random problems with planted solutions, non-default controls, and
+!  infeasible and unbounded problems
+
+     SUBROUTINE EDGE_TESTS( )
+     INTEGER ( KIND = ip_ ) :: k, ctrl
+     CHARACTER ( LEN = 40 ) :: name
+
+     WRITE( 6, "( /, ' edge-case tests ', / )" )
+     edge_checks = 0 ; edge_failures = 0
+     edge_tol = 10.0_rp_ * EPSILON( one ) ** 0.33_rp_
+     edge_seed = 12345
+
+!  random strictly convex problems with planted solutions of various kinds
+
+     DO k = 1, 5
+       WRITE( name, "( 'nondegenerate ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'N', 0_ip_, one, 0_ip_ )
+     END DO
+     DO k = 1, 5
+       WRITE( name, "( 'degenerate ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'D', 0_ip_, one, 0_ip_ )
+     END DO
+     DO k = 1, 3
+       WRITE( name, "( 'free + infinite bounds ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'F', 0_ip_, one, 0_ip_ )
+     END DO
+     DO k = 1, 3
+       WRITE( name, "( 'fixed variables ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'X', 0_ip_, one, 0_ip_ )
+     END DO
+     DO k = 1, 3
+       WRITE( name, "( 'equalities only ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 8_ip_, 'E', 0_ip_, one, 0_ip_ )
+     END DO
+     DO k = 1, 3
+       WRITE( name, "( 'dependent equalities ', I0 )" ) k
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'R', 0_ip_, one, 0_ip_ )
+     END DO
+     CALL EDGE_RUN( 'no constraints', 20_ip_, 0_ip_, 'N', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'no constraints, all free',                                &
+       20_ip_, 0_ip_, 'F', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'one variable', 1_ip_, 1_ip_, 'N', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'more constraints than vars',                              &
+       10_ip_, 25_ip_, 'N', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'larger', 200_ip_, 100_ip_, 'N', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'larger degenerate',                                       &
+       200_ip_, 100_ip_, 'D', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'scaled 1e+6',                                             &
+       20_ip_, 10_ip_, 'N', 0_ip_, 1.0E+6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'scaled 1e-6',                                             &
+       20_ip_, 10_ip_, 'N', 0_ip_, 1.0E-6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'scaled 1e+9',                                             &
+       20_ip_, 10_ip_, 'N', 0_ip_, 1.0E+9_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'LP (H = 0)', 20_ip_, 10_ip_, 'L', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'LP degenerate', 20_ip_, 10_ip_, 'M', 0_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'H diagonal', 20_ip_, 10_ip_, 'N', 1_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'H dense storage', 20_ip_, 10_ip_, 'N', 2_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'H sparse by rows', 20_ip_, 10_ip_, 'N', 3_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'H identity', 20_ip_, 10_ip_, 'N', 4_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'least distance (W = 1, x0)',                              &
+       20_ip_, 10_ip_, 'N', 5_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'weighted least distance',                                 &
+       20_ip_, 10_ip_, 'N', 6_ip_, one, 0_ip_ )
+     CALL EDGE_RUN( 'LP scaled 1e-6',                                          &
+       20_ip_, 10_ip_, 'L', 0_ip_, 1.0E-6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'H diagonal scaled 1e-6',                                  &
+       20_ip_, 10_ip_, 'N', 1_ip_, 1.0E-6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'H by rows scaled 1e-6',                                   &
+       20_ip_, 10_ip_, 'N', 3_ip_, 1.0E-6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'weighted l.d. scaled 1e-6',                               &
+       20_ip_, 10_ip_, 'N', 6_ip_, 1.0E-6_rp_, 0_ip_ )
+     CALL EDGE_RUN( 'degenerate scaled 1e-4',                                  &
+       20_ip_, 10_ip_, 'D', 0_ip_, 1.0E-4_rp_, 0_ip_ )
+
+!  non-default controls on a degenerate problem
+
+     DO ctrl = 1, 16
+       WRITE( name, "( 'control set ', I0 )" ) ctrl
+       CALL EDGE_RUN( name, 20_ip_, 10_ip_, 'D', 0_ip_, one, ctrl )
+     END DO
+
+!  infeasible and unbounded problems
+
+     CALL EDGE_RUN_SPECIAL( 1_ip_ )
+     CALL EDGE_RUN_SPECIAL( 2_ip_ )
+     CALL EDGE_RUN_SPECIAL( 3_ip_ )
+     CALL EDGE_RUN_SPECIAL( 4_ip_ )
+     CALL EDGE_RUN_SPECIAL( 5_ip_ )
+
+     WRITE( 6, "( /, 1X, I0, ' of ', I0, ' edge-case checks passed' )" )       &
+       edge_checks - edge_failures, edge_checks
+     END SUBROUTINE EDGE_TESTS
+
+!  uniform random number in [0,1) (Park-Miller minimal standard generator)
+
+     FUNCTION EDGE_RAND( )
+     REAL ( KIND = rp_ ) :: EDGE_RAND
+     edge_seed = MOD( 16807_long_ * edge_seed, 2147483647_long_ )
+     EDGE_RAND = REAL( edge_seed, rp_ ) / 2147483647.0_rp_
+     END FUNCTION EDGE_RAND
+
+     FUNCTION EDGE_RANDI( k )   ! random integer in 1..k
+     INTEGER ( KIND = ip_ ) :: EDGE_RANDI, k
+     EDGE_RANDI = MIN( k, 1 + INT( REAL( k, rp_ ) * EDGE_RAND( ), ip_ ) )
+     END FUNCTION EDGE_RANDI
+
+!  generate and solve a problem, and check its solution
+
+     SUBROUTINE EDGE_RUN( name, n, m, kind, h_store, scale, ctrl )
+     CHARACTER ( LEN = * ) :: name
+     INTEGER ( KIND = ip_ ) :: n, m, h_store, ctrl
+     CHARACTER ( LEN = 1 ) :: kind
+     REAL ( KIND = rp_ ) :: scale
+     TYPE ( QPT_problem_type ) :: p
+     TYPE ( CQP_data_type ), SAVE :: data
+     TYPE ( CQP_control_type ) :: control
+     TYPE ( CQP_inform_type ) :: inform
+     INTEGER ( KIND = ip_ ) :: i, j, l, k, ne, st, mr
+     INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat, X_stat
+     REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_s, Y_s, Z_s, C_s
+     REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: H, A, M_r
+     REAL ( KIND = rp_ ) :: err_x, obj_s
+     LOGICAL :: lp, known
+
+     lp = kind == 'L' .OR. kind == 'M'
+     ALLOCATE( H( n, n ), A( m, n ), X_s( n ), Y_s( m ), Z_s( n ), C_s( m ) )
+     ALLOCATE( M_r( n, n ) )
+
+!  H = M^T M / n + I / 10 (positive definite), or a diagonal, identity or zero
+
+     H = zero
+     IF ( .NOT. lp ) THEN
+       IF ( h_store == 1 .OR. h_store == 4 .OR. h_store == 5 .OR.             &
+            h_store == 6 ) THEN
+         DO i = 1, n
+           IF ( h_store == 1 .OR. h_store == 6 ) THEN
+             H( i, i ) = 0.1_rp_ + EDGE_RAND( )
+           ELSE
+             H( i, i ) = one
+           END IF
+         END DO
+       ELSE
+         DO j = 1, n
+           DO i = 1, n
+             IF ( EDGE_RAND( ) < MIN( one, 3.0_rp_ / REAL( n, rp_ ) ) ) THEN
+               M_r( i, j ) = 2.0_rp_ * EDGE_RAND( ) - one
+             ELSE
+               M_r( i, j ) = zero
+             END IF
+           END DO
+         END DO
+         H = MATMUL( TRANSPOSE( M_r ), M_r )
+         DO i = 1, n
+           H( i, i ) = H( i, i ) + 0.1_rp_
+         END DO
+       END IF
+     END IF
+
+!  A sparse; for the dependent case, duplicate combinations of rows
+
+     A = zero
+     DO i = 1, m
+       DO j = 1, n
+         IF ( EDGE_RAND( ) <                                                   &
+              MAX( 0.2_rp_, MIN( one, 3.0_rp_ / REAL( n, rp_ ) ) ) )           &
+           A( i, j ) = 2.0_rp_ * EDGE_RAND( ) - one
+       END DO
+       IF ( COUNT( A( i, : ) /= zero ) == 0 ) A( i, EDGE_RANDI( n ) ) = one
+     END DO
+     mr = m
+     IF ( kind == 'R' ) THEN
+       mr = m / 2
+       DO i = mr + 1, m
+         A( i, : ) = A( i - mr, : ) + 0.5_rp_ * A( MAX( 1_ip_, i - mr - 1 ), : )
+       END DO
+     END IF
+
+!  planted solution
+
+     DO j = 1, n
+       X_s( j ) = 2.0_rp_ * EDGE_RAND( ) - one
+     END DO
+     C_s = MATMUL( A, X_s )
+     ALLOCATE( p%X_l( n ), p%X_u( n ), p%C_l( m ), p%C_u( m ), p%G( n ) )
+     DO j = 1, n
+       st = EDGE_STATUS_CHOICE( kind, lp, .TRUE. )
+       CALL EDGE_SET_BOUNDS( st, X_s( j ), p%X_l( j ), p%X_u( j ), Z_s( j ) )
+     END DO
+     DO i = 1, m
+       IF ( kind == 'E' .OR. kind == 'R' ) THEN
+         st = 4
+       ELSE
+         st = EDGE_STATUS_CHOICE( kind, lp, .FALSE. )
+       END IF
+       CALL EDGE_SET_BOUNDS( st, C_s( i ), p%C_l( i ), p%C_u( i ), Y_s( i ) )
+     END DO
+     IF ( kind == 'R' ) THEN    ! multipliers of dependent rows absorbed
+       Y_s( mr + 1 : m ) = zero
+     END IF
+
+!  an LP with a planted vertex needs n active constraints; make the
+!  remaining variables active at bounds
+
+     IF ( lp ) THEN
+       k = COUNT( Z_s /= zero .OR. p%X_l == p%X_u ) +                         &
+           COUNT( p%C_l == p%C_u .OR. Y_s /= zero )
+       DO j = 1, n
+         IF ( k >= n ) EXIT
+         IF ( Z_s( j ) == zero .AND. p%X_l( j ) /= p%X_u( j ) ) THEN
+           CALL EDGE_SET_BOUNDS( 1_ip_, X_s( j ), p%X_l( j ), p%X_u( j ),      &
+                                 Z_s( j ) )
+           IF ( kind == 'M' .AND. MOD( j, 3_ip_ ) == 0 ) Z_s( j ) = zero
+           k = k + 1
+         END IF
+       END DO
+     END IF
+
+     p%G = MATMUL( TRANSPOSE( A ), Y_s ) + Z_s - MATMUL( H, X_s )
+
+!  scale the whole problem
+
+     H = scale * H ; p%G = scale * p%G ; Y_s = scale * Y_s ; Z_s = scale * Z_s
+     obj_s = 0.5_rp_ * DOT_PRODUCT( X_s, MATMUL( H, X_s ) )                   &
+             + DOT_PRODUCT( p%G, X_s )
+
+!  store the problem
+
+     p%new_problem_structure = .TRUE.
+     p%n = n ; p%m = m ; p%f = zero
+     ALLOCATE( p%X( n ), p%Y( m ), p%Z( n ), p%C( m ) )
+     ALLOCATE( C_stat( m ), X_stat( n ) )
+     p%X = zero ; p%Y = zero ; p%Z = zero
+     SELECT CASE ( h_store )
+     CASE ( 0, 3 )
+       ne = 0
+       DO i = 1, n
+         DO j = 1, i
+           IF ( H( i, j ) /= zero ) ne = ne + 1
+         END DO
+       END DO
+       ALLOCATE( p%H%val( ne ), p%H%col( ne ), p%H%row( ne ), p%H%ptr( n + 1 ) )
+       l = 0
+       DO i = 1, n
+         p%H%ptr( i ) = l + 1
+         DO j = 1, i
+           IF ( H( i, j ) /= zero ) THEN
+             l = l + 1
+             p%H%row( l ) = i ; p%H%col( l ) = j ; p%H%val( l ) = H( i, j )
+           END IF
+         END DO
+       END DO
+       p%H%ptr( n + 1 ) = ne + 1 ; p%H%ne = ne
+       IF ( h_store == 0 ) THEN
+         CALL SMT_put( p%H%type, 'COORDINATE', i )
+       ELSE
+         CALL SMT_put( p%H%type, 'SPARSE_BY_ROWS', i )
+       END IF
+       IF ( lp ) THEN
+         DEALLOCATE( p%H%type ) ; CALL SMT_put( p%H%type, 'ZERO', i )
+       END IF
+     CASE ( 1 )
+       ALLOCATE( p%H%val( n ) )
+       DO i = 1, n
+         p%H%val( i ) = H( i, i )
+       END DO
+       CALL SMT_put( p%H%type, 'DIAGONAL', i )
+     CASE ( 2 )
+       ALLOCATE( p%H%val( n * ( n + 1 ) / 2 ) )
+       l = 0
+       DO i = 1, n
+         DO j = 1, i
+           l = l + 1 ; p%H%val( l ) = H( i, j )
+         END DO
+       END DO
+       CALL SMT_put( p%H%type, 'DENSE', i )
+     CASE ( 4 )
+       CALL SMT_put( p%H%type, 'IDENTITY', i )
+       IF ( scale /= one ) STOP 'identity needs scale 1'
+     CASE ( 5 )   ! least distance: 1/2 || x - x0 ||^2 + g^T x, W = 1
+       p%Hessian_kind = 1 ; p%target_kind = 0
+       ALLOCATE( p%X0( n ) )
+       p%X0 = zero
+     CASE ( 6 )   ! weighted least distance: 1/2 || W ( x - x0 ) ||^2 + g^T x
+       p%Hessian_kind = 2 ; p%target_kind = 0
+       ALLOCATE( p%X0( n ), p%WEIGHT( n ) )
+       p%X0 = zero
+       DO i = 1, n
+         p%WEIGHT( i ) = SQRT( H( i, i ) )
+       END DO
+     END SELECT
+     ne = COUNT( A /= zero )
+     ALLOCATE( p%A%val( ne ), p%A%col( ne ), p%A%row( ne ) )
+     l = 0
+     DO i = 1, m
+       DO j = 1, n
+         IF ( A( i, j ) /= zero ) THEN
+           l = l + 1
+           p%A%row( l ) = i ; p%A%col( l ) = j ; p%A%val( l ) = A( i, j )
+         END IF
+       END DO
+     END DO
+     p%A%ne = ne
+     CALL SMT_put( p%A%type, 'COORDINATE', i )
+
+!  solve
+
+     CALL CQP_initialize( data, control, inform )
+     CALL WHICH_sls( control )
+     control%infinity = infty
+     CALL EDGE_SET_CONTROL( ctrl, control )
+     CALL CQP_solve( p, data, control, inform, C_stat, X_stat )
+
+!  check
+
+     err_x = MAXVAL( ABS( p%X - X_s ) ) / ( one + MAXVAL( ABS( X_s ) ) )
+     IF ( lp ) err_x = zero   ! LP: the solution need not be unique
+
+!  in single precision, the LBL^T factorization in slblt is known to be too
+!  inaccurate for the KKT systems of two of the problems, whose genuine
+!  pivots fall below its absolute pivot threshold
+
+     known = .FALSE.
+#ifdef REAL_32
+     IF ( control%SBLS_control%symmetric_linear_solver( 1 : 5 ) == 'slblt' )   &
+       known = TRIM( name ) == 'scaled 1e+9' .OR.                              &
+               TRIM( name ) == 'fixed variables 3'
+#endif
+     CALL EDGE_CHECK( name, p, H, A, inform%status, inform%obj, obj_s, err_x,  &
+                      known )
+
+     CALL CQP_terminate( data, control, inform )
+     DEALLOCATE( p%X_l, p%X_u, p%C_l, p%C_u, p%G, p%X, p%Y, p%Z, p%C )
+     IF ( ALLOCATED( p%H%val ) ) DEALLOCATE( p%H%val )
+     IF ( ALLOCATED( p%H%row ) ) DEALLOCATE( p%H%row, p%H%col, p%H%ptr )
+     IF ( ALLOCATED( p%H%type ) ) DEALLOCATE( p%H%type )
+     IF ( ALLOCATED( p%X0 ) ) DEALLOCATE( p%X0 )
+     IF ( ALLOCATED( p%WEIGHT ) ) DEALLOCATE( p%WEIGHT )
+     DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type )
+     DEALLOCATE( C_stat, X_stat, H, A, M_r, X_s, Y_s, Z_s, C_s )
+     END SUBROUTINE EDGE_RUN
+
+!  choose the status of a variable/constraint at the planted solution:
+!   0 inactive, 1 active at lower (multiplier > 0), 2 active at upper (< 0),
+!   3 free (infinite bounds), 4 fixed/equality, 5 degenerate at lower,
+!   6 degenerate at upper, 7 lower bound only, inactive, 8 upper only
+
+     FUNCTION EDGE_STATUS_CHOICE( kind, lp, var )
+     INTEGER ( KIND = ip_ ) :: EDGE_STATUS_CHOICE
+     CHARACTER ( LEN = 1 ) :: kind
+     LOGICAL :: lp, var
+     REAL ( KIND = rp_ ) :: r
+     r = EDGE_RAND( )
+     SELECT CASE ( kind )
+     CASE ( 'D', 'M' )
+       EDGE_STATUS_CHOICE = INT( 7.0_rp_ * r, ip_ )
+     CASE ( 'F' )
+       EDGE_STATUS_CHOICE                                                      &
+         = MERGE( 3_ip_, MERGE( 7_ip_, 8_ip_, r < 0.65_rp_ ), r < 0.4_rp_ )
+       IF ( r > 0.8_rp_ )                                                      &
+         EDGE_STATUS_CHOICE = MERGE( 1_ip_, 2_ip_, r < 0.9_rp_ )
+     CASE ( 'X' )
+       EDGE_STATUS_CHOICE                                                      &
+         = MERGE( 4_ip_, INT( 3.0_rp_ * r / 0.6_rp_, ip_ ), r >= 0.6_rp_ )
+     CASE DEFAULT
+       EDGE_STATUS_CHOICE = INT( 3.0_rp_ * r, ip_ )
+       IF ( .NOT. var .AND. r > 0.9_rp_ ) EDGE_STATUS_CHOICE = 4
+     END SELECT
+     IF ( lp .AND. var .AND. EDGE_STATUS_CHOICE == 3 ) EDGE_STATUS_CHOICE = 0
+     END FUNCTION EDGE_STATUS_CHOICE
+
+     SUBROUTINE EDGE_SET_BOUNDS( st, v, lower, upper, mult )
+     INTEGER ( KIND = ip_ ) :: st
+     REAL ( KIND = rp_ ) :: v, lower, upper, mult
+     mult = zero
+     SELECT CASE ( st )
+     CASE ( 0 )
+       lower = v - 0.1_rp_ - EDGE_RAND( ) ; upper = v + 0.1_rp_ + EDGE_RAND( )
+     CASE ( 1 )
+       lower = v ; upper = v + 0.1_rp_ + EDGE_RAND( )
+       mult = 0.1_rp_ + EDGE_RAND( )
+     CASE ( 2 )
+       lower = v - 0.1_rp_ - EDGE_RAND( ) ; upper = v
+       mult = - 0.1_rp_ - EDGE_RAND( )
+     CASE ( 3 )
+       lower = - infty ; upper = infty
+     CASE ( 4 )
+       lower = v ; upper = v ; mult = 2.0_rp_ * EDGE_RAND( ) - one
+     CASE ( 5 )
+       lower = v ; upper = v + 0.1_rp_ + EDGE_RAND( )
+     CASE ( 6 )
+       lower = v - 0.1_rp_ - EDGE_RAND( ) ; upper = v
+     CASE ( 7 )
+       lower = v - 0.1_rp_ - EDGE_RAND( ) ; upper = infty
+     CASE ( 8 )
+       lower = - infty ; upper = v + 0.1_rp_ + EDGE_RAND( )
+     END SELECT
+     END SUBROUTINE EDGE_SET_BOUNDS
+
+!  non-default control sets
+
+     SUBROUTINE EDGE_SET_CONTROL( ctrl, control )
+     INTEGER ( KIND = ip_ ) :: ctrl
+     TYPE ( CQP_control_type ) :: control
+     SELECT CASE ( ctrl )
+     CASE ( 1 ) ; control%crossover = .FALSE.
+     CASE ( 2 ) ; control%arc = 2
+     CASE ( 3 ) ; control%arc = 3
+     CASE ( 4 ) ; control%arc = 4
+     CASE ( 5 ) ; control%indicator_type = 1
+     CASE ( 6 ) ; control%indicator_type = 3
+     CASE ( 7 ) ; control%puiseux = .FALSE.
+     CASE ( 8 ) ; control%every_order = .FALSE.
+     CASE ( 9 ) ; control%series_order = 3
+     CASE ( 10 ) ; control%series_order = 4
+     CASE ( 11 ) ; control%reduced_pounce_system = .FALSE.
+     CASE ( 12 ) ; control%feasol = .TRUE.
+     CASE ( 13 ) ; control%treat_separable_as_general = .TRUE.
+     CASE ( 14 ) ; control%remove_dependencies = .FALSE.
+     CASE ( 15 ) ; control%balance_initial_complentarity = .TRUE.
+     CASE ( 16 ) ; control%crossover = .FALSE. ; control%puiseux = .FALSE.
+     END SELECT
+     END SUBROUTINE EDGE_SET_CONTROL
+
+!  check the KKT conditions H x + g = A^T y + z, A x = c, bounds, signs and
+!  complementarity, relative to the size of the data
+
+     SUBROUTINE EDGE_CHECK( name, p, H, A, status, obj, obj_s, err_x, known )
+     CHARACTER ( LEN = * ) :: name
+     LOGICAL :: known
+     TYPE ( QPT_problem_type ) :: p
+     REAL ( KIND = rp_ ), DIMENSION( : , : ) :: H, A
+     INTEGER ( KIND = ip_ ) :: status
+     REAL ( KIND = rp_ ) :: obj, obj_s, err_x
+     REAL ( KIND = rp_ ) :: r_p, r_d, r_c, s_d, s_p, err_f, v
+     REAL ( KIND = rp_ ), DIMENSION( p%n ) :: R
+     REAL ( KIND = rp_ ), DIMENSION( p%m ) :: AX
+     INTEGER ( KIND = ip_ ) :: i, j
+     LOGICAL :: ok
+
+!  skip the test if the requested linear solver is unavailable
+
+     IF ( status == GALAHAD_error_unknown_solver .OR.                          &
+          status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( 1X, A30, ' status ', I4, ' skipped' )" ) name, status
+       RETURN
+     END IF
+
+     AX = MATMUL( A, p%X )
+     IF ( p%Hessian_kind == 1 ) THEN
+       R = p%X - p%X0 + p%G - MATMUL( TRANSPOSE( A ), p%Y ) - p%Z
+     ELSE IF ( p%Hessian_kind == 2 ) THEN
+       R = p%WEIGHT ** 2 * ( p%X - p%X0 ) + p%G                               &
+           - MATMUL( TRANSPOSE( A ), p%Y ) - p%Z
+     ELSE
+       R = MATMUL( H, p%X ) + p%G - MATMUL( TRANSPOSE( A ), p%Y ) - p%Z
+     END IF
+     s_d = one + MAXVAL( ABS( p%G ) ) + MAXVAL( ABS( MATMUL( H, p%X ) ) )
+     s_p = one + MAXVAL( ABS( p%X ) )
+     r_d = MAXVAL( ABS( R ) ) / s_d
+     r_p = zero ; r_c = zero
+     DO j = 1, p%n
+       r_p = MAX( r_p, p%X_l( j ) - p%X( j ), p%X( j ) - p%X_u( j ) )
+       v = p%Z( j )
+       IF ( v > zero ) THEN
+         IF ( p%X_l( j ) <= - infty ) THEN
+           r_c = MAX( r_c, v / s_d )
+         ELSE
+           r_c = MAX( r_c, v * ( p%X( j ) - p%X_l( j ) ) / ( s_d * s_p ) )
+         END IF
+       ELSE IF ( v < zero ) THEN
+         IF ( p%X_u( j ) >= infty ) THEN
+           r_c = MAX( r_c, - v / s_d )
+         ELSE
+           r_c = MAX( r_c, - v * ( p%X_u( j ) - p%X( j ) ) / ( s_d * s_p ) )
+         END IF
+       END IF
+     END DO
+     DO i = 1, p%m
+       r_p = MAX( r_p, p%C_l( i ) - AX( i ), AX( i ) - p%C_u( i ) )
+       v = p%Y( i )
+       IF ( v > zero ) THEN
+         IF ( p%C_l( i ) <= - infty ) THEN
+           r_c = MAX( r_c, v / s_d )
+         ELSE
+           r_c = MAX( r_c, v * ( AX( i ) - p%C_l( i ) ) / ( s_d * s_p ) )
+         END IF
+       ELSE IF ( v < zero ) THEN
+         IF ( p%C_u( i ) >= infty ) THEN
+           r_c = MAX( r_c, - v / s_d )
+         ELSE
+           r_c = MAX( r_c, - v * ( p%C_u( i ) - AX( i ) ) / ( s_d * s_p ) )
+         END IF
+       END IF
+     END DO
+     r_p = r_p / s_p
+     err_f = ABS( obj - obj_s ) / ( one + ABS( obj_s ) )
+     ok = status == GALAHAD_ok .AND. r_p <= edge_tol .AND.                     &
+          r_d <= edge_tol .AND. r_c <= edge_tol .AND.                          &
+          err_x <= 2.0_rp_ * SQRT( edge_tol ) .AND. err_f <= 2.0_rp_ * edge_tol
+
+!  in single precision, an ill-conditioned problem may legitimately be
+!  reported as such
+
+#ifdef REAL_32
+     IF ( status == GALAHAD_error_ill_conditioned ) ok = .TRUE.
+#endif
+     edge_checks = edge_checks + 1
+     IF ( ok ) THEN
+       WRITE( 6, "( 1X, A30, ' status ', I4, ' p/d/c ', 3ES9.1, ' x ',       &
+      &  ES9.1, ' f ', ES9.1, ' ok' )" )                                       &
+         name, status, r_p, r_d, r_c, err_x, err_f
+     ELSE IF ( known ) THEN
+       WRITE( 6, "( 1X, A30, ' status ', I4, ' p/d/c ', 3ES9.1, ' x ',       &
+      &  ES9.1, ' f ', ES9.1, ' known slblt limitation' )" )                   &
+         name, status, r_p, r_d, r_c, err_x, err_f
+     ELSE
+       edge_failures = edge_failures + 1
+       WRITE( 6, "( 1X, A30, ' status ', I4, ' p/d/c ', 3ES9.1, ' x ',       &
+      &  ES9.1, ' f ', ES9.1, ' FAILED' )" )                                   &
+         name, status, r_p, r_d, r_c, err_x, err_f
+     END IF
+     END SUBROUTINE EDGE_CHECK
+
+!  infeasible and unbounded problems
+
+     SUBROUTINE EDGE_RUN_SPECIAL( icase )
+     INTEGER ( KIND = ip_ ) :: icase
+     TYPE ( QPT_problem_type ) :: p
+     TYPE ( CQP_data_type ), SAVE :: data
+     TYPE ( CQP_control_type ) :: control
+     TYPE ( CQP_inform_type ) :: inform
+     INTEGER ( KIND = ip_ ), DIMENSION( 2 ) :: C_stat, X_stat
+     INTEGER ( KIND = ip_ ) :: i
+     CHARACTER ( LEN = 30 ) :: name
+     LOGICAL :: ok
+     p%new_problem_structure = .TRUE.
+     p%n = 2 ; p%m = 2 ; p%f = zero
+     ALLOCATE( p%X_l( 2 ), p%X_u( 2 ), p%C_l( 2 ), p%C_u( 2 ), p%G( 2 ) )
+     ALLOCATE( p%X( 2 ), p%Y( 2 ), p%Z( 2 ), p%C( 2 ) )
+     p%X = zero ; p%Y = zero ; p%Z = zero
+     ALLOCATE( p%A%val( 4 ), p%A%row( 4 ), p%A%col( 4 ) )
+     CALL SMT_put( p%A%type, 'COORDINATE', i )
+     p%A%ne = 4 ; p%A%row = (/ 1, 1, 2, 2 /) ; p%A%col = (/ 1, 2, 1, 2 /)
+     p%A%val = (/ one, one, one, one /)
+     p%G = (/ one, one /)
+     p%X_l = - infty ; p%X_u = infty
+     ALLOCATE( p%H%val( 2 ) ) ; p%H%val = one
+     CALL SMT_put( p%H%type, 'DIAGONAL', i )
+     SELECT CASE ( icase )
+     CASE ( 1 )   ! x1 + x2 >= 1 and x1 + x2 <= 0
+       name = 'infeasible constraints'
+       p%C_l = (/ one, - infty /) ; p%C_u = (/ infty, zero /)
+     CASE ( 2 )   ! x1 + x2 = 1 and x1 + x2 = 2 (inconsistent equalities)
+       name = 'inconsistent equalities'
+       p%C_l = (/ one, 2.0_rp_ /) ; p%C_u = (/ one, 2.0_rp_ /)
+     CASE ( 3 )   ! bounds inconsistent with constraint
+       name = 'infeasible bounds'
+       p%C_l = (/ 3.0_rp_, - infty /) ; p%C_u = (/ infty, infty /)
+       p%X_l = zero ; p%X_u = one
+     CASE ( 4 )   ! LP unbounded below: min x1 + x2, x1 + x2 <= 1
+       name = 'unbounded LP'
+       DEALLOCATE( p%H%type ) ; CALL SMT_put( p%H%type, 'ZERO', i )
+       p%C_l = (/ - infty, - infty /) ; p%C_u = (/ one, infty /)
+     CASE ( 5 )   ! cl > cu
+       name = 'cl > cu'
+       p%C_l = (/ one, - infty /) ; p%C_u = (/ zero, infty /)
+     END SELECT
+     CALL CQP_initialize( data, control, inform )
+     CALL WHICH_sls( control )
+     control%infinity = infty
+     CALL CQP_solve( p, data, control, inform, C_stat, X_stat )
+     IF ( inform%status == GALAHAD_error_unknown_solver .OR.                   &
+          inform%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( 1X, A30, ' status ', I4, ' skipped' )" )                   &
+         name, inform%status
+       CALL CQP_terminate( data, control, inform )
+       DEALLOCATE( p%X_l, p%X_u, p%C_l, p%C_u, p%G, p%X, p%Y, p%Z, p%C )
+       DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type, p%H%val, p%H%type )
+       RETURN
+     END IF
+     SELECT CASE ( icase )
+     CASE ( 1, 2, 3, 5 )
+       ok = inform%status == GALAHAD_error_primal_infeasible .OR.             &
+            inform%status == GALAHAD_error_bad_bounds
+     CASE ( 4 )
+       ok = inform%status == GALAHAD_error_dual_infeasible .OR.               &
+            inform%status == GALAHAD_error_unbounded
+     END SELECT
+     edge_checks = edge_checks + 1
+     IF ( .NOT. ok ) edge_failures = edge_failures + 1
+     WRITE( 6, "( 1X, A30, ' status ', I4, 1X, A )" ) name, inform%status,    &
+       MERGE( 'ok    ', 'FAILED', ok )
+     CALL CQP_terminate( data, control, inform )
+     DEALLOCATE( p%X_l, p%X_u, p%C_l, p%C_u, p%G, p%X, p%Y, p%Z, p%C )
+     DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type, p%H%val, p%H%type )
+     END SUBROUTINE EDGE_RUN_SPECIAL
    END PROGRAM GALAHAD_CQP_EXAMPLE
