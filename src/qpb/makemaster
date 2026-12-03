@@ -18,7 +18,8 @@ PACKAGE = QPB
 
 #  auxiliary packages that current package depends on (prepend with make_)
 
-DEPENDENCIES = make_qpd_deps make_qpd make_lsqp
+DEPENDENCIES = make_qpd_deps make_qpd make_lsqp make_convert make_userdata \
+               make_reverse make_blls
 
 #  other packages that depend on package
 
