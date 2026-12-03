@@ -257,13 +257,18 @@ option('libscs_path',
 
 option('libclarabel',
        type : 'string',
-       value : 'clarabel',
+       value : 'clarabel_c',
        description : 'Clarabel conic solver library against which to link')
 
 option('libclarabel_path',
        type : 'array',
        value : [],
        description : 'Additional directories to search for the Clarabel conic solver library')
+
+option('libclarabel_include',
+       type : 'array',
+       value : [],
+       description : 'Directories to search for the Clarabel C header clarabel.h')
 
 option('libosqp_modules',
        type : 'array',

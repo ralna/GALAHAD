@@ -1,6 +1,5 @@
 #ifdef INTEGER_64
 #define BQPD_GDOTX_precision BQPD_GDOTX_double_64
-#define CLARABEL_TYPES_precision CLARABEL_TYPES_double_64
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_double_64
 #define CUTEst_interface_precision CUTEST_interface_double_64
 #define CUTEST_interface_precision CUTEST_interface_double_64
@@ -28,7 +27,6 @@
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_double_64
 #define GALAHAD_CHECK_precision GALAHAD_CHECK_double_64
 #define GALAHAD_CHECKPOINT_precision GALAHAD_CHECKPOINT_double_64
-#define GALAHAD_CLARABEL_precision GALAHAD_CLARABEL_double_64
 #define GALAHAD_CLLS_precision GALAHAD_CLLS_double_64
 #define GALAHAD_CONVERT_precision GALAHAD_CONVERT_double_64
 #define GALAHAD_CQP_precision GALAHAD_CQP_double_64
@@ -118,6 +116,7 @@
 #define GALAHAD_QPOASES_precision GALAHAD_QPOASES_double_64
 #define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_double_64
 #define GALAHAD_SCS_precision GALAHAD_SCS_double_64
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_double_64
 #define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_double_64
 #define GALAHAD_QPP_precision GALAHAD_QPP_double_64
 #define GALAHAD_QPS_precision GALAHAD_QPS_double_64
@@ -476,7 +475,6 @@
 #else
 
 #define BQPD_GDOTX_precision BQPD_GDOTX_double
-#define CLARABEL_TYPES_precision CLARABEL_TYPES_double
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_double
 #define CUTEst_interface_precision CUTEST_interface_double
 #define CUTEST_interface_precision CUTEST_interface_double
@@ -504,7 +502,6 @@
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_double
 #define GALAHAD_CHECK_precision GALAHAD_CHECK_double
 #define GALAHAD_CHECKPOINT_precision GALAHAD_CHECKPOINT_double
-#define GALAHAD_CLARABEL_precision GALAHAD_CLARABEL_double
 #define GALAHAD_CLLS_precision GALAHAD_CLLS_double
 #define GALAHAD_CONVERT_precision GALAHAD_CONVERT_double
 #define GALAHAD_CQP_precision GALAHAD_CQP_double
@@ -594,6 +591,7 @@
 #define GALAHAD_QPOASES_precision GALAHAD_QPOASES_double
 #define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_double
 #define GALAHAD_SCS_precision GALAHAD_SCS_double
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_double
 #define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_double
 #define GALAHAD_QPP_precision GALAHAD_QPP_double
 #define GALAHAD_QPS_precision GALAHAD_QPS_double

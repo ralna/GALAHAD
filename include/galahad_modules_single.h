@@ -1,6 +1,5 @@
 #ifdef INTEGER_64
 #define BQPD_GDOTX_precision BQPD_GDOTX_single_64
-#define CLARABEL_TYPES_precision CLARABEL_TYPES_single_64
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_single_64
 #define CUTEst_interface_precision CUTEST_interface_single_64
 #define CUTEST_interface_precision CUTEST_interface_single_64
@@ -28,7 +27,6 @@
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_single_64
 #define GALAHAD_CHECK_precision GALAHAD_CHECK_single_64
 #define GALAHAD_CHECKPOINT_precision GALAHAD_CHECKPOINT_single_64
-#define GALAHAD_CLARABEL_precision GALAHAD_CLARABEL_single_64
 #define GALAHAD_CLLS_precision GALAHAD_CLLS_single_64
 #define GALAHAD_CONVERT_precision GALAHAD_CONVERT_single_64
 #define GALAHAD_CQP_precision GALAHAD_CQP_single_64
@@ -133,6 +131,7 @@
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single_64
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single_64
 #define GALAHAD_SCS_precision GALAHAD_SCS_single_64
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_single_64
 #define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single_64
 #define GALAHAD_SCU_precision GALAHAD_SCU_single_64
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single_64
@@ -476,7 +475,6 @@
 #else
 
 #define BQPD_GDOTX_precision BQPD_GDOTX_single
-#define CLARABEL_TYPES_precision CLARABEL_TYPES_single
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_single
 #define CUTEst_interface_precision CUTEST_interface_single
 #define CUTEST_interface_precision CUTEST_interface_single
@@ -504,7 +502,6 @@
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_single
 #define GALAHAD_CHECK_precision GALAHAD_CHECK_single
 #define GALAHAD_CHECKPOINT_precision GALAHAD_CHECKPOINT_single
-#define GALAHAD_CLARABEL_precision GALAHAD_CLARABEL_single
 #define GALAHAD_CLLS_precision GALAHAD_CLLS_single
 #define GALAHAD_CONVERT_precision GALAHAD_CONVERT_single
 #define GALAHAD_CQP_precision GALAHAD_CQP_single
@@ -609,6 +606,7 @@
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single
 #define GALAHAD_SCS_precision GALAHAD_SCS_single
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_single
 #define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single
 #define GALAHAD_SCU_precision GALAHAD_SCU_single
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single

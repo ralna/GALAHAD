@@ -153,6 +153,7 @@ libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
 libclarabel = fc.find_library(libclarabel_name, dirs : libclarabel_path, required : false)
 libosqp_modules = include_directories(get_option('libosqp_modules'))
 libqpalm_modules = include_directories(get_option('libqpalm_modules'))
+libclarabel_include = include_directories(get_option('libclarabel_include'))
 lm = cc.find_library('m', required : false)
 
 # Quadmath
@@ -370,6 +371,16 @@ endif
 extra_args_single += '-DDUMMY_MPI'
 extra_args_double += '-DDUMMY_MPI'
 extra_args_quadruple += '-DDUMMY_MPI'
+
+# Clarabel is called through the C interface in src/external/clarabel, which
+# needs the header clarabel.h; a dummy version is compiled otherwise (and
+# always in quadruple precision)
+if libclarabel.found() and cc.has_header('clarabel.h', include_directories : libclarabel_include)
+  libgalahad_include += libclarabel_include
+else
+  extra_args_single += '-DDUMMY_CLARABEL'
+  extra_args_double += '-DDUMMY_CLARABEL'
+endif
 
 # Compile GALAHAD with 64-bit integer
 if int64

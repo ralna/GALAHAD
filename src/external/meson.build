@@ -27,7 +27,12 @@ libgalahad_src += files('bpmpd/bpmpd.F90',
                         'qpoases/qpoases.F90',
                         'scs/scs_types.F90',
                         'scs/scs_fortran.F90',
-                        'scs/scs.F90')
+                        'scs/scs.F90',
+                        'clarabel/clarabel.F90')
+
+# Clarabel is called through a C interface (a dummy if Clarabel is not found)
+
+libgalahad_cc_src += files('clarabel/galahad_clarabel.c')
 
 # qpOASES is C++, and is called through a C interface that is only compiled
 # if the library is found
@@ -48,5 +53,6 @@ galahad_tests += [['bpmpd', 'bpmpdt', files('bpmpd/bpmpdt.F90')],
                   ['osqp', 'osqpt', files('osqp/osqpt.F90')],
                   ['qpalm', 'qpalmt', files('qpalm/qpalmt.F90')],
                   ['qpoases', 'qpoasest', files('qpoases/qpoasest.F90')],
-                  ['scs', 'scst', files('scs/scst.F90')]]
+                  ['scs', 'scst', files('scs/scst.F90')],
+                  ['clarabel', 'clarabelt', files('clarabel/clarabelt.F90')]]
 

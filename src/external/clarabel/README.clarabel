@@ -6,17 +6,32 @@ is not included as part of GALAHAD, but may be
 called optionally from GALAHAD's ubersolver QP package.
 
 GALAHAD relies on an environment variable,
-and if CLARABEL has not been installed, these 
-are set by default as
+and if CLARABEL has not been installed, this
+is set by default as
 
   CLARABEL = -lgalahad_clarabel
 
 This allows GALAHAD to function, but any attempt
 to use CLARABEL will result in an error return code.
 
+GALAHAD calls Clarabel through its C interface, which is provided by
+the library libclarabel_c (Clarabel itself is written in Rust, and
+Clarabel.cpp provides C and C++ interfaces to it). GALAHAD has been
+tested with Clarabel.cpp version 0.11.1.
+
 If you wish to use clarabel ...
 
-1. Download the C++ interface to clarabel via git to a suitable location via
+1. Make sure that the Rust compiler and its package manager cargo are
+   available, e.g., from
+
+     https://rustup.rs
+
+   (they are often installed in $HOME/.cargo/bin, which should then be
+   on your PATH). Cargo downloads the Rust packages on which Clarabel
+   depends, so internet access is needed when Clarabel is first built.
+
+2. Download the C/C++ interface to clarabel via git to a suitable
+   location via
 
     git clone --recurse-submodules \
        https://github.com/oxfordcontrol/Clarabel.cpp.git
@@ -25,34 +40,64 @@ If you wish to use clarabel ...
 
      cd ./Clarabel.cpp
 
-   we shall refer to this through the shell variable $CLARABEL_CPP
+   we shall refer to this through the shell variable $CLARABEL_CPP.
+   To use the version with which GALAHAD has been tested, issue
 
-2. Install the package into a suitable subdirectory
-   (here ./build/pc64.lnx.gfo for a gfortran build) using Cmake
+     git checkout v0.11.1
+     git submodule update --recursive
 
-    cmake -B build/pc64.lnx.gfo 
-    cmake --build build/pc64.lnx.gfo --config Release -j
+3. Build the C library with cargo
 
-   You can use other compilers by, e.g., resetting them prior to
-   the first call, e.g. (in the bash shell)
+     cd $CLARABEL_CPP/rust_wrapper
+     cargo build --release
 
-      CC=icx CXX=icpx FC=ifx cmake ....
-   
-   or by using the flags
+   This produces both the shared library libclarabel_c.so (.dylib on
+   macOS) and the static library libclarabel_c.a in the directory
+   $CLARABEL_CPP/rust_wrapper/target/release.
 
-     -DCMAKE_C_COMPILER=icx \
-     -DCMAKE_CXX_COMPILER=icpx \ 
-     -DCMAKE_Fortran_COMPILER=ifx \
+   Note that Clarabel.cpp's own CMake build (cmake -B build ...) also
+   builds the C++ interface and examples, and so fails unless the C++
+   library Eigen (version 3.4 or later) is installed. GALAHAD only needs
+   the C library, and building it directly with cargo, as above, avoids
+   this requirement.
 
-   but remember to change the name of the build directory (to, e.g.,
-   build/pc64.lnx.ifx) if you want to have two or more separate builds
+   The library contains both the double-precision (_f64) and
+   single-precision (_f32) versions of Clarabel, and GALAHAD uses both.
+   Clarabel uses 64-bit (uintptr_t) indices whatever the integer size
+   used by GALAHAD, so the same library serves both the 32- and 64-bit
+   integer versions of GALAHAD. There is no quadruple-precision version
+   of Clarabel, so it is always unavailable in quadruple precision.
 
-3. Now call GALAHAD with the environment variables
+   Optional Clarabel features may be selected using cargo's --features
+   flag, e.g.,
 
-      CLARABEL_BUILD = $(CLARABEL_CPP)/build/pc64.lnx.gfo
-      CLARABEL = -lutils_c -lclarabel \
-        -L$(CLARABEL_BUILD)/examples/c
+     cargo build --release --features "clarabel/sdp"
+
+   but these change the layout of Clarabel's C structures (for example,
+   the sdp and pardiso features add components to its settings). GALAHAD's
+   C interface to Clarabel must then be compiled with the corresponding
+   macros, FEATURE_SDP, FEATURE_FAER_SPARSE, FEATURE_PARDISO_MKL or
+   FEATURE_PARDISO_PANUA (and FEATURE_PARDISO_ANY with either pardiso
+   feature). The default build, without features, needs none of these.
+
+4. Now call GALAHAD with the environment variables
+
+      CLARABEL_LIB = $(CLARABEL_CPP)/rust_wrapper/target/release
+      CLARABEL_INCLUDE = $(CLARABEL_CPP)/include
+      CLARABEL = -L$(CLARABEL_LIB) -lclarabel_c
+
+   GALAHAD's C interface to Clarabel is compiled using the header
+   clarabel.h in $(CLARABEL_INCLUDE). If the shared library is used,
+   $(CLARABEL_LIB) must also be on LD_LIBRARY_PATH (DYLD_LIBRARY_PATH on
+   macOS) when GALAHAD programs are run, unless an rpath is added, e.g.,
+   with -Wl,-rpath,$(CLARABEL_LIB).
+
+   For a meson build, use the options
+
+      -Dlibclarabel=clarabel_c \
+      -Dlibclarabel_path=$CLARABEL_CPP/rust_wrapper/target/release \
+      -Dlibclarabel_include=$CLARABEL_CPP/include
 
 Nick Gould
 For GALAHAD productions
-August 9th 2026
+August 9th 2026, revised December 3rd 2026
