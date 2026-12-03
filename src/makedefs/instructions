@@ -92,12 +92,12 @@ ifeq "$(HSL_64)" "_64"
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
              $(METIS4ND64) $(METIS5ND64) $(PASTIX) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
-             $(QPALM) $(QPOASES) $(CLARABEL) $(LAPACK) $(BLAS) -lstdc++
+             $(QPALM) $(QPOASES) $(CLARABEL) $(SCS) $(LAPACK) $(BLAS) -lstdc++
 else
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
              $(METIS4ND)  $(METIS5ND) $(PASTIX) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
-             $(QPALM) $(QPOASES) $(CLARABEL) $(LAPACK) $(BLAS) -lstdc++
+             $(QPALM) $(QPOASES) $(CLARABEL) $(SCS) $(LAPACK) $(BLAS) -lstdc++
 endif
 PLIBS = $(LIBS) -lgalahad_problem
 CLIBS = -lgalahad_c $(HSL_C) $(LIBS)

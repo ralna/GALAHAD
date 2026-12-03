@@ -617,6 +617,11 @@ make_sec:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) sec.o \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/sec )
 
+make_scs:
+	( cd $(GALAHAD)/src/external/scs ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) scs_silent \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/scs )
+
 make_sha:
 	( cd $(GALAHAD)/src/sha ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) sha.o \
