@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-05-22 AT 11:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 13:52 GMT.
 
 #include "galahad_modules.h"
 
@@ -94,6 +94,17 @@
      INTEGER ( pastix_int_t ), DIMENSION( : ), INTENT( OUT ), OPTIONAL,        &
                                POINTER :: sndetab
    END SUBROUTINE pastixOrderGetArray_f08
+
+   SUBROUTINE pastixGetDiag_f08( pastix_data, x, incx, info )
+     USE GALAHAD_KINDS, ONLY : ipc_
+     USE galahad_pastixf_enums, ONLY : pastix_data_t, pastix_int_t
+     IMPLICIT NONE
+     TYPE ( pastix_data_t ), INTENT( IN ), TARGET :: pastix_data
+     CLASS ( * ), INTENT( INOUT ), TARGET :: x( : )
+     INTEGER ( KIND = pastix_int_t ), INTENT( IN ) :: incx
+     INTEGER ( KIND = ipc_ ), INTENT( OUT ), OPTIONAL :: info
+     IF ( PRESENT( info ) ) info = - 26
+   END SUBROUTINE pastixGetDiag_f08
 
    SUBROUTINE pastixFinalize_f08( pastix_data )
      USE galahad_pastixf_enums, ONLY : pastix_data_t

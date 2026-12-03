@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2026-11-08 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 13:55 GMT.
 
 #include "galahad_modules.h"
 
@@ -1460,12 +1460,31 @@
 
 !  test that the factorization succeeded
 
+!  the method relies on the inertia of K(lambda); a negative count of
+!  negative eigenvalues means that the solver (e.g., PaStiX) does not
+!  provide it, and so cannot be used
+
+        IF ( inform%SBLS_inform%status == 0 .AND.                              &
+             inform%SBLS_inform%SLS_inform%negative_eigenvalues < 0 ) THEN
+          IF ( printi ) WRITE( out, "( A, ' the linear solver ', A,            &
+         &  ' does not provide the inertia required' )" ) prefix,              &
+            TRIM( data%control%SBLS_control%symmetric_linear_solver )
+          inform%status = GALAHAD_unavailable_option ; GO TO 910
+        END IF
+
         IF ( inform%SBLS_inform%status == 0 ) THEN
           IF ( inform%SBLS_inform%factorization == 1 ) THEN
             psdef = inform%SBLS_inform%SLS_inform%negative_eigenvalues == 0
           ELSE
             psdef = inform%SBLS_inform%SLS_inform%negative_eigenvalues == m
           END IF
+
+!  as a safeguard, a factorization in which pivots were modified by static
+!  pivoting (as reported by PaStiX, for example) is too close to singular
+!  for its inertia to be trusted, so K(lambda) is not taken to be definite
+
+          IF ( inform%SBLS_inform%SLS_inform%static_pivots > 0 )               &
+            psdef = .FALSE.
         ELSE IF ( inform%SBLS_inform%status == GALAHAD_error_inertia ) THEN
           psdef = .FALSE.
         ELSE

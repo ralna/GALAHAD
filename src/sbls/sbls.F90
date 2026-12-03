@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 10:11 GMT.
 
 #include "galahad_modules.h"
 
@@ -4278,9 +4278,10 @@
          &  ', nnz(prec,predicted factors) = ', I0, ', ', I0 )" )              &
                prefix, efactors%K%n, efactors%K%ne,                            &
                inform%SLS_inform%entries_in_factors
-          IF ( inform%SLS_inform%entries_in_factors < 0 ) THEN
-            inform%status = GALAHAD_error_analysis ; GO TO 900
-          END IF
+
+!  a negative number of entries in the factors means that the solver (e.g.,
+!  PaStiX or MUMPS) does not predict it; this is not an error
+
         ELSE
           IF ( printi ) WRITE( out,                                            &
              "(  A, ' no analysis need for matrix of order 0 ')" ) prefix
