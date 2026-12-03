@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 07:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -275,6 +275,14 @@
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: GRAD_X_phi
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: GRAD_C_phi
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_fixed
+
+!  QPB: bounds and constraints that must not be fixed when QPB is re-entered
+!  after fixing them gave multipliers of the wrong sign
+
+       LOGICAL :: no_fix_active = .FALSE.
+       LOGICAL :: retry_needed = .FALSE.
+       LOGICAL, ALLOCATABLE, DIMENSION( : ) :: X_no_fix
+       LOGICAL, ALLOCATABLE, DIMENSION( : ) :: C_no_fix
 
 !  LSQP and WPC allocatable components
 

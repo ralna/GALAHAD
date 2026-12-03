@@ -170,6 +170,7 @@
 #define pastix_task_refine_f08 GALAHAD_pastix_task_refine_f08
 #define pastixOrderGet_f08 GALAHAD_pastixOrderGet_f08
 #define pastixOrderGetArray_f08 GALAHAD_pastixOrderGetArray_f08
+#define pastixGetDiag_f08 GALAHAD_pastixGetDiag_f08
 #define pastixFinalize_f08 GALAHAD_pastixFinalize_f08
 #endif
 
