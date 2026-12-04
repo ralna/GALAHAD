@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:19 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -858,9 +858,87 @@
    DEALLOCATE( p%G, p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y, p%Z, p%C, B_stat, C_stat )
 !  DEALLOCATE( p%Y_l, p%Y_u, p%Z_l, p%Z_u, p%X_status, p%C_status )
+
+!  check that the solver may be named in any case, and with a string longer
+!  than 20 characters, and that the iteration count is reported
+
+   CALL NAME_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!-*-*-*-*-*-*-*-   N A M E _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+     SUBROUTINE NAME_TESTS( )
+
+!  Solve a small QP with each of the GALAHAD solvers, named in mixed case and
+!  passed as a string of length 30. Each solve must succeed, report a
+!  positive iteration count, and give the same objective value
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     INTEGER ( KIND = ip_ ) :: k, s, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_n
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_n
+     REAL ( KIND = rp_ ) :: obj_ref
+     CHARACTER ( LEN = 30 ) :: name
+     CHARACTER ( LEN = 4 ), DIMENSION( 6 ), PARAMETER ::                       &
+       names = (/ 'QPA ', 'Qpb ', 'qpc ', 'CQP ', 'Dqp ', 'cdQP' /)
+     TYPE ( QPT_problem_type ) :: pn
+     TYPE ( QP_data_type ) :: data_n
+     TYPE ( QP_control_type ) :: control_n
+     TYPE ( QP_inform_type ) :: inform_n
+
+     WRITE( 6, "( /, ' solver name tests', / )" )
+     failures = 0 ; obj_ref = 0.0_rp_
+     pn%n = n ; pn%m = m ; pn%f = 1.0_rp_
+     ALLOCATE( pn%G( n ), pn%X_l( n ), pn%X_u( n ), pn%C( m ), pn%C_l( m ),    &
+               pn%C_u( m ), pn%X( n ), pn%Y( m ), pn%Z( n ) )
+     pn%G = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /)
+     pn%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pn%C_u = (/ 2.0_rp_, 2.0_rp_ /)
+     pn%X_l = (/ - 1.0_rp_, - infty, - infty /)
+     pn%X_u = (/ 1.0_rp_, infty, 2.0_rp_ /)
+     CALL SMT_put( pn%H%type, 'COORDINATE', s )
+     ALLOCATE( pn%H%val( 4 ), pn%H%row( 4 ), pn%H%col( 4 ) )
+     pn%H%ne = 4 ; pn%H%row = (/ 1, 2, 3, 3 /) ; pn%H%col = (/ 1, 2, 2, 3 /)
+     pn%H%val = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     CALL SMT_put( pn%A%type, 'COORDINATE', s )
+     ALLOCATE( pn%A%val( 4 ), pn%A%row( 4 ), pn%A%col( 4 ) )
+     pn%A%ne = 4 ; pn%A%row = (/ 1, 1, 2, 2 /) ; pn%A%col = (/ 1, 2, 2, 3 /)
+     pn%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     DO k = 1, 6
+       name = names( k )
+       pn%new_problem_structure = .TRUE.
+       pn%X = 0.0_rp_ ; pn%Y = 0.0_rp_ ; pn%Z = 0.0_rp_
+       CALL QP_initialize( name, data_n, control_n, inform_n )
+       CALL WHICH_sls( control_n )
+       control_n%infinity = infty
+       CALL QP_solve( pn, data_n, control_n, inform_n, C_stat_n, B_stat_n )
+       IF ( k == 1 ) obj_ref = inform_n%obj
+       IF ( inform_n%status /= 0 .OR. inform_n%iter <= 0 .OR.                  &
+            ABS( inform_n%obj - obj_ref ) >                                    &
+              EPSILON( 1.0_rp_ ) ** 0.25 * MAX( 1.0_rp_, ABS( obj_ref ) ) ) THEN
+         WRITE( 6, "( ' solver ', A, ': status = ', I0, ', iter = ', I0,       &
+        &             ', obj = ', ES12.4, ' FAILED' )" ) TRIM( name ),         &
+           inform_n%status, inform_n%iter, inform_n%obj
+         failures = failures + 1
+       ELSE
+         WRITE( 6, "( ' solver ', A, ': ', I0, ' iterations' )" )              &
+           TRIM( name ), inform_n%iter
+       END IF
+       CALL QP_terminate( data_n, control_n, inform_n )
+     END DO
+     DEALLOCATE( pn%G, pn%X_l, pn%X_u, pn%C, pn%C_l, pn%C_u, pn%X, pn%Y,       &
+                 pn%Z )
+     DEALLOCATE( pn%H%val, pn%H%row, pn%H%col, pn%H%type )
+     DEALLOCATE( pn%A%val, pn%A%row, pn%A%col, pn%A%type )
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine NAME_TESTS
+
+     END SUBROUTINE NAME_TESTS
+
      SUBROUTINE WHICH_sls( control )
      TYPE ( QP_control_type ) :: control
 #include "galahad_sls_defaults.h"

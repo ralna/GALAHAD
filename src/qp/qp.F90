@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -41,6 +41,7 @@
 
       USE GALAHAD_KINDS_precision, ONLY: i4_, ip_, rp_
       USE GALAHAD_CLOCK, ONLY: CLOCK_time
+      USE GALAHAD_STRING, ONLY: STRING_lower_word
       USE GALAHAD_SYMBOLS, ONLY: ACTIVE => GALAHAD_ACTIVE,                     &
                                  GALAHAD_ok,                                   &
                                  GALAHAD_error_allocate,                       &
@@ -397,7 +398,9 @@
 
         REAL ( KIND = rp_ ) :: complementary_slackness = HUGE( one )
 
-!  the number of "iterations" required
+!  the number of "iterations" required by the selected solver. For QPC and
+!  CDQP, this is the sum of the iterations performed by their component
+!  solvers (QPA, QPB and CQP for QPC, CQP and DQP for CDQP)
 
         INTEGER ( KIND = ip_ ) :: iter = - 1
 
@@ -557,9 +560,14 @@
 
 !  initialize solver-specific controls
 
-      data%len_solver = LEN( solver )
+!  record the name of the solver, in lower case so that it may be given
+!  in either case
+
+      data%len_solver = MIN( LEN_TRIM( solver ), len_solver )
+      data%solver = REPEAT( ' ', len_solver )
       data%solver( 1 : data%len_solver ) = solver( 1 : data%len_solver )
-      SELECT CASE( solver( 1 : data%len_solver ) )
+      CALL STRING_lower_word( data%solver )
+      SELECT CASE( TRIM( data%solver ) )
 
 !  = QPA =
 
@@ -601,7 +609,13 @@
       CASE ( 'cdqp', 'CDQP' )
         CALL CDQP_initialize( data%QPD_data, control%CDQP_control,             &
                               inform%CDQP_inform  )
-        control%CQP_control%prefix = '" - CDQP:"                    '
+        control%CDQP_control%prefix = '" - CDQP:"                    '
+
+!  == BPMPD ==
+
+      CASE ( 'bpmpd', 'BPMPD' )
+        CALL BPMPD_initialize( data%BPMPD_data, control%BPMPD_control,         &
+                               inform%BPMPD_inform )
 
 !  == BQPD ==
 
@@ -952,7 +966,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !   vi) identity
@@ -1579,6 +1593,7 @@
               inform%QPA_inform%status
             inform%status = GALAHAD_error_qpa ; GO TO 800
           END IF
+          inform%iter = inform%QPA_inform%iter
 
 !  == QPB ==
 
@@ -1595,6 +1610,7 @@
               inform%QPB_inform%status
             inform%status = GALAHAD_error_qpb ; GO TO 800
           END IF
+          inform%iter = inform%QPB_inform%iter
 
 !  == QPC ==
 
@@ -1617,6 +1633,9 @@
               inform%QPC_inform%status
             inform%status = GALAHAD_error_qpc ; GO TO 800
           END IF
+          inform%iter = MAX( 0, inform%QPC_inform%QPA_inform%iter ) +          &
+                        MAX( 0, inform%QPC_inform%QPB_inform%iter ) +          &
+                        MAX( 0, inform%QPC_inform%CQP_inform%iter )
 
 !  == CQP ==
 
@@ -1633,6 +1652,7 @@
               inform%CQP_inform%status
             inform%status = GALAHAD_error_cqp ; GO TO 800
           END IF
+          inform%iter = inform%CQP_inform%iter
 
 !  == DQP ==
 
@@ -1649,6 +1669,7 @@
               inform%DQP_inform%status
             inform%status = GALAHAD_error_dqp ; GO TO 800
           END IF
+          inform%iter = inform%DQP_inform%iter
 
 !  == CDQP ==
 
@@ -1665,6 +1686,8 @@
               inform%CDQP_inform%status
             inform%status = GALAHAD_error_cdqp ; GO TO 800
           END IF
+          inform%iter = MAX( 0, inform%CDQP_inform%CQP_inform%iter ) +         &
+                        MAX( 0, inform%CDQP_inform%DQP_inform%iter )
 
 !  == BPMPD ==
 
