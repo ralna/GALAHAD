@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 09:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
 
 #include "galahad_modules.h"
 
@@ -75,6 +75,7 @@
                                  GALAHAD_error_qpalm,                          &
                                  GALAHAD_error_qpoases,                        &
                                  GALAHAD_error_scs,                            &
+                                 GALAHAD_warning_inaccurate_solution,          &
                                  GALAHAD_unavailable_solver,                   &
                                  GALAHAD_no_licence 
       USE GALAHAD_SPACE_precision, ONLY: SPACE_resize_array, SPACE_dealloc_array
@@ -145,6 +146,15 @@
                                            QPOASES_inform_type,                &
                                            QPOASES_initialize,                 &
                                            QPOASES_solve, QPOASES_terminate
+      USE GALAHAD_QPT_CLARABEL_precision, ONLY: CLARABEL_data_type,            &
+                                                CLARABEL_control_type,         &
+                                                CLARABEL_inform_type,          &
+                                                CLARABEL_initialize,           &
+                                                CLARABEL_solve,                &
+                                                CLARABEL_terminate
+      USE GALAHAD_QPT_SCS_precision, ONLY: SCS_data_type, SCS_control_type,    &
+                                           SCS_inform_type, SCS_initialize,    &
+                                           SCS_solve, SCS_terminate
 
       IMPLICIT NONE ( TYPE, EXTERNAL )
 
@@ -302,6 +312,14 @@
 
         TYPE ( QPOASES_control_type ) :: QPOASES_control
 
+!  control parameters for CLARABEL
+
+        TYPE ( CLARABEL_control_type ) :: CLARABEL_control
+
+!  control parameters for SCS
+
+        TYPE ( SCS_control_type ) :: SCS_control
+
       END TYPE QP_control_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -447,6 +465,14 @@
 
         TYPE ( QPOASES_inform_type ) :: QPOASES_inform
 
+!  inform parameters for CLARABEL
+
+        TYPE ( CLARABEL_inform_type ) :: CLARABEL_inform
+
+!  inform parameters for SCS
+
+        TYPE ( SCS_inform_type ) :: SCS_inform
+
       END TYPE QP_inform_type
 
 !  - - - - - - - - - - - - - - - - - - - - --
@@ -490,6 +516,8 @@
         TYPE ( OSQP_data_type ) :: OSQP_data
         TYPE ( QPALM_data_type ) :: QPALM_data
         TYPE ( QPOASES_data_type ) :: QPOASES_data
+        TYPE ( CLARABEL_data_type ) :: CLARABEL_data
+        TYPE ( SCS_data_type ) :: SCS_data
       END TYPE QP_data_type
 
    CONTAINS
@@ -613,6 +641,19 @@
       CASE ( 'qpoases', 'QPOASES' )
         CALL QPOASES_initialize( data%QPOASES_data, control%QPOASES_control,   &
                                  inform%QPOASES_inform )
+
+!  == CLARABEL ==
+
+      CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+        CALL CLARABEL_initialize( data%CLARABEL_data,                          &
+                                  control%CLARABEL_control,                    &
+                                  inform%CLARABEL_inform )
+
+!  == SCS ==
+
+      CASE ( 'scs', 'SCS' )
+        CALL SCS_initialize( data%SCS_data, control%SCS_control,               &
+                             inform%SCS_inform )
       END SELECT
 
       inform%status = GALAHAD_ok
@@ -1088,6 +1129,9 @@
 !
 !     0 Normal termination with a locally optimal solution.
 !
+!     2 A solution has been found, but only to reduced accuracy (only for
+!       the external solvers Clarabel and SCS).
+!
 !    -1 An allocation error occured; the status is given in the component
 !       alloc_status.
 !
@@ -1163,7 +1207,7 @@
       REAL :: time_start, time_now, time_end
       REAL ( KIND = rp_ ) :: clock_start, clock_now, clock_end
       REAL ( KIND = rp_ ) :: val
-      LOGICAL :: printi, stat_required, presolve, lbfgs
+      LOGICAL :: printi, stat_required, presolve, lbfgs, inaccurate
       CHARACTER ( LEN = 80 ) :: array_name
 !     CHARACTER ( LEN = 30 ) :: a_format, h_format
       TYPE ( QPA_control_type ) :: QPA_control
@@ -1194,7 +1238,7 @@
 
 !  initialize counts
 
-      inform%status = GALAHAD_ok
+      inform%status = GALAHAD_ok ; inaccurate = .FALSE.
       stat_required = PRESENT( C_stat ) .AND. PRESENT( B_stat )
 
 !  basic single line of output per iteration
@@ -1657,6 +1701,25 @@
 !  == Clarabel ==
 
         CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** CLARABEL solver used **' )" ) prefix
+          CALL CLARABEL_solve( prob, data%CLARABEL_data,                       &
+                               control%CLARABEL_control,                       &
+                               inform%CLARABEL_inform )
+          inform%status = inform%CLARABEL_inform%status
+          inform%iter = inform%CLARABEL_inform%iter
+          inform%obj = inform%CLARABEL_inform%obj
+
+!  a solution of reduced accuracy is post-processed as usual, and flagged
+!  on exit
+
+          IF ( inform%status == GALAHAD_warning_inaccurate_solution ) THEN
+            inaccurate = .TRUE.
+          ELSE IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' CLARABEL solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
 
 !  == E04NQF ==
 
@@ -1751,6 +1814,24 @@
 !  == SCS ==
 
         CASE ( 'scs', 'SCS' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** SCS solver used **' )" ) prefix
+          CALL SCS_solve( prob, data%SCS_data, control%SCS_control,            &
+                          inform%SCS_inform )
+          inform%status = inform%SCS_inform%status
+          inform%iter = inform%SCS_inform%iter
+          inform%obj = inform%SCS_inform%obj
+
+!  a solution of reduced accuracy is post-processed as usual, and flagged
+!  on exit
+
+          IF ( inform%status == GALAHAD_warning_inaccurate_solution ) THEN
+            inaccurate = .TRUE.
+          ELSE IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' SCS solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
 
 !  = unavailable solver =
 
@@ -1913,6 +1994,10 @@
                    transpose = .TRUE. )
 
       inform%dual_infeasibility = MAXVAL( ABS( data%QPD_data%SH( : prob%n ) ) )
+
+!  flag a solution that has only been found to reduced accuracy
+
+      IF ( inaccurate ) inform%status = GALAHAD_warning_inaccurate_solution
 
 !  return
 
@@ -2134,6 +2219,14 @@
 !  == Clarabel ==
 
       CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+        CALL CLARABEL_terminate( data%CLARABEL_data,                           &
+                                 control%CLARABEL_control,                     &
+                                 inform%CLARABEL_inform )
+        IF ( inform%CLARABEL_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CLARABEL_inform%alloc_status
+          inform%bad_alloc = inform%CLARABEL_inform%bad_alloc
+        END IF
 
 !  == E04NQF ==
 
@@ -2193,6 +2286,13 @@
 !  == SCS ==
 
       CASE ( 'scs', 'SCS' )
+        CALL SCS_terminate( data%SCS_data, control%SCS_control,                &
+                            inform%SCS_inform )
+        IF ( inform%SCS_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%SCS_inform%alloc_status
+          inform%bad_alloc = inform%SCS_inform%bad_alloc
+        END IF
 
 !  = unavailable solver =
 

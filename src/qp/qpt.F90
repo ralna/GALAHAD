@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 09:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -25,7 +25,9 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: osqp_solver = 11
    INTEGER ( KIND = ip_ ), PARAMETER :: qpalm_solver = 12
    INTEGER ( KIND = ip_ ), PARAMETER :: qpoases_solver = 13
-   INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = qpoases_solver
+   INTEGER ( KIND = ip_ ), PARAMETER :: clarabel_solver = 14
+   INTEGER ( KIND = ip_ ), PARAMETER :: scs_solver = 15
+   INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = scs_solver
    TYPE ( QPT_problem_type ) :: p
    TYPE ( QP_data_type ) :: data
    TYPE ( QP_control_type ) :: control
@@ -38,7 +40,7 @@
    CHARACTER ( LEN = 20 ) :: solver_default = "cqp" // REPEAT( ' ', 17 )
 !  CHARACTER ( LEN = 20 ) :: solver_default = "e04nqf" // REPEAT( ' ', 14 )
    CHARACTER ( LEN = 20 ) :: solver
-   CHARACTER ( LEN = 20 ), DIMENSION( 13 ) :: solver_list = [                  &
+   CHARACTER ( LEN = 20 ), DIMENSION( all_solvers ) :: solver_list = [         &
                              "qpa" // REPEAT( ' ', 17 ),                       &
                              "qpb" // REPEAT( ' ', 17 ),                       &
                              "qpc" // REPEAT( ' ', 17 ),                       &
@@ -51,7 +53,9 @@
                              "e04nqf" // REPEAT( ' ', 14 ),                    &
                              "osqp" // REPEAT( ' ', 16 ),                      &
                              "qpalm" // REPEAT( ' ', 15 ),                     &
-                             "qpoases" // REPEAT( ' ', 13 ) ]
+                             "qpoases" // REPEAT( ' ', 13 ),                   &
+                             "clarabel" // REPEAT( ' ', 12 ),                  &
+                             "scs" // REPEAT( ' ', 17 ) ]
    n = 3 ; m = 2 ; h_ne = 4 ; a_ne = 4
    ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
    ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )
@@ -169,6 +173,8 @@
 !  DO solver_number = osqp_solver, osqp_solver
 !  DO solver_number = qpalm_solver, qpalm_solver
 !  DO solver_number = qpoases_solver, qpoases_solver
+!  DO solver_number = clarabel_solver, clarabel_solver
+!  DO solver_number = scs_solver, scs_solver
      solver = solver_list( solver_number )
      DO data_storage_type = 1, 6
        CALL QP_initialize( solver, data, control, info )

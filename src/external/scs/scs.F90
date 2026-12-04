@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 08:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
 
 #include "galahad_modules.h"
 
@@ -46,6 +46,7 @@
                                GALAHAD_error_primal_infeasible,                &
                                GALAHAD_error_unbounded,                        &
                                GALAHAD_error_ill_conditioned,                  &
+                               GALAHAD_warning_inaccurate_solution,            &
                                GALAHAD_error_max_iterations,                   &
                                GALAHAD_error_unknown_storage,                  &
                                GALAHAD_unavailable_solver
@@ -329,6 +330,8 @@
 !           has one of the values
 !
 !     0 (GALAHAD_ok) the solution has been found.
+!     2 (GALAHAD_warning_inaccurate_solution) a solution has been found,
+!       but SCS reports that it is inaccurate
 !    -1 (GALAHAD_error_allocate) an allocation error occurred. See
 !       alloc_status and bad_alloc
 !    -2 (GALAHAD_error_deallocate) a deallocation error occurred.
@@ -337,8 +340,7 @@
 !    -5 (GALAHAD_error_primal_infeasible) the problem appears to be
 !       infeasible
 !    -7 (GALAHAD_error_unbounded) the problem appears to be unbounded
-!   -16 (GALAHAD_error_ill_conditioned) SCS returned an inaccurate
-!       solution, or failed
+!   -16 (GALAHAD_error_ill_conditioned) SCS failed
 !   -18 (GALAHAD_error_max_iterations) the iteration limit was reached
 !   -90 (GALAHAD_error_unknown_storage) the storage scheme of H or A is
 !       not recognised
@@ -857,7 +859,7 @@
       CASE ( SCS_UNFINISHED )
         inform%status = GALAHAD_error_max_iterations
       CASE ( SCS_SOLVED_INACCURATE )
-        inform%status = GALAHAD_error_ill_conditioned
+        inform%status = GALAHAD_warning_inaccurate_solution
       CASE DEFAULT
         inform%status = GALAHAD_error_ill_conditioned
       END SELECT
