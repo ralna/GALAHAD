@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.5 - 2025-01-24 AT 10:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -491,8 +491,9 @@
 
 !  Keyword known
 
-     CASE( 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE', 'LBFGS',                   &
-           'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'NONE', 'ZERO' )
+     CASE( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'SPARSE_BY_ROWS',     &
+           'SPARSE_BY_COLUMNS', 'COORDINATE', 'LBFGS', 'DIAGONAL',             &
+           'SCALED_IDENTITY', 'IDENTITY', 'NONE', 'ZERO' )
        QPT_keyword_H = .TRUE.
 
 !  Keyword unknown

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:12 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -631,10 +631,13 @@
    DO i = 1, 6
      DO j = 1, 6
        IF ( i > 1 .AND. j > 1 ) CYCLE
-       IF ( i == 3 .OR. i > 4 ) CYCLE
        CALL REORDERED( formats( i ), formats( j ), H_dense, A_dense, n_r, m_r, &
                        status )
-       IF ( status /= 0 ) THEN
+       IF ( status > 0 ) THEN
+         WRITE( 6, "( ' H ', A17, ' A ', A17, ': data not restored',          &
+        &  ' FAILED' )" ) formats( i ), formats( j )
+         STOP 1
+       ELSE IF ( status < 0 ) THEN
          WRITE( 6, "( ' H ', A17, ' A ', A17, ': QPP status = ', I0,          &
         &  ' FAILED' )" ) formats( i ), formats( j ), status
          STOP 1
@@ -749,6 +752,15 @@
      CALL QPP_restore( qmap, qinform, q, get_all = .TRUE. )
      status = qinform%status
    END IF
+
+!  check that the original H and A have been restored
+
+   IF ( status == 0 ) THEN
+     IF ( MAXVAL( ABS( UNSTORED( h_type, n, n, .TRUE., q%H ) - H_full ) )     &
+            > 0.0_rp_ .OR.                                                     &
+          MAXVAL( ABS( UNSTORED( a_type, m, n, .FALSE., q%A ) - A_full ) )    &
+            > 0.0_rp_ ) status = 1
+   END IF
    CALL QPP_terminate( qmap, qcontrol, qinform )
 
    DEALLOCATE( q%G, q%X_l, q%X_u, q%X, q%Z, q%C, q%C_l, q%C_u, q%Y )
@@ -852,6 +864,55 @@
    END SELECT
    RETURN
    END SUBROUTINE STORE
+
+!  recover the (lower triangle, if symmetric, of the) dense matrix from
+!  the SMT matrix MAT stored using the format mat_type
+
+   FUNCTION UNSTORED( mat_type, nrow, ncol, symmetric, MAT )
+   CHARACTER ( len = * ), INTENT( IN ) :: mat_type
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: nrow, ncol
+   LOGICAL, INTENT( IN ) :: symmetric
+   TYPE ( SMT_type ), INTENT( IN ) :: MAT
+   REAL ( KIND = rp_ ), DIMENSION( nrow, ncol ) :: UNSTORED
+   INTEGER ( KIND = ip_ ) :: i, j, j_end, i_start, l
+
+   UNSTORED = 0.0_rp_
+   SELECT CASE ( mat_type )
+   CASE ( 'COORDINATE' )
+     DO l = 1, MAT%ne
+       UNSTORED( MAT%row( l ), MAT%col( l ) ) = MAT%val( l )
+     END DO
+   CASE ( 'SPARSE_BY_ROWS' )
+     DO i = 1, nrow
+       DO l = MAT%ptr( i ), MAT%ptr( i + 1 ) - 1
+         UNSTORED( i, MAT%col( l ) ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'SPARSE_BY_COLUMNS' )
+     DO j = 1, ncol
+       DO l = MAT%ptr( j ), MAT%ptr( j + 1 ) - 1
+         UNSTORED( MAT%row( l ), j ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'DENSE', 'DENSE_BY_ROWS' )
+     l = 0
+     DO i = 1, nrow
+       j_end = ncol ; IF ( symmetric ) j_end = i
+       DO j = 1, j_end
+         l = l + 1 ; UNSTORED( i, j ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'DENSE_BY_COLUMNS' )
+     l = 0
+     DO j = 1, ncol
+       i_start = 1 ; IF ( symmetric ) i_start = j
+       DO i = i_start, nrow
+         l = l + 1 ; UNSTORED( i, j ) = MAT%val( l )
+       END DO
+     END DO
+   END SELECT
+   RETURN
+   END FUNCTION UNSTORED
 
    SUBROUTINE AX(  m, n, a_type, a_ne, A_val, A_row, A_col, A_ptr, X, C )
 

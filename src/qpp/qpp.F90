@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:12 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -71,6 +71,8 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: h_identity = 5
       INTEGER ( KIND = ip_ ), PARAMETER :: h_lbfgs = 6
       INTEGER ( KIND = ip_ ), PARAMETER :: h_none = 7
+      INTEGER ( KIND = ip_ ), PARAMETER :: h_sparse_by_columns = 8
+      INTEGER ( KIND = ip_ ), PARAMETER :: h_dense_by_columns = 9
 
       INTEGER ( KIND = ip_ ), PARAMETER :: a_coordinate = 0
       INTEGER ( KIND = ip_ ), PARAMETER :: a_sparse_by_rows = 1
@@ -280,7 +282,7 @@
 !    <0  the Hessian H will be used
 !
 !   H is a structure of type SMT_type used to hold the LOWER TRIANGULAR part
-!    of H (except for the L-BFGS case). Eight storage formats are permitted:
+!    of H (except for the L-BFGS case). Ten storage formats are permitted:
 !
 !    i) sparse, co-ordinate
 !
@@ -303,42 +305,63 @@
 !       H%ptr( : )   pointers to the start of each row, and past the end of
 !                    the last row
 !
-!    iii) dense, by rows
+!    iii) sparse, by columns
+!
+!       In this case, the following must be set:
+!
+!       H%type( 1 : 17 ) = TRANSFER( 'SPARSE_BY_COLUMNS', H%type )
+!       H%val( : )   the values of the components of H, stored column by
+!                    column
+!       H%row( : )   the row indices of the components of H
+!       H%ptr( : )   pointers to the start of each column, and past the end
+!                    of the last column
+!
+!    iv) dense, by rows
 !
 !       In this case, the following must be set:
 !
 !       H%type( 1 : 5 ) = TRANSFER( 'DENSE', H%type )
+!       (or H%type( 1 : 13 ) = TRANSFER( 'DENSE_BY_ROWS', H%type ))
 !       H%val( : )   the values of the components of H, stored row by row,
 !                    with each the entries in each row in order of
 !                    increasing column indicies.
 !
-!    iv) diagonal
+!    v) dense, by columns
+!
+!       In this case, the following must be set:
+!
+!       H%type( 1 : 16 ) = TRANSFER( 'DENSE_BY_COLUMNS', H%type )
+!       H%val( : )   the values of the components of H, stored column by
+!                    column, with each the entries in each column in order
+!                    of increasing row indicies.
+!
+!    vi) diagonal
 !
 !       In this case, the following must be set:
 !
 !       H%type( 1 : 8 ) = TRANSFER( 'DIAGONAL', H%type )
 !       H%val( : )   the values of the diagonals of H, stored in order
 !
-!   v) scaled identity
+!   vii) scaled identity
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
-!   vi) identity
+!   viii) identity
 !
 !       In this case, the following must be set:
 !
 !       H%type( 1 : 8 ) = 'IDENTITY'
 !
-!   vii) no Hessian
+!   ix) no Hessian
 !
 !       In this case, the following must be set:
 !
 !       H%type( 1 : 4 ) = 'ZERO' or 'NONE'
 !
-!   viii) L-BFGS Hessian
+!   x) L-BFGS Hessian
 !
 !       In this case, the following must be set:
 !
@@ -348,7 +371,7 @@
 !
 !    On exit, the components will most likely have been reordered.
 !    The output  matrix will be stored by rows, according to scheme (ii) above,
-!    except for scheme (viii), for which a permutation will be set within H_lm.
+!    except for scheme (x), for which a permutation will be set within H_lm.
 !    However, if scheme (i) is used for input, the output H%row will contain
 !    the row numbers corresponding to the values in H%val, and thus in this
 !    case the output matrix will be available in both formats (i) and (ii).
@@ -546,9 +569,10 @@
 !          prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
 !                           'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS',
 !                           'COORDINATE' }
-!          prob%H%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE',
-!                           'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY',
-!                           'NONE', 'ZERO', 'LBFGS' }
+!          prob%H%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                           'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS',
+!                           'COORDINATE', 'DIAGONAL', 'SCALED_IDENTITY',
+!                           'IDENTITY', 'NONE', 'ZERO', 'LBFGS' }
 !       has been violated
 !
 !    -5 The constraints are inconsistent
@@ -707,8 +731,15 @@
 
 !  dense
 
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' ) THEN
           map%h_type = h_dense
+          map%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
+
+!  dense by columns
+
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
+          map%h_type = h_dense_by_columns
           map%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
 
 !  row-wise, sparse
@@ -719,6 +750,19 @@
           DO i = 1, map%n
             DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
               IF ( prob%H%col( l ) > i ) THEN
+                inform%status = GALAHAD_error_upper_entry ; RETURN
+              END IF
+            END DO
+          END DO
+
+!  column-wise, sparse
+
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+          map%h_type = h_sparse_by_columns
+          map%h_ne = prob%H%ptr( prob%n + 1 ) - 1
+          DO j = 1, map%n
+            DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+              IF ( prob%H%row( l ) < j ) THEN
                 inform%status = GALAHAD_error_upper_entry ; RETURN
               END IF
             END DO
@@ -780,6 +824,7 @@
 
       IF ( prob%Hessian_kind < 0 ) THEN
         IF ( map%h_type == h_dense .OR.                                        &
+             map%h_type == h_dense_by_columns .OR.                             &
              map%h_type == h_diagonal .OR.                                     &
              map%h_type == h_scaled_identity .OR.                              &
              map%h_type == h_identity .OR.                                     &
@@ -792,6 +837,13 @@
           DO i = 1, map%n
             DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
               IF ( i == prob%H%col( l ) ) map%IW( i ) = 1
+            END DO
+          END DO
+        ELSE IF ( map%h_type == h_sparse_by_columns ) THEN
+          map%IW( : map%n ) = 0
+          DO j = 1, map%n
+            DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+              IF ( j == prob%H%row( l ) ) map%IW( j ) = 1
             END DO
           END DO
         ELSE IF ( map%h_type == h_coordinate ) THEN
@@ -1272,7 +1324,8 @@
 
 !  original dense storage; record the column indices
 
-          ELSE IF ( map%h_type == h_dense ) THEN
+          ELSE IF ( map%h_type == h_dense .OR.                                 &
+                    map%h_type == h_dense_by_columns ) THEN
             DO ll = 1, map%n
               map%IW( ll ) = ll
             END DO
@@ -1285,6 +1338,22 @@
               i = map%x_map( k )
               DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
                 j = map%x_map( prob%H%col( l ) )
+                IF ( i >= j ) THEN
+                  map%IW( i ) = map%IW( i ) + 1
+                ELSE
+                  map%IW( j ) = map%IW( j ) + 1
+                END IF
+              END DO
+            END DO
+
+!  original column-wise storage
+
+          ELSE IF ( map%h_type == h_sparse_by_columns ) THEN
+            map%IW( : map%n ) = 0
+            DO k = 1, map%n
+              j = map%x_map( k )
+              DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
+                i = map%x_map( prob%H%row( l ) )
                 IF ( i >= j ) THEN
                   map%IW( i ) = map%IW( i ) + 1
                 ELSE
@@ -1330,6 +1399,8 @@
 
           IF ( map%h_type == h_coordinate .OR.                                 &
                map%h_type == h_dense .OR.                                      &
+               map%h_type == h_dense_by_columns .OR.                           &
+               map%h_type == h_sparse_by_columns .OR.                          &
                map%h_type == h_diagonal .OR.                                   &
                map%h_type == h_scaled_identity .OR.                            &
                map%h_type == h_identity .OR.                                   &
@@ -1417,6 +1488,27 @@
               END DO
             END DO
 
+!  original dense by columns storage
+
+          ELSE IF ( map%h_type == h_dense_by_columns ) THEN
+            l = 0
+            DO k = 1, map%n
+              j = map%x_map( k )
+              DO ll = k, map%n
+                i = map%x_map( ll )
+                l = l + 1
+                IF ( i >= j ) THEN
+                  map%h_map_inverse( map%IW( i ) ) = l
+                  prob%H%col( l ) = j
+                  map%IW( i ) = map%IW( i ) + 1
+                ELSE
+                  map%h_map_inverse( map%IW( j ) ) = l
+                  prob%H%col( l ) = i
+                  map%IW( j ) = map%IW( j ) + 1
+                END IF
+              END DO
+            END DO
+
 !  original row-wise storage
 
           ELSE IF ( map%h_type == h_sparse_by_rows ) THEN
@@ -1424,6 +1516,25 @@
               i = map%x_map( k )
               DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
                 j = map%x_map( prob%H%col( l ) )
+                IF ( i >= j ) THEN
+                  map%h_map_inverse( map%IW( i ) ) = l
+                  prob%H%col( l ) = j
+                  map%IW( i ) = map%IW( i ) + 1
+                ELSE
+                  map%h_map_inverse( map%IW( j ) ) = l
+                  prob%H%col( l ) = i
+                  map%IW( j ) = map%IW( j ) + 1
+                END IF
+              END DO
+            END DO
+
+!  original column-wise storage
+
+          ELSE IF ( map%h_type == h_sparse_by_columns ) THEN
+            DO k = 1, map%n
+              j = map%x_map( k )
+              DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
+                i = map%x_map( prob%H%row( l ) )
                 IF ( i >= j ) THEN
                   map%h_map_inverse( map%IW( i ) ) = l
                   prob%H%col( l ) = j
@@ -2331,9 +2442,14 @@
              ( map%h_type == h_diagonal .AND.                                  &
                  SMT_get( prob%H%type ) /= 'DIAGONAL' ) .OR.                   &
              ( map%h_type == h_dense .AND.                                     &
-                 SMT_get( prob%H%type ) /= 'DENSE' ) .OR.                      &
+                 ( SMT_get( prob%H%type ) /= 'DENSE' .AND.                     &
+                   SMT_get( prob%H%type ) /= 'DENSE_BY_ROWS' ) ) .OR.          &
+             ( map%h_type == h_dense_by_columns .AND.                          &
+                 SMT_get( prob%H%type ) /= 'DENSE_BY_COLUMNS' ) .OR.           &
              ( map%h_type == h_sparse_by_rows .AND.                            &
                  SMT_get( prob%H%type ) /= 'SPARSE_BY_ROWS' ) .OR.             &
+             ( map%h_type == h_sparse_by_columns .AND.                         &
+                 SMT_get( prob%H%type ) /= 'SPARSE_BY_COLUMNS' ) .OR.          &
              ( map%h_type == h_coordinate .AND.                                &
                  ( SMT_get( prob%H%type ) /= 'COORDINATE' .OR.                 &
                    prob%H%ne /= map%h_ne ) ) ) THEN
@@ -2560,6 +2676,21 @@
                   END DO
                 END DO
 
+!  original dense by columns storage; record the column indices
+
+              ELSE IF ( map%h_type == h_dense_by_columns ) THEN
+                DO ll = 1, map%n
+                  map%IW( ll ) = ll
+                END DO
+                l = 0
+                DO k = 1, map%n
+                  j = map%x_map( k )
+                  DO ll = k, map%n
+                    l = l + 1
+                    prob%H%col( l ) = MIN( j, map%x_map( ll ) )
+                  END DO
+                END DO
+
 !  original row-wise storage
 
               ELSE IF ( map%h_type == h_sparse_by_rows ) THEN
@@ -2568,6 +2699,24 @@
                   i = map%x_map( k )
                   DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
                     j = map%x_map( prob%H%col( l ) )
+                    IF ( i >= j ) THEN
+                      map%IW( i ) = map%IW( i ) + 1
+                      prob%H%col( l ) = j
+                    ELSE
+                      map%IW( j ) = map%IW( j ) + 1
+                      prob%H%col( l ) = i
+                    END IF
+                  END DO
+                END DO
+
+!  original column-wise storage
+
+              ELSE IF ( map%h_type == h_sparse_by_columns ) THEN
+                map%IW( : map%n ) = 0
+                DO k = 1, map%n
+                  j = map%x_map( k )
+                  DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
+                    i = map%x_map( prob%H%row( l ) )
                     IF ( i >= j ) THEN
                       map%IW( i ) = map%IW( i ) + 1
                       prob%H%col( l ) = j
@@ -3270,6 +3419,7 @@
 !  original dense storage
 
           ELSE IF ( map%h_type == h_dense .OR.                                 &
+                    map%h_type == h_dense_by_columns .OR.                      &
                     map%h_type == h_diagonal ) THEN
             CALL SORT_inplace_permute( map%h_ne, map%h_map_inverse,            &
                                        X = prob%H%val )
@@ -3306,6 +3456,39 @@
 
             CALL SORT_inplace_permute( map%h_ne, map%h_map_inverse,            &
                                        X = prob%H%val, IX = prob%H%col )
+
+!  original column-wise storage
+
+          ELSE IF ( map%h_type == h_sparse_by_columns ) THEN
+
+!  compute the number of entries in each column of H, and renumber its rows
+
+            map%IW( : map%n ) = 0
+            DO k = 1, map%n
+              i = map%x_map( k )
+              DO l = prob%H%ptr( k ), prob%H%ptr( k + 1 ) - 1
+                j = map%x_map( prob%H%col( l ) )
+                IF ( i >= j ) THEN
+                  map%IW( j ) = map%IW( j ) + 1
+                  prob%H%row( l ) = i
+                ELSE
+                  map%IW( i ) = map%IW( i ) + 1
+                  prob%H%row( l ) = j
+                END IF
+              END DO
+            END DO
+
+!  set the starting addresses for each column in the restored matrix
+
+            prob%H%ptr( 1 ) = 1
+            DO j = 1, map%n
+              prob%H%ptr( j + 1 ) = prob%H%ptr( j ) + map%IW( j )
+            END DO
+
+!  undo the reordering of H
+
+            CALL SORT_inplace_permute( map%h_ne, map%h_map_inverse,            &
+                                       X = prob%H%val, IX = prob%H%row )
 
 !  original co-ordinate storage
 
