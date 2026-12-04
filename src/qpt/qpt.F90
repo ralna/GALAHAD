@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 11:57 GMT.
 
 #include "galahad_modules.h"
 
@@ -467,7 +467,7 @@
 !  Check to see if the string is an appropriate keyword
 
      IF ( PRESENT( inform ) ) THEN
-       IF ( QPT_keyword_H( array ) ) inform = - 2
+       IF ( .NOT. QPT_keyword_H( array ) ) inform = - 2
      END IF
 
      RETURN
@@ -548,7 +548,7 @@
 !  Check to see if the string is an appropriate keyword
 
      IF ( PRESENT( inform ) ) THEN
-       IF ( QPT_keyword_A( array ) ) inform = - 2
+       IF ( .NOT. QPT_keyword_A( array ) ) inform = - 2
      END IF
 
      RETURN
