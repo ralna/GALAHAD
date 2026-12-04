@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-15 AT 10:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:59 GMT.
    PROGRAM GALAHAD_QP_EXAMPLE
    USE GALAHAD_QP_double         ! double precision version
    IMPLICIT NONE
@@ -11,14 +11,16 @@
    INTEGER :: s
    INTEGER, PARAMETER :: n = 3, m = 2, h_ne = 4, a_ne = 4
    INTEGER, ALLOCATABLE, DIMENSION( : ) :: C_stat, B_stat
-!  CHARACTER ( LEN = 20 ) :: solver = "cqp" // REPEAT( ' ', 17 )
+   CHARACTER ( LEN = 20 ) :: solver = "cqp" // REPEAT( ' ', 17 )
 !  CHARACTER ( LEN = 20 ) :: solver = "bpmpd" // REPEAT( ' ', 15 )
 !  CHARACTER ( LEN = 20 ) :: solver = "bqpd" // REPEAT( ' ', 16 )
 !  CHARACTER ( LEN = 20 ) :: solver = "highs" // REPEAT( ' ', 15 )
 !  CHARACTER ( LEN = 20 ) :: solver = "osqp" // REPEAT( ' ', 16 )
 !  CHARACTER ( LEN = 20 ) :: solver = "qpalm" // REPEAT( ' ', 15 )
-   CHARACTER ( LEN = 20 ) :: solver = "qpoases" // REPEAT( ' ', 13 )
+!  CHARACTER ( LEN = 20 ) :: solver = "qpoases" // REPEAT( ' ', 13 )
 !  CHARACTER ( LEN = 20 ) :: solver = "e04nqf" // REPEAT( ' ', 14 )
+!  CHARACTER ( LEN = 20 ) :: solver = "clarabel" // REPEAT( ' ', 12 )
+!  CHARACTER ( LEN = 20 ) :: solver = "scs" // REPEAT( ' ', 17 )
 ! start problem data
    ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
    ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )

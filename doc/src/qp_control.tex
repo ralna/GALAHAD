@@ -1,0 +1,157 @@
+\begin{description}
+
+\itt{error} is a scalar variable of type \integer, that holds the
+stream number for error messages. Printing of error messages in
+{\tt \packagename\_solve} and {\tt \packagename\_terminate} is suppressed if
+{\tt error} $\leq 0$.
+The default is {\tt error = 6}.
+
+\ittf{out} is a scalar variable of type \integer, that holds the
+stream number for informational messages. Printing of informational messages in
+{\tt \packagename\_solve} is suppressed if {\tt out} $< 0$.
+The default is {\tt out = 6}.
+
+\itt{print\_level} is a scalar variable of type \integer, that is used
+to control the amount of informational output which is required. No
+informational output will occur if {\tt print\_level} $\leq 0$. If
+{\tt print\_level} $\geq 1$, a summary of the solver used and the
+outcome will be produced. Output from the selected solver itself is
+controlled separately by the relevant solver-specific component
+(see below).
+The default is {\tt print\_level = 0}.
+
+\itt{scale} is a scalar variable of type \integer, that specifies
+whether the problem should be scaled, using the package
+{\tt \libraryname\_SCALE}, before it is passed to the selected solver.
+Possible values are:
+\begin{description}
+\itt{0} no scaling will be performed.
+\itt{1} the variables and constraints will be scaled so as to try to
+map them all to $[0,1]$.
+\itt{2} the rows of the matrix
+$\bmK = \mat{cc}{\bmH & \bmA^T \\ \bmA & \bmzero}$
+will be normalized using the symmetric method of Curtis and Reid.
+\itt{3} the rows and columns of $\bmA$ will be normalized using the
+unsymmetric method of Curtis and Reid.
+\itt{4} the rows of $\bmA$ will be normalized so that each has one-norm
+close to 1.
+\itt{5} the rows of $\bmK$ will be normalized as for {\tt scale = 2},
+and then the rows of $\bmA$ as for {\tt scale = 4}.
+\itt{6} the rows and columns of $\bmA$ will be normalized as for
+{\tt scale = 3}, and then the rows of $\bmA$ as for {\tt scale = 4}.
+\itt{7} the rows and columns will be normalized using Sinkhorn-Knopp
+equilibration.
+\itt{<0} the scaling corresponding to {\tt -scale} will be applied
+before rather than after any presolve.
+\end{description}
+The solution will be unscaled before it is returned.
+The default is {\tt scale = 0}.
+
+\itt{sif\_file\_device} is a scalar variable of type \integer, that
+specifies the unit number to which a SIF file describing the problem
+will be written if {\tt generate\_sif\_file} is \true.
+The default is {\tt sif\_file\_device = 52}.
+
+\itt{infinity} is a scalar variable of type \realdp, that is used to
+specify which constraint bounds are infinite.
+Any bound larger than {\tt infinity} in modulus will be regarded as infinite.
+The default is {\tt infinity =} $10^{19}$.
+
+\itt{presolve} is a scalar variable of type default \logical, that
+must be set \true\ if the problem is to be simplified by the package
+{\tt \libraryname\_PRESOLVE} before it is passed to the selected solver,
+and \false\ otherwise.
+The solution will be restored to that of the original problem before it is
+returned.
+The default is {\tt presolve = .FALSE.}.
+
+\itt{space\_critical} is a scalar variable of type default \logical,
+that must be set \true\ if space is critical when allocating arrays
+and  \false\ otherwise. The package may run faster if
+{\tt space\_critical} is \false\ but at the possible expense of a larger
+storage requirement.
+The default is {\tt space\_critical = .FALSE.}.
+
+\itt{deallocate\_error\_fatal} is a scalar variable of type default \logical,
+that must be set \true\ if the user wishes to terminate execution if
+a deallocation  fails, and \false\ if an attempt to continue
+will be made.
+The default is {\tt deallocate\_error\_fatal = .FALSE.}.
+
+\itt{generate\_sif\_file} is a scalar variable of type default \logical,
+that must be set \true\ if a SIF file describing the problem is to be
+written to the unit {\tt sif\_file\_device} on entry to
+{\tt \packagename\_solve}, and \false\ otherwise.
+The default is {\tt generate\_sif\_file = .FALSE.}.
+
+\itt{sif\_file\_name} is a scalar variable of type default \character\
+and length 30, that gives the name of the SIF file to be written if
+{\tt generate\_sif\_file} is \true.
+The default is {\tt sif\_file\_name = "QPPROB.SIF"}.
+
+\itt{prefix} is a scalar variable of type default \character\
+and length 30, that may be used to provide a user-selected
+character string to preface every line of printed output.
+Specifically, each line of output will be prefaced by the string
+{\tt prefix(2:LEN(TRIM(prefix))-1)},
+thus ignoring the first and last non-null components of the
+supplied string. If the user does not want to preface lines by such
+a string, they may use the default {\tt prefix = ""}.
+
+\itt{SCALE\_control} is a scalar variable of type
+{\tt SCALE\_control\_type}
+whose components are used to control the scaling of the problem,
+performed by the package {\tt \libraryname\_SCALE}.
+See the specification sheet for the package {\tt \libraryname\_SCALE}
+for details, and appropriate default values.
+
+\itt{PRESOLVE\_control} is a scalar variable of type
+{\tt PRESOLVE\_control\_type}
+whose components are used to control the presolve,
+performed by the package {\tt \libraryname\_PRESOLVE}.
+See the specification sheet for the package {\tt \libraryname\_PRESOLVE}
+for details, and appropriate default values.
+
+\itt{QPA\_control}, \itt{QPB\_control}, \itt{QPC\_control},
+\itt{CQP\_control}, \itt{DQP\_control} and \itt{CDQP\_control}
+are scalar variables of type
+{\tt QPA\_control\_type},
+{\tt QPB\_control\_type},
+{\tt QPC\_control\_type},
+{\tt CQP\_control\_type},
+{\tt DQP\_control\_type} and
+{\tt CDQP\_control\_type}, respectively,
+whose components are used to control the \galahad\ solvers
+{\tt \libraryname\_QPA},
+{\tt \libraryname\_QPB},
+{\tt \libraryname\_QPC},
+{\tt \libraryname\_CQP},
+{\tt \libraryname\_DQP} and
+{\tt \libraryname\_CDQP}.
+See the specification sheets for these packages for details, and
+appropriate default values. Only the component corresponding to the
+solver selected by {\tt \packagename\_initialize} is used.
+
+\itt{BPMPD\_control}, \itt{BQPD\_control}, \itt{E04NQF\_control},
+\itt{HIGHS\_control}, \itt{OSQP\_control}, \itt{QPALM\_control},
+\itt{QPOASES\_control}, \itt{CLARABEL\_control} and \itt{SCS\_control}
+are scalar variables of type
+{\tt BPMPD\_control\_type},
+{\tt BQPD\_control\_type},
+{\tt E04NQF\_control\_type},
+{\tt HIGHS\_control\_type},
+{\tt OSQP\_control\_type},
+{\tt QPALM\_control\_type},
+{\tt QPOASES\_control\_type},
+{\tt CLARABEL\_control\_type} and
+{\tt SCS\_control\_type}, respectively,
+whose components are used to control the external solvers
+of the same names (see \S\ref{solvers}).
+In most cases, these hold the native options of the external solver,
+together with a small number of extra components (such as
+{\tt infinity}) used by the \galahad\ interface. See the
+source files in the directory {\tt src/external} for details.
+Only the component corresponding to the solver selected by
+{\tt \packagename\_initialize} is used.
+
+\end{description}

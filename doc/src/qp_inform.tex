@@ -1,0 +1,98 @@
+\begin{description}
+
+\itt{status} is a scalar variable of type \integer, that gives the
+exit status of the algorithm.
+%See Sections~\ref{galerrors} and \ref{galinfo}
+See Section~\ref{galerrors}
+for details.
+
+\itt{alloc\_status} is a scalar variable of type \integer, that gives
+the status of the last attempted array allocation or deallocation.
+This will be 0 if {\tt status = 0}.
+
+\itt{bad\_alloc} is a scalar variable of type default \character\
+and length 80, that  gives the name of the last internal array
+for which there were allocation or deallocation errors.
+This will be the null string if {\tt status = 0}.
+
+\ittf{obj} is a scalar variable of type \realdp, that holds the
+value of the objective function at the best estimate of the solution found.
+
+\itt{primal\_infeasibility} is a scalar variable of type \realdp, that holds
+the norm of the violation of primal optimality (see \S\ref{galmethod})
+at the best estimate of the solution found.
+
+\itt{dual\_infeasibility} is a scalar variable of type \realdp, that holds
+the norm of the violation of dual optimality (see \S\ref{galmethod})
+at the best estimate of the solution found.
+
+\itt{complementary\_slackness} is a scalar variable of type \realdp, that holds
+the norm of the violation of complementary slackness (see \S\ref{galmethod})
+at the best estimate of the solution found.
+
+\ittf{iter} is a scalar variable of type \integer, that gives the
+number of iterations performed by the selected solver, if this is
+available, and $-1$ otherwise. For {\tt QPC} and {\tt CDQP}, it is the sum
+of the iterations performed by their component solvers ({\tt QPA},
+{\tt QPB} and {\tt CQP} for {\tt QPC}, and {\tt CQP} and {\tt DQP} for
+{\tt CDQP}).
+
+\ittf{time} is a scalar variable of type {\tt \packagename\_time\_type}
+whose components are used to hold elapsed CPU and system clock times
+for the various parts of the calculation (see Section~\ref{typetime}).
+
+\itt{SCALE\_inform} is a scalar variable of type
+{\tt SCALE\_inform\_type}
+whose components are used to provide information about the scaling
+performed by the package {\tt \libraryname\_SCALE}.
+See the specification sheet for the package {\tt \libraryname\_SCALE}
+for details.
+
+\itt{PRESOLVE\_inform} is a scalar variable of type
+{\tt PRESOLVE\_inform\_type}
+whose components are used to provide information about the presolve
+performed by the package {\tt \libraryname\_PRESOLVE}.
+See the specification sheet for the package {\tt \libraryname\_PRESOLVE}
+for details.
+
+\itt{QPA\_inform}, \itt{QPB\_inform}, \itt{QPC\_inform},
+\itt{CQP\_inform}, \itt{DQP\_inform} and \itt{CDQP\_inform}
+are scalar variables of type
+{\tt QPA\_inform\_type},
+{\tt QPB\_inform\_type},
+{\tt QPC\_inform\_type},
+{\tt CQP\_inform\_type},
+{\tt DQP\_inform\_type} and
+{\tt CDQP\_inform\_type}, respectively,
+whose components are used to provide information about the
+progress of the \galahad\ solvers
+{\tt \libraryname\_QPA},
+{\tt \libraryname\_QPB},
+{\tt \libraryname\_QPC},
+{\tt \libraryname\_CQP},
+{\tt \libraryname\_DQP} and
+{\tt \libraryname\_CDQP}.
+See the specification sheets for these packages for details.
+Only the component corresponding to the selected solver will be set.
+
+\itt{BPMPD\_inform}, \itt{BQPD\_inform}, \itt{E04NQF\_inform},
+\itt{HIGHS\_inform}, \itt{OSQP\_inform}, \itt{QPALM\_inform},
+\itt{QPOASES\_inform}, \itt{CLARABEL\_inform} and \itt{SCS\_inform}
+are scalar variables of type
+{\tt BPMPD\_inform\_type},
+{\tt BQPD\_inform\_type},
+{\tt E04NQF\_inform\_type},
+{\tt HIGHS\_inform\_type},
+{\tt OSQP\_inform\_type},
+{\tt QPALM\_inform\_type},
+{\tt QPOASES\_inform\_type},
+{\tt CLARABEL\_inform\_type} and
+{\tt SCS\_inform\_type}, respectively,
+whose components are used to provide information about the
+progress of the external solvers of the same names
+(see \S\ref{solvers}). In each case, the component {\tt status}
+gives the exit status of the \galahad\ interface, and other components
+provide the native status and statistics returned by the external solver.
+Only the component corresponding to the selected solver will be set.
+
+\end{description}
