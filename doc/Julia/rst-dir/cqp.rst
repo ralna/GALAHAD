@@ -7,7 +7,7 @@ GALAHAD CQP package
 
 .. include:: ../../Python/cqp_intro.rst
 
-.. include:: ah_storage.rst
+.. include:: ahc_storage.rst
 
 .. toctree::
 	:hidden:

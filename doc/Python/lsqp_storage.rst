@@ -6,13 +6,13 @@ matrix storage
 The **unsymmetric** $m$ by $n$ matrix $A$ may be presented
 and stored in a variety of convenient input formats. 
 
-*Dense* storage format:
+*Dense row-wise* storage format:
 The matrix $A$ is stored as a compact dense matrix by rows, that is,
 the values of the entries of each row in turn are
 stored in order within an appropriate real one-dimensional array.
 In this case, component $n \ast i + j$  of the storage array A_val
 will hold the value $A_{ij}$ for $0 \leq i \leq m-1$, $0 \leq j \leq n-1$.
-The string A_type = 'dense' should be specified.
+The string A_type = 'dense' or 'dense_by_rows' should be specified.
 
 *Dense by columns* storage format:
 The matrix $A$ is stored as a compact dense matrix by columns, that is,

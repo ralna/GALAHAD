@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 13:03 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_WCP_test_program
    USE GALAHAD_KINDS_precision
@@ -613,6 +613,10 @@
 !  test A in every storage format
 
    CALL LP_FORMAT_TESTS( )
+!  storage formats in the import routine
+
+   CALL IMPORT_FORMAT_TESTS( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -754,6 +758,124 @@
 !  End of subroutine LP_FORMAT_TESTS
 
      END SUBROUTINE LP_FORMAT_TESTS
+!-*-*-*-   I M P O R T _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE IMPORT_FORMAT_TESTS( )
+
+!  Check that WCP_import accepts A in each of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with some of the types in lower or mixed case). For each format, the
+!  problem is solved, and then solved again with different values, so that
+!  values given in the wrong order would show; the results must agree with
+!  those for co-ordinate storage
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, h_ne = 4
+     INTEGER ( KIND = ip_ ), PARAMETER :: nformats = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, pass, status_f, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /),                     &
+       a_row_c = (/ 1, 2, 1, 2 /), a_perm = (/ 1, 3, 2, 4 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ), PARAMETER ::                  &
+       a_ptr_c = (/ 1, 2, 4, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 1.0_rp_ /), c_u = (/ 3.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ) :: tol
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_f, Z_l_f, Z_u_f
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_f, Y_l_f, Y_u_f
+     REAL ( KIND = rp_ ), DIMENSION( a_ne, 2 ) :: a_coord
+     REAL ( KIND = rp_ ), DIMENSION( m * n ) :: A_v
+     LOGICAL :: ok
+     CHARACTER ( LEN = 17 ), DIMENSION( nformats ), PARAMETER ::               &
+       types = (/ 'COORDINATE       ', 'SPARSE_BY_ROWS   ',                    &
+                  'sparse_by_columns', 'DENSE            ',                    &
+                  'Dense_By_Rows    ', 'DENSE_BY_COLUMNS ' /)
+     TYPE ( WCP_control_type ) :: control_f
+     TYPE ( WCP_inform_type ) :: inform_f
+     TYPE ( WCP_full_data_type ) :: data_f
+
+!  the entries of A and H, in co-ordinate order, for the two solves
+
+     a_coord( : , 1 ) = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     a_coord( : , 2 ) = (/ 2.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' import storage format tests', / )" )
+     failures = 0 ; ref = 0.0_rp_
+     DO k = 1, nformats
+       CALL WCP_initialize( data_f, control_f, inform_f )
+       CALL WHICH_sls( control_f )
+       control_f%infinity = infty_f
+       CALL WCP_import( control_f, data_f, status_f, n, m,                     &
+                        TRIM( types( k ) ), a_ne,                              &
+                        MERGE( a_row_c, a_row, k == 3 ), a_col,                &
+                        MERGE( a_ptr_c, (/ a_ptr, 0_ip_ /), k == 3 ) )
+       ok = status_f == 0
+       DO pass = 1, 2
+         IF ( .NOT. ok ) EXIT
+
+!  set the values of A and H in the storage format
+
+         A_v = 0.0_rp_
+         SELECT CASE ( k )
+         CASE ( 1, 2 )
+           A_v( : a_ne ) = a_coord( : , pass )
+         CASE ( 3 )
+           A_v( : a_ne ) = a_coord( a_perm, pass )
+         CASE ( 4, 5 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( n * ( i - 1 ) + j ) = a_coord( l, pass )
+           END DO
+         CASE ( 6 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( m * ( j - 1 ) + i ) = a_coord( l, pass )
+           END DO
+         END SELECT
+
+!  solve the problem
+
+         X_f = 0.0_rp_ ; Y_l_f = 0.0_rp_ ; Y_u_f = 0.0_rp_
+         Z_l_f = 0.0_rp_ ; Z_u_f = 0.0_rp_
+         CALL WCP_find_wcp( data_f, status_f, g, A_v, c_l, c_u, x_l, x_u,      &
+                            X_f, C_f, Y_l_f, Y_u_f, Z_l_f, Z_u_f,              &
+                            X_stat_f, C_stat_f )
+         CALL WCP_information( data_f, inform_f, status_f )
+         IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+           ok = .FALSE.
+         ELSE IF ( k == 1 ) THEN
+           ref( : , pass ) = X_f
+         ELSE
+           ok = MAXVAL( ABS( X_f - ref( : , pass ) ) ) <= tol
+         END IF
+       END DO
+       IF ( ok ) THEN
+         WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
+       ELSE
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &
+        &  I0, ' FAILED' )" ) TRIM( types( k ) ), status_f, inform_f%status
+         failures = failures + 1
+       END IF
+       CALL WCP_terminate( data_f, control_f, inform_f )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine IMPORT_FORMAT_TESTS
+
+     END SUBROUTINE IMPORT_FORMAT_TESTS
+
    END PROGRAM GALAHAD_WCP_test_program
 
 

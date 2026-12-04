@@ -69,9 +69,36 @@ print(" c_stat:",c_stat)
 # get information
 inform = cqp.information()
 print(" f: %.4f" % inform['obj'])
+obj_coordinate = inform['obj']
 
 # deallocate internal data
 
+cqp.terminate()
+
+#  solve the same qp with H and A stored by columns (A_ptr has n+1 entries)
+
+H_row_c = np.array([0,2,1,2])
+H_ptr_c = np.array([0,1,3,4])
+H_val_c = np.array([1.0,1.0,2.0,3.0])
+A_row_c = np.array([0,1,0,1])
+A_ptr_c = np.array([0,1,3,4])
+A_val_c = np.array([2.0,1.0,1.0,1.0])
+cqp.initialize()
+cqp.load(n, m, 'Sparse_By_Columns', H_ne, H_row_c, None, H_ptr_c,
+         'sparse_by_columns', A_ne, A_row_c, None, A_ptr_c, options)
+x = np.array([0.0,0.0,0.0])
+y = np.array([0.0,0.0])
+z = np.array([0.0,0.0,0.0])
+print("\n 1st problem stored by columns: solve qp")
+x, c, y, z, x_stat, c_stat \
+  = cqp.solve_qp(n, m, f, g, H_ne, H_val_c, A_ne, A_val_c,
+                 c_l, c_u, x_l, x_u, x, y, z)
+inform = cqp.information()
+print(" f: %.4f" % inform['obj'])
+if inform['status'] != 0 or \
+   abs(inform['obj'] - obj_coordinate) > \
+     np.finfo(float).eps ** 0.25 * max(1.0, abs(obj_coordinate)):
+  raise SystemExit("cqp: column storage gives a different solution")
 cqp.terminate()
 
 #  describe shifted-least-distance qp

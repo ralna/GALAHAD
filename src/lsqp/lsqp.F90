@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -7592,8 +7592,71 @@
          data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne ) + 1
        END IF
 
-     CASE ( 'dense', 'DENSE' )
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( A_ptr ) .AND. PRESENT( A_row ) ) ) THEN
+         data%lsqp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%lsqp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ne = A_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%A%ne = A_ptr( n + 1 )
+       END IF
+       array_name = 'lsqp: data%prob%A%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%A%ptr,                        &
+              data%lsqp_inform%status, data%lsqp_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%lsqp_inform%bad_alloc, out = error )
+       IF ( data%lsqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'lsqp: data%prob%A%row'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
+              data%lsqp_inform%status, data%lsqp_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%lsqp_inform%bad_alloc, out = error )
+       IF ( data%lsqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'lsqp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%lsqp_inform%status, data%lsqp_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%lsqp_inform%bad_alloc, out = error )
+       IF ( data%lsqp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 )
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne )
+       ELSE
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 ) + 1
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
        CALL SMT_put( data%prob%A%type, 'DENSE',                                &
+                     data%lsqp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = m * n
+
+       array_name = 'lsqp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%lsqp_inform%status, data%lsqp_inform%alloc_status,          &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%lsqp_inform%bad_alloc, out = error )
+       IF ( data%lsqp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%A%type, 'DENSE_BY_COLUMNS',                     &
                      data%lsqp_inform%alloc_status )
        data%prob%A%n = n ; data%prob%A%m = m
        data%prob%A%ne = m * n

@@ -7,7 +7,7 @@ GALAHAD BQP package
 
 .. include:: ../../Python/bqp_intro.rst
 
-.. include:: h_storage.rst
+.. include:: hc_storage.rst
 
 .. toctree::
 	:hidden:
