@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -60,6 +60,7 @@
                 SBLS_solve_implicit, SBLS_solve_null_space, SBLS_terminate,    &
                 SBLS_fredholm_alternative, SBLS_part_solve, SBLS_eigs,         &
                 SBLS_solve_iterative, SBLS_cond, SMT_type, SMT_put, SMT_get,   &
+                SBLS_copy_matrix,                                              &
                 SBLS_full_initialize, SBLS_full_terminate,                     &
                 SBLS_import, SBLS_factorize_matrix, SBLS_solve_system,         &
                 SBLS_reset_control, SBLS_information,                          &
