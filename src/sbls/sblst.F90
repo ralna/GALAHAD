@@ -1,8 +1,9 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:07 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SBLS_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_SBLS_precision
+   USE GALAHAD_QPT_precision, ONLY: QPT_put_H, QPT_put_A
    USE GALAHAD_LMS_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
@@ -1105,6 +1106,10 @@
    DEALLOCATE( SOL )
 
    DEALLOCATE( C%val, C%row, C%col, C%type )
+
+!  test H, A and C in every storage format
+
+   CALL FORMAT_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -1141,6 +1146,189 @@
      control%symmetric_linear_solver = symmetric_linear_solver
      control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*-*-*-*-*-   F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE FORMAT_TESTS( )
+
+!  Check that H, A and C may be given in any of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with DENSE a synonym for DENSE_BY_ROWS), with the type strings in either
+!  case (the types are set by QPT_put_H and QPT_put_A, which convert them
+!  to upper case). The system
+
+!    ( H  A^T ) ( x ) = ( b )
+!    ( A  -C  ) ( y )   ( d )
+
+!  with H = ( 4 1 0 / 1 3 1 / 0 1 2 ), A = ( 2 1 0 / 0 1 1 ) and
+!  C = ( 1/2 1/4 / 1/4 1 ) is factorized and solved for each format, both
+!  with the explicit augmented system (factorization = 2) and the Schur
+!  complement (factorization = 1). The solutions must agree with that
+!  found with the matrices in upper-case co-ordinate form
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n_f = 3, m_f = 2, nf = 6
+     INTEGER ( KIND = ip_ ) :: ih, ia, fact, failures, stat
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( n_f + m_f ) :: SOL_f, SOL_ref
+     REAL ( KIND = rp_ ), DIMENSION( n_f + m_f ), PARAMETER ::                 &
+       rhs = (/ 1.0_rp_, - 2.0_rp_, 3.0_rp_, 0.5_rp_, - 1.0_rp_ /)
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       types = (/ 'COORDINATE       ', 'coordinate       ',                    &
+                  'Sparse_By_Rows   ', 'sparse_by_columns',                    &
+                  'dense            ', 'Dense_By_Rows    ',                    &
+                  'DENSE_BY_COLUMNS ' /)
+     TYPE ( SMT_type ) :: H_f, A_f, C_f
+     TYPE ( SBLS_data_type ) :: data_f
+     TYPE ( SBLS_control_type ) :: control_f
+     TYPE ( SBLS_inform_type ) :: info_f
+
+     WRITE( 6, "( /, ' storage format tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.5 ; failures = 0
+
+!  loop over the factorizations, and the formats for H and C, and a
+!  different one for A, the first being the reference
+
+     DO fact = 1, 2
+       DO ih = 0, nf
+         IF ( ih == 0 ) THEN
+           ia = 0
+         ELSE
+           ia = MOD( ih + 1, nf ) + 1
+         END IF
+
+!  H = ( 4 1 0 / 1 3 1 / 0 1 2 ), stored by its lower triangle
+
+         CALL QPT_put_H( H_f%type, TRIM( types( ih ) ), inform = stat )
+         IF ( stat /= 0 ) STOP 1
+         H_f%m = n_f ; H_f%n = n_f
+         SELECT CASE ( fmt_id( ih ) )
+         CASE ( 1 )
+           ALLOCATE( H_f%row( 5 ), H_f%col( 5 ), H_f%val( 5 ) )
+           H_f%ne = 5
+           H_f%row = (/ 1, 2, 2, 3, 3 /) ; H_f%col = (/ 1, 1, 2, 2, 3 /)
+           H_f%val = (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_ /)
+         CASE ( 2 )
+           ALLOCATE( H_f%col( 5 ), H_f%ptr( n_f + 1 ), H_f%val( 5 ) )
+           H_f%col = (/ 1, 1, 2, 2, 3 /) ; H_f%ptr = (/ 1, 2, 4, 6 /)
+           H_f%val = (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_ /)
+         CASE ( 3 )
+           ALLOCATE( H_f%row( 5 ), H_f%ptr( n_f + 1 ), H_f%val( 5 ) )
+           H_f%row = (/ 1, 2, 2, 3, 3 /) ; H_f%ptr = (/ 1, 3, 5, 6 /)
+           H_f%val = (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_ /)
+         CASE ( 4 )
+           ALLOCATE( H_f%val( 6 ) )
+           H_f%val = (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 0.0_rp_, 1.0_rp_, 2.0_rp_ /)
+         CASE ( 5 )
+           ALLOCATE( H_f%val( 6 ) )
+           H_f%val = (/ 4.0_rp_, 1.0_rp_, 0.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_ /)
+         END SELECT
+
+!  A = ( 2 1 0 / 0 1 1 )
+
+         CALL QPT_put_A( A_f%type, TRIM( types( ia ) ), inform = stat )
+         IF ( stat /= 0 ) STOP 1
+         A_f%m = m_f ; A_f%n = n_f
+         SELECT CASE ( fmt_id( ia ) )
+         CASE ( 1 )
+           ALLOCATE( A_f%row( 4 ), A_f%col( 4 ), A_f%val( 4 ) )
+           A_f%ne = 4
+           A_f%row = (/ 1, 1, 2, 2 /) ; A_f%col = (/ 1, 2, 2, 3 /)
+           A_f%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 2 )
+           ALLOCATE( A_f%col( 4 ), A_f%ptr( m_f + 1 ), A_f%val( 4 ) )
+           A_f%col = (/ 1, 2, 2, 3 /) ; A_f%ptr = (/ 1, 3, 5 /)
+           A_f%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 3 )
+           ALLOCATE( A_f%row( 4 ), A_f%ptr( n_f + 1 ), A_f%val( 4 ) )
+           A_f%row = (/ 1, 1, 2, 2 /) ; A_f%ptr = (/ 1, 2, 4, 5 /)
+           A_f%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 4 )
+           ALLOCATE( A_f%val( 6 ) )
+           A_f%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 5 )
+           ALLOCATE( A_f%val( 6 ) )
+           A_f%val = (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_, 1.0_rp_ /)
+         END SELECT
+
+!  C = ( 1/2 1/4 / 1/4 1 ), stored by its lower triangle
+
+         CALL QPT_put_H( C_f%type, TRIM( types( ih ) ), inform = stat )
+         IF ( stat /= 0 ) STOP 1
+         C_f%m = m_f ; C_f%n = m_f
+         SELECT CASE ( fmt_id( ih ) )
+         CASE ( 1 )
+           ALLOCATE( C_f%row( 3 ), C_f%col( 3 ), C_f%val( 3 ) )
+           C_f%ne = 3
+           C_f%row = (/ 1, 2, 2 /) ; C_f%col = (/ 1, 1, 2 /)
+         CASE ( 2 )
+           ALLOCATE( C_f%col( 3 ), C_f%ptr( m_f + 1 ), C_f%val( 3 ) )
+           C_f%col = (/ 1, 1, 2 /) ; C_f%ptr = (/ 1, 2, 4 /)
+         CASE ( 3 )
+           ALLOCATE( C_f%row( 3 ), C_f%ptr( m_f + 1 ), C_f%val( 3 ) )
+           C_f%row = (/ 1, 2, 2 /) ; C_f%ptr = (/ 1, 3, 4 /)
+         CASE DEFAULT
+           ALLOCATE( C_f%val( 3 ) )
+         END SELECT
+         C_f%val = (/ 0.5_rp_, 0.25_rp_, 1.0_rp_ /)
+
+!  factorize and solve
+
+         CALL SBLS_initialize( data_f, control_f, info_f )
+         CALL WHICH_sls( control_f )
+         control_f%preconditioner = 2 ; control_f%factorization = fact
+         CALL SBLS_form_and_factorize( n_f, m_f, H_f, A_f, C_f, data_f,        &
+                                       control_f, info_f )
+         IF ( info_f%status == 0 ) THEN
+           SOL_f = rhs
+           CALL SBLS_solve( n_f, m_f, A_f, C_f, data_f, control_f, info_f,     &
+                            SOL_f )
+         END IF
+         IF ( info_f%status /= 0 ) THEN
+           WRITE( 6, "( ' factorization ', I0, ' H ', A, ' A ', A,             &
+          &             ': status ', I0, ' FAILED' )" ) fact, types( ih ),     &
+             types( ia ), info_f%status
+           failures = failures + 1
+         ELSE IF ( ih == 0 ) THEN
+           SOL_ref = SOL_f
+         ELSE
+           err = MAXVAL( ABS( SOL_f - SOL_ref ) )                              &
+                   / MAX( 1.0_rp_, MAXVAL( ABS( SOL_ref ) ) )
+           IF ( err > tol ) THEN
+             WRITE( 6, "( ' factorization ', I0, ' H ', A, ' A ', A,           &
+            &             ': error ', ES8.1, ' FAILED' )" ) fact,              &
+               types( ih ), types( ia ), err
+             failures = failures + 1
+           END IF
+         END IF
+         CALL SBLS_terminate( data_f, control_f, info_f )
+         DEALLOCATE( H_f%type, A_f%type, C_f%type )
+         IF ( ALLOCATED( H_f%row ) ) DEALLOCATE( H_f%row )
+         IF ( ALLOCATED( H_f%col ) ) DEALLOCATE( H_f%col )
+         IF ( ALLOCATED( H_f%ptr ) ) DEALLOCATE( H_f%ptr )
+         IF ( ALLOCATED( H_f%val ) ) DEALLOCATE( H_f%val )
+         IF ( ALLOCATED( A_f%row ) ) DEALLOCATE( A_f%row )
+         IF ( ALLOCATED( A_f%col ) ) DEALLOCATE( A_f%col )
+         IF ( ALLOCATED( A_f%ptr ) ) DEALLOCATE( A_f%ptr )
+         IF ( ALLOCATED( A_f%val ) ) DEALLOCATE( A_f%val )
+         IF ( ALLOCATED( C_f%row ) ) DEALLOCATE( C_f%row )
+         IF ( ALLOCATED( C_f%col ) ) DEALLOCATE( C_f%col )
+         IF ( ALLOCATED( C_f%ptr ) ) DEALLOCATE( C_f%ptr )
+         IF ( ALLOCATED( C_f%val ) ) DEALLOCATE( C_f%val )
+       END DO
+     END DO
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' storage format tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' storage format tests: all solutions agree' )" )
+
+!  End of subroutine FORMAT_TESTS
+
+     END SUBROUTINE FORMAT_TESTS
 
    END PROGRAM GALAHAD_SBLS_EXAMPLE
 
