@@ -230,11 +230,25 @@ filled with the value $w_{i}$ for $i = 1, \ldots ,n$,
 whenever {\tt Hessian\_kind} $\neq 0, 1$.
 If {\tt Hessian\_kind} {= 0, 1}, {\tt WEIGHT} need not be allocated.
 
+\itt{target\_kind} is a scalar variable of type \integer,
+that is used to indicate whether the components of the targets $\bmx^0$
+(if they are used) have special or general values. Possible values for
+{\tt target\_kind} are:
+\begin{description}
+\itt{0}  In this case, $\bmx^0 = 0$.
+
+\itt{1} In this case, $x^0_{i} = 1$ for $i = 1, \ldots ,n$.
+
+\itt{$\neq$ 0,1} In this case, general values of $\bmx^0$ will be used,
+     and will be provided by the user in the component {\tt X0}.
+\end{description}
+
 \itt{X0} is a rank-one allocatable array type \realdp, that 
 must be allocated to have length {\tt n}, and its $j$-th component 
 filled with the value $x^0_{i}$ for $i = 1, \ldots ,n$, 
-whenever {\tt Hessian\_kind} $\neq 0$.
-If {\tt Hessian\_kind} {= 0}, {\tt X0} need not be allocated.
+whenever {\tt Hessian\_kind} $\neq 0$ and {\tt target\_kind} $\neq 0, 1$.
+If {\tt Hessian\_kind} {= 0} or {\tt target\_kind} {= 0, 1},
+{\tt X0} need not be allocated.
 
 \itt{gradient\_kind} is a scalar variable of type \integer, 
 that is used to indicate whether the components of the gradient $\bmg$ 
