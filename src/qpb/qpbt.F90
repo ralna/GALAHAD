@@ -1,8 +1,9 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 08:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPB_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_QPB_precision
+   USE GALAHAD_QPT_precision, ONLY: QPT_put_H, QPT_put_A
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infbnd = 10.0_rp_ ** 9
@@ -630,6 +631,10 @@
    DEALLOCATE( p%A%type, p%H%type )
    IF ( ALLOCATED( p%WEIGHT ) ) DEALLOCATE( p%WEIGHT )
    IF ( ALLOCATED( p%X0 ) ) DEALLOCATE( p%X0 )
+!  storage format tests
+
+   CALL FORMAT_TESTS( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -650,4 +655,221 @@
      control%LSQP_control%SBLS_control%definite_linear_solver                  &
        = definite_linear_solver
      END SUBROUTINE WHICH_sls
+!-*-*-*-*-*-*-   F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE FORMAT_TESTS( )
+
+!  Check that H and A may be given in any of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with DENSE a synonym for DENSE_BY_ROWS), with the type strings in either
+!  case (the types are set by QPT_put_H and QPT_put_A, which convert them
+!  to upper case). The problem
+
+!    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with H = ( 4 1 0 / 1 3 1 / 0 1 2 ) and A = ( 2 1 0 / 0 1 1 ), is solved
+!  for each format, and then solved again with H and A scaled by 2 and
+!  the structure reused
+!  (new_problem_structure = .FALSE.). The solutions must agree with
+!  those found with the matrices in upper-case co-ordinate form
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: ih, ia, pass, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_f
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       types = (/ 'COORDINATE       ', 'coordinate       ',                    &
+                  'Sparse_By_Rows   ', 'sparse_by_columns',                    &
+                  'dense            ', 'Dense_By_Rows    ',                    &
+                  'DENSE_BY_COLUMNS ' /)
+     TYPE ( QPT_problem_type ) :: pf
+     TYPE ( QPB_data_type ) :: dataf
+     TYPE ( QPB_control_type ) :: controlf
+     TYPE ( QPB_inform_type ) :: informf
+
+     WRITE( 6, "( /, ' storage format tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pf%n = n ; pf%m = m ; pf%f = 0.0_rp_
+     ALLOCATE( pf%G( n ), pf%X_l( n ), pf%X_u( n ), pf%C( m ), pf%C_l( m ),    &
+               pf%C_u( m ), pf%X( n ), pf%Y( m ), pf%Z( n ) )
+     pf%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pf%X_l = (/ - 1.0_rp_, - infty_f, - infty_f /)
+     pf%X_u = (/ 1.0_rp_, infty_f, 2.0_rp_ /)
+     pf%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pf%C_u = (/ 4.0_rp_, infty_f /)
+
+!  loop over the formats for H, and a different one for A, the first
+!  pair being the reference
+
+     DO ih = 0, nf
+       IF ( ih == 0 ) THEN
+         ia = 0
+       ELSE
+         ia = MOD( ih + 1, nf ) + 1
+       END IF
+       CALL QPB_initialize( dataf, controlf, informf )
+       CALL WHICH_sls( controlf )
+       controlf%infinity = infty_f
+       DO pass = 1, 2
+         pf%new_problem_structure = pass == 1
+         CALL FORMAT_SET_MATRICES( pf, .TRUE., types( ih ), types( ia ),       &
+                                   fmt_id( ih ), fmt_id( ia ),                 &
+                                   REAL( pass, KIND = rp_ ) )
+         pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
+         CALL QPB_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
+         IF ( informf%status /= 0 ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
+          &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
+             informf%status
+           failures = failures + 1
+         ELSE IF ( ih == 0 ) THEN
+           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X
+         ELSE
+           err = MAX( ABS( informf%obj - obj_ref( pass ) )                     &
+                        / MAX( 1.0_rp_, ABS( obj_ref( pass ) ) ),              &
+                      MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                &
+                        / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) ) )
+           IF ( err > tol ) THEN
+             WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': error ',        &
+            &               ES8.1, ' FAILED' )" ) types( ih ), types( ia ),    &
+               pass, err
+             failures = failures + 1
+           END IF
+         END IF
+       END DO
+       CALL QPB_terminate( dataf, controlf, informf )
+     END DO
+
+     DEALLOCATE( pf%G, pf%X_l, pf%X_u, pf%C, pf%C_l, pf%C_u, pf%X, pf%Y,       &
+                 pf%Z )
+     IF ( ALLOCATED( pf%H%type ) ) DEALLOCATE( pf%H%type )
+     IF ( ALLOCATED( pf%H%row ) ) DEALLOCATE( pf%H%row )
+     IF ( ALLOCATED( pf%H%col ) ) DEALLOCATE( pf%H%col )
+     IF ( ALLOCATED( pf%H%ptr ) ) DEALLOCATE( pf%H%ptr )
+     IF ( ALLOCATED( pf%H%val ) ) DEALLOCATE( pf%H%val )
+     IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+     IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+     IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+     IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+     IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' storage format tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' storage format tests: all solutions agree' )" )
+
+!  End of subroutine FORMAT_TESTS
+
+     END SUBROUTINE FORMAT_TESTS
+
+!-*-*-*-   F O R M A T _ S E T _ M A T R I C E S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE FORMAT_SET_MATRICES( pf, set_h, type_h, type_a, format_h,      &
+                                     format_a, scale )
+
+!  Set H (if set_h is true) and A in the formats format_h and format_a
+!  (1 = co-ordinate, 2 = sparse by rows, 3 = sparse by columns, 4 = dense
+!  by rows and 5 = dense by columns), with types type_h and type_a, and
+!  their values scaled by scale. The structure is only set if
+!  pf%new_problem_structure is true
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: pf
+     LOGICAL, INTENT( IN ) :: set_h
+     CHARACTER ( LEN = * ), INTENT( IN ) :: type_h, type_a
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: format_h, format_a
+     REAL ( KIND = rp_ ), INTENT( IN ) :: scale
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: stat
+
+!  H = ( 4 1 0 / 1 3 1 / 0 1 2 ), stored by its lower triangle
+
+     IF ( set_h ) THEN
+       IF ( pf%new_problem_structure ) THEN
+         IF ( ALLOCATED( pf%H%type ) ) DEALLOCATE( pf%H%type )
+         IF ( ALLOCATED( pf%H%row ) ) DEALLOCATE( pf%H%row )
+         IF ( ALLOCATED( pf%H%col ) ) DEALLOCATE( pf%H%col )
+         IF ( ALLOCATED( pf%H%ptr ) ) DEALLOCATE( pf%H%ptr )
+         IF ( ALLOCATED( pf%H%val ) ) DEALLOCATE( pf%H%val )
+         CALL QPT_put_H( pf%H%type, TRIM( type_h ), inform = stat )
+         IF ( stat /= 0 ) STOP 1
+         SELECT CASE ( format_h )
+         CASE ( 1 )
+           ALLOCATE( pf%H%row( 5 ), pf%H%col( 5 ), pf%H%val( 5 ) )
+           pf%H%ne = 5
+           pf%H%row = (/ 1, 2, 2, 3, 3 /) ; pf%H%col = (/ 1, 1, 2, 2, 3 /)
+         CASE ( 2 )
+           ALLOCATE( pf%H%col( 5 ), pf%H%ptr( n + 1 ), pf%H%val( 5 ) )
+           pf%H%col = (/ 1, 1, 2, 2, 3 /) ; pf%H%ptr = (/ 1, 2, 4, 6 /)
+         CASE ( 3 )
+           ALLOCATE( pf%H%row( 5 ), pf%H%ptr( n + 1 ), pf%H%val( 5 ) )
+           pf%H%row = (/ 1, 2, 2, 3, 3 /) ; pf%H%ptr = (/ 1, 3, 5, 6 /)
+         CASE DEFAULT
+           ALLOCATE( pf%H%val( n * ( n + 1 ) / 2 ) )
+         END SELECT
+       END IF
+       SELECT CASE ( format_h )
+       CASE ( 1, 2, 3 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_,             &
+                               2.0_rp_ /)
+       CASE ( 4 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 0.0_rp_,             &
+                               1.0_rp_, 2.0_rp_ /)
+       CASE ( 5 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 0.0_rp_, 3.0_rp_,             &
+                               1.0_rp_, 2.0_rp_ /)
+       END SELECT
+     END IF
+
+!  A = ( 2 1 0 / 0 1 1 )
+
+     IF ( pf%new_problem_structure ) THEN
+       IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+       IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+       IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+       IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+       IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+       CALL QPT_put_A( pf%A%type, TRIM( type_a ), inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       SELECT CASE ( format_a )
+       CASE ( 1 )
+         ALLOCATE( pf%A%row( 4 ), pf%A%col( 4 ), pf%A%val( 4 ) )
+         pf%A%ne = 4
+         pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%col = (/ 1, 2, 2, 3 /)
+       CASE ( 2 )
+         ALLOCATE( pf%A%col( 4 ), pf%A%ptr( m + 1 ), pf%A%val( 4 ) )
+         pf%A%col = (/ 1, 2, 2, 3 /) ; pf%A%ptr = (/ 1, 3, 5 /)
+       CASE ( 3 )
+         ALLOCATE( pf%A%row( 4 ), pf%A%ptr( n + 1 ), pf%A%val( 4 ) )
+         pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%ptr = (/ 1, 2, 4, 5 /)
+       CASE DEFAULT
+         ALLOCATE( pf%A%val( m * n ) )
+       END SELECT
+     END IF
+     SELECT CASE ( format_a )
+     CASE ( 1, 2, 3 )
+       pf%A%val = scale * (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     CASE ( 4 )
+       pf%A%val = scale * (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_,      &
+                             1.0_rp_ /)
+     CASE ( 5 )
+       pf%A%val = scale * (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_,      &
+                             1.0_rp_ /)
+     END SELECT
+
+!  End of subroutine FORMAT_SET_MATRICES
+
+     END SUBROUTINE FORMAT_SET_MATRICES
+
+
    END PROGRAM GALAHAD_QPB_EXAMPLE
