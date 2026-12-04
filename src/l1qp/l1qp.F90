@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:41 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -3448,7 +3448,7 @@ H_loop: DO i = 1, prob%n
         inform%time%clock_preprocess =                                         &
           inform%time%clock_preprocess + clock_now - clock_record
         prob%new_problem_structure = data%new_problem_structure_dqp
-        data%save_structure = .TRUE.
+        data%save_structure_dqp = .TRUE.
       END IF
 
 !  if required, record the variable and constraint status

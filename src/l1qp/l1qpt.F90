@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:41 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:43 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1374,7 +1374,8 @@
 !  solve it again with H and A scaled by 2 and the structure reused
 !  (new_problem_structure = .FALSE.), without (refine = .FALSE.) and with
 !  (refine = .TRUE.) a final refinement by DQP. The second solution must
-!  agree with that of the scaled problem solved from scratch
+!  agree with that of the scaled problem solved from scratch, and
+!  new_problem_structure must be returned unchanged
 
 !  Local variables
 
@@ -1429,6 +1430,12 @@
              WRITE( 6, "( ' refine = ', L1, ' run ', I0, ' pass ', I0,         &
             &             ': status ', I0, ' FAILED' )" )                      &
                refine, run, pass, inform_r%status
+             STOP 1
+           END IF
+           IF ( pr%new_problem_structure .NEQV. ( pass == run ) ) THEN
+             WRITE( 6, "( ' refine = ', L1, ' run ', I0, ' pass ', I0,         &
+            &             ': new_problem_structure changed FAILED' )" )        &
+               refine, run, pass
              STOP 1
            END IF
          END DO
