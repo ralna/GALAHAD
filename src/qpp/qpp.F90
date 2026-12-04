@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2026-11-10 AT 07:41 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:12 GMT.
 
 #include "galahad_modules.h"
 
@@ -2390,6 +2390,7 @@
 !  original dense column storage
 
           ELSE IF ( map%a_type == a_dense_by_columns ) THEN
+            map%IW( : map%m ) = 0
             l = 0
             DO k = 1, map%n
               j = map%x_map( k )
@@ -2398,7 +2399,7 @@
                 l = l + 1
                 IF ( j <= prob%n ) THEN
                   prob%A%col( l ) = j
-                  map%IW( ll ) = map%IW( ll ) + 1
+                  map%IW( i ) = map%IW( i ) + 1
                 ELSE
                   prob%A%col( l ) = i
                 END IF
