@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 15:48 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:16 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CONVERT_TEST
    USE GALAHAD_KINDS_precision
@@ -572,6 +572,14 @@
      DEALLOCATE( H_out%val,  H_out%type, STAT = i )
    END DO
 
+!  =====================================================================
+!  convert diagonal, scaled-identity and identity matrices to each of the
+!  symmetric formats; the result must be diag( 1, 2, 3 ), 2 I or I
+!  =====================================================================
+
+   WRITE( 6, "( /, ' diagonal and identity tests' )" )
+   CALL SPECIAL_TESTS( )
+
 !  ================
 !  error exit tests
 !  ================
@@ -788,5 +796,110 @@
        DEALLOCATE( H%row, H%col, H%val, H%type )
      END SELECT
      END SUBROUTINE DEALLOCATE_H
+
+     SUBROUTINE SPECIAL_TESTS( )
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, s, failures
+     REAL ( KIND = rp_ ) :: err
+     REAL ( KIND = rp_ ), DIMENSION( n, n ) :: D, H_dense
+     CHARACTER ( LEN = 15 ), DIMENSION( 3 ), PARAMETER ::                      &
+       types = (/ 'DIAGONAL       ', 'SCALED_IDENTITY', 'IDENTITY       ' /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 5 ), PARAMETER ::                      &
+       formats = (/ 'SPARSE_BY_COLUMNS', 'SPARSE_BY_ROWS   ',                  &
+                    'COORDINATE       ', 'DENSE_BY_ROWS    ',                  &
+                    'DENSE_BY_COLUMNS ' /)
+     TYPE ( SMT_type ) :: H, H_out
+
+     failures = 0
+     H%m = n ; H%n = n
+     DO k = 1, 3
+       CALL SMT_put( H%type, TRIM( types( k ) ), s )
+       D = 0.0_rp_
+       SELECT CASE ( k )
+       CASE ( 1 )
+         ALLOCATE( H%val( n ) )
+         H%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_ /)
+         DO i = 1, n
+           D( i, i ) = H%val( i )
+         END DO
+       CASE ( 2 )
+         ALLOCATE( H%val( 1 ) )
+         H%val( 1 ) = 2.0_rp_
+         DO i = 1, n
+           D( i, i ) = 2.0_rp_
+         END DO
+       CASE ( 3 )
+         ALLOCATE( H%val( 0 ) )
+         DO i = 1, n
+           D( i, i ) = 1.0_rp_
+         END DO
+       END SELECT
+       DO l = 1, 5
+         CALL CONVERT_between_symmetric_formats( H, TRIM( formats( l ) ),      &
+                                                 H_out, control, inform )
+         IF ( inform%status /= 0 ) THEN
+           err = 1.0_rp_
+         ELSE
+
+!  recover the lower triangle of the matrix as a dense array
+
+           H_dense = 0.0_rp_
+           SELECT CASE ( l )
+           CASE ( 1 )
+             DO j = 1, n
+               DO i = H_out%ptr( j ), H_out%ptr( j + 1 ) - 1
+                 H_dense( H_out%row( i ), j )                                  &
+                   = H_dense( H_out%row( i ), j ) + H_out%val( i )
+               END DO
+             END DO
+           CASE ( 2 )
+             DO i = 1, n
+               DO j = H_out%ptr( i ), H_out%ptr( i + 1 ) - 1
+                 H_dense( i, H_out%col( j ) )                                  &
+                   = H_dense( i, H_out%col( j ) ) + H_out%val( j )
+               END DO
+             END DO
+           CASE ( 3 )
+             DO i = 1, H_out%ne
+               H_dense( H_out%row( i ), H_out%col( i ) )                       &
+                 = H_dense( H_out%row( i ), H_out%col( i ) ) + H_out%val( i )
+             END DO
+           CASE ( 4 )
+             s = 0
+             DO i = 1, n
+               DO j = 1, i
+                 s = s + 1 ; H_dense( i, j ) = H_out%val( s )
+               END DO
+             END DO
+           CASE ( 5 )
+             s = 0
+             DO j = 1, n
+               DO i = j, n
+                 s = s + 1 ; H_dense( i, j ) = H_out%val( s )
+               END DO
+             END DO
+           END SELECT
+           err = MAXVAL( ABS( H_dense - D ) )
+         END IF
+         IF ( err > 0.0_rp_ ) THEN
+           WRITE( 6, "( ' convert ', A, ' to ', A, ': status = ', I0,          &
+          &             ' FAILED' )" ) TRIM( types( k ) ),                     &
+             TRIM( formats( l ) ), inform%status
+           failures = failures + 1
+         END IF
+         IF ( ALLOCATED( H_out%row ) ) DEALLOCATE( H_out%row )
+         IF ( ALLOCATED( H_out%col ) ) DEALLOCATE( H_out%col )
+         IF ( ALLOCATED( H_out%ptr ) ) DEALLOCATE( H_out%ptr )
+         IF ( ALLOCATED( H_out%val ) ) DEALLOCATE( H_out%val )
+         IF ( ALLOCATED( H_out%type ) ) DEALLOCATE( H_out%type )
+       END DO
+       DEALLOCATE( H%val, H%type )
+     END DO
+     IF ( failures > 0 ) STOP 1
+     WRITE( 6, "( ' all conversions correct' )" )
+     END SUBROUTINE SPECIAL_TESTS
 
    END PROGRAM GALAHAD_CONVERT_TEST

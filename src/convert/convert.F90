@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-09 AT 09:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -3382,7 +3382,7 @@
       CASE ( 'DIAGONAL' )
         ne = A%n
         sum_duplicates = .FALSE.
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         ne = A%n
         sum_duplicates = .FALSE.
       CASE ( 'IDENTITY' )
@@ -3540,7 +3540,7 @@
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 : n )
         IF ( map_vals ) MAP( : n ) = [ ( i, i = 1, n ) ]
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_ptr( 1 : n + 1 ) = [ ( i, i = 1, n + 1 ) ]
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 )
@@ -3816,7 +3816,7 @@
       CASE ( 'DIAGONAL' )
         ne = A%n
         sum_duplicates = .FALSE.
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         ne = A%n
         sum_duplicates = .FALSE.
       CASE ( 'IDENTITY' )
@@ -3974,7 +3974,7 @@
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 : n )
         IF ( map_vals ) MAP( : n ) = [ ( i, i = 1, n ) ]
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_ptr( 1 : n + 1 ) = [ ( i, i = 1, n + 1 ) ]
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 )
@@ -4274,7 +4274,7 @@
         ne = A%ne
       CASE ( 'DIAGONAL' )
         ne = A%n
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         ne = A%n
       CASE ( 'IDENTITY' )
         ne = A%n
@@ -4420,7 +4420,7 @@
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 : n )
         IF ( map_vals ) MAP( 1 : n ) = [ ( i, i = 1, n ) ]
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_ne = n
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_col( 1 : n ) = [ ( i, i = 1, n ) ]
@@ -4533,7 +4533,8 @@
 
       SELECT CASE( SMT_get( A%type ) )
       CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',                     &
-             'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' )
+             'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',              &
+             'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' )
 
 !  type of A unknown
 
@@ -4635,7 +4636,7 @@
           A_out_val( k ) = A%val( j )
           IF ( map_vals ) MAP( j ) = k
         END DO
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_val( : ne ) = zero
         DO j = 1, n
           k = ( j * ( j - 1 ) ) / 2 + j
@@ -4754,7 +4755,8 @@
 
       SELECT CASE( SMT_get( A%type ) )
       CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',                     &
-             'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' )
+             'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',              &
+             'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' )
 
 !  type of A unknown
 
@@ -4858,17 +4860,17 @@
           A_out_val( k ) = A%val( i )
           IF ( map_vals ) MAP( i ) = k
         END DO
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_val( : ne ) = zero
         DO j = 1, n
-          k = ( j * ( j - 1 ) ) / 2 + j
+          k = n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + j
           A_out_val( k ) = A%val( 1 )
           IF ( map_vals ) MAP( j ) = n + 1
         END DO
       CASE ( 'IDENTITY' )
         A_out_val( : ne ) = zero
         DO j = 1, n
-          k = ( j * ( j - 1 ) ) / 2 + j
+          k = n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + j
           A_out_val( k ) = 1.0_rp_
           IF ( map_vals ) MAP( j ) = 0
         END DO

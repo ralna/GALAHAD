@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-14 AT 11:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:16 GMT.
 
 #include "galahad_modules.h"
 
@@ -1251,7 +1251,7 @@
         A_out_ptr( 1 : n + 1 ) = [ ( i, i = 1, n + 1 ) ]
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 : n )
-      CASE ( 'SCALED-IDENTITY' )
+      CASE ( 'SCALED_IDENTITY' )
         A_out_ptr( 1 : n + 1 ) = [ ( i, i = 1, n + 1 ) ]
         A_out_row( 1 : n ) = [ ( i, i = 1, n ) ]
         A_out_val( 1 : n ) = A%val( 1 )
