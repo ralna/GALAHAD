@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:54 GMT.
 
 #include "galahad_modules.h"
 
@@ -1675,7 +1675,7 @@
                             inform%BPMPD_inform )
           inform%iter = inform%BPMPD_inform%iter
           inform%obj = inform%BPMPD_inform%obj
-          inform%status = inform%E04NQF_inform%status
+          inform%status = inform%BPMPD_inform%status
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' BPMPD solve error status = ', I0 )" ) prefix, inform%status
