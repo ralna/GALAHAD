@@ -27,6 +27,7 @@
 !        ----------------------------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_SYMBOLS
      USE GALAHAD_STRING, ONLY: STRING_integer_right_6, STRING_real_7
      USE GALAHAD_SPACE_precision
@@ -3983,7 +3984,7 @@
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%bqp_inform%status = GALAHAD_error_optional
