@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1224,6 +1224,12 @@
               X_stat_r, C_stat_r )
        CALL DQP_information( data_r, inform_r, status_r )
        obj = inform_r%obj
+       IF ( inform_r%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_r%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': status = ', I0,       &
+        &  ' skipped' )" ) k, W( : , i ), inform_r%status
+         CYCLE
+       END IF
        IF ( k <= 0 ) THEN
          ok = inform_r%status == 0
          ref( i ) = obj
