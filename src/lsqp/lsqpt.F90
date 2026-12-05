@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -654,7 +654,7 @@
      REAL ( KIND = rp_ ), DIMENSION( n ) :: X_resolve
      LOGICAL :: unchanged
      TYPE ( QPT_problem_type ) :: pr
-     TYPE ( LSQP_data_type ) :: data_r
+     TYPE ( LSQP_data_type ), SAVE :: data_r
      TYPE ( LSQP_control_type ) :: control_r
      TYPE ( LSQP_inform_type ) :: inform_r
 
@@ -757,7 +757,7 @@
      REAL ( KIND = rp_ ) :: tol, obj_ref, err
      REAL ( KIND = rp_ ), DIMENSION( n ) :: X_ref
      TYPE ( QPT_problem_type ) :: pt
-     TYPE ( LSQP_data_type ) :: data_t
+     TYPE ( LSQP_data_type ), SAVE :: data_t
      TYPE ( LSQP_control_type ) :: control_t
      TYPE ( LSQP_inform_type ) :: inform_t
 
