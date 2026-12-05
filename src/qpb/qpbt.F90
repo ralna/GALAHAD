@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -691,7 +691,7 @@
                   'dense            ', 'Dense_By_Rows    ',                    &
                   'DENSE_BY_COLUMNS ' /)
      TYPE ( QPT_problem_type ) :: pf
-     TYPE ( QPB_data_type ) :: dataf
+     TYPE ( QPB_data_type ), SAVE :: dataf
      TYPE ( QPB_control_type ) :: controlf
      TYPE ( QPB_inform_type ) :: informf
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 13:03 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DLP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1290,7 +1290,7 @@
                   'dense            ', 'Dense_By_Rows    ',                    &
                   'DENSE_BY_COLUMNS ' /)
      TYPE ( QPT_problem_type ) :: pf
-     TYPE ( DLP_data_type ) :: dataf
+     TYPE ( DLP_data_type ), SAVE :: dataf
      TYPE ( DLP_control_type ) :: controlf
      TYPE ( DLP_inform_type ) :: informf
 
