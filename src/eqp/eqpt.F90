@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_EQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -795,7 +795,13 @@
            pf%C = (/ - 1.0_rp_, 0.5_rp_ /)
            CALL EQP_resolve( pf, dataf, controlf, informf )
          END IF
-         IF ( informf%status /= 0 ) THEN
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
+          &             ' skipped' )" ) types( ih ), types( ia ), pass,        &
+             informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
           &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
              informf%status
