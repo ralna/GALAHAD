@@ -93,7 +93,7 @@ must be renamed on one of the {\tt USE} statements.
 Each of the input matrices $\bmH$, $\bmA$ and $\bmC$
 may be stored in a variety of input formats.
 
-\subsubsection{Dense storage format}\label{dense}
+\subsubsection{Dense row-wise storage format}\label{dense}
 The matrix $\bmA$ is stored as a compact
 dense matrix by rows, that is, the values of the entries of each row in turn are
 stored in order within an appropriate real one-dimensional array.
@@ -108,6 +108,20 @@ will hold the value $h_{ij}$ (and, by symmetry, $h_{ji}$)
 for $1 \leq j \leq i \leq n$. Similarly
 component $i \ast (i-1)/2 + j$ of the storage array {\tt C\%val}
 will hold the value $c_{ij}$ (and, by symmetry, $c_{ji}$)
+for $1 \leq j \leq i \leq m$.
+
+\subsubsection{Dense column-wise storage format}\label{densec}
+The matrix $\bmA$ is stored as a compact
+dense matrix by columns, that is, the values of the entries of each column
+in turn are stored in order within an appropriate real one-dimensional array.
+Component $m \ast (j-1) + i$ of the storage array {\tt A\%val} will hold the
+value $a_{ij}$ for $i = 1, \ldots , m$, $j = 1, \ldots , n$.
+The lower triangles of $\bmH$ and $\bmC$ will be stored by columns, that is
+component $n \ast (j-1) - j \ast (j-1)/2 + i$ of the storage array
+{\tt H\%val} will hold the value $h_{ij}$ (and, by symmetry, $h_{ji}$)
+for $1 \leq j \leq i \leq n$, and similarly
+component $m \ast (j-1) - j \ast (j-1)/2 + i$ of the storage array
+{\tt C\%val} will hold the value $c_{ij}$ (and, by symmetry, $c_{ji}$)
 for $1 \leq j \leq i \leq m$.
 
 \subsubsection{Sparse co-ordinate storage format}\label{coordinate}
@@ -139,8 +153,27 @@ requiring integer arrays {\tt H\%ptr}, {\tt H\%col}, and
 a real array {\tt H\%val}),
 except that only the entries in the lower triangle need be stored.
 
-For sparse matrices, this scheme almost always requires less storage than
-its predecessor.
+\subsubsection{Sparse column-wise storage format}\label{columnwise}
+Once again only the nonzero entries are stored, but this time
+they are ordered so that those in column $j$ appear directly before those
+in column $j+1$. For the $j$-th column of $\bmA$, the $j$-th component of
+the integer array {\tt A\%ptr} holds the position of the first entry in this
+column, while {\tt A\%ptr} $(n+1)$ holds the total number of entries plus one.
+The row indices $i$ and values $a_{ij}$ of the entries in the $j$-th column
+are stored in components
+$l =$ {\tt A\%ptr}$(j)$, \ldots ,{\tt A\%ptr} $(j+1)-1$ of the
+integer array {\tt A\%row}, and real array {\tt A\%val}, respectively.
+The same scheme is applicable to
+$\bmH$ and $\bmC$ (thus, for $\bmH$,
+requiring integer arrays {\tt H\%ptr}, {\tt H\%row}, and
+a real array {\tt H\%val}),
+except that only the entries in the lower triangle need be stored.
+Matrices given in either of the column-wise formats, or as
+{\tt DENSE\_BY\_ROWS} (see below), are copied internally into one of
+the formats above.
+
+For sparse matrices, the row- and column-wise schemes almost always require
+less storage than the co-ordinate scheme.
 
 \subsubsection{Diagonal storage format}\label{diagonal}
 If $\bmH$ is diagonal (i.e., $h_{ij} = 0$ for all $1 \leq i \neq j \leq n$)
@@ -197,13 +230,20 @@ that holds the number of columns in the matrix.
 is used to indicate the storage scheme used. If the dense storage scheme
 (see \S\ref{dense}), is used,
 the first five components of {\tt type} must contain the
-string {\tt DENSE}.
+string {\tt DENSE} (or the first thirteen the string
+{\tt DENSE\_BY\_ROWS}), while for the dense column-wise
+storage scheme (see \S\ref{densec}),
+the first sixteen components of {\tt type} must contain the
+string {\tt DENSE\_BY\_COLUMNS}.
 For the sparse co-ordinate scheme (see \S\ref{coordinate}),
 the first ten components of {\tt type} must contain the
 string {\tt COORDINATE},
 for the sparse row-wise storage scheme (see \S\ref{rowwise}),
 the first fourteen components of {\tt type} must contain the
 string {\tt SPARSE\_BY\_ROWS},
+for the sparse column-wise storage scheme (see \S\ref{columnwise}),
+the first seventeen components of {\tt type} must contain the
+string {\tt SPARSE\_BY\_COLUMNS},
 for the diagonal storage scheme (see \S\ref{diagonal}),
 the first eight components of {\tt type} must contain the
 string {\tt DIAGONAL}.
@@ -984,7 +1024,9 @@ and {\tt inform\%bad\_alloc} respectively.
    {\tt prob\%n} $> 0$ or {\tt prob\%m} $\geq  0$
     or requirements that {\tt prob\%A\_type}, {\tt prob\%H\_type} and
     {\tt prob\%C\_\-type} contain its relevant string
-    {\tt 'DENSE'}, {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'},
+    {\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'}, {\tt 'DENSE\_BY\_COLUMNS'},
+    {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'},
+    {\tt 'SPARSE\_BY\_COLUMNS'},
     {\tt 'DIAGONAL'}, {\tt 'SCALED\_IDENTITY'}, {\tt 'IDENTITY'},
     {\tt 'ZERO'} or {\tt 'NONE'}
     has been violated.
@@ -1266,8 +1308,10 @@ interest to the general user, may be returned.
  {\tt control\%error}, {\tt control\%out} and {\tt control\%print\_level}.
 \galrestrictions {\tt prob\%n} $> 0$, {\tt prob\%m} $\geq  0$,
 {\tt prob\%H\_type}, {\tt prob\%A\_type}
-and {\tt prob\%C\_type} $\in \{${\tt 'DENSE'},
- {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'}, {\tt 'DIAGONAL'},
+and {\tt prob\%C\_type} $\in \{${\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+ {\tt 'DENSE\_BY\_COLUMNS'},
+ {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'},
+ {\tt 'SPARSE\_BY\_COLUMNS'}, {\tt 'DIAGONAL'},
  {\tt 'SCALED\_IDENTITY'}, {\tt 'IDENTITY'} $\}$,
  {\tt 'ZERO'}, {\tt 'NONE'}.
 \galportability ISO Fortran~95 + TR 15581 or Fortran~2003.

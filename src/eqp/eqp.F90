@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 07:31 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -911,9 +911,12 @@
 !   - 3 one of the restrictions
 !         prob%n     >=  1
 !         prob%m     >=  0
-!         prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
-!         prob%H%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE', 'DIAGONAL',
-!                          'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' }
+!         prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                          'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
+!         prob%H%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                          'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',
+!                          'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO',
+!                          'NONE' }
 !       has been violated.
 !
 !    -5 the constraints are likely inconsistent
@@ -958,8 +961,8 @@
 
 !  Dummy arguments
 
-      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
-      TYPE ( EQP_data_type ), INTENT( INOUT ) :: data
+      TYPE ( QPT_problem_type ), INTENT( INOUT ), TARGET :: prob
+      TYPE ( EQP_data_type ), INTENT( INOUT ), TARGET :: data
       TYPE ( EQP_control_type ), INTENT( IN ) :: control
       TYPE ( EQP_inform_type ), INTENT( INOUT ) :: inform
       REAL ( KIND = rp_ ), OPTIONAL, INTENT( IN ), DIMENSION( prob%n ) :: D
@@ -969,7 +972,9 @@
       INTEGER ( KIND = ip_ ) :: i, j, l
       REAL :: time_start, time_record, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now, f
+      LOGICAL :: h_copied, a_copied
       CHARACTER ( LEN = 80 ) :: array_name
+      TYPE ( SMT_type ), POINTER :: H_in, A_in
 
 !  prefix for all output
 
@@ -1034,6 +1039,39 @@
         END IF
       END IF
 
+!  if H or A are stored by columns, or as DENSE_BY_ROWS, use copies in
+!  formats that are used internally
+
+      h_copied = .FALSE.
+      IF ( prob%Hessian_kind < 0 ) THEN
+        CALL SBLS_copy_matrix( prob%n, prob%n, .TRUE., prob%H, data%H_copy,    &
+                               h_copied, 'H', control%SBLS_control,            &
+                               inform%SBLS_inform )
+        IF ( inform%SBLS_inform%status /= GALAHAD_ok ) THEN
+          inform%status = inform%SBLS_inform%status
+          inform%alloc_status = inform%SBLS_inform%alloc_status
+          inform%bad_alloc = inform%SBLS_inform%bad_alloc ; RETURN
+        END IF
+      END IF
+      CALL SBLS_copy_matrix( prob%m, prob%n, .FALSE., prob%A, data%A_copy,     &
+                             a_copied, 'A', control%SBLS_control,              &
+                             inform%SBLS_inform )
+      IF ( inform%SBLS_inform%status /= GALAHAD_ok ) THEN
+        inform%status = inform%SBLS_inform%status
+        inform%alloc_status = inform%SBLS_inform%alloc_status
+        inform%bad_alloc = inform%SBLS_inform%bad_alloc ; RETURN
+      END IF
+      IF ( h_copied ) THEN
+        H_in => data%H_copy
+      ELSE
+        H_in => prob%H
+      END IF
+      IF ( a_copied ) THEN
+        A_in => data%A_copy
+      ELSE
+        A_in => prob%A
+      END IF
+
 !  If required, write out the problem
 
 !     IF ( control%out > 0 .AND. control%print_level >= 1 ) THEN
@@ -1072,48 +1110,48 @@
               prefix, prob%X0( : prob%n )
           END IF
         ELSE
-          IF ( SMT_get( prob%H%type ) == 'ZERO' .OR.                           &
-               SMT_get( prob%H%type ) == 'NONE' ) THEN
+          IF ( SMT_get( H_in%type ) == 'ZERO' .OR.                             &
+               SMT_get( H_in%type ) == 'NONE' ) THEN
             WRITE( control%out, "( A, ' H = 0' )" ) prefix
-          ELSE IF ( SMT_get( prob%H%type ) == 'IDENTITY' ) THEN
+          ELSE IF ( SMT_get( H_in%type ) == 'IDENTITY' ) THEN
             WRITE( control%out, "( A, ' H = identity' )" ) prefix
-          ELSE IF ( SMT_get( prob%H%type ) == 'SCALED_IDENTITY' ) THEN
+          ELSE IF ( SMT_get( H_in%type ) == 'SCALED_IDENTITY' ) THEN
             WRITE( control%out, "( A, ' H = ', ES24.16, '* identity' )" )      &
-              prefix, prob%H%val( 1 )
-          ELSE IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
+              prefix, H_in%val( 1 )
+          ELSE IF ( SMT_get( H_in%type ) == 'DIAGONAL' ) THEN
             WRITE( control%out, "( A, ' H (diagonal) = ', /, ( 3ES24.16 ) )" ) &
-              prefix, prob%H%val( : prob%n )
-          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+              prefix, H_in%val( : prob%n )
+          ELSE IF ( SMT_get( H_in%type ) == 'DENSE' ) THEN
             WRITE( control%out, "( A, ' H (dense) = ', /, ( 3ES24.16 ) )" )    &
-              prefix, prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
-          ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+              prefix, H_in%val( : prob%n * ( prob%n + 1 ) / 2 )
+          ELSE IF ( SMT_get( H_in%type ) == 'SPARSE_BY_ROWS' ) THEN
             WRITE( control%out, "( A, ' H (row-wise) = ' )" ) prefix
             DO i = 1, prob%n
               WRITE( control%out, "( ( 2X, 2( 2I8, ES24.16 ) ) )" )            &
-                ( i, prob%H%col( j ), prob%H%val( j ),                         &
-                  j = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1 )
+                ( i, H_in%col( j ), H_in%val( j ),                             &
+                  j = H_in%ptr( i ), H_in%ptr( i + 1 ) - 1 )
             END DO
           ELSE
             WRITE( control%out, "( A, ' H (coordinate) = ' )" ) prefix
             WRITE( control%out, "( ( 2X, 2( 2I8, ES24.16 ) ) )" )              &
-              ( prob%H%row( i ), prob%H%col( i ), prob%H%val( i ),             &
-              i = 1, prob%H%ne)
+              ( H_in%row( i ), H_in%col( i ), H_in%val( i ),                   &
+              i = 1, H_in%ne)
           END IF
         END IF
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        IF ( SMT_get( A_in%type ) == 'DENSE' ) THEN
           WRITE( control%out, "( A, ' A (dense) = ', /, ( 10X, 3ES24.16 ) )" ) &
-            prefix, prob%A%val( : prob%n * prob%m )
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+            prefix, A_in%val( : prob%n * prob%m )
+        ELSE IF ( SMT_get( A_in%type ) == 'SPARSE_BY_ROWS' ) THEN
           WRITE( control%out, "( A, ' A (row-wise) = ' )" ) prefix
           DO i = 1, prob%m
             WRITE( control%out, "( ( 2X, 2( 2I8, ES24.16 ) ) )" )              &
-              ( i, prob%A%col( j ), prob%A%val( j ),                           &
-                j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1 )
+              ( i, A_in%col( j ), A_in%val( j ),                               &
+                j = A_in%ptr( i ), A_in%ptr( i + 1 ) - 1 )
           END DO
         ELSE
           WRITE( control%out, "( A, ' A (coordinate) = ' )" ) prefix
           WRITE( control%out, "( ( 2X, 2( 2I8, ES24.16 ) ) )" )                &
-         ( prob%A%row( i ), prob%A%col( i ), prob%A%val( i ), i = 1, prob%A%ne )
+         ( A_in%row( i ), A_in%col( i ), A_in%val( i ), i = 1, A_in%ne )
         END IF
         WRITE( control%out, "( A, ' C =', /, ( 5X, 3ES24.16 ) )" )             &
           prefix, prob%C( : prob%m )
@@ -1130,13 +1168,13 @@
         data%A_eqp%n = prob%n ; data%A_eqp%m = prob%m
         CALL SMT_put( data%A_eqp%type, 'SPARSE_BY_ROWS', inform%alloc_status )
 
-        SELECT CASE ( SMT_get( prob%A%type ) )
+        SELECT CASE ( SMT_get( A_in%type ) )
         CASE ( 'DENSE' )
           data%A_eqp%ne = prob%n * prob%m
         CASE ( 'SPARSE_BY_ROWS' )
-          data%A_eqp%ne = prob%A%ptr( prob%m + 1 ) - 1
+          data%A_eqp%ne = A_in%ptr( prob%m + 1 ) - 1
         CASE ( 'COORDINATE' )
-          data%A_eqp%ne = prob%A%ne
+          data%A_eqp%ne = A_in%ne
         END SELECT
 
 !  assign space for A
@@ -1164,7 +1202,7 @@
 
 !  copy A to row-wise storage
 
-        SELECT CASE ( SMT_get( prob%A%type ) )
+        SELECT CASE ( SMT_get( A_in%type ) )
         CASE ( 'DENSE' )
           data%A_eqp%ptr( 1 ) = 1
           l = 0
@@ -1173,29 +1211,29 @@
             DO j = 1, prob%n
               l = l + 1
               data%A_eqp%col( l ) = j
-              data%A_eqp%val( l ) = prob%A%val( l )
+              data%A_eqp%val( l ) = A_in%val( l )
             END DO
             data%A_eqp%ptr( i + 1 ) = data%A_eqp%ptr( i ) + prob%n
           END DO
         CASE ( 'SPARSE_BY_ROWS' )
-          data%A_eqp%val( : data%A_eqp%ne ) = prob%A%val( : data%A_eqp%ne )
-          data%A_eqp%col( : data%A_eqp%ne ) = prob%A%col( : data%A_eqp%ne )
+          data%A_eqp%val( : data%A_eqp%ne ) = A_in%val( : data%A_eqp%ne )
+          data%A_eqp%col( : data%A_eqp%ne ) = A_in%col( : data%A_eqp%ne )
           data%A_eqp%ptr( : data%A_eqp%m + 1 )                                 &
-            = prob%A%ptr( : data%A_eqp%m + 1 )
+            = A_in%ptr( : data%A_eqp%m + 1 )
         CASE ( 'COORDINATE' )
           data%A_eqp%ptr( 2 : prob%m + 1 ) = 0
-          DO l = 1, prob%A%ne
-            i = prob%A%row( l ) + 1
+          DO l = 1, A_in%ne
+            i = A_in%row( l ) + 1
             data%A_eqp%ptr( i ) = data%A_eqp%ptr( i ) + 1
           END DO
           data%A_eqp%ptr( 1 ) = 1
           DO i = 2, data%A_eqp%m
             data%A_eqp%ptr( i ) = data%A_eqp%ptr( i - 1 ) + data%A_eqp%ptr( i )
           END DO
-          DO l = 1, prob%A%ne
-            i = prob%A%row( l ) ; j = data%A_eqp%ptr( i )
-            data%A_eqp%col( j ) =  prob%A%col( l )
-            data%A_eqp%val( j ) =  prob%A%val( l )
+          DO l = 1, A_in%ne
+            i = A_in%row( l ) ; j = data%A_eqp%ptr( i )
+            data%A_eqp%col( j ) =  A_in%col( l )
+            data%A_eqp%val( j ) =  A_in%val( l )
             data%A_eqp%ptr( i ) = j + 1
           END DO
           DO i = data%A_eqp%m, 1, - 1
@@ -1412,7 +1450,7 @@
       IF ( prob%Hessian_kind >= 0 ) THEN
         IF ( data%n_depen == 0 ) THEN
           CALL EQP_solve_main( prob%n, prob%m, data%H_eqp, data%G_eqp,         &
-                               f, prob%A, prob%q, prob%X, prob%Y,              &
+                               f, A_in, prob%q, prob%X, prob%Y,                &
                                data, control, inform, C = prob%C, D = D )
         ELSE
           CALL EQP_solve_main( prob%n, data%A_eqp%m, data%H_eqp, data%G_eqp,   &
@@ -1421,11 +1459,11 @@
         END IF
       ELSE
         IF ( data%n_depen == 0 ) THEN
-          CALL EQP_solve_main( prob%n, prob%m, prob%H, data%G_eqp,             &
-                               f, prob%A, prob%q, prob%X, prob%Y,              &
+          CALL EQP_solve_main( prob%n, prob%m, H_in, data%G_eqp,               &
+                               f, A_in, prob%q, prob%X, prob%Y,                &
                                data, control, inform, C = prob%C, D = D )
         ELSE
-          CALL EQP_solve_main( prob%n, data%A_eqp%m, prob%H, data%G_eqp,       &
+          CALL EQP_solve_main( prob%n, data%A_eqp%m, H_in, data%G_eqp,         &
                                f, data%A_eqp, prob%q, prob%X, prob%Y,          &
                                data, control, inform, C = data%C, D = D )
         END IF
@@ -1761,8 +1799,8 @@
 
 !  Dummy arguments
 
-      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
-      TYPE ( EQP_data_type ), INTENT( INOUT ) :: data
+      TYPE ( QPT_problem_type ), INTENT( INOUT ), TARGET :: prob
+      TYPE ( EQP_data_type ), INTENT( INOUT ), TARGET :: data
       TYPE ( EQP_control_type ), INTENT( IN ) :: control
       TYPE ( EQP_inform_type ), INTENT( INOUT ) :: inform
 
@@ -1771,6 +1809,7 @@
       INTEGER ( KIND = ip_ ) :: i
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now, f
+      TYPE ( SMT_type ), POINTER :: H_in, A_in
 
       CALL CPU_TIME( time_start ) ; CALL CLOCK_time( clock_start )
 
@@ -1837,16 +1876,36 @@
         END IF
       END IF
 
+!  use the copies of H and A made by EQP_solve if they are stored by columns,
+!  or as DENSE_BY_ROWS
+
+      IF ( prob%Hessian_kind < 0 .AND. ALLOCATED( prob%H%type ) ) THEN
+        SELECT CASE ( SMT_get( prob%H%type ) )
+        CASE ( 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'SPARSE_BY_COLUMNS' )
+          H_in => data%H_copy
+        CASE DEFAULT
+          H_in => prob%H
+        END SELECT
+      ELSE
+        H_in => prob%H
+      END IF
+      SELECT CASE ( SMT_get( prob%A%type ) )
+      CASE ( 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'SPARSE_BY_COLUMNS' )
+        A_in => data%A_copy
+      CASE DEFAULT
+        A_in => prob%A
+      END SELECT
+
 !  Call the solver
 
       IF ( data%m == prob%m .AND. data%n == prob%n ) THEN
         IF ( prob%Hessian_kind >= 0 ) THEN
           CALL EQP_resolve_main( prob%n, prob%m, data%H_eqp, data%G_eqp, f,    &
-                                 prob%A, prob%q, prob%X, prob%Y,               &
+                                 A_in, prob%q, prob%X, prob%Y,                 &
                                  data, control, inform, C = prob%C )
         ELSE
-          CALL EQP_resolve_main( prob%n, prob%m, prob%H, data%G_eqp, f,        &
-                                 prob%A, prob%q, prob%X, prob%Y,               &
+          CALL EQP_resolve_main( prob%n, prob%m, H_in, data%G_eqp, f,          &
+                                 A_in, prob%q, prob%X, prob%Y,                 &
                                  data, control, inform, C = prob%C )
         END IF
       ELSE
@@ -1855,7 +1914,7 @@
                                  data%A_eqp, prob%q, prob%X, prob%Y,           &
                                  data, control, inform, C = prob%C )
         ELSE
-          CALL EQP_resolve_main( data%n, data%m, prob%H, data%G_eqp, f,        &
+          CALL EQP_resolve_main( data%n, data%m, H_in, data%G_eqp, f,          &
                                  data%A_eqp, prob%q, prob%X, prob%Y,           &
                                  data, control, inform, C = prob%C )
         END IF
@@ -2724,6 +2783,20 @@
 
       array_name = 'eqp: data%C_status'
       CALL SPACE_dealloc_array( data%C_status,                                 &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'eqp: data%H_copy'
+      CALL SPACE_dealloc_smt_type( data%H_copy,                                &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'eqp: data%A_copy'
+      CALL SPACE_dealloc_smt_type( data%A_copy,                                &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &

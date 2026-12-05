@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -379,6 +379,7 @@
        TYPE ( QPD_dims_type ) :: dims
        TYPE ( QPT_dimensions_type ) :: LSP_dims
        TYPE ( SMT_type ) :: K, H_sbls, A_sbls, C_sbls, A_eqp, H_eqp
+       TYPE ( SMT_type ) :: H_copy, A_copy
        TYPE ( SILS_factors ) :: FACTORS
        TYPE ( SILS_control ) :: CNTL
        TYPE ( QPP_control_type ) :: QPP_control
@@ -1472,7 +1473,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: i, j, l, iores
+      INTEGER ( KIND = ip_ ) :: i, j, l, ll, l_start, l_end, iores
       REAL ( KIND = rp_ ) :: g
       LOGICAL :: filexx
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: DX, WORK_n
@@ -1532,7 +1533,8 @@
 !  general constraints
 
         IF ( .NOT. PRESENT( just_equality ) ) THEN
-          IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+          IF ( SMT_get( prob%A%type ) == 'DENSE' .OR.                          &
+               SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
             l = 0
             DO i = 1, prob%m
               IF ( prob%C_l( i ) >= - infinity ) THEN
@@ -1579,6 +1581,36 @@
                     i, prob%A%col( l ), STRING_real_12( prob%A%val( l ) )
                 END DO
               END IF
+            END DO
+          ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' .OR.          &
+                    SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+            l = 0
+            DO j = 1, prob%n
+              IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+                l_start = l + 1 ; l_end = l + prob%m ; l = l_end
+              ELSE
+                l_start = prob%A%ptr( j ) ; l_end = prob%A%ptr( j + 1 ) - 1
+              END IF
+              DO ll = l_start, l_end
+                IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+                  i = ll - l_start + 1
+                ELSE
+                  i = prob%A%row( ll )
+                END IF
+                IF ( prob%C_l( i ) >= - infinity ) THEN
+                  IF ( prob%C_u( i ) <= infinity .AND.                         &
+                       prob%C_l( i ) == prob%C_u( i ) ) THEN
+                    WRITE( sif, "( ' E  C', I8, ' X', I8, ' ', A12 )" )        &
+                      i, j, STRING_real_12( prob%A%val( ll ) )
+                  ELSE
+                    WRITE( sif, "( ' G  C', I8, ' X', I8, ' ', A12 )" )        &
+                      i, j, STRING_real_12( prob%A%val( ll ) )
+                  END IF
+                ELSE
+                  WRITE( sif, "( ' L  C', I8, ' X', I8, ' ', A12 )" )          &
+                    i, j, STRING_real_12( prob%A%val( ll ) )
+                END IF
+              END DO
             END DO
           ELSE
             DO l = 1, prob%A%ne
@@ -1632,11 +1664,23 @@
 !  equality constraints
 
         ELSE
-          IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+          IF ( SMT_get( prob%A%type ) == 'DENSE' .OR.                          &
+               SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
+            l = 0
             DO i = 1, prob%m
               DO j = 1, prob%n
+                l = l + 1
                 WRITE( sif, "( ' E  C', I8, ' X', I8, ' ', A12 )" )            &
-                  i, j, STRING_real_12( prob%A%val( j ) )
+                  i, j, STRING_real_12( prob%A%val( l ) )
+              END DO
+            END DO
+          ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+            l = 0
+            DO j = 1, prob%n
+              DO i = 1, prob%m
+                l = l + 1
+                WRITE( sif, "( ' E  C', I8, ' X', I8, ' ', A12 )" )            &
+                  i, j, STRING_real_12( prob%A%val( l ) )
               END DO
             END DO
           ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
@@ -1644,6 +1688,13 @@
               DO j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
                 WRITE( sif, "( ' E  C', I8, ' X', I8, ' ', A12 )" )            &
                   i, prob%A%col( j ), STRING_real_12( prob%A%val( j ) )
+              END DO
+            END DO
+          ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+            DO j = 1, prob%n
+              DO l = prob%A%ptr( j ), prob%A%ptr( j + 1 ) - 1
+                WRITE( sif, "( ' E  C', I8, ' X', I8, ' ', A12 )" )            &
+                  prob%A%row( l ), j, STRING_real_12( prob%A%val( l ) )
               END DO
             END DO
           ELSE
@@ -1718,7 +1769,8 @@
               WRITE( sif, "( '    X', I8, ' X', I8, ' ', A12 )" )              &
                 i, i, STRING_real_12( prob%H%val( i ) )
             END DO
-          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                     &
+                    SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' ) THEN
             WRITE( sif, "( /, 'QUADRATIC', / )" )
             l = 0
             DO i = 1, prob%n
@@ -1728,6 +1780,26 @@
                   i, j, STRING_real_12( prob%H%val( l ) )
               END DO
             END DO
+          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
+            WRITE( sif, "( /, 'QUADRATIC', / )" )
+            l = 0
+            DO j = 1, prob%n
+              DO i = j, prob%n
+                l = l + 1
+                WRITE( sif, "( '    X', I8, ' X', I8, ' ', A12 )" )            &
+                  i, j, STRING_real_12( prob%H%val( l ) )
+              END DO
+            END DO
+          ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+            IF (  prob%H%ptr( prob%n + 1 ) > 1 ) THEN
+              WRITE( sif, "( /, 'QUADRATIC', / )" )
+              DO j = 1, prob%n
+                DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+                  WRITE( sif, "( '    X', I8, ' X', I8, ' ', A12 )" )          &
+                    prob%H%row( l ), j, STRING_real_12( prob%H%val( l ) )
+                END DO
+              END DO
+            END IF
           ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
             IF (  prob%H%ptr( prob%n + 1 ) > 1 ) THEN
               WRITE( sif, "( /, 'QUADRATIC', / )" )
@@ -1839,13 +1911,41 @@
           prob%X( : prob%n ) = prob%H%val( 1 )
         CASE ( 'DIAGONAL' )
           prob%X( : prob%n ) = prob%H%val( : prob%n )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS' )
           l = 0
           DO i = 1, prob%n
             DO j = 1, i
               l = l + 1
               IF ( i == j ) THEN
                 prob%X( i ) = prob%H%val( l )
+              ELSE
+                IF ( prob%H%val( l ) /= zero ) THEN
+                  status = GALAHAD_error_upper_entry ; RETURN
+                END IF
+              END IF
+            END DO
+          END DO
+        CASE ( 'DENSE_BY_COLUMNS' )
+          l = 0
+          DO j = 1, prob%n
+            DO i = j, prob%n
+              l = l + 1
+              IF ( i == j ) THEN
+                prob%X( i ) = prob%H%val( l )
+              ELSE
+                IF ( prob%H%val( l ) /= zero ) THEN
+                  status = GALAHAD_error_upper_entry ; RETURN
+                END IF
+              END IF
+            END DO
+          END DO
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          DO j = 1, prob%n
+            prob%X( j ) = zero
+            DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+              i = prob%H%row( l )
+              IF ( i == j ) THEN
+                prob%X( j ) = prob%X( j ) + prob%H%val( l )
               ELSE
                 IF ( prob%H%val( l ) /= zero ) THEN
                   status = GALAHAD_error_upper_entry ; RETURN
