@@ -1,9 +1,10 @@
-! THIS VERSION: GALAHAD 4.2 - 2023-08-10 AT 07:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPP_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_QPP_precision
    USE GALAHAD_LMS_precision
+   USE GALAHAD_SMT_precision, ONLY: SMT_type
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
    TYPE ( QPT_dimensions_type ) :: d
@@ -20,6 +21,12 @@
    REAL ( KIND = rp_ ) :: delta
    CHARACTER ( len = 1 ) :: st
    CHARACTER ( len = 10 ) :: sname
+   INTEGER ( KIND = ip_ ) :: nr, mr, n_r, m_r
+   REAL ( KIND = rp_ ), DIMENSION( 4, 4 ) :: H_ref, H_dense
+   REAL ( KIND = rp_ ), DIMENSION( 2, 4 ) :: A_ref, A_dense
+   CHARACTER ( len = 17 ), DIMENSION( 6 ) :: formats = (/                      &
+     'COORDINATE       ', 'SPARSE_BY_ROWS   ', 'SPARSE_BY_COLUMNS',            &
+     'DENSE            ', 'DENSE_BY_ROWS    ', 'DENSE_BY_COLUMNS ' /)
 
 !  GO TO 1
    n = 3 ; m = 2 ; h_ne = 4 ; a_ne = 4
@@ -609,6 +616,44 @@
    DEALLOCATE( p%X, p%Y, p%Z, p%C )
    DEALLOCATE( p%DG, p%DX_l, p%DX_u, p%DC_l, p%DC_u )
    DEALLOCATE( X_orig, Y_orig, Z_orig )
+
+!  =====================================================================
+!  check that QPP_apply reorders H and A identically whichever of the
+!  supported storage formats is used, for a problem with a fixed variable
+!  =====================================================================
+
+   WRITE( 6, "( /, ' storage format consistency tests ', / )" )
+   CALL REORDERED( 'COORDINATE', 'COORDINATE', H_ref, A_ref, nr, mr, status )
+   IF ( status /= 0 ) THEN
+     WRITE( 6, "( ' reference: QPP status = ', I0, ' FAILED' )" ) status
+     STOP 1
+   END IF
+   DO i = 1, 6
+     DO j = 1, 6
+       IF ( i > 1 .AND. j > 1 ) CYCLE
+       CALL REORDERED( formats( i ), formats( j ), H_dense, A_dense, n_r, m_r, &
+                       status )
+       IF ( status > 0 ) THEN
+         WRITE( 6, "( ' H ', A17, ' A ', A17, ': data not restored',          &
+        &  ' FAILED' )" ) formats( i ), formats( j )
+         STOP 1
+       ELSE IF ( status < 0 ) THEN
+         WRITE( 6, "( ' H ', A17, ' A ', A17, ': QPP status = ', I0,          &
+        &  ' FAILED' )" ) formats( i ), formats( j ), status
+         STOP 1
+       END IF
+       IF ( n_r /= nr .OR. m_r /= mr .OR.                                      &
+            MAXVAL( ABS( H_dense - H_ref ) ) > EPSILON( 1.0_rp_ ) .OR.         &
+            MAXVAL( ABS( A_dense - A_ref ) ) > EPSILON( 1.0_rp_ ) ) THEN
+         WRITE( 6, "( ' H ', A17, ' A ', A17, ': reordered data differ',      &
+        &  ' FAILED' )" ) formats( i ), formats( j )
+         STOP 1
+       END IF
+       WRITE( 6, "( ' H ', A17, ' A ', A17, ': consistent' )" )                &
+         formats( i ), formats( j )
+     END DO
+   END DO
+
    WRITE( 6, "( /, ' tests completed' )" )
 
 10 FORMAT( A1, I1, ': QPP_', A10, ' exit status = ', I6 )
@@ -616,6 +661,258 @@
 !40 FORMAT( A4, /, ( 3( 2I3, ES12.4 ) ) )
 
    CONTAINS
+
+!  reorder the problem
+!    minimize 1/2 x^T H x + g^T x subject to c_l <= A x <= c_u, x_l <= x <= x_u
+!  with H and A stored in the formats h_type and a_type, and x_2 fixed, using
+!  QPP_reorder, QPP_restore and QPP_apply, and return the free part of the
+!  reordered lower triangle of H and A as dense matrices
+
+   SUBROUTINE REORDERED( h_type, a_type, H_dense, A_dense, n_r, m_r, status )
+   CHARACTER ( len = * ), INTENT( IN ) :: h_type, a_type
+   REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( 4, 4 ) :: H_dense
+   REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( 2, 4 ) :: A_dense
+   INTEGER ( KIND = ip_ ), INTENT( OUT ) :: n_r, m_r, status
+   INTEGER ( KIND = ip_ ), PARAMETER :: n = 4, m = 2, h_ne = 6, a_ne = 6
+   TYPE ( QPT_problem_type ) :: q
+   TYPE ( QPT_dimensions_type ) :: dims
+   TYPE ( QPP_map_type ) :: qmap
+   TYPE ( QPP_control_type ) :: qcontrol
+   TYPE ( QPP_inform_type ) :: qinform
+   INTEGER ( KIND = ip_ ) :: i, l, stat
+
+!  H = ( 1       )  and A = ( 2 1 0 1 )
+!      ( 0 2     )          ( 0 1 1 1 )
+!      ( 4 0 3   )
+!      ( 0 5 0 6 )
+
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( h_ne ) ::                     &
+     h_row = (/ 1, 2, 3, 3, 4, 4 /), h_col = (/ 1, 2, 1, 3, 2, 4 /)
+   REAL ( KIND = rp_ ), PARAMETER, DIMENSION( h_ne ) ::                        &
+     h_val = (/ 1.0_rp_, 2.0_rp_, 4.0_rp_, 3.0_rp_, 5.0_rp_, 6.0_rp_ /)
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( a_ne ) ::                     &
+     a_row = (/ 1, 1, 1, 2, 2, 2 /), a_col = (/ 1, 2, 4, 2, 3, 4 /)
+   REAL ( KIND = rp_ ), PARAMETER, DIMENSION( a_ne ) ::                        &
+     a_val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+   REAL ( KIND = rp_ ), DIMENSION( n, n ) :: H_full
+   REAL ( KIND = rp_ ), DIMENSION( m, n ) :: A_full
+
+   H_full = 0.0_rp_ ; A_full = 0.0_rp_
+   DO l = 1, h_ne
+     H_full( h_row( l ), h_col( l ) ) = h_val( l )
+   END DO
+   DO l = 1, a_ne
+     A_full( a_row( l ), a_col( l ) ) = a_val( l )
+   END DO
+
+   q%n = n ; q%m = m ; q%f = 1.0_rp_
+   q%Hessian_kind = - 1 ; q%gradient_kind = - 1
+   ALLOCATE( q%G( n ), q%X_l( n ), q%X_u( n ), q%X( n ), q%Z( n ) )
+   ALLOCATE( q%C( m ), q%C_l( m ), q%C_u( m ), q%Y( m ) )
+   q%G = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_, 1.0_rp_ /)
+   q%X_l = (/ - 1.0_rp_, 0.5_rp_, - infty, 0.0_rp_ /)
+   q%X_u = (/ 1.0_rp_, 0.5_rp_, 2.0_rp_, infty /)
+   q%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; q%C_u = (/ 4.0_rp_, infty /)
+   q%X = 0.0_rp_ ; q%Y = 0.0_rp_ ; q%Z = 0.0_rp_ ; q%C = 0.0_rp_
+
+   CALL SMT_put( q%H%type, h_type, stat )
+   CALL STORE( h_type, n, n, .TRUE., H_full, q%H )
+   CALL SMT_put( q%A%type, a_type, stat )
+   CALL STORE( a_type, m, n, .FALSE., A_full, q%A )
+
+   CALL QPP_initialize( qmap, qcontrol )
+   qcontrol%infinity = infty
+   CALL QPP_reorder( qmap, qcontrol, qinform, dims, q, .FALSE., .FALSE.,      &
+                     .FALSE. )
+   status = qinform%status
+   IF ( status == 0 ) THEN
+     CALL QPP_restore( qmap, qinform, q, get_all = .TRUE. )
+     status = qinform%status
+   END IF
+   IF ( status == 0 ) THEN
+     CALL QPP_apply( qmap, qinform, q, get_all = .TRUE. )
+     status = qinform%status
+   END IF
+
+!  record the free parts of the reordered H and A
+
+   H_dense = 0.0_rp_ ; A_dense = 0.0_rp_ ; n_r = q%n ; m_r = q%m
+   IF ( status == 0 ) THEN
+     DO i = 1, q%n
+       DO l = q%H%ptr( i ), q%H%ptr( i + 1 ) - 1
+         H_dense( i, q%H%col( l ) ) = H_dense( i, q%H%col( l ) ) + q%H%val( l )
+       END DO
+     END DO
+     DO i = 1, q%m
+       DO l = q%A%ptr( i ), q%A%ptr( i + 1 ) - 1
+         IF ( q%A%col( l ) <= q%n ) A_dense( i, q%A%col( l ) )                 &
+           = A_dense( i, q%A%col( l ) ) + q%A%val( l )
+       END DO
+     END DO
+     CALL QPP_restore( qmap, qinform, q, get_all = .TRUE. )
+     status = qinform%status
+   END IF
+
+!  check that the original H and A have been restored
+
+   IF ( status == 0 ) THEN
+     IF ( MAXVAL( ABS( UNSTORED( h_type, n, n, .TRUE., q%H ) - H_full ) )     &
+            > 0.0_rp_ .OR.                                                     &
+          MAXVAL( ABS( UNSTORED( a_type, m, n, .FALSE., q%A ) - A_full ) )    &
+            > 0.0_rp_ ) status = 1
+   END IF
+   CALL QPP_terminate( qmap, qcontrol, qinform )
+
+   DEALLOCATE( q%G, q%X_l, q%X_u, q%X, q%Z, q%C, q%C_l, q%C_u, q%Y )
+   DEALLOCATE( q%H%type, q%A%type )
+   IF ( ALLOCATED( q%H%val ) ) DEALLOCATE( q%H%val )
+   IF ( ALLOCATED( q%H%row ) ) DEALLOCATE( q%H%row )
+   IF ( ALLOCATED( q%H%col ) ) DEALLOCATE( q%H%col )
+   IF ( ALLOCATED( q%H%ptr ) ) DEALLOCATE( q%H%ptr )
+   IF ( ALLOCATED( q%A%val ) ) DEALLOCATE( q%A%val )
+   IF ( ALLOCATED( q%A%row ) ) DEALLOCATE( q%A%row )
+   IF ( ALLOCATED( q%A%col ) ) DEALLOCATE( q%A%col )
+   IF ( ALLOCATED( q%A%ptr ) ) DEALLOCATE( q%A%ptr )
+   RETURN
+   END SUBROUTINE REORDERED
+
+!  store the (lower triangle, if symmetric, of the) dense matrix FULL in
+!  the SMT matrix MAT using the storage format mat_type
+
+   SUBROUTINE STORE( mat_type, nrow, ncol, symmetric, FULL, MAT )
+   CHARACTER ( len = * ), INTENT( IN ) :: mat_type
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: nrow, ncol
+   LOGICAL, INTENT( IN ) :: symmetric
+   REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( nrow, ncol ) :: FULL
+   TYPE ( SMT_type ), INTENT( INOUT ) :: MAT
+   INTEGER ( KIND = ip_ ) :: i, j, j_end, i_start, l, ne
+
+   ne = 0
+   DO j = 1, ncol
+     i_start = 1 ; IF ( symmetric ) i_start = j
+     DO i = i_start, nrow
+       IF ( FULL( i, j ) /= 0.0_rp_ ) ne = ne + 1
+     END DO
+   END DO
+   SELECT CASE ( mat_type )
+   CASE ( 'COORDINATE' )
+     ALLOCATE( MAT%row( ne ), MAT%col( ne ), MAT%val( ne ) )
+     MAT%ne = ne ; l = 0
+     DO i = 1, nrow
+       j_end = ncol ; IF ( symmetric ) j_end = i
+       DO j = 1, j_end
+         IF ( FULL( i, j ) /= 0.0_rp_ ) THEN
+           l = l + 1
+           MAT%row( l ) = i ; MAT%col( l ) = j ; MAT%val( l ) = FULL( i, j )
+         END IF
+       END DO
+     END DO
+   CASE ( 'SPARSE_BY_ROWS' )
+     ALLOCATE( MAT%ptr( nrow + 1 ), MAT%col( ne ), MAT%val( ne ) )
+     l = 0
+     DO i = 1, nrow
+       MAT%ptr( i ) = l + 1
+       j_end = ncol ; IF ( symmetric ) j_end = i
+       DO j = 1, j_end
+         IF ( FULL( i, j ) /= 0.0_rp_ ) THEN
+           l = l + 1
+           MAT%col( l ) = j ; MAT%val( l ) = FULL( i, j )
+         END IF
+       END DO
+     END DO
+     MAT%ptr( nrow + 1 ) = l + 1
+   CASE ( 'SPARSE_BY_COLUMNS' )
+     ALLOCATE( MAT%ptr( ncol + 1 ), MAT%row( ne ), MAT%val( ne ) )
+     l = 0
+     DO j = 1, ncol
+       MAT%ptr( j ) = l + 1
+       i_start = 1 ; IF ( symmetric ) i_start = j
+       DO i = i_start, nrow
+         IF ( FULL( i, j ) /= 0.0_rp_ ) THEN
+           l = l + 1
+           MAT%row( l ) = i ; MAT%val( l ) = FULL( i, j )
+         END IF
+       END DO
+     END DO
+     MAT%ptr( ncol + 1 ) = l + 1
+   CASE ( 'DENSE', 'DENSE_BY_ROWS' )
+     IF ( symmetric ) THEN
+       ALLOCATE( MAT%val( nrow * ( nrow + 1 ) / 2 ) )
+     ELSE
+       ALLOCATE( MAT%val( nrow * ncol ) )
+     END IF
+     l = 0
+     DO i = 1, nrow
+       j_end = ncol ; IF ( symmetric ) j_end = i
+       DO j = 1, j_end
+         l = l + 1 ; MAT%val( l ) = FULL( i, j )
+       END DO
+     END DO
+   CASE ( 'DENSE_BY_COLUMNS' )
+     IF ( symmetric ) THEN
+       ALLOCATE( MAT%val( nrow * ( nrow + 1 ) / 2 ) )
+     ELSE
+       ALLOCATE( MAT%val( nrow * ncol ) )
+     END IF
+     l = 0
+     DO j = 1, ncol
+       i_start = 1 ; IF ( symmetric ) i_start = j
+       DO i = i_start, nrow
+         l = l + 1 ; MAT%val( l ) = FULL( i, j )
+       END DO
+     END DO
+   END SELECT
+   RETURN
+   END SUBROUTINE STORE
+
+!  recover the (lower triangle, if symmetric, of the) dense matrix from
+!  the SMT matrix MAT stored using the format mat_type
+
+   FUNCTION UNSTORED( mat_type, nrow, ncol, symmetric, MAT )
+   CHARACTER ( len = * ), INTENT( IN ) :: mat_type
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: nrow, ncol
+   LOGICAL, INTENT( IN ) :: symmetric
+   TYPE ( SMT_type ), INTENT( IN ) :: MAT
+   REAL ( KIND = rp_ ), DIMENSION( nrow, ncol ) :: UNSTORED
+   INTEGER ( KIND = ip_ ) :: i, j, j_end, i_start, l
+
+   UNSTORED = 0.0_rp_
+   SELECT CASE ( mat_type )
+   CASE ( 'COORDINATE' )
+     DO l = 1, MAT%ne
+       UNSTORED( MAT%row( l ), MAT%col( l ) ) = MAT%val( l )
+     END DO
+   CASE ( 'SPARSE_BY_ROWS' )
+     DO i = 1, nrow
+       DO l = MAT%ptr( i ), MAT%ptr( i + 1 ) - 1
+         UNSTORED( i, MAT%col( l ) ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'SPARSE_BY_COLUMNS' )
+     DO j = 1, ncol
+       DO l = MAT%ptr( j ), MAT%ptr( j + 1 ) - 1
+         UNSTORED( MAT%row( l ), j ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'DENSE', 'DENSE_BY_ROWS' )
+     l = 0
+     DO i = 1, nrow
+       j_end = ncol ; IF ( symmetric ) j_end = i
+       DO j = 1, j_end
+         l = l + 1 ; UNSTORED( i, j ) = MAT%val( l )
+       END DO
+     END DO
+   CASE ( 'DENSE_BY_COLUMNS' )
+     l = 0
+     DO j = 1, ncol
+       i_start = 1 ; IF ( symmetric ) i_start = j
+       DO i = i_start, nrow
+         l = l + 1 ; UNSTORED( i, j ) = MAT%val( l )
+       END DO
+     END DO
+   END SELECT
+   RETURN
+   END FUNCTION UNSTORED
 
    SUBROUTINE AX(  m, n, a_type, a_ne, A_val, A_row, A_col, A_ptr, X, C )
 
