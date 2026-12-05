@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:56 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -742,7 +742,7 @@
      REAL ( KIND = rp_ ) :: tol
      TYPE ( LPB_control_type ) :: control_x
      TYPE ( LPB_inform_type ) :: inform_x
-     TYPE ( LPB_full_data_type ) :: data_x
+     TYPE ( LPB_full_data_type ), SAVE :: data_x
 
      a_val( : , 1 ) = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
      a_val( : , 2 ) = (/ 2.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_ /)
