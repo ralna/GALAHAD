@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-27 AT 16:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
 
 #include "galahad_modules.h"
 
@@ -997,6 +997,7 @@
 
       INTEGER ( KIND = ip_ ) :: i, j, l, tiny_x, tiny_c, n_sbls, nzc
       INTEGER ( KIND = ip_ ) :: n_appear_depen, n_depen, n_more_depen, n_pcg
+      INTEGER ( KIND = ip_ ) :: target_kind
       INTEGER ( KIND = ip_ ) :: ii, jj, ll, lbreak, k_n_max, lbd, m_link
       INTEGER ( KIND = ip_ ) :: hd_start, hd_end, hnd_start, hnd_end, type
       REAL :: time_start, time_record, time_now
@@ -2127,6 +2128,10 @@
           LSQP_inform%time%solve = 0.0 ; LSQP_inform%time%clock_solve = 0.0
           CALL CPU_TIME( time_record ) ; CALL CLOCK_time( clock_record )
 
+!  the targets X0 (if any) are those just set, so temporarily set target_kind
+!  to show this
+
+          target_kind = prob%target_kind ; prob%target_kind = 2
           IF ( lsqp ) THEN
             IF ( printi ) WRITE( control%out, "( /, A, ' entering LSQP ' )" )  &
               prefix
@@ -2147,6 +2152,7 @@
                              C_stat = C_stat( : prob%m ),                      &
                              B_stat = B_stat( : prob%n ) )
           END IF
+          prob%target_kind = target_kind
 
 !  Record times for components of LSQP
 
