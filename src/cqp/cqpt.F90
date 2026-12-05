@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1869,7 +1869,7 @@
                   'Dense         ' /)
      TYPE ( CQP_control_type ) :: control_i
      TYPE ( CQP_inform_type ) :: inform_i
-     TYPE ( CQP_full_data_type ) :: data_i
+     TYPE ( CQP_full_data_type ), SAVE :: data_i
 
      WRITE( 6, "( /, ' import case tests', / )" )
      failures = 0 ; obj_ref = 0.0_rp_
