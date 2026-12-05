@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -699,7 +699,19 @@
        END IF
        CALL LSQP_terminate( data_r, control_r, inform_r )
      END DO
-     IF ( inform_r%status /= 0 ) THEN
+
+!  skip the test if the requested linear solver is unavailable
+
+     IF ( inform_r%status == GALAHAD_error_unknown_solver .OR.                 &
+          inform_r%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
+      &             ' skipped' )" ) inform_r%status
+       CALL LSQP_terminate( data_r, control_r, inform_r )
+       DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,     &
+                   pr%Z, pr%WEIGHT, pr%X0 )
+       DEALLOCATE( pr%A%type, pr%A%row, pr%A%col, pr%A%val )
+       RETURN
+     ELSE IF ( inform_r%status /= 0 ) THEN
        WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
       &             ' FAILED' )" ) inform_r%status
        STOP 1
