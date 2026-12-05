@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-12-10 AT 11:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -1509,6 +1509,14 @@
 
          INTEGER ( KIND = ip_ ) :: h_type_original     ! the original type of H
 
+         CHARACTER ( LEN = 30 ) :: a_type_given = REPEAT( ' ', 30 )
+                                        ! the scheme in which A was given, if
+                                        ! it was converted on entry
+
+         CHARACTER ( LEN = 30 ) :: h_type_given = REPEAT( ' ', 30 )
+                                        ! the scheme in which H was given, if
+                                        ! it was converted on entry
+
          INTEGER ( KIND = ip_ ) :: m_active ! the # of currently active cons
 
          INTEGER ( KIND = ip_ ) :: m_eq_active ! the # of currently active
@@ -2897,6 +2905,315 @@
 !===============================================================================
 !===============================================================================
 
+      SUBROUTINE PRESOLVE_columns_to_rows( prob, inform, s )
+
+!     Converts A and H to storage schemes handled by PRESOLVE: DENSE_BY_ROWS
+!     becomes DENSE, DENSE_BY_COLUMNS is transposed in place to DENSE, and
+!     SPARSE_BY_COLUMNS becomes COORDINATE once the column indices have been
+!     recorded. The schemes in which the matrices were given are recorded
+!     in s, so that PRESOLVE_rows_to_columns can reverse the conversions.
+
+!     Arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+
+!              the problem whose matrices are converted
+
+      TYPE ( PRESOLVE_inform_type ), INTENT( INOUT ) :: inform
+
+!              the PRESOLVE exit information structure
+
+      TYPE ( PRESOLVE_data_type ), INTENT( INOUT ) :: s
+
+!              the PRESOLVE saved information structure
+
+!     Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, m, n, ne, iostat
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W
+
+      inform%status = OK
+      m = prob%m ; n = prob%n
+      s%a_type_given = REPEAT( ' ', 30 ) ; s%h_type_given = REPEAT( ' ', 30 )
+
+!     Convert A.
+
+      IF ( m > 0 .AND. ALLOCATED( prob%A%type ) ) THEN
+         SELECT CASE ( SMT_get( prob%A%type ) )
+         CASE ( 'DENSE_BY_ROWS' )
+            s%a_type_given = 'DENSE_BY_ROWS'
+            CALL SMT_put( prob%A%type, 'DENSE', iostat )
+         CASE ( 'DENSE_BY_COLUMNS' )
+            s%a_type_given = 'DENSE_BY_COLUMNS'
+            ALLOCATE( W( m * n ), STAT = iostat )
+            IF ( iostat /= 0 ) THEN
+               inform%status = MEMORY_FULL
+               WRITE( inform%message( 1 ), 2000 ) 'W', m * n
+               RETURN
+            END IF
+            DO j = 1, n
+               DO i = 1, m
+                  W( n * ( i - 1 ) + j ) = prob%A%val( m * ( j - 1 ) + i )
+               END DO
+            END DO
+            prob%A%val( : m * n ) = W
+            DEALLOCATE( W, STAT = iostat )
+            CALL SMT_put( prob%A%type, 'DENSE', iostat )
+         CASE ( 'SPARSE_BY_COLUMNS' )
+            s%a_type_given = 'SPARSE_BY_COLUMNS'
+            ne = prob%A%ptr( n + 1 ) - 1
+            IF ( ALLOCATED( prob%A%col ) ) THEN
+               IF ( SIZE( prob%A%col ) < ne ) DEALLOCATE( prob%A%col )
+            END IF
+            IF ( .NOT. ALLOCATED( prob%A%col ) ) THEN
+               ALLOCATE( prob%A%col( ne ), STAT = iostat )
+               IF ( iostat /= 0 ) THEN
+                  inform%status = MEMORY_FULL
+                  WRITE( inform%message( 1 ), 2000 ) 'a_col', ne
+                  RETURN
+               END IF
+            END IF
+            DO j = 1, n
+               prob%A%col( prob%A%ptr( j ) : prob%A%ptr( j + 1 ) - 1 ) = j
+            END DO
+            prob%A%ne = ne
+
+!           The conversion to sparse row-wise storage allocates %ptr afresh
+
+            DEALLOCATE( prob%A%ptr, STAT = iostat )
+            CALL SMT_put( prob%A%type, 'COORDINATE', iostat )
+         END SELECT
+      END IF
+
+!     Convert H; only its lower triangle is stored.
+
+      IF ( ALLOCATED( prob%H%type ) ) THEN
+         SELECT CASE ( SMT_get( prob%H%type ) )
+         CASE ( 'DENSE_BY_ROWS' )
+            s%h_type_given = 'DENSE_BY_ROWS'
+            CALL SMT_put( prob%H%type, 'DENSE', iostat )
+         CASE ( 'DENSE_BY_COLUMNS' )
+            s%h_type_given = 'DENSE_BY_COLUMNS'
+            ALLOCATE( W( ( n * ( n + 1 ) ) / 2 ), STAT = iostat )
+            IF ( iostat /= 0 ) THEN
+               inform%status = MEMORY_FULL
+               WRITE( inform%message( 1 ), 2000 ) 'W', ( n * ( n + 1 ) ) / 2
+               RETURN
+            END IF
+            DO j = 1, n
+               DO i = j, n
+                  W( ( i * ( i - 1 ) ) / 2 + j )                               &
+                    = prob%H%val( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )
+               END DO
+            END DO
+            prob%H%val( : ( n * ( n + 1 ) ) / 2 ) = W
+            DEALLOCATE( W, STAT = iostat )
+            CALL SMT_put( prob%H%type, 'DENSE', iostat )
+         CASE ( 'SPARSE_BY_COLUMNS' )
+            s%h_type_given = 'SPARSE_BY_COLUMNS'
+            ne = prob%H%ptr( n + 1 ) - 1
+            IF ( ALLOCATED( prob%H%col ) ) THEN
+               IF ( SIZE( prob%H%col ) < ne ) DEALLOCATE( prob%H%col )
+            END IF
+            IF ( .NOT. ALLOCATED( prob%H%col ) ) THEN
+               ALLOCATE( prob%H%col( ne ), STAT = iostat )
+               IF ( iostat /= 0 ) THEN
+                  inform%status = MEMORY_FULL
+                  WRITE( inform%message( 1 ), 2000 ) 'h_col', ne
+                  RETURN
+               END IF
+            END IF
+            DO j = 1, n
+               prob%H%col( prob%H%ptr( j ) : prob%H%ptr( j + 1 ) - 1 ) = j
+            END DO
+            prob%H%ne = ne
+
+!           The conversion to sparse row-wise storage allocates %ptr afresh
+
+            DEALLOCATE( prob%H%ptr, STAT = iostat )
+            CALL SMT_put( prob%H%type, 'COORDINATE', iostat )
+         END SELECT
+      END IF
+      RETURN
+
+!     Formats
+
+ 2000 FORMAT( ' PRESOLVE ERROR: no memory left for allocating ',               &
+               a, '(', i8, ')' )
+
+      END SUBROUTINE PRESOLVE_columns_to_rows
+
+!===============================================================================
+!===============================================================================
+
+      SUBROUTINE PRESOLVE_rows_to_columns( prob, inform, s )
+
+!     Reverses the conversions made by PRESOLVE_columns_to_rows, once
+!     PRESOLVE_restore has returned A and H in the converted schemes.
+!     Entries of a sparse matrix are returned column by column, but not
+!     necessarily in the order in which they were given.
+
+!     Arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+
+!              the problem whose matrices are converted
+
+      TYPE ( PRESOLVE_inform_type ), INTENT( INOUT ) :: inform
+
+!              the PRESOLVE exit information structure
+
+      TYPE ( PRESOLVE_data_type ), INTENT( INOUT ) :: s
+
+!              the PRESOLVE saved information structure
+
+!     Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, m, n, iostat
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W
+
+      inform%status = OK
+      m = prob%m ; n = prob%n
+
+!     Convert A back, if it has been returned in the converted scheme.
+
+      IF ( m > 0 .AND. ALLOCATED( prob%A%type ) ) THEN
+         IF ( TRIM( s%a_type_given ) == 'DENSE_BY_ROWS' .AND.                  &
+              SMT_get( prob%A%type ) == 'DENSE' ) THEN
+            CALL SMT_put( prob%A%type, 'DENSE_BY_ROWS', iostat )
+         ELSE IF ( TRIM( s%a_type_given ) == 'DENSE_BY_COLUMNS' .AND.          &
+                   SMT_get( prob%A%type ) == 'DENSE' ) THEN
+            ALLOCATE( W( m * n ), STAT = iostat )
+            IF ( iostat /= 0 ) THEN
+               inform%status = MEMORY_FULL
+               WRITE( inform%message( 1 ), 2000 ) 'W', m * n
+               RETURN
+            END IF
+            DO i = 1, m
+               DO j = 1, n
+                  W( m * ( j - 1 ) + i ) = prob%A%val( n * ( i - 1 ) + j )
+               END DO
+            END DO
+            prob%A%val( : m * n ) = W
+            DEALLOCATE( W, STAT = iostat )
+            CALL SMT_put( prob%A%type, 'DENSE_BY_COLUMNS', iostat )
+         ELSE IF ( TRIM( s%a_type_given ) == 'SPARSE_BY_COLUMNS' .AND.         &
+                   SMT_get( prob%A%type ) == 'COORDINATE' ) THEN
+            CALL PRESOLVE_coordinate_to_columns( m, n, prob%A, inform )
+            IF ( inform%status /= OK ) RETURN
+            CALL SMT_put( prob%A%type, 'SPARSE_BY_COLUMNS', iostat )
+         END IF
+      END IF
+
+!     Convert H back, if it has been returned in the converted scheme.
+
+      IF ( ALLOCATED( prob%H%type ) ) THEN
+         IF ( TRIM( s%h_type_given ) == 'DENSE_BY_ROWS' .AND.                  &
+              SMT_get( prob%H%type ) == 'DENSE' ) THEN
+            CALL SMT_put( prob%H%type, 'DENSE_BY_ROWS', iostat )
+         ELSE IF ( TRIM( s%h_type_given ) == 'DENSE_BY_COLUMNS' .AND.          &
+                   SMT_get( prob%H%type ) == 'DENSE' ) THEN
+            ALLOCATE( W( ( n * ( n + 1 ) ) / 2 ), STAT = iostat )
+            IF ( iostat /= 0 ) THEN
+               inform%status = MEMORY_FULL
+               WRITE( inform%message( 1 ), 2000 ) 'W', ( n * ( n + 1 ) ) / 2
+               RETURN
+            END IF
+            DO i = 1, n
+               DO j = 1, i
+                  W( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )               &
+                    = prob%H%val( ( i * ( i - 1 ) ) / 2 + j )
+               END DO
+            END DO
+            prob%H%val( : ( n * ( n + 1 ) ) / 2 ) = W
+            DEALLOCATE( W, STAT = iostat )
+            CALL SMT_put( prob%H%type, 'DENSE_BY_COLUMNS', iostat )
+         ELSE IF ( TRIM( s%h_type_given ) == 'SPARSE_BY_COLUMNS' .AND.         &
+                   SMT_get( prob%H%type ) == 'COORDINATE' ) THEN
+            CALL PRESOLVE_coordinate_to_columns( n, n, prob%H, inform )
+            IF ( inform%status /= OK ) RETURN
+            CALL SMT_put( prob%H%type, 'SPARSE_BY_COLUMNS', iostat )
+         END IF
+      END IF
+      RETURN
+
+!     Formats
+
+ 2000 FORMAT( ' PRESOLVE ERROR: no memory left for allocating ',               &
+               a, '(', i8, ')' )
+
+      END SUBROUTINE PRESOLVE_rows_to_columns
+
+!===============================================================================
+!===============================================================================
+
+      SUBROUTINE PRESOLVE_coordinate_to_columns( nr, nc, M, inform )
+
+!     Reorders the nr by nc matrix M, stored by co-ordinates, so that it is
+!     stored by columns, with the column starting addresses in M%ptr.
+
+!     Arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: nr, nc
+
+!              the numbers of rows and columns of M
+
+      TYPE ( SMT_type ), INTENT( INOUT ) :: M
+
+!              the matrix to be reordered
+
+      TYPE ( PRESOLVE_inform_type ), INTENT( INOUT ) :: inform
+
+!              the PRESOLVE exit information structure
+
+!     Local variables
+
+      INTEGER ( KIND = ip_ ) :: liw, iostat, sort_status
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: IW
+
+      IF ( ALLOCATED( M%ptr ) ) THEN
+         IF ( SIZE( M%ptr ) < nc + 1 ) DEALLOCATE( M%ptr )
+      END IF
+      IF ( .NOT. ALLOCATED( M%ptr ) ) THEN
+         ALLOCATE( M%ptr( nc + 1 ), STAT = iostat )
+         IF ( iostat /= 0 ) THEN
+            inform%status = MEMORY_FULL
+            WRITE( inform%message( 1 ), 2000 ) 'ptr', nc + 1
+            RETURN
+         END IF
+      END IF
+      liw = MAX( nr, nc ) + 1
+      ALLOCATE( IW( liw ), STAT = iostat )
+      IF ( iostat /= 0 ) THEN
+         inform%status = MEMORY_FULL
+         WRITE( inform%message( 1 ), 2000 ) 'IW', liw
+         RETURN
+      END IF
+      CALL SORT_reorder_by_cols( nr, nc, M%ne, M%row, M%col,                   &
+                                 SIZE( M%val, KIND = ip_ ), M%val,             &
+                                 M%ptr, nc + 1, IW, liw, 0_ip_, 0_ip_,         &
+                                 sort_status )
+      DEALLOCATE( IW, STAT = iostat )
+      IF ( sort_status > 0 ) THEN
+         inform%status = SORT_TOO_LONG
+         WRITE( inform%message( 1 ), * )                                       &
+              ' PRESOLVE ERROR: matrix could not be reordered by columns'
+         RETURN
+      END IF
+      M%ne = M%ptr( nc + 1 ) - 1
+      inform%status = OK
+      RETURN
+
+!     Formats
+
+ 2000 FORMAT( ' PRESOLVE ERROR: no memory left for allocating ',               &
+               a, '(', i8, ')' )
+
+      END SUBROUTINE PRESOLVE_coordinate_to_columns
+
+!===============================================================================
+!===============================================================================
+
       SUBROUTINE PRESOLVE_apply( prob, control, inform, s )
 
 !     Analyzes the structure of the problem, performing problem
@@ -2928,6 +3245,15 @@
 !     Review the control structure.
 
       CALL PRESOLVE_revise_control( ANALYZE, prob, control, inform, s )
+
+!     Convert matrices stored by columns, or dense matrices stored by rows,
+!     to schemes handled by PRESOLVE. PRESOLVE_restore converts them back.
+
+      CALL PRESOLVE_columns_to_rows( prob, inform, s )
+      IF ( inform%status /= OK ) THEN
+         CALL PRESOLVE_say_goodbye( control, inform, s )
+         RETURN
+      END IF
 
 !     Check consistency of input and allocate problem dependent workspace
 !     if not already done.
@@ -17512,6 +17838,12 @@ lic:  DO
               '   H restored to diagonal storage'
          END SELECT
       END IF
+
+!     Return matrices that were converted on entry in the schemes in which
+!     they were given.
+
+      CALL PRESOLVE_rows_to_columns( prob, inform, s )
+      IF ( inform%status /= OK ) RETURN
 
 !     Set the stage indicator to allow cleanup.
 
