@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-11 AT 09:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -607,6 +607,10 @@
    DEALLOCATE( p%X, p%Y, p%Z, p%C, p%X0, p%G )
    DEALLOCATE( p%A%ptr )
    DEALLOCATE( p%A%type )
+!  re-solve test with weights and targets
+
+   CALL RESOLVE_TEST( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -618,6 +622,122 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+!-*-*-*-*-*-*-   R E S O L V E _ T E S T   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE RESOLVE_TEST( )
+
+!  Solve the weighted least-distance problem
+
+!    minimize 1/2 || W ( x - x0 ) ||^2 + g'x
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), and then solve it again with A scaled by 2
+!  and the structure reused (new_problem_structure = .FALSE.). The second
+!  solution must agree with that of the scaled problem solved from
+!  scratch, and the weights W and targets x0 must not be changed
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       w = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_ /),                                    &
+       x0 = (/ 0.5_rp_, - 0.5_rp_, 0.25_rp_ /)
+     INTEGER ( KIND = ip_ ) :: run, smt_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_r
+     REAL ( KIND = rp_ ) :: tol, obj_resolve, err
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_resolve
+     LOGICAL :: unchanged
+     TYPE ( QPT_problem_type ) :: pr
+     TYPE ( LSQP_data_type ), SAVE :: data_r
+     TYPE ( LSQP_control_type ) :: control_r
+     TYPE ( LSQP_inform_type ) :: inform_r
+
+     WRITE( 6, "( /, ' re-solve test', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; unchanged = .TRUE.
+     pr%n = n ; pr%m = m ; pr%f = 0.0_rp_
+     ALLOCATE( pr%G( n ), pr%X_l( n ), pr%X_u( n ), pr%C( m ), pr%C_l( m ),    &
+               pr%C_u( m ), pr%X( n ), pr%Y( m ), pr%Z( n ) )
+     pr%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pr%X_l = (/ - 1.0_rp_, - infty_r, - infty_r /)
+     pr%X_u = (/ 1.0_rp_, infty_r, 2.0_rp_ /)
+     pr%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pr%C_u = (/ 4.0_rp_, infty_r /)
+     pr%Hessian_kind = 2 ; pr%target_kind = 2
+     ALLOCATE( pr%WEIGHT( n ), pr%X0( n ) )
+     pr%WEIGHT = w ; pr%X0 = x0
+     CALL SMT_put( pr%A%type, 'COORDINATE', smt_stat_r )
+     ALLOCATE( pr%A%row( 4 ), pr%A%col( 4 ), pr%A%val( 4 ) )
+     pr%A%ne = 4 ; pr%A%row = (/ 1, 1, 2, 2 /) ; pr%A%col = (/ 1, 2, 2, 3 /)
+
+!  run 1: solve the problem, and then the scaled one reusing the structure.
+!  run 2: solve the scaled problem from scratch
+
+     DO run = 1, 2
+       CALL LSQP_initialize( data_r, control_r, inform_r )
+       CALL WHICH_sls( control_r )
+       control_r%infinity = infty_r
+       IF ( run == 1 ) THEN
+         pr%new_problem_structure = .TRUE.
+         pr%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+         CALL LSQP_solve( pr, data_r, control_r, inform_r, C_stat_r,           &
+                          B_stat_r )
+         IF ( inform_r%status /= 0 ) EXIT
+         unchanged = unchanged .AND. ALL( pr%WEIGHT == w ) .AND.               &
+                     ALL( pr%X0 == x0 )
+       END IF
+       pr%new_problem_structure = run == 2
+       pr%A%val = (/ 4.0_rp_, 2.0_rp_, 2.0_rp_, 2.0_rp_ /)
+       pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+       CALL LSQP_solve( pr, data_r, control_r, inform_r, C_stat_r, B_stat_r )
+       IF ( inform_r%status /= 0 ) EXIT
+       unchanged = unchanged .AND. ALL( pr%WEIGHT == w ) .AND.                 &
+                   ALL( pr%X0 == x0 )
+       IF ( run == 1 ) THEN
+         obj_resolve = inform_r%obj ; X_resolve = pr%X
+       END IF
+       CALL LSQP_terminate( data_r, control_r, inform_r )
+     END DO
+
+!  skip the test if the requested linear solver is unavailable
+
+     IF ( inform_r%status == GALAHAD_error_unknown_solver .OR.                 &
+          inform_r%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
+      &             ' skipped' )" ) inform_r%status
+       CALL LSQP_terminate( data_r, control_r, inform_r )
+       DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,     &
+                   pr%Z, pr%WEIGHT, pr%X0 )
+       DEALLOCATE( pr%A%type, pr%A%row, pr%A%col, pr%A%val )
+       RETURN
+     ELSE IF ( inform_r%status /= 0 ) THEN
+       WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
+      &             ' FAILED' )" ) inform_r%status
+       STOP 1
+     END IF
+     err = MAX( ABS( inform_r%obj - obj_resolve )                              &
+                  / MAX( 1.0_rp_, ABS( inform_r%obj ) ),                       &
+                MAXVAL( ABS( pr%X - X_resolve ) )                              &
+                  / MAX( 1.0_rp_, MAXVAL( ABS( pr%X ) ) ) )
+     DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,       &
+                 pr%Z, pr%WEIGHT, pr%X0 )
+     DEALLOCATE( pr%A%type, pr%A%row, pr%A%col, pr%A%val )
+     IF ( .NOT. unchanged ) THEN
+       WRITE( 6, "( ' re-solve test: the weights or targets were changed',     &
+      &             ' FAILED' )" )
+       STOP 1
+     ELSE IF ( err > tol ) THEN
+       WRITE( 6, "( ' re-solve test: solution differs by ', ES8.1,             &
+      &             ' from that from scratch FAILED' )" ) err
+       STOP 1
+     END IF
+     WRITE( 6, "( ' re-solve test: solutions agree' )" )
+
+!  End of subroutine RESOLVE_TEST
+
+     END SUBROUTINE RESOLVE_TEST
+
    END PROGRAM GALAHAD_LSQP_test_deck
 
 

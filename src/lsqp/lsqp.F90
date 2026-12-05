@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2026-11-08 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 09:02 GMT.
 
 #include "galahad_modules.h"
 
@@ -1542,7 +1542,7 @@
                           prob, get_f = .TRUE., get_g = .TRUE.,                &
                           get_x_bounds = .TRUE., get_c_bounds = .TRUE.,        &
                           get_x = .TRUE., get_y = .TRUE., get_z = .TRUE.,      &
-                          get_c = .TRUE., get_A = .TRUE. )
+                          get_c = .TRUE., get_A = .TRUE., get_H = .TRUE. )
           CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
           inform%time%preprocess =                                             &
             inform%time%preprocess + time_now - time_record
