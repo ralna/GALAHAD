@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 16:22 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SCALE_TEST
    USE GALAHAD_KINDS_precision
@@ -712,7 +712,7 @@
      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: A_ref, H_ref
      TYPE ( QPT_problem_type ) :: pf
      TYPE ( SCALE_trans_type ) :: transf
-     TYPE ( SCALE_data_type ) :: dataf
+     TYPE ( SCALE_data_type ), SAVE :: dataf
      TYPE ( SCALE_control_type ) :: controlf
      TYPE ( SCALE_inform_type ) :: informf
 

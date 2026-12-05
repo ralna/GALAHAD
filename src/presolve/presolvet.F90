@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 16:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_PRESOLVE_TEST  ! needs to be improved !!
    USE GALAHAD_KINDS_precision
@@ -145,7 +145,7 @@
      TYPE ( QPT_problem_type ) :: pf
      TYPE ( PRESOLVE_control_type ) :: controlf
      TYPE ( PRESOLVE_inform_type ) :: informf
-     TYPE ( PRESOLVE_data_type ) :: dataf
+     TYPE ( PRESOLVE_data_type ), SAVE :: dataf
 
      WRITE( 6, "( /, ' storage format tests', / )" )
      tol = SQRT( EPSILON( 1.0_rp_ ) )
