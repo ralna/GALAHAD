@@ -22,6 +22,7 @@
 #include "galahad_precision.h"
 
 #include <stdbool.h>
+#include <ctype.h>
 
 
 /*
@@ -344,6 +345,18 @@ static inline bool check_array_int(char *name, PyArrayObject *arr, int n){
         return false;
     }
     return true;
+}
+
+/* Check whether a matrix storage type is sparse by columns, in any case */
+static inline bool is_sparse_by_columns(const char *type){
+    const char *target = "sparse_by_columns";
+    if(type == NULL)
+        return false;
+    for(; *target != '\0'; type++, target++){
+        if(tolower((unsigned char) *type) != *target)
+            return false;
+    }
+    return *type == '\0';
 }
 
 /*

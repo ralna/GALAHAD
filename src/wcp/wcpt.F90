@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 08:08 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_WCP_test_program
    USE GALAHAD_KINDS_precision
@@ -609,6 +609,14 @@
    DEALLOCATE( p%X_l, p%X_u, p%C_l, p%C_u )
    DEALLOCATE( p%X, p%Y_l, p%Z_l, p%Y_u, p%Z_u, p%C, R )
 
+
+!  test A in every storage format
+
+   CALL LP_FORMAT_TESTS( )
+!  storage formats in the import routine
+
+   CALL IMPORT_FORMAT_TESTS( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -620,6 +628,254 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*-*-*-*-   L P _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-
+
+     SUBROUTINE LP_FORMAT_TESTS( )
+
+!  Check that A may be given in any of the six storage formats (co-ordinate,
+!  sparse by rows or columns, and dense by rows or columns, with DENSE a
+!  synonym for DENSE_BY_ROWS), with the type strings in either case (the
+!  types are set by QPT_put_A, which converts them to upper case). The
+!  problem
+
+!    find a well-centred point satisfying  c_l <= Ax <= c_u, x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), is solved for each format. The points found
+!  must agree with those found with A in upper-case co-ordinate form.
+!  (WCP discards its preprocessing map at the end of each solve, so a
+!  re-solve with new_problem_structure = .FALSE. is not tested here)
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: ia, pass, failures, stat
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       types = (/ 'COORDINATE       ', 'coordinate       ',                    &
+                  'Sparse_By_Rows   ', 'sparse_by_columns',                    &
+                  'dense            ', 'Dense_By_Rows    ',                    &
+                  'DENSE_BY_COLUMNS ' /)
+     TYPE ( QPT_problem_type ) :: pf
+     TYPE ( WCP_data_type ), SAVE :: dataf
+     TYPE ( WCP_control_type ) :: controlf
+     TYPE ( WCP_inform_type ) :: informf
+
+     WRITE( 6, "( /, ' storage format tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pf%n = n ; pf%m = m ; pf%f = 0.0_rp_ ; pf%gradient_kind = 1
+     ALLOCATE( pf%X_l( n ), pf%X_u( n ), pf%C( m ), pf%C_l( m ),               &
+               pf%C_u( m ), pf%X( n ), pf%Y_l( m ), pf%Y_u( m ), pf%Z_l( n ),  &
+               pf%Z_u( n ) )
+     pf%X_l = (/ - 1.0_rp_, - 10.0_rp_, - 10.0_rp_ /)
+     pf%X_u = (/ 1.0_rp_, 10.0_rp_, 2.0_rp_ /)
+     pf%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pf%C_u = (/ 4.0_rp_, infty_f /)
+
+!  loop over the formats for A, the first being the reference
+
+     DO ia = 0, nf
+       CALL WCP_initialize( dataf, controlf, informf )
+       CALL WHICH_sls( controlf )
+       controlf%infinity = infty_f
+       DO pass = 1, 1
+         pf%new_problem_structure = pass == 1
+
+!  A = ( 2 1 0 / 0 1 1 )
+
+         IF ( pf%new_problem_structure ) THEN
+           IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+           IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+           IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+           IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+           IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+           CALL QPT_put_A( pf%A%type, TRIM( types( ia ) ), inform = stat )
+           IF ( stat /= 0 ) STOP 1
+           SELECT CASE ( fmt_id( ia ) )
+           CASE ( 1 )
+             ALLOCATE( pf%A%row( 4 ), pf%A%col( 4 ), pf%A%val( 4 ) )
+             pf%A%ne = 4
+             pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%col = (/ 1, 2, 2, 3 /)
+           CASE ( 2 )
+             ALLOCATE( pf%A%col( 4 ), pf%A%ptr( m + 1 ), pf%A%val( 4 ) )
+             pf%A%col = (/ 1, 2, 2, 3 /) ; pf%A%ptr = (/ 1, 3, 5 /)
+           CASE ( 3 )
+             ALLOCATE( pf%A%row( 4 ), pf%A%ptr( n + 1 ), pf%A%val( 4 ) )
+             pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%ptr = (/ 1, 2, 4, 5 /)
+           CASE DEFAULT
+             ALLOCATE( pf%A%val( m * n ) )
+           END SELECT
+         END IF
+         SELECT CASE ( fmt_id( ia ) )
+         CASE ( 1, 2, 3 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 4 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 5 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_, 1.0_rp_ /)
+         END SELECT
+         pf%X = 0.0_rp_ ; pf%Y_l = 0.0_rp_ ; pf%Y_u = 0.0_rp_
+         pf%Z_l = 0.0_rp_ ; pf%Z_u = 0.0_rp_
+         CALL WCP_solve( pf, dataf, controlf, informf )
+         IF ( informf%status /= 0 ) THEN
+           WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0, ' FAILED' )" )&
+             types( ia ), pass, informf%status
+           failures = failures + 1
+         ELSE IF ( ia == 0 ) THEN
+           X_ref( : , pass ) = pf%X
+         ELSE
+           err = MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                     &
+                   / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) )
+           IF ( err > tol ) THEN
+             WRITE( 6, "( ' A ', A, ' pass ', I0, ': error ', ES8.1,           &
+            &             ' FAILED' )" ) types( ia ), pass, err
+             failures = failures + 1
+           END IF
+         END IF
+       END DO
+       CALL WCP_terminate( dataf, controlf, informf )
+     END DO
+
+     DEALLOCATE( pf%X_l, pf%X_u, pf%C, pf%C_l, pf%C_u, pf%X, pf%Y_l, pf%Y_u,   &
+                 pf%Z_l, pf%Z_u )
+     IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+     IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+     IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+     IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+     IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' storage format tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' storage format tests: all solutions agree' )" )
+
+!  End of subroutine LP_FORMAT_TESTS
+
+     END SUBROUTINE LP_FORMAT_TESTS
+!-*-*-*-   I M P O R T _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE IMPORT_FORMAT_TESTS( )
+
+!  Check that WCP_import accepts A in each of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with some of the types in lower or mixed case). For each format, the
+!  problem is solved, and then solved again with different values, so that
+!  values given in the wrong order would show; the results must agree with
+!  those for co-ordinate storage
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, h_ne = 4
+     INTEGER ( KIND = ip_ ), PARAMETER :: nformats = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, pass, status_f, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /),                     &
+       a_row_c = (/ 1, 2, 1, 2 /), a_perm = (/ 1, 3, 2, 4 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ), PARAMETER ::                  &
+       a_ptr_c = (/ 1, 2, 4, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 1.0_rp_ /), c_u = (/ 3.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ) :: tol
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_f, Z_l_f, Z_u_f
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_f, Y_l_f, Y_u_f
+     REAL ( KIND = rp_ ), DIMENSION( a_ne, 2 ) :: a_coord
+     REAL ( KIND = rp_ ), DIMENSION( m * n ) :: A_v
+     LOGICAL :: ok
+     CHARACTER ( LEN = 17 ), DIMENSION( nformats ), PARAMETER ::               &
+       types = (/ 'COORDINATE       ', 'SPARSE_BY_ROWS   ',                    &
+                  'sparse_by_columns', 'DENSE            ',                    &
+                  'Dense_By_Rows    ', 'DENSE_BY_COLUMNS ' /)
+     TYPE ( WCP_control_type ) :: control_f
+     TYPE ( WCP_inform_type ) :: inform_f
+     TYPE ( WCP_full_data_type ), SAVE :: data_f
+
+!  the entries of A and H, in co-ordinate order, for the two solves
+
+     a_coord( : , 1 ) = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     a_coord( : , 2 ) = (/ 2.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' import storage format tests', / )" )
+     failures = 0 ; ref = 0.0_rp_
+     DO k = 1, nformats
+       CALL WCP_initialize( data_f, control_f, inform_f )
+       CALL WHICH_sls( control_f )
+       control_f%infinity = infty_f
+       CALL WCP_import( control_f, data_f, status_f, n, m,                     &
+                        TRIM( types( k ) ), a_ne,                              &
+                        MERGE( a_row_c, a_row, k == 3 ), a_col,                &
+                        MERGE( a_ptr_c, (/ a_ptr, 0_ip_ /), k == 3 ) )
+       ok = status_f == 0
+       DO pass = 1, 2
+         IF ( .NOT. ok ) EXIT
+
+!  set the values of A and H in the storage format
+
+         A_v = 0.0_rp_
+         SELECT CASE ( k )
+         CASE ( 1, 2 )
+           A_v( : a_ne ) = a_coord( : , pass )
+         CASE ( 3 )
+           A_v( : a_ne ) = a_coord( a_perm, pass )
+         CASE ( 4, 5 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( n * ( i - 1 ) + j ) = a_coord( l, pass )
+           END DO
+         CASE ( 6 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( m * ( j - 1 ) + i ) = a_coord( l, pass )
+           END DO
+         END SELECT
+
+!  solve the problem
+
+         X_f = 0.0_rp_ ; Y_l_f = 0.0_rp_ ; Y_u_f = 0.0_rp_
+         Z_l_f = 0.0_rp_ ; Z_u_f = 0.0_rp_
+         CALL WCP_find_wcp( data_f, status_f, g, A_v, c_l, c_u, x_l, x_u,      &
+                            X_f, C_f, Y_l_f, Y_u_f, Z_l_f, Z_u_f,              &
+                            X_stat_f, C_stat_f )
+         CALL WCP_information( data_f, inform_f, status_f )
+         IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+           ok = .FALSE.
+         ELSE IF ( k == 1 ) THEN
+           ref( : , pass ) = X_f
+         ELSE
+           ok = MAXVAL( ABS( X_f - ref( : , pass ) ) ) <= tol
+         END IF
+       END DO
+       IF ( ok ) THEN
+         WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
+       ELSE
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &
+        &  I0, ' FAILED' )" ) TRIM( types( k ) ), status_f, inform_f%status
+         failures = failures + 1
+       END IF
+       CALL WCP_terminate( data_f, control_f, inform_f )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine IMPORT_FORMAT_TESTS
+
+     END SUBROUTINE IMPORT_FORMAT_TESTS
+
    END PROGRAM GALAHAD_WCP_test_program
 
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 14:22 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -30,6 +30,7 @@
 !     --------------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CLOCK
       USE GALAHAD_SYMBOLS
       USE GALAHAD_SPACE_precision
@@ -1077,7 +1078,9 @@
 !   - 1 one of the restrictions
 !          prob%n     >=  1
 !          prob%m     >=  0
-!          prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!          prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                           'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS',
+!                           'COORDINATE' }
 !       has been violated.
 !
 !    -2 An allocation error occured; the status is given in the component
@@ -1171,8 +1174,13 @@
           prob%X_l( : prob%n )
         WRITE( control%out, "( ' X_u = ', /, ( 5ES12.4 ) )" )                  &
           prob%X_u( : prob%n )
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        IF ( SMT_get( prob%A%type ) == 'DENSE' .OR.                            &
+             SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (dense) = ', /, ( 5ES12.4 ) )" )          &
+            prob%A%val( : prob%n * prob%m )
+        ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (dense by columns) = ', /,                &
+         &  ( 5ES12.4 ) )" )                                                   &
             prob%A%val( : prob%n * prob%m )
         ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (row-wise) = ' )" )
@@ -1180,6 +1188,13 @@
             WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
               ( i, prob%A%col( j ), prob%A%val( j ),                           &
                 j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1 )
+          END DO
+        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (column-wise) = ' )" )
+          DO j = 1, prob%n
+            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
+              ( prob%A%row( i ), j, prob%A%val( i ),                           &
+                i = prob%A%ptr( j ), prob%A%ptr( j + 1 ) - 1 )
           END DO
         ELSE
           WRITE( control%out, "( ' A (co-ordinate) = ' )" )
@@ -1276,13 +1291,16 @@
 
 !  Store the problem dimensions
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, ' problem dimensions before preprocessing: ', /,          &
@@ -1314,13 +1332,16 @@
 
 !  Record array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, ' problem dimensions after preprocessing: ', /,           &
@@ -1550,13 +1571,16 @@
 
 !  Record revised array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, ' problem dimensions after removal of dependencies: ', /, &
@@ -8242,7 +8266,7 @@
 
 !  set A appropriately in the qpt storage type
 
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%wcp_inform%status = GALAHAD_error_optional
@@ -8337,8 +8361,72 @@
          data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne ) + 1
        END IF
 
-     CASE ( 'dense', 'DENSE' )
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( A_ptr ) .AND. PRESENT( A_row ) ) ) THEN
+         data%wcp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%wcp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ne = A_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%A%ne = A_ptr( n + 1 )
+       END IF
+
+       array_name = 'wcp: data%prob%A%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%A%ptr,                        &
+              data%wcp_inform%status, data%wcp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%wcp_inform%bad_alloc, out = error )
+       IF ( data%wcp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'wcp: data%prob%A%row'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
+              data%wcp_inform%status, data%wcp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%wcp_inform%bad_alloc, out = error )
+       IF ( data%wcp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'wcp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%wcp_inform%status, data%wcp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%wcp_inform%bad_alloc, out = error )
+       IF ( data%wcp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 )
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne )
+       ELSE
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 ) + 1
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
        CALL SMT_put( data%prob%A%type, 'DENSE',                                &
+                     data%wcp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = m * n
+
+       array_name = 'wcp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%wcp_inform%status, data%wcp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%wcp_inform%bad_alloc, out = error )
+       IF ( data%wcp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%A%type, 'DENSE_BY_COLUMNS',                     &
                      data%wcp_inform%alloc_status )
        data%prob%A%n = n ; data%prob%A%m = m
        data%prob%A%ne = m * n
