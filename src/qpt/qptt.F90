@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 11:57 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPT_test_deck
    USE GALAHAD_KINDS_precision
@@ -40,5 +40,97 @@
    DEALLOCATE( p%name, p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z )
    DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%type )
    DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type )
+
+!  check that QPT_put_H and QPT_put_A accept the storage keywords in any case,
+!  store them in upper case, and reject unknown keywords with inform = - 2
+
+   CALL KEYWORD_TESTS( )
    WRITE( 6, "( ' run terminated successfully ' )" )
+
+   CONTAINS
+
+!-*-*-*-*-*-*-   K E Y W O R D _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE KEYWORD_TESTS( )
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, inform, failures
+     CHARACTER ( LEN = 17 ), DIMENSION( 7 ), PARAMETER ::                      &
+       a_types = (/ 'dense            ', 'Dense_By_Rows    ',                  &
+                    'dense_by_columns ', 'Sparse_By_Rows   ',                  &
+                    'sparse_by_columns', 'coordinate       ',                  &
+                    'diagonal         ' /)
+     CHARACTER ( LEN = 15 ), DIMENSION( 5 ), PARAMETER ::                      &
+       h_types = (/ 'diagonal       ', 'Scaled_Identity', 'identity       ',   &
+                    'zero           ', 'lbfgs          ' /)
+     CHARACTER, ALLOCATABLE, DIMENSION( : ) :: t_string
+
+!  the first six types are valid for A and H, the seventh only for H
+
+     failures = 0
+     DO i = 1, 7
+       CALL QPT_put_A( t_string, TRIM( a_types( i ) ), inform = inform )
+       IF ( ( i <= 6 .AND. inform /= 0 ) .OR. ( i == 7 .AND. inform /= - 2 )   &
+            .OR. SMT_get( t_string ) /= UPPER( TRIM( a_types( i ) ) ) ) THEN
+         WRITE( 6, "( ' QPT_put_A( ', A, ' ): inform = ', I0, ' FAILED' )" )   &
+           TRIM( a_types( i ) ), inform
+         failures = failures + 1
+       END IF
+       CALL QPT_put_H( t_string, TRIM( a_types( i ) ), inform = inform )
+       IF ( inform /= 0 .OR.                                                   &
+            SMT_get( t_string ) /= UPPER( TRIM( a_types( i ) ) ) ) THEN
+         WRITE( 6, "( ' QPT_put_H( ', A, ' ): inform = ', I0, ' FAILED' )" )   &
+           TRIM( a_types( i ) ), inform
+         failures = failures + 1
+       END IF
+     END DO
+     DO i = 1, 5
+       CALL QPT_put_H( t_string, TRIM( h_types( i ) ), inform = inform )
+       IF ( inform /= 0 .OR.                                                   &
+            SMT_get( t_string ) /= UPPER( TRIM( h_types( i ) ) ) ) THEN
+         WRITE( 6, "( ' QPT_put_H( ', A, ' ): inform = ', I0, ' FAILED' )" )   &
+           TRIM( h_types( i ) ), inform
+         failures = failures + 1
+       END IF
+     END DO
+     CALL QPT_put_H( t_string, 'by_diagonals', inform = inform )
+     IF ( inform /= - 2 ) THEN
+       WRITE( 6, "( ' QPT_put_H( by_diagonals ): inform = ', I0,               &
+      &            ' FAILED' )" ) inform
+       failures = failures + 1
+     END IF
+     DEALLOCATE( t_string )
+     IF ( failures > 0 ) STOP 1
+     WRITE( 6, "( ' keyword tests: all passed' )" )
+
+!  End of subroutine KEYWORD_TESTS
+
+     END SUBROUTINE KEYWORD_TESTS
+
+!-*-*-*-*-*-*-*-*-*-*-*-   U P P E R   F U N C T I O N   -*-*-*-*-*-*-*-*-*-*-*-
+
+     FUNCTION UPPER( string )
+
+!  Return string converted to upper case
+
+!  Dummy arguments
+
+     CHARACTER ( LEN = * ), INTENT( IN ) :: string
+     CHARACTER ( LEN = LEN( string ) ) :: UPPER
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j
+
+     UPPER = string
+     DO i = 1, LEN( string )
+       j = INDEX( 'abcdefghijklmnopqrstuvwxyz', string( i : i ) )
+       IF ( j > 0 ) UPPER( i : i ) = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'( j : j )
+     END DO
+
+!  End of function UPPER
+
+     END FUNCTION UPPER
+
    END PROGRAM GALAHAD_QPT_test_deck
