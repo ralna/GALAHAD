@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:43 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BQPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -551,6 +551,10 @@
    DEALLOCATE( p%G, p%X_l, p%X_u )
    DEALLOCATE( p%X, p%Z, X_stat )
    DEALLOCATE( p%H%ptr )
+!  re-solve shifted least-distance problems with different weights
+
+   CALL SLDQP_RESOLVE_TESTS( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -562,5 +566,108 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*-*-   S L D Q P _ R E S O L V E _ T E S T S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE SLDQP_RESOLVE_TESTS( )
+
+!  Check that a shifted least-distance problem imported once may be solved
+!  repeatedly by BQPB_solve_sldqp with different weights w: each solve must
+!  succeed and agree with a solve after a fresh import. BQPB_solve
+!  once changed the internal Hessian kind when w was all ones or all
+!  zeros, so that any later solve failed with status -92
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4
+     INTEGER ( KIND = ip_ ), PARAMETER :: nseq = 5
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, k, status_r, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( nseq ), PARAMETER ::                   &
+       seq = (/ 1, 2, 3, 1, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( 1 ), PARAMETER :: h_dum = (/ 1 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x0 = (/ 0.5_rp_, 0.0_rp_, 0.25_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n, 3 ) :: W
+     REAL ( KIND = rp_ ), DIMENSION( 3 ) :: ref
+     REAL ( KIND = rp_ ) :: tol, obj
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_r, Z_r
+     LOGICAL :: ok
+     TYPE ( BQPB_control_type ) :: control_r
+     TYPE ( BQPB_inform_type ) :: inform_r
+     TYPE ( BQPB_full_data_type ) :: data_r
+
+!  the weights: all ones, all zeros and general
+
+     W( : , 1 ) = 1.0_rp_ ; W( : , 2 ) = 0.0_rp_
+     W( : , 3 ) = (/ 1.0_rp_, 2.0_rp_, 0.5_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' shifted least-distance re-solve tests', / )" )
+     failures = 0 ; ref = 0.0_rp_
+
+!  reference values: each weight after a fresh import (k <= 0), then the
+!  sequence of weights seq after a single import (k = 1, ..., nseq)
+
+     DO k = 1 - 3, nseq
+       IF ( k <= 1 ) THEN
+         IF ( k <= 0 ) THEN
+           i = k + 3
+         ELSE
+           i = seq( 1 )
+         END IF
+         IF ( k == 1 .OR. k <= 0 ) THEN
+           IF ( k /= 1 - 3 ) CALL BQPB_terminate( data_r, control_r, inform_r )
+           CALL BQPB_initialize( data_r, control_r, inform_r )
+           CALL WHICH_sls( control_r )
+           control_r%infinity = infty_r
+           CALL BQPB_import( control_r, data_r, status_r, n,                   &
+                             'SHIFTED_LEAST_DISTANCE', 0_ip_, h_dum, h_dum,    &
+                             h_dum )
+           IF ( status_r /= 0 ) THEN
+             WRITE( 6, "( ' import status = ', I0, ' FAILED' )" ) status_r
+             failures = failures + 1 ; CYCLE
+           END IF
+         END IF
+       ELSE
+         i = seq( k )
+       END IF
+       IF ( k <= 0 .AND. .NOT. ANY( seq == i ) ) CYCLE
+
+!  solve the problem with weights W( : , i )
+
+       X_r = 0.0_rp_ ; Z_r = 0.0_rp_
+       CALL BQPB_solve_sldqp( data_r, status_r, W( : , i ), x0, g, 1.0_rp_,    &
+                              x_l, x_u, X_r, Z_r, X_stat_r )
+       CALL BQPB_information( data_r, inform_r, status_r )
+       obj = inform_r%obj
+       IF ( k <= 0 ) THEN
+         ok = inform_r%status == 0
+         ref( i ) = obj
+       ELSE
+         ok = inform_r%status == 0 .AND.                                       &
+              ABS( obj - ref( i ) ) <= tol * MAX( 1.0_rp_, ABS( ref( i ) ) )
+       END IF
+       IF ( k > 0 .OR. .NOT. ok ) THEN
+         IF ( ok ) THEN
+           WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': ok' )" )            &
+             k, W( : , i )
+         ELSE
+           WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': status = ', I0,     &
+          &  ' FAILED' )" ) k, W( : , i ), inform_r%status
+           failures = failures + 1
+         END IF
+       END IF
+     END DO
+     CALL BQPB_terminate( data_r, control_r, inform_r )
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine SLDQP_RESOLVE_TESTS
+
+     END SUBROUTINE SLDQP_RESOLVE_TESTS
 
    END PROGRAM GALAHAD_BQPB_EXAMPLE
