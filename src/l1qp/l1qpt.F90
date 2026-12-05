@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1388,7 +1388,7 @@
      REAL ( KIND = rp_ ), DIMENSION( n ) :: X_resolve
      LOGICAL :: refine
      TYPE ( QPT_problem_type ) :: pr
-     TYPE ( L1QP_data_type ) :: data_r
+     TYPE ( L1QP_data_type ), SAVE :: data_r
      TYPE ( L1QP_control_type ) :: control_r
      TYPE ( L1QP_inform_type ) :: inform_r
 
