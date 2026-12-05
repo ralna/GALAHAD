@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -768,7 +768,11 @@
                               X_stat_x, C_stat_x )
            CALL LPB_information( data_x, inform_x, status_x )
            obj( pass, cross ) = inform_x%obj
-           IF ( inform_x%status /= 0 ) THEN
+           IF ( inform_x%status == GALAHAD_error_unknown_solver .OR.           &
+                inform_x%status == GALAHAD_unavailable_option ) THEN
+             WRITE( 6, "( ' crossover ', L1, ', solve ', I0, ': status = ',    &
+            &  I0, ' skipped' )" ) cross == 1, pass, inform_x%status
+           ELSE IF ( inform_x%status /= 0 ) THEN
              WRITE( 6, "( ' crossover ', L1, ', solve ', I0, ': status = ',    &
             &  I0, ' FAILED' )" ) cross == 1, pass, inform_x%status
              failures = failures + 1
