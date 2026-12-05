@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1866,7 +1866,7 @@
      LOGICAL :: ok
      TYPE ( CQP_control_type ) :: control_r
      TYPE ( CQP_inform_type ) :: inform_r
-     TYPE ( CQP_full_data_type ) :: data_r
+     TYPE ( CQP_full_data_type ), SAVE :: data_r
 
 !  the weights: all ones, all zeros and general
 
