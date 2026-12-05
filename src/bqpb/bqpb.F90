@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 17:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -30,6 +30,7 @@
 !  ** This is essentially a wrapper for GALAHAD_CQP with m = a_ne = 0 **
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CQP_precision, BQPB_control_type => CQP_control_type,        &
                                  BQPB_time_type => CQP_time_type,              &
                                  BQPB_inform_type => CQP_inform_type
@@ -1328,7 +1329,7 @@
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%bqpb_inform%status = GALAHAD_error_optional
