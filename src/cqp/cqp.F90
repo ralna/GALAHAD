@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 12:04 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:38 GMT.
 
 #include "galahad_modules.h"
 
@@ -1532,7 +1532,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
 !       has been violated.
 !
 !    -4 The constraints are inconsistent.
@@ -1745,10 +1746,12 @@
 !  store the problem dimensions
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1761,9 +1764,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -1780,10 +1783,20 @@
         IF ( prob%Hessian_kind < 0 ) THEN
           SELECT CASE ( SMT_get( prob%H%type ) )
           CASE ( 'NONE', 'ZERO', 'IDENTITY', 'SCALED_IDENTITY', 'DIAGONAL' )
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS' )
             l = 0
             DO i = 1, prob%n
               DO j = 1, i
+                l = l + 1
+                IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                  separable_bqp = .FALSE. ; GO TO 10
+                END IF
+              END DO
+            END DO
+          CASE ( 'DENSE_BY_COLUMNS' )
+            l = 0
+            DO j = 1, prob%n
+              DO i = j, prob%n
                 l = l + 1
                 IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                   separable_bqp = .FALSE. ; GO TO 10
@@ -1794,6 +1807,15 @@
             DO i = 1, prob%n
               DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
                 j = prob%H%col( l )
+                IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                  separable_bqp = .FALSE. ; GO TO 10
+                END IF
+              END DO
+            END DO
+          CASE ( 'SPARSE_BY_COLUMNS' )
+            DO j = 1, prob%n
+              DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+                i = prob%H%row( l )
                 IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                   separable_bqp = .FALSE. ; GO TO 10
                 END IF
@@ -1908,10 +1930,12 @@
 !  record array lengths
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1924,9 +1948,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -2174,13 +2198,16 @@
 
 !  record revised array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, A, ' problem dimensions after removal of dependencies: ', &

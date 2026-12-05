@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2026-11-08 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 13:08 GMT.
 
 #include "galahad_modules.h"
 
@@ -849,7 +849,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%H%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE',
+!        prob%H%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',
 !                         'DIAGONAL', 'REVERSE' }
 !       has been violated.
 !
@@ -1121,15 +1122,26 @@
        IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
          WRITE( control%out, "( ' H (diagonal) = ', /, ( 5ES12.4 ) )" )        &
            prob%H%val( : prob%n )
-       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                        &
+                 SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' ) THEN
          WRITE( control%out, "( ' H (dense) = ', /, ( 5ES12.4 ) )" )           &
+           prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
+       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
+         WRITE( control%out, "( ' H (dense by columns) = ', /, ( 5ES12.4 ) )" )&
            prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
          WRITE( control%out, "( ' H (row-wise) = ' )" )
-         DO i = 1, prob%m
+         DO i = 1, prob%n
            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                    &
              ( i, prob%H%col( j ), prob%H%val( j ),                            &
                j = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1 )
+         END DO
+       ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+         WRITE( control%out, "( ' H (column-wise) = ' )" )
+         DO j = 1, prob%n
+           WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                    &
+             ( prob%H%row( i ), j, prob%H%val( i ),                            &
+               i = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1 )
          END DO
        ELSE
          WRITE( control%out, "( ' H (co-ordinate) = ' )" )
@@ -1378,7 +1390,16 @@
              IF ( i /= j ) data%H%ptr( j ) = data%H%ptr( j ) + 1
            END DO
          END DO
-       CASE ( 'DENSE' )
+       CASE ( 'SPARSE_BY_COLUMNS' )
+         data%H%ptr = 0
+         DO j = 1, prob%n
+           DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+             i = prob%H%row( l )
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) data%H%ptr( j ) = data%H%ptr( j ) + 1
+           END DO
+         END DO
+       CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
          data%H%ptr = prob%n
        CASE ( 'DIAGONAL' )
          data%H%ptr = 1
@@ -1441,10 +1462,40 @@
              END IF
            END DO
          END DO
-       CASE ( 'DENSE' )
+       CASE ( 'SPARSE_BY_COLUMNS' )
+         DO j = 1, prob%n
+           DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+             i = prob%H%row( l ) ; val = prob%H%val( l )
+             data%H%col( data%H%ptr( i ) ) = j
+             data%H%val( data%H%ptr( i ) ) = val
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) THEN
+               data%H%col( data%H%ptr( j ) ) = i
+               data%H%val( data%H%ptr( j ) ) = val
+               data%H%ptr( j ) = data%H%ptr( j ) + 1
+             END IF
+           END DO
+         END DO
+       CASE ( 'DENSE', 'DENSE_BY_ROWS' )
          l = 0
          DO i = 1, prob%n
            DO j = 1, i
+             l = l + 1
+             val = prob%H%val( l )
+             data%H%col( data%H%ptr( i ) ) = j
+             data%H%val( data%H%ptr( i ) ) = val
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) THEN
+               data%H%col( data%H%ptr( j ) ) = i
+               data%H%val( data%H%ptr( j ) ) = val
+               data%H%ptr( j ) = data%H%ptr( j ) + 1
+             END IF
+           END DO
+         END DO
+       CASE ( 'DENSE_BY_COLUMNS' )
+         l = 0
+         DO j = 1, prob%n
+           DO i = j, prob%n
              l = l + 1
              val = prob%H%val( l )
              data%H%col( data%H%ptr( i ) ) = j
