@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SBLS_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1182,7 +1182,7 @@
                   'dense            ', 'Dense_By_Rows    ',                    &
                   'DENSE_BY_COLUMNS ' /)
      TYPE ( SMT_type ) :: H_f, A_f, C_f
-     TYPE ( SBLS_data_type ) :: data_f
+     TYPE ( SBLS_data_type ), SAVE :: data_f
      TYPE ( SBLS_control_type ) :: control_f
      TYPE ( SBLS_inform_type ) :: info_f
 
