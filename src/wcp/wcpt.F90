@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_WCP_test_program
    USE GALAHAD_KINDS_precision
@@ -723,7 +723,12 @@
          pf%X = 0.0_rp_ ; pf%Y_l = 0.0_rp_ ; pf%Y_u = 0.0_rp_
          pf%Z_l = 0.0_rp_ ; pf%Z_u = 0.0_rp_
          CALL WCP_solve( pf, dataf, controlf, informf )
-         IF ( informf%status /= 0 ) THEN
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0,               &
+          &             ' skipped' )" ) types( ia ), pass, informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0, ' FAILED' )" )&
              types( ia ), pass, informf%status
            failures = failures + 1
@@ -853,7 +858,10 @@
                             X_f, C_f, Y_l_f, Y_u_f, Z_l_f, Z_u_f,              &
                             X_stat_f, C_stat_f )
          CALL WCP_information( data_f, inform_f, status_f )
-         IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+         IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.             &
+              inform_f%status == GALAHAD_unavailable_option ) THEN
+           EXIT
+         ELSE IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
            ok = .FALSE.
          ELSE IF ( k == 1 ) THEN
            ref( : , pass ) = X_f
@@ -861,7 +869,11 @@
            ok = MAXVAL( ABS( X_f - ref( : , pass ) ) ) <= tol
          END IF
        END DO
-       IF ( ok ) THEN
+       IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_f%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': inform%status = ', I0, ' skipped' )" )   &
+           TRIM( types( k ) ), inform_f%status
+       ELSE IF ( ok ) THEN
          WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
        ELSE
          WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &

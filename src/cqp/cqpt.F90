@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1902,7 +1902,13 @@
                                    REAL( pass, KIND = rp_ ) )
          pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
          CALL CQP_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
-         IF ( informf%status /= 0 ) THEN
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
+          &             ' skipped' )" ) types( ih ), types( ia ), pass,        &
+             informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
           &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
              informf%status
@@ -2118,10 +2124,21 @@
          END IF
          CALL CQP_information( data_i, inform_i, status_i )
        END IF
+
+!  skip the test if the requested linear solver is unavailable
+
+       IF ( inform_i%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_i%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ' skipped' )" )          &
+           TRIM( types( k ) ), inform_i%status
+         CALL CQP_terminate( data_i, control_i, inform_i )
+         CYCLE
+       END IF
        IF ( k == 1 ) obj_ref = inform_i%obj
        IF ( status_i /= 0 .OR. inform_i%status /= 0 .OR.                       &
             ABS( inform_i%obj - obj_ref ) >                                    &
               EPSILON( 1.0_rp_ ) ** 0.25 * MAX( 1.0_rp_, ABS( obj_ref ) ) ) THEN
+         IF ( status_i == 0 ) status_i = inform_i%status
          WRITE( 6, "( ' type ', A, ': status = ', I0, ' FAILED' )" )           &
            TRIM( types( k ) ), status_i
          failures = failures + 1
@@ -2254,7 +2271,10 @@
                             c_l, c_u, x_l, x_u, X_f, C_f, Y_f, Z_f,            &
                             X_stat_f, C_stat_f )
          CALL CQP_information( data_f, inform_f, status_f )
-         IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+         IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.             &
+              inform_f%status == GALAHAD_unavailable_option ) THEN
+           EXIT
+         ELSE IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
            ok = .FALSE.
          ELSE IF ( k == 1 ) THEN
            ref( pass ) = inform_f%obj
@@ -2263,7 +2283,11 @@
                   tol * MAX( 1.0_rp_, ABS( ref( pass ) ) )
          END IF
        END DO
-       IF ( ok ) THEN
+       IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_f%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': inform%status = ', I0, ' skipped' )" )   &
+           TRIM( types( k ) ), inform_f%status
+       ELSE IF ( ok ) THEN
          WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
        ELSE
          WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &

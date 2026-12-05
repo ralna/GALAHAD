@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -769,7 +769,10 @@
          CALL BQP_solve_given_h( data_f, status_f, H_v, g, 1.0_rp_,            &
                                  x_l, x_u, X_f, Z_f, X_stat_f )
          CALL BQP_information( data_f, inform_f, status_f )
-         IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+         IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.             &
+              inform_f%status == GALAHAD_unavailable_option ) THEN
+           EXIT
+         ELSE IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
            ok = .FALSE.
          ELSE IF ( k == 1 ) THEN
            ref( pass ) = inform_f%obj
@@ -778,7 +781,11 @@
                   tol * MAX( 1.0_rp_, ABS( ref( pass ) ) )
          END IF
        END DO
-       IF ( ok ) THEN
+       IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_f%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': inform%status = ', I0, ' skipped' )" )   &
+           TRIM( types( k ) ), inform_f%status
+       ELSE IF ( ok ) THEN
          WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
        ELSE
          WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &
