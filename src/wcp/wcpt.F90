@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_WCP_test_program
    USE GALAHAD_KINDS_precision
@@ -719,7 +719,12 @@
          pf%X = 0.0_rp_ ; pf%Y_l = 0.0_rp_ ; pf%Y_u = 0.0_rp_
          pf%Z_l = 0.0_rp_ ; pf%Z_u = 0.0_rp_
          CALL WCP_solve( pf, dataf, controlf, informf )
-         IF ( informf%status /= 0 ) THEN
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0,               &
+          &             ' skipped' )" ) types( ia ), pass, informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0, ' FAILED' )" )&
              types( ia ), pass, informf%status
            failures = failures + 1
