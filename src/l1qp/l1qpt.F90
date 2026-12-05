@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1402,7 +1402,7 @@
                   'dense            ', 'Dense_By_Rows    ',                    &
                   'DENSE_BY_COLUMNS ' /)
      TYPE ( QPT_problem_type ) :: pf
-     TYPE ( L1QP_data_type ) :: dataf
+     TYPE ( L1QP_data_type ), SAVE :: dataf
      TYPE ( L1QP_control_type ) :: controlf
      TYPE ( L1QP_inform_type ) :: informf
 
@@ -1613,7 +1613,7 @@
      REAL ( KIND = rp_ ) :: tol, err, obj_ref
      REAL ( KIND = rp_ ), DIMENSION( n ) :: X_ref
      TYPE ( QPT_problem_type ) :: pc
-     TYPE ( L1QP_data_type ) :: datac
+     TYPE ( L1QP_data_type ), SAVE :: datac
      TYPE ( L1QP_control_type ) :: controlc
      TYPE ( L1QP_inform_type ) :: informc
 

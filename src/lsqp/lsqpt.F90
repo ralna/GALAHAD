@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -659,7 +659,7 @@
                   'dense            ', 'Dense_By_Rows    ',                    &
                   'DENSE_BY_COLUMNS ' /)
      TYPE ( QPT_problem_type ) :: pf
-     TYPE ( LSQP_data_type ) :: dataf
+     TYPE ( LSQP_data_type ), SAVE :: dataf
      TYPE ( LSQP_control_type ) :: controlf
      TYPE ( LSQP_inform_type ) :: informf
 
