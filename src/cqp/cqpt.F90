@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1893,10 +1893,21 @@
          END IF
          CALL CQP_information( data_i, inform_i, status_i )
        END IF
+
+!  skip the test if the requested linear solver is unavailable
+
+       IF ( inform_i%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_i%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ' skipped' )" )          &
+           TRIM( types( k ) ), inform_i%status
+         CALL CQP_terminate( data_i, control_i, inform_i )
+         CYCLE
+       END IF
        IF ( k == 1 ) obj_ref = inform_i%obj
        IF ( status_i /= 0 .OR. inform_i%status /= 0 .OR.                       &
             ABS( inform_i%obj - obj_ref ) >                                    &
               EPSILON( 1.0_rp_ ) ** 0.25 * MAX( 1.0_rp_, ABS( obj_ref ) ) ) THEN
+         IF ( status_i == 0 ) status_i = inform_i%status
          WRITE( 6, "( ' type ', A, ': status = ', I0, ' FAILED' )" )           &
            TRIM( types( k ) ), status_i
          failures = failures + 1
