@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-06 AT 08:40 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -23,6 +23,7 @@
 
    MODULE GALAHAD_NODEND_precision
      USE GALAHAD_KINDS_precision, ONLY: i4_, i8_, ip_, ipc_, rp_
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
      USE GALAHAD_SPECFILE_precision
@@ -1715,7 +1716,7 @@
 !  triangles) order, but without the diagonals. First, compute the required
 !  space to hold the full matrix
 
-      SELECT CASE ( A_type )
+      SELECT CASE ( STRING_upper_case( A_type ) )
       CASE ( 'coordinate', 'COORDINATE' )
         IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
           data%nodend_inform%status = GALAHAD_error_optional
@@ -1778,7 +1779,7 @@
 !  now copy the symmetrix matrix to the full one
 
       ne = 0
-      SELECT CASE ( A_type )
+      SELECT CASE ( STRING_upper_case( A_type ) )
       CASE ( 'coordinate', 'COORDINATE' )
         DO k = 1, A_ne
           i = A_row( k ) ; j = A_col( k ) 

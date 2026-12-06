@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 17:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -30,6 +30,7 @@
 !  ** This is essentially a wrapper for GALAHAD_CLLS with m = a_ne = 0 **
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
 !$    USE omp_lib
       USE GALAHAD_CLLS_precision, BLLSB_control_type => CLLS_control_type,     &
                                   BLLSB_time_type => CLLS_time_type,           &
@@ -1353,7 +1354,7 @@
 
 !  set Ao appropriately in the qpt storage type
 
-     SELECT CASE ( Ao_type )
+     SELECT CASE ( STRING_upper_case( Ao_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( Ao_row ) .AND. PRESENT( Ao_col ) ) ) THEN
          data%bllsb_inform%status = GALAHAD_error_optional
