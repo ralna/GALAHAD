@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-12 AT 16:28 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -34,6 +34,7 @@
 !     --------------------------------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
      USE GALAHAD_NLPT_precision, ONLY: NLPT_problem_type
@@ -4159,7 +4160,7 @@ end if
 
 !  set Jr appropriately in the nlp storage type
 
-     SELECT CASE ( Jr_type )
+     SELECT CASE ( STRING_upper_case( Jr_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( Jr_row ) .AND. PRESENT( Jr_col ) ) ) THEN
          data%snls_inform%status = GALAHAD_error_optional

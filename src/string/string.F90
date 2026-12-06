@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-03-10 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -34,7 +34,7 @@
      PUBLIC :: STRING_pleural, STRING_verb_pleural, STRING_are, STRING_have,   &
                STRING_ies, STRING_their, STRING_sign, STRING_choice,           &
                STRING_lower, STRING_upper, STRING_lower_word,                  &
-               STRING_upper_word, STRING_put, STRING_get,                      &
+               STRING_upper_word, STRING_upper_case, STRING_put, STRING_get,   &
                STRING_integer_6, STRING_integer_right_6,                       &
                STRING_real_7, STRING_real_12, STRING_trim_real_24,             &
                STRING_trim_integer_16, STRING_es, STRING_es12,                 &
@@ -579,6 +579,30 @@
 !  End of subroutine STRING_upper_word
 
      END SUBROUTINE STRING_upper_word
+
+!-*-*-*-*-*-   S T R I N G _ u p p e r _ c a s e   F U N C T I O N   -*-*-*-*-*-
+
+     FUNCTION STRING_upper_case( string )
+
+!  Return a copy of a character string converted to upper case
+
+!--------------------------------
+!   D u m m y   A r g u m e n t
+!--------------------------------
+
+     CHARACTER ( LEN = * ), INTENT( IN ) :: string
+     CHARACTER ( LEN = LEN( string ) ) :: STRING_upper_case
+
+!  Convert a copy of the string, letter by letter, to upper case
+
+     STRING_upper_case = string
+     CALL STRING_upper_word( STRING_upper_case )
+
+     RETURN
+
+!  End of function STRING_upper_case
+
+     END FUNCTION STRING_upper_case
 
 !-*-*-*-  G A L A H A D -  S T R I N G _ p u t   S U B R O U T I N E  -*-*-*-
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 08:28 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -1680,8 +1680,11 @@ MODULE GALAHAD_CDQP_precision
 !  set up workspace
 !  ----------------
 
+!  NB. the constraint and bound status is always required from CQP, since
+!  it is passed to DQP, even if the user has not requested it
+
       CALL CQP_workspace( prob%m, prob%n, data%dims, data%a_ne, data%h_ne,     &
-                          prob%Hessian_kind, lbfgs, stat_required, data%order, &
+                          prob%Hessian_kind, lbfgs, .TRUE., data%order,        &
                           data%GRAD_L, data%DIST_X_l, data%DIST_X_u, data%Z_l, &
                           data%Z_u, data%BARRIER_X, data%Y_l, data%DIST_C_l,   &
                           data%Y_u, data%DIST_C_u, data%C, data%BARRIER_C,     &

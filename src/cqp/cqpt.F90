@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 11:37 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1205,6 +1205,10 @@
    CALL EDGE_TESTS( )
    IF ( edge_failures > 0 ) STOP 1
 
+!  import the storage types in mixed case
+
+   CALL IMPORT_CASE_TEST( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -1820,4 +1824,103 @@
      DEALLOCATE( p%X_l, p%X_u, p%C_l, p%C_u, p%G, p%X, p%Y, p%Z, p%C )
      DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type, p%H%val, p%H%type )
      END SUBROUTINE EDGE_RUN_SPECIAL
+!-*-*-*-*-   I M P O R T _ C A S E _ T E S T   S U B R O U T I N E   -*-*-*-*-
+
+     SUBROUTINE IMPORT_CASE_TEST( )
+
+!  Check that CQP_import accepts the storage types in mixed case: the same
+!  problem is solved with H and A given as 'COORDINATE' and as 'Coordinate',
+!  'Sparse_By_Rows' and 'Dense', and the objective values must agree
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, h_ne = 4
+     REAL ( KIND = rp_ ), PARAMETER :: infty_i = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: k, status_i, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_i
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_i
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( h_ne ), PARAMETER ::                   &
+       h_row = (/ 1, 2, 3, 3 /), h_col = (/ 1, 2, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ), PARAMETER ::                  &
+       h_ptr = (/ 1, 2, 3, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( a_ne ), PARAMETER ::                      &
+       a_val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( h_ne ), PARAMETER ::                      &
+       h_val = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m * n ), PARAMETER ::                     &
+       a_dense = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n * ( n + 1 ) / 2 ), PARAMETER ::         &
+       h_dense = (/ 1.0_rp_, 0.0_rp_, 2.0_rp_, 0.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /),                                    &
+       x_l = (/ - 1.0_rp_, - infty_i, - infty_i /),                            &
+       x_u = (/ 1.0_rp_, infty_i, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 2.0_rp_ /), c_u = (/ 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_i, Z_i
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_i, Y_i
+     CHARACTER ( LEN = 14 ), DIMENSION( 4 ), PARAMETER ::                      &
+       types = (/ 'COORDINATE    ', 'Coordinate    ', 'Sparse_By_Rows',        &
+                  'Dense         ' /)
+     TYPE ( CQP_control_type ) :: control_i
+     TYPE ( CQP_inform_type ) :: inform_i
+     TYPE ( CQP_full_data_type ), SAVE :: data_i
+
+     WRITE( 6, "( /, ' import case tests', / )" )
+     failures = 0 ; obj_ref = 0.0_rp_
+     DO k = 1, 4
+       CALL CQP_initialize( data_i, control_i, inform_i )
+       CALL WHICH_sls( control_i )
+       control_i%infinity = infty_i
+       X_i = 0.0_rp_ ; Y_i = 0.0_rp_ ; Z_i = 0.0_rp_
+       CALL CQP_import( control_i, data_i, status_i, n, m,                     &
+                        TRIM( types( k ) ), h_ne, h_row, h_col, h_ptr,         &
+                        TRIM( types( k ) ), a_ne, a_row, a_col, a_ptr )
+       IF ( status_i == 0 ) THEN
+         IF ( k == 4 ) THEN
+           CALL CQP_solve_qp( data_i, status_i, h_dense, g, 1.0_rp_, a_dense,  &
+                              c_l, c_u, x_l, x_u, X_i, C_i, Y_i, Z_i,          &
+                              X_stat_i, C_stat_i )
+         ELSE
+           CALL CQP_solve_qp( data_i, status_i, h_val, g, 1.0_rp_, a_val,      &
+                              c_l, c_u, x_l, x_u, X_i, C_i, Y_i, Z_i,          &
+                              X_stat_i, C_stat_i )
+         END IF
+         CALL CQP_information( data_i, inform_i, status_i )
+       END IF
+
+!  skip the test if the requested linear solver is unavailable
+
+       IF ( inform_i%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_i%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ' skipped' )" )          &
+           TRIM( types( k ) ), inform_i%status
+         CALL CQP_terminate( data_i, control_i, inform_i )
+         CYCLE
+       END IF
+       IF ( k == 1 ) obj_ref = inform_i%obj
+       IF ( status_i /= 0 .OR. inform_i%status /= 0 .OR.                       &
+            ABS( inform_i%obj - obj_ref ) >                                    &
+              EPSILON( 1.0_rp_ ) ** 0.25 * MAX( 1.0_rp_, ABS( obj_ref ) ) ) THEN
+         IF ( status_i == 0 ) status_i = inform_i%status
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ' FAILED' )" )           &
+           TRIM( types( k ) ), status_i
+         failures = failures + 1
+       ELSE
+         WRITE( 6, "( ' type ', A, ': objective = ', F8.4 )" )                 &
+           TRIM( types( k ) ), inform_i%obj
+       END IF
+       CALL CQP_terminate( data_i, control_i, inform_i )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine IMPORT_CASE_TEST
+
+     END SUBROUTINE IMPORT_CASE_TEST
+
    END PROGRAM GALAHAD_CQP_EXAMPLE
