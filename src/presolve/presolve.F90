@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -280,6 +280,7 @@
 !-------------------------------------------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
 
       USE GALAHAD_SMT_precision      ! the matrix data type
 
@@ -22749,7 +22750,7 @@ sli:     DO ii = 1, prob%m
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%presolve_inform%status = GALAHAD_error_optional
@@ -22889,7 +22890,7 @@ sli:     DO ii = 1, prob%m
 
 !  set A appropriately in the qpt storage type
 
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%presolve_inform%status = GALAHAD_error_optional
