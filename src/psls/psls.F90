@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 12:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -17,6 +17,7 @@
 
    MODULE GALAHAD_PSLS_precision
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
 
 !      --------------------------------------------------------------------
 !     | Given a symmetric matrix A, provide and apply a symmetric,         |
@@ -5400,7 +5401,7 @@
 !  set H appropriately in the smt storage type
 
      data%A%n = n ; data%A%m = n
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
       IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%psls_inform%status = GALAHAD_error_optional
