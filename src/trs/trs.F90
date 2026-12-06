@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 08:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -34,6 +34,7 @@
 !       -----------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CLOCK
       USE GALAHAD_SYMBOLS
       USE GALAHAD_SPACE_precision
@@ -5388,7 +5389,7 @@
 
 !  set H appropriately in its storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%trs_inform%status = GALAHAD_error_optional
@@ -5629,7 +5630,7 @@
 
 !  set M appropriately in its storage type
 
-     SELECT CASE ( M_type )
+     SELECT CASE ( STRING_upper_case( M_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( M_ne ) .AND. PRESENT( M_row ) .AND.               &
                     PRESENT( M_col ) ) ) THEN
@@ -5860,7 +5861,7 @@
 
      IF ( m > 0 ) THEN
        data%A%n = n ; data%A%m = m
-       SELECT CASE ( A_type )
+       SELECT CASE ( STRING_upper_case( A_type ) )
        CASE ( 'coordinate', 'COORDINATE' )
          IF ( .NOT. ( PRESENT( A_ne ) .AND. PRESENT( A_row ) .AND.             &
                       PRESENT( A_col ) ) ) THEN

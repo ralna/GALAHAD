@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-10-01 AT 13:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -25,6 +25,7 @@
 !     ------------------------------------------------------------------
 
      USE GALAHAD_CLOCK
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_SYMBOLS
      USE GALAHAD_USERDATA_precision
      USE GALAHAD_NLPT_precision, ONLY: NLPT_problem_type
@@ -5750,7 +5751,7 @@
 
 !  set H appropriately in the nlpt storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        CALL SMT_put( data%nlp%H%type, 'COORDINATE',                            &
                      data%trb_inform%alloc_status )

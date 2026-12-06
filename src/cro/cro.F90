@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:56 GMT.
 
 #include "galahad_modules.h"
 
@@ -4726,7 +4726,9 @@
 
 !     write(6,"( 8ES10.2 )" ) ( data%R( ( i * ( i + 1 ) ) / 2 ), i = 1, mp1 )
 
-      data%m = data%m + 1
+!  the pair of rows and columns have now been appended
+
+      data%m = data%m + 2
       matrix%m = data%m
       status = 0 ; RETURN
 

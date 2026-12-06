@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-19 AT 09:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -31,6 +31,7 @@
 !     ---------------------------------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
      USE GALAHAD_STRING
@@ -8726,7 +8727,7 @@ endif
 
 !  set Ao appropriately in the qpt storage type
 
-     SELECT CASE ( Ao_type )
+     SELECT CASE ( STRING_upper_case( Ao_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( Ao_row ) .AND. PRESENT( Ao_col ) ) ) THEN
          data%slls_inform%status = GALAHAD_error_optional

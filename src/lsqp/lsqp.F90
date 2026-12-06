@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
 
 #include "galahad_modules.h"
 
@@ -35,6 +35,7 @@
 !     ------------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CLOCK
       USE GALAHAD_SYMBOLS
       USE GALAHAD_SPACE_precision
@@ -1543,7 +1544,7 @@
                           prob, get_f = .TRUE., get_g = .TRUE.,                &
                           get_x_bounds = .TRUE., get_c_bounds = .TRUE.,        &
                           get_x = .TRUE., get_y = .TRUE., get_z = .TRUE.,      &
-                          get_c = .TRUE., get_A = .TRUE. )
+                          get_c = .TRUE., get_A = .TRUE., get_H = .TRUE. )
           CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
           inform%time%preprocess =                                             &
             inform%time%preprocess + time_now - time_record
@@ -7476,7 +7477,7 @@
 
 !  set A appropriately in the qpt storage type
 
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%lsqp_inform%status = GALAHAD_error_optional

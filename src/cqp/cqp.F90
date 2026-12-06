@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
 
 #include "galahad_modules.h"
 
@@ -38,6 +38,7 @@
 !     ------------------------------------------------
 
       USE GALAHAD_KINDS_precision, ONLY: ip_, rp_, long_
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
 !$    USE omp_lib, ONLY: OMP_GET_MAX_THREADS, OMP_GET_THREAD_NUM
       USE GALAHAD_CLOCK, ONLY: CLOCK_time
       USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok,                                   &
@@ -12686,7 +12687,7 @@
 !  set H appropriately in the qpt storage type
 
      data%shifted_least_distance = .FALSE.
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%cqp_inform%status = GALAHAD_error_optional
@@ -12854,7 +12855,7 @@
 
 !  set A appropriately in the qpt storage type
 
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%cqp_inform%status = GALAHAD_error_optional
