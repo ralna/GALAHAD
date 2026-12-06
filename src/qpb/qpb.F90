@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -1580,7 +1580,7 @@
 !  Local variables
 
       INTEGER ( KIND = ip_ ) :: i, j, l, tiny_x, tiny_c, n_depen, n_more_depen
-      INTEGER ( KIND = ip_ ) :: nzc, n_sbls
+      INTEGER ( KIND = ip_ ) :: nzc, n_sbls, target_kind
       REAL :: time_start, time_record, time_now
       REAL ( KIND = rp_ ) :: time_fd
       REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now, clock_fd
@@ -2484,8 +2484,10 @@
         time_fd = inform%LSQP_inform%time%find_dependent
         clock_fd = inform%LSQP_inform%time%clock_find_dependent
 
-!  phase 1
+!  phase 1. The targets X0 (if any) are those just set, so temporarily set
+!  target_kind to show this
 
+        target_kind = prob%target_kind ; prob%target_kind = 2
         IF ( lsqp ) THEN
           LSQP_control%indicator_type = control%indicator_type
           LSQP_control%indicator_tol_p = control%indicator_tol_p
@@ -2501,6 +2503,7 @@
         ELSE
           CALL LSQP_solve( prob, data, LSQP_control, inform%LSQP_inform )
         END IF
+        prob%target_kind = target_kind
 
 !  record times for phase 1
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 09:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -1762,8 +1762,8 @@
 
        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
          prob%A%m = m ; prob%A%n = n ; l = 0
-         DO i = 1, n_orig
-           DO j = 1, m_orig
+         DO i = 1, m_orig
+           DO j = 1, n_orig
              l = l + 1
              prob%A%row( l ) = i ; prob%A%col( l ) = j
            END DO
@@ -1772,7 +1772,7 @@
 !  original row-wise storage
 
        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
-         prob%A%n = n ; prob%A%m = n
+         prob%A%m = m ; prob%A%n = n
          DO i = 1, m_orig
            DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
              prob%A%row( l ) = i
