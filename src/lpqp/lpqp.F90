@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -157,6 +157,8 @@
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: IW
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: BOTH
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W_col
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: IW_col, PTR_col
      END TYPE
 
    CONTAINS
@@ -430,10 +432,17 @@
 !
 !       In this case, the following must be set:
 !
-!       %H%type( 1 : 5 ) = 'DENSE'
+!       %H%type( 1 : 5 ) = 'DENSE' or %H%type( 1 : 13 ) = 'DENSE_BY_ROWS'
 !       %H%val( : )  the values of the components of H, stored row by row,
 !                    with each the entries in each row in order of
 !                    increasing column indicies.
+!
+!    H may also be stored by columns, either sparse, with
+!    %H%type( 1 : 17 ) = 'SPARSE_BY_COLUMNS', %H%row( : ) the row indices
+!    and %H%ptr( : ) pointers to the start of each column and past the end
+!    of the last, or dense, with %H%type( 1 : 16 ) = 'DENSE_BY_COLUMNS'.
+!    In both cases %H%val( : ) holds the values of the components of the
+!    LOWER TRIANGULAR part of H, stored column by column
 !
 !   iv) diagonal
 !
@@ -542,10 +551,19 @@
 !
 !       In this case, the following must be set:
 !
-!       %A%type( 1 : 5 ) = 'DENSE'
+!       %A%type( 1 : 5 ) = 'DENSE' or %A%type( 1 : 13 ) = 'DENSE_BY_ROWS'
 !       %A%val( : )   the values of the components of A, stored row by row,
 !                     with each the entries in each row in order of
 !                     increasing column indicies.
+!
+!    A may also be stored by columns, either sparse, with
+!    %A%type( 1 : 17 ) = 'SPARSE_BY_COLUMNS', %A%row( : ) the row indices
+!    and %A%ptr( : ) pointers to the start of each column and past the end
+!    of the last, or dense, with %A%type( 1 : 16 ) = 'DENSE_BY_COLUMNS'.
+!    In both cases %A%val( : ) holds the values of the components of A,
+!    stored column by column. LPQP_restore returns A and H stored as they
+!    were on entry, although the entries within each column of a sparse
+!    matrix may have been reordered
 !
 !    On exit, the components will most likely have been reordered.
 !    The output  matrix will be stored either by coordinates according to
@@ -731,6 +749,14 @@
      IF ( ALLOCATED( data%H_type ) ) DEALLOCATE( data%H_type )
      IF ( prob%Hessian_kind < 0 )                                              &
        CALL SMT_put( data%H_type, SMT_get( prob%H%type ), alloc_status )
+     data%A_ne = prob%A%ne ; data%H_ne = prob%H%ne
+
+!  matrices stored by columns, or dense matrices stored by rows, are
+!  converted to one of the schemes handled below. LPQP_restore converts
+!  them back
+
+     CALL LPQP_columns_to_rows( prob, data, control, inform )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
      IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
        a_ne = n * m
@@ -750,7 +776,6 @@
        inform%status = GALAHAD_error_restrictions ; GO TO 800
      END IF
      a_ne_orig = a_ne
-     data%A_ne = prob%A%ne
 
 !  record the required Jacobian output format
 
@@ -835,7 +860,6 @@
           &   A )") prefix, SMT_get( prob%H%type )
            inform%status = GALAHAD_error_restrictions ; GO TO 800
          END IF
-         data%H_ne = prob%H%ne
        END IF
      ELSE
        IF ( prob%Hessian_kind == 0 ) THEN
@@ -2459,7 +2483,7 @@
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
-     TYPE ( LPQP_data_type ), INTENT( IN ) :: data
+     TYPE ( LPQP_data_type ), INTENT( INOUT ) :: data
      INTEGER ( KIND = ip_ ), OPTIONAL, ALLOCATABLE,                            &
                              DIMENSION( : ) :: B_stat, C_stat
 
@@ -2467,10 +2491,13 @@
 
      INTEGER ( KIND = ip_ ) :: i, j, k, l, alloc_status
 
-!  Restore H
+!  Restore H. Matrices stored by columns, or dense matrices stored by rows,
+!  are first restored in the scheme to which LPQP_formulate converted them
 
      IF ( data%Hessian_kind < 0 ) THEN
-       CALL SMT_put( prob%H%type, SMT_get( data%H_type ), alloc_status )
+       CALL SMT_put( prob%H%type,                                              &
+                     LPQP_converted_type( SMT_get( data%H_type ) ),            &
+                     alloc_status )
 
 !  only needed if H has been transformed to row storage
 
@@ -2490,7 +2517,8 @@
 
 !  Restore A
 
-     CALL SMT_put( prob%A%type, SMT_get( data%A_type ), alloc_status )
+     CALL SMT_put( prob%A%type,                                                &
+                   LPQP_converted_type( SMT_get( data%A_type ) ), alloc_status )
 
 !  only needed if A has been transformed to row storage
 
@@ -2548,6 +2576,10 @@
          END DO
        END IF
      END IF
+
+!  convert matrices back to their original storage schemes
+
+     CALL LPQP_rows_to_columns( prob, data )
 
 !  Restore the constraint bounds
 
@@ -2610,6 +2642,326 @@
 
      END SUBROUTINE LPQP_restore
 
+!-*-*-   L P Q P _ C O L U M N S _ T O _ R O W S   S U B R O U T I N E   -*-*-
+
+     SUBROUTINE LPQP_columns_to_rows( prob, data, control, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+!
+!  Convert A and H to storage schemes handled by LPQP_formulate:
+!  DENSE_BY_ROWS becomes DENSE, DENSE_BY_COLUMNS is transposed in place to
+!  DENSE, and SPARSE_BY_COLUMNS becomes COORDINATE once the column indices
+!  have been recorded. The workspace that LPQP_rows_to_columns needs to
+!  reverse the conversions is allocated here
+!
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+     TYPE ( LPQP_data_type ), INTENT( INOUT ) :: data
+     TYPE ( LPQP_control_type ), INTENT( IN ) :: control
+     TYPE ( LPQP_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, m, n, a_ne, h_ne, lw, liw, alloc_status
+     LOGICAL :: a_dense_cols, a_sparse_cols, h_dense_cols, h_sparse_cols
+     CHARACTER ( LEN = 80 ) :: array_name
+
+     inform%status = GALAHAD_ok
+     m = prob%m ; n = prob%n
+
+!  find which conversions are needed, and how much workspace they require
+
+     a_dense_cols = SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS'
+     a_sparse_cols = SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS'
+     IF ( prob%Hessian_kind < 0 ) THEN
+       h_dense_cols = SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS'
+       h_sparse_cols = SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS'
+     ELSE
+       h_dense_cols = .FALSE. ; h_sparse_cols = .FALSE.
+     END IF
+
+     lw = 0 ; liw = 0 ; a_ne = 0 ; h_ne = 0
+     IF ( a_dense_cols ) THEN
+       lw = m * n
+     ELSE IF ( a_sparse_cols ) THEN
+       a_ne = prob%A%ptr( n + 1 ) - 1
+       lw = a_ne ; liw = a_ne
+     END IF
+     IF ( h_dense_cols ) THEN
+       lw = MAX( lw, ( n * ( n + 1 ) ) / 2 )
+     ELSE IF ( h_sparse_cols ) THEN
+       h_ne = prob%H%ptr( n + 1 ) - 1
+       lw = MAX( lw, h_ne ) ; liw = MAX( liw, h_ne )
+     END IF
+
+!  allocate the workspace
+
+     IF ( lw > 0 ) THEN
+       array_name = 'lpqp: data%W_col'
+       CALL SPACE_resize_array( lw, data%W_col,                                &
+              inform%status, inform%alloc_status, array_name = array_name,     &
+              deallocate_error_fatal = control%deallocate_error_fatal,         &
+              exact_size = control%space_critical,                             &
+              bad_alloc = inform%bad_alloc, out = control%error )
+       IF ( inform%status /= GALAHAD_ok ) RETURN
+     END IF
+
+     IF ( liw > 0 ) THEN
+       array_name = 'lpqp: data%IW_col'
+       CALL SPACE_resize_array( liw, data%IW_col,                              &
+              inform%status, inform%alloc_status, array_name = array_name,     &
+              deallocate_error_fatal = control%deallocate_error_fatal,         &
+              exact_size = control%space_critical,                             &
+              bad_alloc = inform%bad_alloc, out = control%error )
+       IF ( inform%status /= GALAHAD_ok ) RETURN
+     END IF
+
+!  convert A. The column starting addresses of A stored by columns are
+!  recorded, as the reformulated Jacobian may overwrite them
+
+     IF ( a_dense_cols ) THEN
+       DO j = 1, n
+         DO i = 1, m
+           data%W_col( n * ( i - 1 ) + j ) = prob%A%val( m * ( j - 1 ) + i )
+         END DO
+       END DO
+       prob%A%val( : m * n ) = data%W_col( : m * n )
+       CALL SMT_put( prob%A%type, 'DENSE', alloc_status )
+     ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
+       CALL SMT_put( prob%A%type, 'DENSE', alloc_status )
+     ELSE IF ( a_sparse_cols ) THEN
+       array_name = 'lpqp: data%PTR_col'
+       CALL SPACE_resize_array( n + 1, data%PTR_col,                           &
+              inform%status, inform%alloc_status, array_name = array_name,     &
+              deallocate_error_fatal = control%deallocate_error_fatal,         &
+              exact_size = control%space_critical,                             &
+              bad_alloc = inform%bad_alloc, out = control%error )
+       IF ( inform%status /= GALAHAD_ok ) RETURN
+       data%PTR_col( : n + 1 ) = prob%A%ptr( : n + 1 )
+
+       array_name = 'lpqp: prob%A%col'
+       CALL SPACE_resize_array( a_ne, prob%A%col,                              &
+              inform%status, inform%alloc_status, array_name = array_name,     &
+              deallocate_error_fatal = control%deallocate_error_fatal,         &
+              exact_size = control%space_critical,                             &
+              bad_alloc = inform%bad_alloc, out = control%error )
+       IF ( inform%status /= GALAHAD_ok ) RETURN
+       DO j = 1, n
+         prob%A%col( prob%A%ptr( j ) : prob%A%ptr( j + 1 ) - 1 ) = j
+       END DO
+       prob%A%ne = a_ne
+       CALL SMT_put( prob%A%type, 'COORDINATE', alloc_status )
+     END IF
+
+!  convert H; only its lower triangle is stored
+
+     IF ( h_dense_cols ) THEN
+       DO j = 1, n
+         DO i = j, n
+           data%W_col( ( i * ( i - 1 ) ) / 2 + j )                             &
+             = prob%H%val( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )
+         END DO
+       END DO
+       prob%H%val( : ( n * ( n + 1 ) ) / 2 )                                   &
+         = data%W_col( : ( n * ( n + 1 ) ) / 2 )
+       CALL SMT_put( prob%H%type, 'DENSE', alloc_status )
+     ELSE IF ( h_sparse_cols ) THEN
+       array_name = 'lpqp: prob%H%col'
+       CALL SPACE_resize_array( h_ne, prob%H%col,                              &
+              inform%status, inform%alloc_status, array_name = array_name,     &
+              deallocate_error_fatal = control%deallocate_error_fatal,         &
+              exact_size = control%space_critical,                             &
+              bad_alloc = inform%bad_alloc, out = control%error )
+       IF ( inform%status /= GALAHAD_ok ) RETURN
+       DO j = 1, n
+         prob%H%col( prob%H%ptr( j ) : prob%H%ptr( j + 1 ) - 1 ) = j
+       END DO
+       prob%H%ne = h_ne
+       CALL SMT_put( prob%H%type, 'COORDINATE', alloc_status )
+     ELSE IF ( prob%Hessian_kind < 0 ) THEN
+       IF ( SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' )                        &
+         CALL SMT_put( prob%H%type, 'DENSE', alloc_status )
+     END IF
+
+     RETURN
+
+!  End of subroutine LPQP_columns_to_rows
+
+     END SUBROUTINE LPQP_columns_to_rows
+
+!-*-*-   L P Q P _ R O W S _ T O _ C O L U M N S   S U B R O U T I N E   -*-*-
+
+     SUBROUTINE LPQP_rows_to_columns( prob, data )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+!
+!  Reverse the conversions made by LPQP_columns_to_rows, once LPQP_restore
+!  has restored A and H in the converted storage schemes. Entries of a
+!  sparse matrix are returned column by column, but within each column
+!  they may be in a different order from that on input
+!
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+     TYPE ( LPQP_data_type ), INTENT( INOUT ) :: data
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, m, n, a_ne, h_ne, alloc_status
+
+     m = data%m ; n = data%n
+
+!  convert A back
+
+     IF ( SMT_get( data%A_type ) == 'DENSE_BY_COLUMNS' ) THEN
+       DO i = 1, m
+         DO j = 1, n
+           data%W_col( m * ( j - 1 ) + i ) = prob%A%val( n * ( i - 1 ) + j )
+         END DO
+       END DO
+       prob%A%val( : m * n ) = data%W_col( : m * n )
+
+!  if A was stored by columns and the Jacobian was reformulated by rows,
+!  the column starting addresses may have been overwritten. Use the copy
+!  recorded by LPQP_columns_to_rows if there is insufficient space for them
+
+     ELSE IF ( SMT_get( data%A_type ) == 'SPARSE_BY_COLUMNS' .AND.             &
+               data%a_output_format == a_output_sparse_by_rows ) THEN
+       a_ne = data%PTR_col( n + 1 ) - 1
+       CALL LPQP_coord_to_columns( n, a_ne, prob%A%row( : a_ne ),              &
+              prob%A%col( : a_ne ), prob%A%val( : a_ne ),                      &
+              data%PTR_col( : n + 1 ), data%IW_col( : a_ne ),                  &
+              data%W_col( : a_ne ) )
+       IF ( SIZE( prob%A%ptr ) >= n + 1 ) THEN
+         prob%A%ptr( : n + 1 ) = data%PTR_col( : n + 1 )
+       ELSE
+         CALL MOVE_ALLOC( data%PTR_col, prob%A%ptr )
+       END IF
+     END IF
+     CALL SMT_put( prob%A%type, SMT_get( data%A_type ), alloc_status )
+
+!  convert H back, if it was neither diagonalised nor removed
+
+     IF ( data%Hessian_kind >= 0 ) RETURN
+     IF ( SMT_get( data%H_type ) == 'DENSE_BY_COLUMNS' .AND.                   &
+          ( data%h_output_format == h_output_coordinate .OR.                   &
+            data%h_output_format == h_output_sparse_by_rows ) ) THEN
+       DO i = 1, n
+         DO j = 1, i
+           data%W_col( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )             &
+             = prob%H%val( ( i * ( i - 1 ) ) / 2 + j )
+         END DO
+       END DO
+       prob%H%val( : ( n * ( n + 1 ) ) / 2 )                                   &
+         = data%W_col( : ( n * ( n + 1 ) ) / 2 )
+     ELSE IF ( SMT_get( data%H_type ) == 'SPARSE_BY_COLUMNS' .AND.             &
+               data%h_output_format == h_output_sparse_by_rows ) THEN
+       h_ne = prob%H%ptr( n + 1 ) - 1
+       CALL LPQP_coord_to_columns( n, h_ne, prob%H%row( : h_ne ),              &
+              prob%H%col( : h_ne ), prob%H%val( : h_ne ),                      &
+              prob%H%ptr( : n + 1 ), data%IW_col( : h_ne ),                    &
+              data%W_col( : h_ne ) )
+     END IF
+     CALL SMT_put( prob%H%type, SMT_get( data%H_type ), alloc_status )
+
+     RETURN
+
+!  End of subroutine LPQP_rows_to_columns
+
+     END SUBROUTINE LPQP_rows_to_columns
+
+!-*-  L P Q P _ C O O R D _ T O _ C O L U M N S   S U B R O U T I N E  -*-
+
+     SUBROUTINE LPQP_coord_to_columns( n, ne, ROW, COL, VAL, PTR, IW, W )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+!
+!  Reorder the ne entries of a matrix with n columns, stored in co-ordinate
+!  form in ROW, COL and VAL, so that they are stored by columns: on exit
+!  the entries in column j are ROW( l ) and VAL( l ), l = PTR( j ), ...,
+!  PTR( j + 1 ) - 1. IW and W are workspace
+!
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, ne
+     INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( ne ) :: ROW
+     INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( ne ) :: COL
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( ne ) :: VAL
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( n + 1 ) :: PTR
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( ne ) :: IW
+     REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( ne ) :: W
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: j, k, l
+
+!  count the entries in each column, and find where each column starts
+
+     PTR = 0
+     DO l = 1, ne
+       j = COL( l )
+       PTR( j + 1 ) = PTR( j + 1 ) + 1
+     END DO
+     PTR( 1 ) = 1
+     DO j = 1, n
+       PTR( j + 1 ) = PTR( j + 1 ) + PTR( j )
+     END DO
+
+!  move the entries to their columns; PTR( j ) then points to the start
+!  of column j + 1
+
+     DO l = 1, ne
+       j = COL( l ) ; k = PTR( j )
+       IW( k ) = ROW( l ) ; W( k ) = VAL( l )
+       PTR( j ) = k + 1
+     END DO
+
+!  reset the column starting addresses
+
+     DO j = n, 1, - 1
+       PTR( j + 1 ) = PTR( j )
+     END DO
+     PTR( 1 ) = 1
+     ROW = IW ; VAL = W
+
+     RETURN
+
+!  End of subroutine LPQP_coord_to_columns
+
+     END SUBROUTINE LPQP_coord_to_columns
+
+!-*-*-*-*-   L P Q P _ C O N V E R T E D _ T Y P E   F U N C T I O N   -*-*-*-*-
+
+     FUNCTION LPQP_converted_type( type )
+
+!  The storage scheme to which LPQP_columns_to_rows converts a matrix
+!  stored as type
+
+!  Dummy arguments
+
+     CHARACTER ( LEN = 30 ) :: LPQP_converted_type
+     CHARACTER ( LEN = * ), INTENT( IN ) :: type
+
+     SELECT CASE ( type )
+     CASE ( 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+       LPQP_converted_type = 'DENSE'
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       LPQP_converted_type = 'COORDINATE'
+     CASE DEFAULT
+       LPQP_converted_type = type
+     END SELECT
+
+!  End of function LPQP_converted_type
+
+     END FUNCTION LPQP_converted_type
+
 !-*-*-*-*-*-*-   L P Q P _ F I N A L I Z E   S U B R O U T I N E   -*-*-*-*-*
 
      SUBROUTINE LPQP_terminate( data, control, inform )
@@ -2664,6 +3016,51 @@
          inform%status = GALAHAD_error_deallocate
          IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
            'data%W', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%W_col ) ) THEN
+       DEALLOCATE( data%W_col, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%W_col', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%IW_col ) ) THEN
+       DEALLOCATE( data%IW_col, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%IW_col', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%PTR_col ) ) THEN
+       DEALLOCATE( data%PTR_col, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%PTR_col', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%A_type ) ) THEN
+       DEALLOCATE( data%A_type, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%A_type', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%H_type ) ) THEN
+       DEALLOCATE( data%H_type, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%H_type', inform%alloc_status
        END IF
      END IF
 
