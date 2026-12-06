@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:38 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -379,6 +379,7 @@
        TYPE ( QPD_dims_type ) :: dims
        TYPE ( QPT_dimensions_type ) :: LSP_dims
        TYPE ( SMT_type ) :: K, H_sbls, A_sbls, C_sbls, A_eqp, H_eqp
+       TYPE ( SMT_type ) :: H_copy, A_copy
        TYPE ( SILS_factors ) :: FACTORS
        TYPE ( SILS_control ) :: CNTL
        TYPE ( QPP_control_type ) :: QPP_control
