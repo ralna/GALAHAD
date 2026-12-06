@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
 
 #include "galahad_modules.h"
 
@@ -518,6 +518,7 @@
 
       TYPE, PUBLIC :: LSQP_full_data_type
         LOGICAL :: f_indexing = .TRUE.
+        LOGICAL :: shifted_least_distance = .FALSE.
         TYPE ( LSQP_data_type ) :: LSQP_data
         TYPE ( LSQP_control_type ) :: LSQP_control
         TYPE ( LSQP_inform_type ) :: LSQP_inform
@@ -7631,6 +7632,7 @@
      END SELECT
 
      data%prob%Hessian_kind = 2
+     data%shifted_least_distance = .TRUE.
 
      status = GALAHAD_ok
      RETURN
@@ -7831,7 +7833,7 @@
 
 !  save the Hessian entries
 
-     IF ( data%prob%Hessian_kind == 2 ) THEN
+     IF ( data%shifted_least_distance ) THEN
        IF ( COUNT( W( : n ) == 0.0_rp_ ) == n ) THEN
          data%prob%Hessian_kind = 0
        ELSE IF ( COUNT( W( : n ) == 1.0_rp_ ) == n ) THEN
@@ -7848,6 +7850,7 @@
                 out = data%lsqp_control%error )
          IF ( data%lsqp_inform%status /= 0 ) GO TO 900
          data%prob%WEIGHT( : n ) = W( : n )
+         data%prob%Hessian_kind = 2
        END IF
 
        IF ( data%prob%Hessian_kind /= 0 ) THEN
