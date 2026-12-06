@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-26 AT 20:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1253,6 +1253,7 @@
      IF ( ALLOCATED( p%A%ptr ) ) DEALLOCATE( p%A%ptr )
    END DO
 
+   CALL RESOLVE_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -1360,5 +1361,106 @@
      control%CQP_control%SBLS_control%definite_linear_solver                   &
         = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*-*-*-*-*   R E S O L V E _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-*
+
+     SUBROUTINE RESOLVE_TESTS( )
+
+!  Solve the problem
+
+!    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with H = ( 4 1 0 / 1 3 1 / 0 1 2 ) and A = ( 2 1 0 / 0 1 1 ), and then
+!  solve it again with H and A scaled by 2 and the structure reused
+!  (new_problem_structure = .FALSE.), without (refine = .FALSE.) and with
+!  (refine = .TRUE.) a final refinement by DQP. The second solution must
+!  agree with that of the scaled problem solved from scratch, and
+!  new_problem_structure must be returned unchanged
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, run, pass, stat
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_r
+     REAL ( KIND = rp_ ) :: tol, err, obj_resolve
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_resolve
+     LOGICAL :: refine
+     TYPE ( QPT_problem_type ) :: pr
+     TYPE ( L1QP_data_type ), SAVE :: data_r
+     TYPE ( L1QP_control_type ) :: control_r
+     TYPE ( L1QP_inform_type ) :: inform_r
+
+     WRITE( 6, "( /, ' re-solve tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     pr%n = n ; pr%m = m ; pr%f = 0.0_rp_
+     ALLOCATE( pr%G( n ), pr%X_l( n ), pr%X_u( n ), pr%C( m ), pr%C_l( m ),    &
+               pr%C_u( m ), pr%X( n ), pr%Y( m ), pr%Z( n ) )
+     pr%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pr%X_l = (/ - 1.0_rp_, - infty_r, - infty_r /)
+     pr%X_u = (/ 1.0_rp_, infty_r, 2.0_rp_ /)
+     pr%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pr%C_u = (/ 4.0_rp_, infty_r /)
+     CALL SMT_put( pr%H%type, 'SPARSE_BY_ROWS', stat )
+     ALLOCATE( pr%H%col( 5 ), pr%H%ptr( n + 1 ), pr%H%val( 5 ) )
+     pr%H%col = (/ 1, 1, 2, 2, 3 /) ; pr%H%ptr = (/ 1, 2, 4, 6 /)
+     CALL SMT_put( pr%A%type, 'DENSE', stat )
+     ALLOCATE( pr%A%val( m * n ) )
+
+     DO i = 1, 2
+       refine = i == 2
+
+!  run 1: solve the problem, and then the scaled one reusing the structure.
+!  run 2: solve the scaled problem from scratch
+
+       DO run = 1, 2
+         CALL L1QP_initialize( data_r, control_r, inform_r )
+         CALL WHICH_sls( control_r )
+         control_r%infinity = infty_r ; control_r%refine = refine
+         DO pass = run, 2
+           pr%new_problem_structure = pass == run
+           pr%H%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_ /)
+           pr%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+           pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+           CALL L1QP_solve( pr, data_r, control_r, inform_r, C_stat_r,         &
+                            X_stat_r )
+           IF ( inform_r%status /= 0 ) THEN
+             WRITE( 6, "( ' refine = ', L1, ' run ', I0, ' pass ', I0,         &
+            &             ': status ', I0, ' FAILED' )" )                      &
+               refine, run, pass, inform_r%status
+             STOP 1
+           END IF
+           IF ( pr%new_problem_structure .NEQV. ( pass == run ) ) THEN
+             WRITE( 6, "( ' refine = ', L1, ' run ', I0, ' pass ', I0,         &
+            &             ': new_problem_structure changed FAILED' )" )        &
+               refine, run, pass
+             STOP 1
+           END IF
+         END DO
+         IF ( run == 1 ) THEN
+           obj_resolve = inform_r%obj ; X_resolve = pr%X
+         END IF
+         CALL L1QP_terminate( data_r, control_r, inform_r )
+       END DO
+       err = MAX( ABS( inform_r%obj - obj_resolve )                            &
+                    / MAX( 1.0_rp_, ABS( inform_r%obj ) ),                     &
+                  MAXVAL( ABS( pr%X - X_resolve ) )                            &
+                    / MAX( 1.0_rp_, MAXVAL( ABS( pr%X ) ) ) )
+       IF ( err > tol ) THEN
+         WRITE( 6, "( ' refine = ', L1, ': re-solve differs by ', ES8.1,       &
+        &             ' from solve from scratch FAILED' )" ) refine, err
+         STOP 1
+       END IF
+       WRITE( 6, "( ' refine = ', L1, ': solutions agree' )" ) refine
+     END DO
+     DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,       &
+                 pr%Z, pr%H%type, pr%H%col, pr%H%ptr, pr%H%val, pr%A%type,     &
+                 pr%A%val )
+
+!  End of subroutine RESOLVE_TESTS
+
+     END SUBROUTINE RESOLVE_TESTS
 
    END PROGRAM GALAHAD_L1QP_EXAMPLE

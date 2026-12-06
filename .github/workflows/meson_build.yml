@@ -37,6 +37,12 @@ on:
 jobs:
   build:
     runs-on: ${{ inputs.os }}
+    env:
+      # SCOTCH and PaStiX come from gitlab.inria.fr, which sometimes refuses
+      # clones from GitHub runners; their sources are cached (see below)
+      VERSION_SCOTCH: "7.0.13"
+      VERSION_PASTIX: "6.4.0"
+      INRIA_SRC: ~/inria-src
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -305,17 +311,55 @@ jobs:
           make -j4
           make install
 
+      - name: Restore the SCOTCH / PaStiX sources
+        id: inria-cache
+        if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.INRIA_SRC }}
+          key: inria-src-${{ runner.os }}-scotch-${{ env.VERSION_SCOTCH }}-pastix-${{ env.VERSION_PASTIX }}
+
+      - name: Download the SCOTCH / PaStiX sources
+        if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest' && steps.inria-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          # gitlab.inria.fr may refuse clones from GitHub runners for a
+          # while (exit code 128), so retry with an increasing delay
+          clone() {
+            for attempt in 1 2 3 4 5; do
+              rm -rf "$3"
+              if git clone --depth 1 --branch "$2" --recurse-submodules \
+                   "$1" "$3"; then
+                return 0
+              fi
+              echo "clone of $1 failed (attempt $attempt)"
+              [[ $attempt -lt 5 ]] && sleep $(( attempt * 30 ))
+            done
+            return 1
+          }
+          SRC="${INRIA_SRC/#\~/$HOME}"
+          mkdir -p "$SRC"
+          clone https://gitlab.inria.fr/scotch/scotch.git \
+            v${VERSION_SCOTCH} "$SRC/scotch"
+          clone https://gitlab.inria.fr/solverstack/pastix.git \
+            v${VERSION_PASTIX} "$SRC/pastix"
+
+      # save straight away, so that the cache is kept even if a later step fails
+      - name: Save the SCOTCH / PaStiX sources
+        if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest' && steps.inria-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.INRIA_SRC }}
+          key: ${{ steps.inria-cache.outputs.cache-primary-key }}
+
       - name: Install SCOTCH
         if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest'
         shell: bash
         run: |
-          VERSION_SCOTCH="7.0.13"
-          cd "$DEPS"
-          git clone --depth 1 --branch v${VERSION_SCOTCH} https://gitlab.inria.fr/scotch/scotch.git scotch
-          cd scotch
-          mkdir build
-          cd build
-          cmake .. \
+          SRC="${INRIA_SRC/#\~/$HOME}"
+          mkdir -p "$DEPS/scotch-build"
+          cd "$DEPS/scotch-build"
+          cmake "$SRC/scotch" \
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_SHARED_LIBS=ON \
             -DINTSIZE=${IDX} \
@@ -331,17 +375,13 @@ jobs:
         if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest'
         shell: bash
         run: |
-          VERSION_PASTIX="6.4.0"
           # METIS and SCOTCH orderings are both built above, so exercise both in
           # the pastixt self-test (0 = Scotch, 1 = Metis)
           echo "GALAHAD_PASTIX_ORDERINGS=0 1" >> $GITHUB_ENV
-          cd "$DEPS"
-          git clone --depth 1 --branch v${VERSION_PASTIX} https://gitlab.inria.fr/solverstack/pastix.git
-          cd pastix
-          git submodule update --init --recursive
-          mkdir build
-          cd build
-          cmake .. \
+          SRC="${INRIA_SRC/#\~/$HOME}"
+          mkdir -p "$DEPS/pastix-build"
+          cd "$DEPS/pastix-build"
+          cmake "$SRC/pastix" \
             -DBUILD_SHARED_LIBS=ON \
             -DBUILD_DOCUMENTATION=OFF \
             -DCMAKE_INSTALL_PREFIX=$DEPS/deps \

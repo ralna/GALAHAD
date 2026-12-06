@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.2 - 2023-08-10 AT 07:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -609,6 +609,10 @@
    DEALLOCATE( p%X, p%Y, p%Z, p%C )
    DEALLOCATE( p%DG, p%DX_l, p%DX_u, p%DC_l, p%DC_u )
    DEALLOCATE( X_orig, Y_orig, Z_orig )
+
+!  test fixed variables with constant targets
+
+   CALL FIXED_TARGET_TEST( )
    WRITE( 6, "( /, ' tests completed' )" )
 
 10 FORMAT( A1, I1, ': QPP_', A10, ' exit status = ', I6 )
@@ -656,6 +660,87 @@
 
    RETURN
    END SUBROUTINE AX
+
+!-*-*-*-*-   F I X E D _ T A R G E T _ T E S T   S U B R O U T I N E   -*-*-*-*-
+
+   SUBROUTINE FIXED_TARGET_TEST( )
+
+!  Reorder the least-distance problem
+
+!    minimize 1/2 || W ( x - x0 ) ||^2 + g'x + f
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with W = I (Hessian_kind = 1) or general W (Hessian_kind = 2), constant
+!  targets x0 = 0 or 1 (target_kind = 0 or 1) and x_2 fixed. %X0 is
+!  set to a wrong value that must be ignored. The fixed variable is removed,
+!  and its contribution to the objective must be added to f
+
+!  Local variables
+
+   INTEGER ( KIND = ip_ ), PARAMETER :: n_t = 3, m_t = 1
+   REAL ( KIND = rp_ ), PARAMETER :: x_fixed = 0.5_rp_, wrong = 5.0_rp_
+   INTEGER ( KIND = ip_ ) :: h_kind, t_kind, smt_stat_t
+   REAL ( KIND = rp_ ) :: f_expected, err
+   TYPE ( QPT_dimensions_type ) :: d_t
+   TYPE ( QPP_map_type ) :: map_t
+   TYPE ( QPP_control_type ) :: control_t
+   TYPE ( QPP_inform_type ) :: info_t
+   TYPE ( QPT_problem_type ) :: p_t
+
+   WRITE( 6, "( /, ' fixed variable with constant target test', / )" )
+   p_t%n = n_t ; p_t%m = m_t ; p_t%gradient_kind = 2
+   ALLOCATE( p_t%G( n_t ), p_t%X_l( n_t ), p_t%X_u( n_t ), p_t%C( m_t ),       &
+             p_t%C_l( m_t ), p_t%C_u( m_t ), p_t%X( n_t ), p_t%Y( m_t ),       &
+             p_t%Z( n_t ), p_t%WEIGHT( n_t ), p_t%X0( n_t ) )
+   CALL SMT_put( p_t%A%type, 'COORDINATE', smt_stat_t )
+   ALLOCATE( p_t%A%row( 3 ), p_t%A%col( 3 ), p_t%A%val( 3 ) )
+   DO h_kind = 1, 2
+     DO t_kind = 0, 1
+       p_t%n = n_t ; p_t%m = m_t ; p_t%f = 1.0_rp_
+       p_t%Hessian_kind = h_kind ; p_t%target_kind = t_kind
+       p_t%G = (/ 1.0_rp_, - 1.0_rp_, 0.5_rp_ /)
+       p_t%WEIGHT = (/ 1.0_rp_, 3.0_rp_, 2.0_rp_ /) ; p_t%X0 = wrong
+       p_t%X_l = (/ - infty, x_fixed, - 1.0_rp_ /)
+       p_t%X_u = (/ infty, x_fixed, 1.0_rp_ /)
+       p_t%C_l = (/ 1.0_rp_ /) ; p_t%C_u = (/ 2.0_rp_ /)
+       p_t%A%ne = 3 ; p_t%A%row = (/ 1, 1, 1 /) ; p_t%A%col = (/ 1, 2, 3 /)
+       p_t%A%val = (/ 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+       p_t%X = 0.0_rp_ ; p_t%Y = 0.0_rp_ ; p_t%Z = 0.0_rp_
+       IF ( h_kind == 1 ) THEN
+         f_expected = 0.5_rp_ * ( x_fixed - REAL( t_kind, rp_ ) ) ** 2
+       ELSE
+         f_expected = 0.5_rp_ * ( p_t%WEIGHT( 2 )                              &
+                        * ( x_fixed - REAL( t_kind, rp_ ) ) ) ** 2
+       END IF
+       f_expected = f_expected + p_t%f + p_t%G( 2 ) * x_fixed
+       CALL QPP_initialize( map_t, control_t )
+       CALL QPP_reorder( map_t, control_t, info_t, d_t, p_t,                   &
+                         .TRUE., .TRUE., .TRUE. )
+       IF ( info_t%status /= 0 ) THEN
+         WRITE( 6, "( ' fixed variable test ', 2I2, ': QPP_reorder exit',      &
+        &             ' status = ', I0, ' FAILED' )" )                         &
+           h_kind, t_kind, info_t%status
+         STOP 1
+       END IF
+       err = ABS( p_t%f - f_expected )
+       CALL QPP_terminate( map_t, control_t, info_t )
+       IF ( err > EPSILON( 1.0_rp_ ) * 10.0_rp_ * MAX( 1.0_rp_,                &
+                                                ABS( f_expected ) ) ) THEN
+         WRITE( 6, "( ' fixed variable test ', 2I2, ': f = ', ES12.4,          &
+        &             ' should be ', ES12.4, ' FAILED' )" )                    &
+           h_kind, t_kind, p_t%f, f_expected
+         STOP 1
+       END IF
+     END DO
+   END DO
+   DEALLOCATE( p_t%G, p_t%X_l, p_t%X_u, p_t%C, p_t%C_l, p_t%C_u, p_t%X,        &
+               p_t%Y, p_t%Z, p_t%WEIGHT, p_t%X0 )
+   DEALLOCATE( p_t%A%type, p_t%A%row, p_t%A%col, p_t%A%val )
+   WRITE( 6, "( ' fixed variable with constant target test: f correct' )" )
+
+!  End of subroutine FIXED_TARGET_TEST
+
+   END SUBROUTINE FIXED_TARGET_TEST
 
    END PROGRAM GALAHAD_QPP_EXAMPLE
 
