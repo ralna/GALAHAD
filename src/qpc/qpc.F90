@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -947,8 +947,11 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
-!        prob%H%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE', 'DIAGONAL' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
+!        prob%H%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',
+!                         'DIAGONAL' }
 !       has been violated.
 !
 !    -4 The bound constraints are inconsistent.
@@ -1175,8 +1178,13 @@
         IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           WRITE( control%out, "( ' H (diagonal) = ', /, ( 5ES12.4 ) )" )       &
             prob%H%val( : prob%n )
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' H (dense) = ', /, ( 5ES12.4 ) )" )          &
+            prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' H (dense by columns) = ', /,                &
+         &  ( 5ES12.4 ) )" )                                                   &
             prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
         ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' H (row-wise) = ' )" )
@@ -1184,6 +1192,13 @@
             WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
               ( i, prob%H%col( j ), prob%H%val( j ),                           &
                 j = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1 )
+          END DO
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' H (column-wise) = ' )" )
+          DO j = 1, prob%n
+            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
+              ( prob%H%row( l ), j, prob%H%val( l ),                           &
+                l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1 )
           END DO
         ELSE
           WRITE( control%out, "( ' H (co-ordinate) = ' )" )
@@ -1194,8 +1209,13 @@
           prob%X_l( : prob%n )
         WRITE( control%out, "( ' X_u = ', /, ( 5ES12.4 ) )" )                  &
           prob%X_u( : prob%n )
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        IF ( SMT_get( prob%A%type ) == 'DENSE' .OR.                            &
+             SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (dense) = ', /, ( 5ES12.4 ) )" )          &
+            prob%A%val( : prob%n * prob%m )
+        ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (dense by columns) = ', /,                &
+         &  ( 5ES12.4 ) )" )                                                   &
             prob%A%val( : prob%n * prob%m )
         ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (row-wise) = ' )" )
@@ -1203,6 +1223,13 @@
             WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
               ( i, prob%A%col( j ), prob%A%val( j ),                           &
                 j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1 )
+          END DO
+        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (column-wise) = ' )" )
+          DO j = 1, prob%n
+            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
+              ( prob%A%row( l ), j, prob%A%val( l ),                           &
+                l = prob%A%ptr( j ), prob%A%ptr( j + 1 ) - 1 )
           END DO
         ELSE
           WRITE( control%out, "( ' A (co-ordinate) = ' )" )
@@ -1276,19 +1303,25 @@
 
 !  Store the problem dimensions
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           data%h_ne = prob%n
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.               &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
           data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.              &
+                  SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
           data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
         ELSE
           data%h_ne = prob%H%ne
@@ -1330,19 +1363,25 @@
 
 !  Record array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           data%h_ne = prob%n
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.               &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
           data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.              &
+                  SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
           data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
         ELSE
           data%h_ne = prob%H%ne
@@ -1388,19 +1427,25 @@
 
 !  Record array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           data%h_ne = prob%n
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.               &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
           data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.              &
+                  SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
           data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
         ELSE
           data%h_ne = prob%H%ne
@@ -1675,19 +1720,25 @@
 
 !  Record revised array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           data%h_ne = prob%n
-        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                       &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.               &
+                  SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
           data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.              &
+                  SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
           data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
         ELSE
           data%h_ne = prob%H%ne
@@ -2595,19 +2646,25 @@
 
 !  Record revised array lengths
 
-          IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+          SELECT CASE ( SMT_get( prob%A%type ) )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%a_ne = prob%m * prob%n
-          ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+          CASE ( 'SPARSE_BY_ROWS' )
             data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-          ELSE
+          CASE ( 'SPARSE_BY_COLUMNS' )
+            data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+          CASE DEFAULT
             data%a_ne = prob%A%ne
-          END IF
+          END SELECT
 
           IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
             data%h_ne = prob%n
-          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+          ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                     &
+                    SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.             &
+                    SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+          ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.            &
+                    SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           ELSE
             data%h_ne = prob%H%ne
@@ -2854,19 +2911,25 @@
 
 !  Record revised array lengths
 
-            IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+            SELECT CASE ( SMT_get( prob%A%type ) )
+            CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
               data%a_ne = prob%m * prob%n
-            ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+            CASE ( 'SPARSE_BY_ROWS' )
               data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-            ELSE
+            CASE ( 'SPARSE_BY_COLUMNS' )
+              data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+            CASE DEFAULT
               data%a_ne = prob%A%ne
-            END IF
+            END SELECT
 
             IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
               data%h_ne = prob%n
-            ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+            ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                   &
+                      SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' .OR.           &
+                      SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
               data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-            ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
+            ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' .OR.          &
+                      SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
               data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
             ELSE
               data%h_ne = prob%H%ne

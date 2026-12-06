@@ -93,13 +93,20 @@ must be renamed on one of the {\tt USE} statements.
 \galmatrix
 The constraint Jacobian $\bmA$, that is, the matrix 
 whose rows are the vectors $\bma_{i}^{T}$, $i = 1, \ldots , m$, 
-may be stored in one of three input formats.
+may be stored in one of five input formats.
 
-\subsubsection{Dense storage format}\label{dense}
-The matrix is stored as a compact 
+\subsubsection{Dense row-wise storage format}\label{dense}
+The matrix is stored as a compact
 dense matrix by rows, that is, the values of the entries of each row in turn are
 stored in order within an appropriate real one-dimensional array.
-Component $n \ast (i-1) + j$ of the storage array {\tt A\%val} will hold the 
+Component $n \ast (i-1) + j$ of the storage array {\tt A\%val} will hold the
+value $a_{ij}$ for $i = 1, \ldots , m$, $j = 1, \ldots , n$.
+
+\subsubsection{Dense column-wise storage format}\label{densec}
+The matrix is stored as a compact
+dense matrix by columns, that is, the values of the entries of each column
+in turn are stored in order within an appropriate real one-dimensional array.
+Component $m \ast (j-1) + i$ of the storage array {\tt A\%val} will hold the
 value $a_{ij}$ for $i = 1, \ldots , m$, $j = 1, \ldots , n$.
 
 \subsubsection{Sparse co-ordinate storage format}\label{coordinate}
@@ -122,8 +129,19 @@ are stored in components
 $l =$ {\tt A\%ptr}$(i)$, \ldots ,{\tt A\%ptr} $(i+1)-1$ of the 
 integer array {\tt A\%col}, and real array {\tt A\%val}, respectively. 
 
-For sparse matrices, this scheme almost always requires less storage than 
-its predecessor.
+\subsubsection{Sparse column-wise storage format}\label{columnwise}
+Once again only the nonzero entries are stored, but this time
+they are ordered so that those in column $j$ appear directly before those
+in column $j+1$. For the $j$-th column of $\bmA$, the $j$-th component of
+the integer array {\tt A\%ptr} holds the position of the first entry in this
+column, while {\tt A\%ptr} $(n+1)$ holds the total number of entries plus one.
+The row indices $i$ and values $a_{ij}$ of the entries in the $j$-th column
+are stored in components
+$l =$ {\tt A\%ptr}$(j)$, \ldots ,{\tt A\%ptr} $(j+1)-1$ of the
+integer array {\tt A\%row}, and real array {\tt A\%val}, respectively.
+
+For sparse matrices, the row- and column-wise schemes almost always require
+less storage than the co-ordinate scheme.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%% kinds %%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -282,13 +300,24 @@ that holds the Jacobian matrix $\bmA$. The following components are used:
 is used to indicate the storage scheme used. If the dense storage scheme 
 (see Section~\ref{dense}) is used, 
 the first five components of {\tt A\%type} must contain the
-string {\tt DENSE}.
+string {\tt DENSE} (or the first thirteen the string
+{\tt DENSE\_BY\_ROWS}), while for the dense column-wise
+storage scheme (see Section~\ref{densec}),
+the first sixteen components of {\tt A\%type} must contain the
+string {\tt DENSE\_BY\_COLUMNS}.
 For the sparse co-ordinate scheme (see Section~\ref{coordinate}), 
 the first ten components of {\tt A\%type} must contain the
 string {\tt COORDINATE}, while 
 for the sparse row-wise storage scheme (see Section~\ref{rowwise}),
 the first fourteen components of {\tt A\%type} must contain the
-string {\tt SPARSE\_BY\_ROWS}.
+string {\tt SPARSE\_BY\_ROWS}, and
+for the sparse column-wise storage scheme (see Section~\ref{columnwise}),
+the first seventeen components of {\tt A\%type} must contain the
+string {\tt SPARSE\_BY\_COLUMNS}.
+
+If the procedure {\tt QPT\_put\_A} is used in place of {\tt SMT\_put}
+(see below), upper- and lower-case letters may be used interchangeably
+in the string, since it will be converted to upper case.
 
 For convenience, the procedure {\tt SMT\_put} 
 may be used to allocate sufficient space and insert the required keyword
@@ -1138,7 +1167,9 @@ status is given by the value {\tt inform\%alloc\_status}.
 \itt{\galerrrestrictions.} 
 One of the restrictions {\tt prob\%n} $> 0$ or {\tt prob\%m} $\geq  0$
     or requirements that {\tt prob\%A\_type} contains its relevant string
-    {\tt 'DENSE'}, {\tt 'COORDINATE'}  or {\tt 'SPARSE\_BY\_ROWS'} 
+    {\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'}, {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'}
+    or {\tt 'SPARSE\_BY\_COLUMNS'} 
     has been violated.
 
 %\itt{-3.} At least one of the arrays 
@@ -1403,8 +1434,10 @@ and
 \galio Output is under control of the arguments
  {\tt control\%error}, {\tt control\%out} and {\tt control\%print\_level}.
 \galrestrictions {\tt prob\%n} $> 0$, {\tt prob\%m} $\geq  0$, 
-{\tt prob\%A\_type} $\in \{${\tt 'DENSE'}, 
- {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'}$\}$. 
+{\tt prob\%A\_type} $\in \{${\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'}, 
+ {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'},
+    {\tt 'SPARSE\_BY\_COLUMNS'}$\}$. 
 \galportability ISO Fortran~95 + TR 15581 or Fortran~2003. 
 The package is thread-safe.
 

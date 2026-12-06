@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -1228,7 +1228,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
 !       has been violated.
 !
 !    -4 The constraints are inconsistent.
@@ -1296,7 +1297,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: i, j, n_depen, nzc, n_sbls
+      INTEGER ( KIND = ip_ ) :: i, j, l, n_depen, nzc, n_sbls
       INTEGER ( KIND = ip_ ) :: dy_l_lower, dy_l_upper, dy_u_lower, dy_u_upper
       INTEGER ( KIND = ip_ ) :: dz_l_lower, dz_l_upper, dz_u_lower, dz_u_upper
       REAL :: time_start, time_record, time_now
@@ -1393,8 +1394,13 @@
           prob%X_l( : prob%n )
         WRITE( control%out, "( ' X_u = ', /, ( 5ES12.4 ) )" )                  &
           prob%X_u( : prob%n )
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        IF ( SMT_get( prob%A%type ) == 'DENSE' .OR.                            &
+             SMT_get( prob%A%type ) == 'DENSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (dense) = ', /, ( 5ES12.4 ) )" )          &
+            prob%A%val( : prob%n * prob%m )
+        ELSE IF ( SMT_get( prob%A%type ) == 'DENSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (dense by columns) = ', /,                &
+         &  ( 5ES12.4 ) )" )                                                   &
             prob%A%val( : prob%n * prob%m )
         ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
           WRITE( control%out, "( ' A (row-wise) = ' )" )
@@ -1402,6 +1408,13 @@
             WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
               ( i, prob%A%col( j ), prob%A%val( j ),                           &
                 j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1 )
+          END DO
+        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+          WRITE( control%out, "( ' A (column-wise) = ' )" )
+          DO j = 1, prob%n
+            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                   &
+              ( prob%A%row( l ), j, prob%A%val( l ),                           &
+                l = prob%A%ptr( j ), prob%A%ptr( j + 1 ) - 1 )
           END DO
         ELSE
           WRITE( control%out, "( ' A (co-ordinate) = ' )" )
@@ -1501,13 +1514,16 @@
 
 !  Store the problem dimensions
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, A, ' problem dimensions before preprocessing: ', /,  A,   &
@@ -1540,13 +1556,16 @@
 
 !  Record array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, A, ' problem dimensions after preprocessing: ', /, A,     &
@@ -1784,13 +1803,16 @@
 
 !  Record revised array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, A, ' problem dimensions after removal of dependencies: ', &
