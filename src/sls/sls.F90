@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-03 AT 11:31 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -45,6 +45,7 @@
 !     ---------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
      USE GALAHAD_STRING, ONLY: STRING_lower_word, STRING_upper_word
@@ -11436,7 +11437,7 @@
 !  set A appropriately in the smt storage type
 
      data%matrix%n = n ; data%matrix%m = n
-     SELECT CASE ( matrix_type )
+     SELECT CASE ( STRING_upper_case( matrix_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
       IF ( .NOT. ( PRESENT( matrix_row ) .AND. PRESENT( matrix_col ) ) ) THEN
          data%sls_inform%status = GALAHAD_error_optional

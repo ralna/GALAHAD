@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -35,6 +35,7 @@
 !      ---------------------------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CLOCK
       USE GALAHAD_SYMBOLS
       USE GALAHAD_SPACE_precision
@@ -10071,7 +10072,7 @@
 !  set H appropriately in the smt storage type
 
      data%H%n = n ; data%H%m = n
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
       IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional
@@ -10224,7 +10225,7 @@
 !  set A appropriately in the smt storage type
 
      data%A%n = n ; data%A%m = m
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional
@@ -10373,7 +10374,7 @@
 !  set C appropriately in the smt storage type
 
      data%C%m = m ;  data%C%n = m
-     SELECT CASE ( C_type )
+     SELECT CASE ( STRING_upper_case( C_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( C_row ) .AND. PRESENT( C_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional

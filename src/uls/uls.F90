@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 07:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -16,6 +16,7 @@
    MODULE GALAHAD_ULS_precision
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
 
 !     ---------------------------------------
 !     |                                     |
@@ -2011,7 +2012,7 @@
 !  set A appropriately in the smt storage type
 
      data%matrix%m = m ; data%matrix%n = n
-     SELECT CASE ( matrix_type )
+     SELECT CASE ( STRING_upper_case( matrix_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        CALL SMT_put( data%matrix%type, 'COORDINATE',                           &
                      data%uls_inform%alloc_status )
