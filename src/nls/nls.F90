@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-11 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -16,6 +16,7 @@
    MODULE GALAHAD_NLS_precision
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
 
 !     --------------------------------------------------------------------
 !    |                                                                    |
@@ -8973,7 +8974,7 @@
 
 !  set J appropriately in the nlpt storage type
 
-     SELECT CASE ( J_type )
+     SELECT CASE ( STRING_upper_case( J_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( J_row ) .AND. PRESENT( J_col ) ) ) THEN
          data%nls_inform%status = GALAHAD_error_optional
@@ -9093,7 +9094,7 @@
 !  if present, set H appropriately in the nlpt storage type
 
      IF ( newton ) THEN
-       SELECT CASE ( H_type )
+       SELECT CASE ( STRING_upper_case( H_type ) )
        CASE ( 'coordinate', 'COORDINATE' )
          IF ( .NOT. ( PRESENT( H_ne ) .AND. PRESENT( H_row ) .AND.             &
                       PRESENT( H_col ) ) ) THEN
@@ -9230,7 +9231,7 @@
 !  if present, set P appropriately in the nlpt storage type
 
      IF ( tensor_newton ) THEN
-       SELECT CASE ( P_type )
+       SELECT CASE ( STRING_upper_case( P_type ) )
        CASE ( 'coordinate', 'COORDINATE' )
          IF ( .NOT. ( PRESENT( P_ne ) .AND. PRESENT( P_row ) .AND.             &
                       PRESENT( P_col ) ) ) THEN

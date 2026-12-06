@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CDQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -887,6 +887,37 @@
    ELSE
      WRITE( 6, "( ' pounce test: CDQP_solve exit status = ', I0, ' FAILED' )" )&
        inform%status
+     STOP 1
+   END IF
+   CALL CDQP_terminate( data, control, inform )
+
+!  check that the same problem may be solved without the optional arguments
+!  C_stat and B_stat
+
+   CALL CDQP_initialize( data, control, inform )
+   control%infinity = infty
+   control%CQP_control%SBLS_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_control%definite_linear_solver = 'potr '
+   control%CQP_control%SBLS_pounce_control%symmetric_linear_solver = 'sytr '
+   control%CQP_control%SBLS_pounce_control%definite_linear_solver = 'potr '
+   control%DQP_control%symmetric_linear_solver = 'sytr '
+   control%DQP_control%definite_linear_solver = 'potr '
+   p%new_problem_structure = .TRUE.
+   p%X = 0.0_rp_ ; p%Y = 0.0_rp_ ; p%Z = 0.0_rp_
+   CALL CDQP_solve( p, data, control, inform )
+   IF ( inform%status == GALAHAD_ok ) THEN
+     err = MAX( MAXVAL( ABS( p%X - (/ 0.5_rp_, 0.5_rp_, 0.0_rp_ /) ) ),        &
+                ABS( p%Y( 1 ) + 0.5_rp_ ),                                     &
+                MAXVAL( ABS( p%Z - (/ 0.0_rp_, 0.0_rp_, - 1.0_rp_ /) ) ) )
+     IF ( err > EPSILON( 1.0_rp_ ) ** 0.75 ) THEN
+       WRITE( 6, "( ' no C_stat/B_stat test: solution error = ', ES8.1,       &
+      &  ' FAILED' )" ) err
+       STOP 1
+     END IF
+     WRITE( 6, "( ' no C_stat/B_stat test: solution correct' )" )
+   ELSE
+     WRITE( 6, "( ' no C_stat/B_stat test: CDQP_solve exit status = ', I0,    &
+    &  ' FAILED' )" ) inform%status
      STOP 1
    END IF
    CALL CDQP_terminate( data, control, inform )

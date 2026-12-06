@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 08:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -4536,7 +4536,7 @@
         IF ( prob%Hessian_kind == 1 ) THEN
           IF (  prob%target_kind == 0 ) THEN
             DO i = prob%n + 1, map%n
-              prob%f = prob%f + half * prob%X( i ) - prob%X0( i ) ** 2
+              prob%f = prob%f + half * prob%X( i ) ** 2
             END DO
           ELSE IF (  prob%target_kind == 1 ) THEN
             DO i = prob%n + 1, map%n

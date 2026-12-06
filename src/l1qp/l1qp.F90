@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -3434,11 +3434,9 @@ H_loop: DO i = 1, prob%n
         END IF
       END IF
 
-!  if some of the constraints were freed during the computation, refix them now
-
-  600 CONTINUE
-
-!  retore the problem to its original form
+!  restore the problem to its original form from the version preprocessed
+!  for DQP. This is skipped by the jumps to label 600, which are taken when
+!  DQP has not been used, so that the problem has not been preprocessed
 
       data%trans = data%trans - 1
       IF ( data%trans == 0 ) THEN
@@ -3480,10 +3478,12 @@ H_loop: DO i = 1, prob%n
         inform%time%clock_preprocess =                                         &
           inform%time%clock_preprocess + clock_now - clock_record
         prob%new_problem_structure = data%new_problem_structure_dqp
-        data%save_structure = .TRUE.
+        data%save_structure_dqp = .TRUE.
       END IF
 
-!  if required, recond the variable and constraint status
+!  if required, record the variable and constraint status
+
+  600 CONTINUE
 
       IF ( stat_required ) THEN
         X_stat( : prob%n ) = data%X_stat( : prob%n )
