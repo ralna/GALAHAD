@@ -611,6 +611,10 @@
 
    CALL RESOLVE_TEST( )
 
+!  test with constant targets
+
+   CALL TARGET_TEST( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -737,6 +741,111 @@
 !  End of subroutine RESOLVE_TEST
 
      END SUBROUTINE RESOLVE_TEST
+
+!-*-*-*-*-*-*-*-   T A R G E T _ T E S T   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+     SUBROUTINE TARGET_TEST( )
+
+!  Solve the least-distance problem
+
+!    minimize 1/2 || W ( x - x0 ) ||^2 + g'x
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with W = I (Hessian_kind = 1) or general W (Hessian_kind = 2), and
+!  constant targets x0 = 0 or 1. The variables are reordered by the
+!  preprocessor, and one is fixed. Each problem is solved with
+!  target_kind = 2 and explicit targets, and then with target_kind = 0 or 1,
+!  first with %X0 set to a wrong value that must be ignored, and then with
+!  %X0 not allocated. The three solutions must agree
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 4, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_t = 10.0_rp_ ** 20
+     REAL ( KIND = rp_ ), PARAMETER :: wrong = 5.0_rp_
+     INTEGER ( KIND = ip_ ) :: h_kind, t_kind, run, smt_stat_t
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_t
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_t
+     REAL ( KIND = rp_ ) :: tol, obj_ref, err
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_ref
+     TYPE ( QPT_problem_type ) :: pt
+     TYPE ( LSQP_data_type ), SAVE :: data_t
+     TYPE ( LSQP_control_type ) :: control_t
+     TYPE ( LSQP_inform_type ) :: inform_t
+
+     WRITE( 6, "( /, ' constant target test', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     pt%n = n ; pt%m = m ; pt%f = 0.0_rp_ ; pt%gradient_kind = 2
+     ALLOCATE( pt%G( n ), pt%X_l( n ), pt%X_u( n ), pt%C( m ), pt%C_l( m ),    &
+               pt%C_u( m ), pt%X( n ), pt%Y( m ), pt%Z( n ), pt%WEIGHT( n ) )
+     pt%G = (/ 1.0_rp_, - 1.0_rp_, 0.5_rp_, 1.0_rp_ /)
+     pt%WEIGHT = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     pt%X_l = (/ 0.0_rp_, - infty_t, - 1.0_rp_, 0.5_rp_ /)
+     pt%X_u = (/ 2.0_rp_, infty_t, 1.0_rp_, 0.5_rp_ /)
+     pt%C_l = (/ 1.0_rp_, - infty_t /) ; pt%C_u = (/ 1.0_rp_, 3.0_rp_ /)
+     CALL SMT_put( pt%A%type, 'COORDINATE', smt_stat_t )
+     ALLOCATE( pt%A%row( 5 ), pt%A%col( 5 ), pt%A%val( 5 ) )
+     pt%A%ne = 5 ; pt%A%row = (/ 1, 1, 2, 2, 2 /)
+     pt%A%col = (/ 1, 2, 2, 3, 4 /)
+     pt%A%val = (/ 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+
+!  run 1: target_kind = 2 with explicit targets; run 2: target_kind = 0 or 1
+!  with wrong explicit targets; run 3: target_kind = 0 or 1 without targets
+
+     DO h_kind = 1, 2
+       DO t_kind = 0, 1
+         DO run = 1, 3
+           pt%Hessian_kind = h_kind
+           SELECT CASE ( run )
+           CASE ( 1 )
+             pt%target_kind = 2
+             ALLOCATE( pt%X0( n ) ) ; pt%X0 = REAL( t_kind, KIND = rp_ )
+           CASE ( 2 )
+             pt%target_kind = t_kind
+             ALLOCATE( pt%X0( n ) ) ; pt%X0 = wrong
+           CASE DEFAULT
+             pt%target_kind = t_kind
+           END SELECT
+           CALL LSQP_initialize( data_t, control_t, inform_t )
+           CALL WHICH_sls( control_t )
+           control_t%infinity = infty_t
+           pt%new_problem_structure = .TRUE.
+           pt%X = 0.0_rp_ ; pt%Y = 0.0_rp_ ; pt%Z = 0.0_rp_
+           CALL LSQP_solve( pt, data_t, control_t, inform_t, C_stat_t,         &
+                            B_stat_t )
+           CALL LSQP_terminate( data_t, control_t, inform_t )
+           IF ( ALLOCATED( pt%X0 ) ) DEALLOCATE( pt%X0 )
+           IF ( inform_t%status /= 0 ) THEN
+             WRITE( 6, "( ' constant target test ', 3I2, ': LSQP_solve exit',  &
+            &             ' status = ', I0, ' FAILED' )" )                     &
+               h_kind, t_kind, run, inform_t%status
+             STOP 1
+           END IF
+           IF ( run == 1 ) THEN
+             obj_ref = inform_t%obj ; X_ref = pt%X
+           ELSE
+             err = MAX( ABS( inform_t%obj - obj_ref )                          &
+                          / MAX( 1.0_rp_, ABS( obj_ref ) ),                    &
+                        MAXVAL( ABS( pt%X - X_ref ) )                          &
+                          / MAX( 1.0_rp_, MAXVAL( ABS( X_ref ) ) ) )
+             IF ( err > tol ) THEN
+               WRITE( 6, "( ' constant target test ', 3I2, ': solution',       &
+              &             ' differs by ', ES8.1, ' FAILED' )" )              &
+                 h_kind, t_kind, run, err
+               STOP 1
+             END IF
+           END IF
+         END DO
+       END DO
+     END DO
+     DEALLOCATE( pt%G, pt%X_l, pt%X_u, pt%C, pt%C_l, pt%C_u, pt%X, pt%Y,       &
+                 pt%Z, pt%WEIGHT )
+     DEALLOCATE( pt%A%type, pt%A%row, pt%A%col, pt%A%val )
+     WRITE( 6, "( ' constant target test: solutions agree' )" )
+
+!  End of subroutine TARGET_TEST
+
+     END SUBROUTINE TARGET_TEST
 
    END PROGRAM GALAHAD_LSQP_test_deck
 

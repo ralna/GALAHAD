@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:54 GMT.
 
 #include "galahad_modules.h"
 
@@ -1104,9 +1104,18 @@
 !    or 1. If this is so, it must be of length at least %n, and contain the
 !    weights W for the objective function.
 !
-!   %X0 is a REAL array, which need only be set if %Hessian_kind is not 0.
-!    If this is so, it must be of length at least %n, and contain the
-!    weights X^0 for the objective function.
+!   %target_kind is an INTEGER variable that defines possible special
+!    targets X0. Possible values are
+!
+!     0  all the X0 will be zero. %X0 (see below) need not be set
+!
+!     1  all the X0 will be one. %X0 (see below) need not be set
+!
+!     any other value - the targets will be those given by %X0 (see below)
+!
+!   %X0 is a REAL array, which need only be set if %Hessian_kind is not 0
+!    and %target_kind is not 0 or 1. If this is so, it must be of length at
+!    least %n, and contain the targets X^0 for the objective function.
 !
 !   %A is a structure of type SMT_type used to hold the matrix A.
 !    Three storage formats are permitted:
@@ -1291,9 +1300,10 @@
       INTEGER ( KIND = ip_ ) :: dz_l_lower, dz_l_upper, dz_u_lower, dz_u_upper
       REAL :: time_start, time_record, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now
-      REAL ( KIND = rp_ ) :: fixed_sum, av_bnd
-      LOGICAL :: printi, remap_freed, reset_bnd, stat_required
+      REAL ( KIND = rp_ ) :: fixed_sum, av_bnd, x_fixed
+      LOGICAL :: printi, remap_freed, reset_bnd, stat_required, target_constant
       CHARACTER ( LEN = 80 ) :: array_name
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X0_target
 
 !  prefix for all output
 
@@ -1331,6 +1341,7 @@
       inform%non_negligible_pivot = zero
       inform%feasible = .FALSE.
       stat_required = PRESENT( C_stat ) .AND. PRESENT( B_stat )
+      target_constant = prob%target_kind == 0 .OR. prob%target_kind == 1
 
 !  Basic single line of output per iteration
 
@@ -1363,13 +1374,19 @@
           WRITE( control%out, "( ' W = zeros' )" )
         ELSE IF ( prob%Hessian_kind == 1 ) THEN
           WRITE( control%out, "( ' W = ones ' )" )
-          WRITE( control%out, "( ' X0 = ', /, ( 5ES12.4 ) )" )                 &
-            prob%X0( : prob%n )
         ELSE
           WRITE( control%out, "( ' W = ', /, ( 5ES12.4 ) )" )                  &
             prob%WEIGHT( : prob%n )
-          WRITE( control%out, "( ' X0 = ', /, ( 5ES12.4 ) )" )                 &
-            prob%X0( : prob%n )
+        END IF
+        IF ( prob%Hessian_kind /= 0 ) THEN
+          IF ( prob%target_kind == 0 ) THEN
+            WRITE( control%out, "( ' X0 = zeros' )" )
+          ELSE IF ( prob%target_kind == 1 ) THEN
+            WRITE( control%out, "( ' X0 = ones' )" )
+          ELSE
+            WRITE( control%out, "( ' X0 = ', /, ( 5ES12.4 ) )" )               &
+              prob%X0( : prob%n )
+          END IF
         END IF
         WRITE( control%out, "( ' X_l = ', /, ( 5ES12.4 ) )" )                  &
           prob%X_l( : prob%n )
@@ -1440,15 +1457,19 @@
 !  Record the objective function value for any fixed variables
 
       fixed_sum = zero
-      IF ( prob%Hessian_kind == 1 ) THEN
+      IF ( prob%Hessian_kind /= 0 ) THEN
         DO i = 1, prob%n
-          IF ( prob%X_l( i ) == prob%X_u( i ) ) fixed_sum = fixed_sum +        &
-               ( prob%X_l( i ) - prob%X0( i ) ) ** 2
-        END DO
-      ELSE IF ( prob%Hessian_kind == 2 ) THEN
-        DO i = 1, prob%n
-          IF ( prob%X_l( i ) == prob%X_u( i ) ) fixed_sum = fixed_sum +        &
-               ( prob%WEIGHT( i ) * ( prob%X_l( i ) - prob%X0( i ) ) ) ** 2
+          IF ( prob%X_l( i ) /= prob%X_u( i ) ) CYCLE
+          IF ( target_constant ) THEN
+            x_fixed = prob%X_l( i ) - REAL( prob%target_kind, KIND = rp_ )
+          ELSE
+            x_fixed = prob%X_l( i ) - prob%X0( i )
+          END IF
+          IF ( prob%Hessian_kind == 1 ) THEN
+            fixed_sum = fixed_sum + x_fixed ** 2
+          ELSE
+            fixed_sum = fixed_sum + ( prob%WEIGHT( i ) * x_fixed ) ** 2
+          END IF
         END DO
       END IF
 
@@ -2197,6 +2218,23 @@
       data%SBLS_control%get_norm_residual = .TRUE.
       data%SBLS_control%perturb_to_make_definite = .FALSE.
 
+!  record the targets X0, which are constant if target_kind is 0 or 1
+
+      IF ( prob%Hessian_kind /= 0 ) THEN
+        array_name = 'lsqp: X0_target'
+        CALL SPACE_resize_array( prob%n, X0_target,                            &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) GO TO 900
+        IF ( target_constant ) THEN
+          X0_target = REAL( prob%target_kind, KIND = rp_ )
+        ELSE
+          X0_target = prob%X0( : prob%n )
+        END IF
+      END IF
+
 !  constraint/variable exit ststus required
 
       IF ( stat_required ) THEN
@@ -2273,7 +2311,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  X0 = prob%X0,                                &
+                                  X0 = X0_target,                              &
                                   C_last = data%A_s, X_last = data%H_s,        &
                                   Y_last = data%Y_last, Z_last = data%Z_last,  &
                                   C_stat = C_stat, B_Stat = B_Stat )
@@ -2298,7 +2336,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  X0 = prob%X0, G = prob%G,                    &
+                                  X0 = X0_target, G = prob%G,                  &
                                   C_last = data%A_s, X_last = data%H_s,        &
                                   Y_last = data%Y_last, Z_last = data%Z_last,  &
                                   C_stat = C_stat, B_Stat = B_Stat )
@@ -2325,7 +2363,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  WEIGHT = prob%WEIGHT, X0 = prob%X0,          &
+                                  WEIGHT = prob%WEIGHT, X0 = X0_target,        &
                                   C_last = data%A_s, X_last = data%H_s,        &
                                   Y_last = data%Y_last, Z_last = data%Z_last,  &
                                   C_stat = C_stat, B_Stat = B_Stat )
@@ -2350,7 +2388,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  WEIGHT = prob%WEIGHT, X0 = prob%X0,          &
+                                  WEIGHT = prob%WEIGHT, X0 = X0_target,        &
                                   G = prob%G,                                  &
                                   C_last = data%A_s, X_last = data%H_s,        &
                                   Y_last = data%Y_last, Z_last = data%Z_last,  &
@@ -2428,7 +2466,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  X0 = prob%X0 )
+                                  X0 = X0_target )
           ELSE
             CALL LSQP_solve_main( data%dims, prob%n, prob%m,                   &
                                   prob%A%val, prob%A%col, prob%A%ptr,          &
@@ -2450,7 +2488,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  X0 = prob%X0, G = prob%G )
+                                  X0 = X0_target, G = prob%G )
           END IF
         ELSE
           IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2474,7 +2512,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  WEIGHT = prob%WEIGHT, X0 = prob%X0 )
+                                  WEIGHT = prob%WEIGHT, X0 = X0_target )
           ELSE
             CALL LSQP_solve_main( data%dims, prob%n, prob%m,                   &
                                   prob%A%val, prob%A%col, prob%A%ptr,          &
@@ -2496,7 +2534,7 @@
                                   data%SBLS_data, prefix,                      &
                                   control, inform, data%SBLS_control,          &
                                   prob%Hessian_kind, prob%gradient_kind,       &
-                                  WEIGHT = prob%WEIGHT, X0 = prob%X0,          &
+                                  WEIGHT = prob%WEIGHT, X0 = X0_target,        &
                                   G = prob%G )
           END IF
         END IF
@@ -2601,6 +2639,7 @@
 !  Compute total time
 
   800 CONTINUE
+      CALL SPACE_dealloc_array( X0_target, i, j )
       CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
       inform%time%total = inform%time%total + time_now - time_start
       inform%time%clock_total =                                                &
@@ -2625,6 +2664,7 @@
 
   900 CONTINUE
       inform%status = GALAHAD_error_allocate
+      CALL SPACE_dealloc_array( X0_target, i, j )
       CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
       inform%time%total = inform%time%total + time_now - time_start
       inform%time%clock_total =                                                &
