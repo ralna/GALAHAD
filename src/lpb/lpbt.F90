@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-02-11 AT 08:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -689,6 +689,10 @@
 !stop
    DEALLOCATE( p%C )
 
+!  crossover after an exchange of a basic variable and a constraint
+
+   CALL CROSSOVER_EXCHANGE_TEST( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -700,4 +704,97 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*  C R O S S O V E R _ E X C H A N G E _ T E S T   S U B R O U T I N E  *-*-
+
+     SUBROUTINE CROSSOVER_EXCHANGE_TEST( )
+
+!  Solve a small LP whose crossover exchanges a basic variable with a
+!  non-basic constraint, and so appends a pair of rows and columns to the
+!  Schur complement in CRO. CRO once recorded only one of these, so the
+!  next solve read uninitialized values and wrote beyond the end of an
+!  array; whether this was detected depended on the contents of memory
+!  (it was, for example, with MALLOC_PERTURB_=144). The problem is solved
+!  twice, with crossover and with different values, and the objective
+!  values must agree with those without crossover
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4
+     REAL ( KIND = rp_ ), PARAMETER :: infty_x = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: cross, pass, status_x, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_x
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_x
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 1.0_rp_ /), c_u = (/ 3.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( a_ne, 2 ) :: a_val
+     REAL ( KIND = rp_ ), DIMENSION( 2, 0 : 1 ) :: obj
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_x, Z_x
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_x, Y_x
+     REAL ( KIND = rp_ ) :: tol
+     TYPE ( LPB_control_type ) :: control_x
+     TYPE ( LPB_inform_type ) :: inform_x
+     TYPE ( LPB_full_data_type ), SAVE :: data_x
+
+     a_val( : , 1 ) = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     a_val( : , 2 ) = (/ 2.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' crossover exchange test', / )" )
+     failures = 0 ; obj = 0.0_rp_
+     DO cross = 0, 1
+       CALL LPB_initialize( data_x, control_x, inform_x )
+       CALL WHICH_sls( control_x )
+       control_x%infinity = infty_x
+       control_x%crossover = cross == 1
+       CALL LPB_import( control_x, data_x, status_x, n, m,                     &
+                        'COORDINATE', a_ne, a_row, a_col, a_ptr )
+       IF ( status_x /= 0 ) THEN
+         WRITE( 6, "( ' import status = ', I0, ' FAILED' )" ) status_x
+         failures = failures + 1
+       ELSE
+         DO pass = 1, 2
+           X_x = 0.0_rp_ ; Y_x = 0.0_rp_ ; Z_x = 0.0_rp_
+           CALL LPB_solve_lp( data_x, status_x, g, 1.0_rp_, a_val( : , pass ), &
+                              c_l, c_u, x_l, x_u, X_x, C_x, Y_x, Z_x,          &
+                              X_stat_x, C_stat_x )
+           CALL LPB_information( data_x, inform_x, status_x )
+           obj( pass, cross ) = inform_x%obj
+           IF ( inform_x%status == GALAHAD_error_unknown_solver .OR.           &
+                inform_x%status == GALAHAD_unavailable_option ) THEN
+             WRITE( 6, "( ' crossover ', L1, ', solve ', I0, ': status = ',    &
+            &  I0, ' skipped' )" ) cross == 1, pass, inform_x%status
+           ELSE IF ( inform_x%status /= 0 ) THEN
+             WRITE( 6, "( ' crossover ', L1, ', solve ', I0, ': status = ',    &
+            &  I0, ' FAILED' )" ) cross == 1, pass, inform_x%status
+             failures = failures + 1
+           ELSE IF ( cross == 1 ) THEN
+             IF ( ABS( obj( pass, 1 ) - obj( pass, 0 ) ) >                     &
+                  tol * MAX( 1.0_rp_, ABS( obj( pass, 0 ) ) ) ) THEN
+               WRITE( 6, "( ' crossover, solve ', I0, ': objective ',          &
+              &  ES12.4, ' should be ', ES12.4, ' FAILED' )" )                 &
+                 pass, obj( pass, 1 ), obj( pass, 0 )
+               failures = failures + 1
+             ELSE
+               WRITE( 6, "( ' crossover, solve ', I0, ': ok' )" ) pass
+             END IF
+           END IF
+         END DO
+       END IF
+       CALL LPB_terminate( data_x, control_x, inform_x )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine CROSSOVER_EXCHANGE_TEST
+
+     END SUBROUTINE CROSSOVER_EXCHANGE_TEST
+
    END PROGRAM GALAHAD_LPB_EXAMPLE
