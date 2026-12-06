@@ -1,8 +1,9 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 12:46 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DLP_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_DLP_precision
+   USE GALAHAD_QPT_precision, ONLY: QPT_put_A
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
@@ -1143,6 +1144,10 @@
      DEALLOCATE( p%A%row, p%A%col, p%A%val, p%A%type, p%H%type )
    END DO
 
+
+!  test A in every storage format
+
+   CALL LP_FORMAT_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -1249,5 +1254,144 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+!-*-*-*-*-*-   L P _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-
+
+     SUBROUTINE LP_FORMAT_TESTS( )
+
+!  Check that A may be given in any of the six storage formats (co-ordinate,
+!  sparse by rows or columns, and dense by rows or columns, with DENSE a
+!  synonym for DENSE_BY_ROWS), with the type strings in either case (the
+!  types are set by QPT_put_A, which converts them to upper case). The
+!  problem
+
+!    minimize g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), is solved for each format, and then solved
+!  again with A scaled by 2 and the structure reused
+!  (new_problem_structure = .FALSE.). The solutions must agree with
+!  those found with A in upper-case co-ordinate form
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: ia, pass, failures, stat
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_f
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       types = (/ 'COORDINATE       ', 'coordinate       ',                    &
+                  'Sparse_By_Rows   ', 'sparse_by_columns',                    &
+                  'dense            ', 'Dense_By_Rows    ',                    &
+                  'DENSE_BY_COLUMNS ' /)
+     TYPE ( QPT_problem_type ) :: pf
+     TYPE ( DLP_data_type ), SAVE :: dataf
+     TYPE ( DLP_control_type ) :: controlf
+     TYPE ( DLP_inform_type ) :: informf
+
+     WRITE( 6, "( /, ' storage format tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pf%n = n ; pf%m = m ; pf%f = 0.0_rp_
+     ALLOCATE( pf%G( n ), pf%X_l( n ), pf%X_u( n ), pf%C( m ), pf%C_l( m ),    &
+               pf%C_u( m ), pf%X( n ), pf%Y( m ), pf%Z( n ) )
+     pf%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pf%X_l = (/ - 1.0_rp_, - 10.0_rp_, - 10.0_rp_ /)
+     pf%X_u = (/ 1.0_rp_, 10.0_rp_, 2.0_rp_ /)
+     pf%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pf%C_u = (/ 4.0_rp_, infty_f /)
+
+!  loop over the formats for A, the first being the reference
+
+     DO ia = 0, nf
+       CALL DLP_initialize( dataf, controlf, informf )
+       CALL WHICH_sls( controlf )
+       controlf%infinity = infty_f
+       DO pass = 1, 2
+         pf%new_problem_structure = pass == 1
+
+!  A = ( 2 1 0 / 0 1 1 )
+
+         IF ( pf%new_problem_structure ) THEN
+           IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+           IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+           IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+           IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+           IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+           CALL QPT_put_A( pf%A%type, TRIM( types( ia ) ), inform = stat )
+           IF ( stat /= 0 ) STOP 1
+           SELECT CASE ( fmt_id( ia ) )
+           CASE ( 1 )
+             ALLOCATE( pf%A%row( 4 ), pf%A%col( 4 ), pf%A%val( 4 ) )
+             pf%A%ne = 4
+             pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%col = (/ 1, 2, 2, 3 /)
+           CASE ( 2 )
+             ALLOCATE( pf%A%col( 4 ), pf%A%ptr( m + 1 ), pf%A%val( 4 ) )
+             pf%A%col = (/ 1, 2, 2, 3 /) ; pf%A%ptr = (/ 1, 3, 5 /)
+           CASE ( 3 )
+             ALLOCATE( pf%A%row( 4 ), pf%A%ptr( n + 1 ), pf%A%val( 4 ) )
+             pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%ptr = (/ 1, 2, 4, 5 /)
+           CASE DEFAULT
+             ALLOCATE( pf%A%val( m * n ) )
+           END SELECT
+         END IF
+         SELECT CASE ( fmt_id( ia ) )
+         CASE ( 1, 2, 3 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 4 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         CASE ( 5 )
+           pf%A%val = REAL( pass, KIND = rp_ )                                 &
+             * (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_, 1.0_rp_ /)
+         END SELECT
+         pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
+         CALL DLP_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0,               &
+          &             ' skipped' )" ) types( ia ), pass, informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
+           WRITE( 6, "( ' A ', A, ' pass ', I0, ': status ', I0, ' FAILED' )" )&
+             types( ia ), pass, informf%status
+           failures = failures + 1
+         ELSE IF ( ia == 0 ) THEN
+           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X
+         ELSE
+           err = MAX( ABS( informf%obj - obj_ref( pass ) )                     &
+                        / MAX( 1.0_rp_, ABS( obj_ref( pass ) ) ),              &
+                      MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                &
+                        / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) ) )
+           IF ( err > tol ) THEN
+             WRITE( 6, "( ' A ', A, ' pass ', I0, ': error ', ES8.1,           &
+            &             ' FAILED' )" ) types( ia ), pass, err
+             failures = failures + 1
+           END IF
+         END IF
+       END DO
+       CALL DLP_terminate( dataf, controlf, informf )
+     END DO
+
+     DEALLOCATE( pf%G, pf%X_l, pf%X_u, pf%C, pf%C_l, pf%C_u, pf%X, pf%Y,       &
+                 pf%Z )
+     IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+     IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+     IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+     IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+     IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' storage format tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' storage format tests: all solutions agree' )" )
+
+!  End of subroutine LP_FORMAT_TESTS
+
+     END SUBROUTINE LP_FORMAT_TESTS
 
    END PROGRAM GALAHAD_DLP_EXAMPLE
