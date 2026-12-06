@@ -50,9 +50,6 @@ static int test_column_formats(void){
         bool ok;
         lpb_initialize( &data, &control, &status );
         control.f_indexing = false; // C sparse matrix indexing
-        // CRO_crossover may read uninitialized values and write out of
-        // bounds on this problem, so the crossover is not used here
-        control.crossover = false;
         lpb_import( &control, &data, &status, n, m, types[k],
                     A_ne, k == 1 ? A_row_c : A_row, A_col,
                     k == 1 ? A_ptr_c : NULL );

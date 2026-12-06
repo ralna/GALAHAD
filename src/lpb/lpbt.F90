@@ -1004,11 +1004,6 @@
        CALL LPB_initialize( data_f, control_f, inform_f )
        CALL WHICH_sls( control_f )
        control_f%infinity = infty_f
-
-!  CRO_crossover may read uninitialized values and write out of bounds on
-!  this problem, so the crossover is not used here
-
-       control_f%crossover = .FALSE.
        CALL LPB_import( control_f, data_f, status_f, n, m,                     &
                         TRIM( types( k ) ), a_ne,                              &
                         MERGE( a_row_c, a_row, k == 3 ), a_col,                &
