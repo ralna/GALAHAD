@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-05 AT 08:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
 
 #include "galahad_modules.h"
 
@@ -1021,16 +1021,6 @@
 !   success or otherwise of the import. Possible values are:
 !
 !    0. The import was succesful
-!
-!   -1. An allocation error occurred. A message indicating the offending
-!       array is written on unit control.error, and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -2. A deallocation error occurred.  A message indicating the offending
-!       array is written on unit control.error and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. An input restriction has been violated.
 
 !-----------------------------------------------
 !   D u m m y   A r g u m e n t s

@@ -119,10 +119,14 @@ Import problem data into internal storage prior to solution.
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
 
-		  * **-3**
-                    The restrictions n > 0 or m > 0 or requirement that
-                    A_type contains its relevant string 'dense',
-                    'coordinate' or 'sparse_by_rows' has been violated.
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example A_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate' or 'sparse_by_rows'.
 
 	*
 		- n

@@ -107,22 +107,6 @@ Import problem data into internal storage prior to solution.
                     The import was successful, and the package is ready
                     for the solve phase
 
-		  * **-1**
-                    An allocation error occurred. A message indicating
-                    the offending array is written on unit
-                    control.error, and the returned allocation status
-                    and a string containing the name of the offending
-                    array are held in inform.alloc_status and
-                    inform.bad_alloc respectively.
-
-		  * **-2**
-                    A deallocation error occurred. A message indicating
-                    the offending array is written on unit control.error
-                    and the returned allocation status and a string
-                    containing the name of the offending array are held
-                    in inform.alloc_status and inform.bad_alloc
-                    respectively.
-
 	*
 		- x_l
 

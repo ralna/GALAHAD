@@ -1,7 +1,7 @@
 //* \file galahad_bnls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.5 - 2026-04-15 AT 09:10 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_BNLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -606,10 +606,11 @@ void bnls_import( struct bnls_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0, m_r > 0 or requirement that type contains
-       its relevant string 'coordinate', 'sparse_by_rows',
-       'sparse_by_columns', 'dense_by_rows', or 'dense_by_columns';
-       has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example Jr_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'dense_by_rows', 'dense_by_columns', 'coordinate',
+       'sparse_by_rows' or 'sparse_by_columns'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.
@@ -684,7 +685,6 @@ void bnls_import_without_jac( struct bnls_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or m_r > 0 has been violated.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.

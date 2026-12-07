@@ -322,11 +322,19 @@ Assemble and analyse the structure of $K$ prior to factorization.
                     respectively.
 		  
 		  * **-3**
-                    The restrictions n > 0 or m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate', 'sparse_by_rows', 'diagonal',
-                    'scaled_identity', 'identity', 'zero' or 'none' has
-                    been violated.
+                    The restrictions n > 0 and m >= 0 have been
+                    violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example H_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate', 'sparse_by_rows',
+                    'diagonal', 'scaled_identity', 'identity', 'zero',
+                    'none' or 'absent'.
 
 	*
 		- n
