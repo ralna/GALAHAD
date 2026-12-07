@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:01 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 08:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -153,12 +153,14 @@
        INTEGER ( KIND = ip_ ) :: h_output_format, a_output_format
        INTEGER ( KIND = ip_ ) :: Hessian_kind, gradient_kind
        LOGICAL :: one_norm
+       LOGICAL :: h_ptr_saved = .FALSE.
        CHARACTER, ALLOCATABLE, DIMENSION( : ) :: a_type, h_type
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: IW
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: BOTH
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W_col
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: IW_col, PTR_col
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: H_ptr
      END TYPE
 
    CONTAINS
@@ -909,6 +911,27 @@
      END SELECT
 
      data%one_norm = one_norm
+
+!  a solver given the reformulated problem may overwrite the row or column
+!  pointers of a Hessian that is stored by rows or columns but is passed on
+!  in co-ordinate form, so keep a copy of them for LPQP_restore
+
+     data%h_ptr_saved = .FALSE.
+     IF ( prob%Hessian_kind < 0 .AND.                                          &
+          data%h_output_format == h_output_coordinate ) THEN
+       data%h_ptr_saved = SMT_get( data%H_type ) == 'SPARSE_BY_ROWS' .OR.      &
+                          SMT_get( data%H_type ) == 'SPARSE_BY_COLUMNS'
+     END IF
+     IF ( data%h_ptr_saved ) THEN
+       array_name = 'lpqp: data%H_ptr'
+       CALL SPACE_resize_array( n_orig + 1, data%H_ptr,                        &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = error )
+       IF ( inform%status /= 0 ) GO TO 900
+       data%H_ptr( : n_orig + 1 ) = prob%H%ptr( : n_orig + 1 )
+     END IF
 
      IF ( PRESENT( cold ) ) THEN
        IF ( cold == 0 ) THEN ; lcold = .TRUE. ; ELSE ; lcold = .FALSE. ; END IF
@@ -2499,6 +2522,11 @@
                      LPQP_converted_type( SMT_get( data%H_type ) ),            &
                      alloc_status )
 
+!  recover the row or column pointers saved by LPQP_formulate
+
+       IF ( data%h_ptr_saved )                                                 &
+         prob%H%ptr( : data%n + 1 ) = data%H_ptr( : data%n + 1 )
+
 !  only needed if H has been transformed to row storage
 
        IF ( data%h_output_format == h_output_sparse_by_rows ) THEN
@@ -3043,6 +3071,15 @@
          inform%status = GALAHAD_error_deallocate
          IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
            'data%PTR_col', inform%alloc_status
+       END IF
+     END IF
+
+     IF ( ALLOCATED( data%H_ptr ) ) THEN
+       DEALLOCATE( data%H_ptr, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         IF ( control%error > 0 ) WRITE( control%error, 2900 )                 &
+           'data%H_ptr', inform%alloc_status
        END IF
      END IF
 
