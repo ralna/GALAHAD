@@ -38,9 +38,6 @@ galahad_sils.h
 .RI "void \fBsils_initialize\fP (void **data, struct \fBsils_control_type\fP *control, int *status)"
 .br
 .ti -1c
-.RI "void \fBsils_read_specfile\fP (struct \fBsils_control_type\fP *control, const char specfile[])"
-.br
-.ti -1c
 .RI "void \fBsils_reset_control\fP (struct \fBsils_control_type\fP *control, void **data, int *status)"
 .br
 .ti -1c
@@ -409,17 +406,6 @@ Set default control values and initialize private data
 .IP "\(bu" 2
 0\&. The values were recorded succesfully 
 .PP
-.RE
-.PP
-
-.SS "void sils_read_specfile (struct \fBsils_control_type\fP * control, const char specfile[])"
-Read the content of a specification file, and assign values associated with given keywords to the corresponding control parameters\&. By default, the spcification file will be named RUNSILS\&.SPC and lie in the current directory\&. Refer to Table 2\&.1 in the fortran documentation provided in $GALAHAD/doc/sils\&.pdf for a list of keywords that may be set\&.
-.PP
-\fBParameters\fP
-.RS 4
-\fIcontrol\fP is a struct containing control information (see \fBsils_control_type\fP) 
-.br
-\fIspecfile\fP is a character string containing the name of the specification file 
 .RE
 .PP
 

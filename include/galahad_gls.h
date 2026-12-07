@@ -1,7 +1,7 @@
 //* \file galahad_gls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:04 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:08 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_GLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -357,26 +357,6 @@ void gls_initialize( void **data,
 
   @param[out] control  is a struct containing control information
               (see gls_control_type)
-*/
-
-// *-*-*-*-*-*-*-*-*-    G L S  _ R E A D _ S P E C F I L E   -*-*-*-*-*-*-*
-
-void gls_read_specfile( struct gls_control_type *control,
-                        const char specfile[] );
-
-/*!<
-  Read the content of a specification file, and assign values associated
-  with given keywords to the corresponding control parameters.
-  By default, the spcification file will be named RUNGLS.SPC and
-  lie in the current directory.
-  Refer to Table 2.1 in the fortran documentation provided in
-  $GALAHAD/doc/gls.pdf for a list of keywords that may be set.
-
-  @param[in,out]  control  is a struct containing control information
-              (see gls_control_type)
-
-  @param[in]  specfile  is a character string containing the name of
-              the specification file
 */
 
 // *-*-*-*-*-*-*-    G L S  _ R E S E T _ C O N T R O L   -*-*-*-*-*-*-*

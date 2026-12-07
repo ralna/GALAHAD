@@ -27,38 +27,6 @@ Set default control values and initialize private data
 
 		- is a structure containing control information (see :ref:`gls_control <doxid-structgls__control>`)
 
-.. index:: pair: function; gls_read_specfile
-.. _doxid-galahad__gls_8h_1a428c3dcc1d0de87f6108d396eec6e176:
-
-.. ref-code-block:: julia
-	:class: doxyrest-title-code-block
-
-        function gls_read_specfile(T, INT, control, specfile)
-
-Read the content of a specification file, and assign values associated
-with given keywords to the corresponding control parameters.  An
-in-depth discussion of specification files is
-:ref:`available<details-spec_file>`, and a detailed list of keywords
-with associated default values is provided in
-\$GALAHAD/src/gls/GLS.template.  See also Table 2.1 in the Fortran
-documentation provided in \$GALAHAD/doc/gls.pdf for a list of how these
-keywords relate to the components of the control structure.
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- control
-
-		- is a structure containing control information (see :ref:`gls_control <doxid-structgls__control>`)
-
-	*
-		- specfile
-
-		- is a one-dimensional array of type Vararg{Cchar} that must give the name of the specification file
-
 .. index:: pair: function; gls_reset_control
 .. _doxid-galahad__gls_8h_1a8b84f081ccc0b05b733adc2f0a829c07:
 

@@ -42,12 +42,6 @@ overview of functions provided
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` *status
 	);
 
-	void :ref:`sils_read_specfile<doxid-galahad__sils_8h_1a12447d25d91610c87b4c8ce7744aefd7>`(
-		struct :ref:`sils_control_type<doxid-structsils__control__type>`* control,
-		const char specfile[]
-	);
-
-
 	void :ref:`sils_reset_control<doxid-galahad__sils_8h_1a34e5304b29c89525543cd512f426ac4f>`(
 		struct :ref:`sils_control_type<doxid-structsils__control__type>`* control,
 		void **data,
@@ -182,42 +176,6 @@ Set default control values and initialize private data
 		  
 		  * **0**
                     The values were recorded successfully
-
-.. index:: pair: function; sils_read_specfile
-.. _doxid-galahad__sils_8h_1a12447d25d91610c87b4c8ce7744aefd7:
-
-.. ref-code-block:: cpp
-	:class: doxyrest-title-code-block
-
-	void sils_read_specfile(
-		struct :ref:`sils_control_type<doxid-structsils__control__type>`* control,
-		const char specfile[]
-	)
-
-Read the content of a specification file, and assign values
-associated with given keywords to the corresponding control
-parameters. An in-depth discussion of specification files is 
-:ref:`available<details-spec_file>`, and a detailed list 
-of keywords with associated default values is provided in 
-\$GALAHAD/src/sils/SILS.template. 
-See also Table 2.1 in the Fortran documentation provided in 
-\$GALAHAD/doc/sils.pdf for a list of how these keywords 
-relate to the components of the control structure.
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- control
-
-		- is a struct containing control information (see :ref:`sils_control_type <doxid-structsils__control__type>`)
-
-	*
-		- specfile
-
-		- is a character string containing the name of the specification file
 
 .. index:: pair: function; sils_reset_control
 .. _doxid-galahad__sils_8h_1a34e5304b29c89525543cd512f426ac4f:

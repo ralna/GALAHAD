@@ -105,44 +105,6 @@ function gls_initialize(::Type{Float128}, ::Type{Int64}, data, control)
                                                                                    Int64}})::Cvoid
 end
 
-export gls_read_specfile
-
-function gls_read_specfile(::Type{Float32}, ::Type{Int32}, control, specfile)
-  @ccall libgalahad_single.gls_read_specfile_s(control::Ptr{gls_control_type{Float32,
-                                                                             Int32}},
-                                               specfile::Ptr{Cchar})::Cvoid
-end
-
-function gls_read_specfile(::Type{Float32}, ::Type{Int64}, control, specfile)
-  @ccall libgalahad_single_64.gls_read_specfile_s_64(control::Ptr{gls_control_type{Float32,
-                                                                                   Int64}},
-                                                     specfile::Ptr{Cchar})::Cvoid
-end
-
-function gls_read_specfile(::Type{Float64}, ::Type{Int32}, control, specfile)
-  @ccall libgalahad_double.gls_read_specfile(control::Ptr{gls_control_type{Float64,
-                                                                           Int32}},
-                                             specfile::Ptr{Cchar})::Cvoid
-end
-
-function gls_read_specfile(::Type{Float64}, ::Type{Int64}, control, specfile)
-  @ccall libgalahad_double_64.gls_read_specfile_64(control::Ptr{gls_control_type{Float64,
-                                                                                 Int64}},
-                                                   specfile::Ptr{Cchar})::Cvoid
-end
-
-function gls_read_specfile(::Type{Float128}, ::Type{Int32}, control, specfile)
-  @ccall libgalahad_quadruple.gls_read_specfile_q(control::Ptr{gls_control_type{Float128,
-                                                                                Int32}},
-                                                  specfile::Ptr{Cchar})::Cvoid
-end
-
-function gls_read_specfile(::Type{Float128}, ::Type{Int64}, control, specfile)
-  @ccall libgalahad_quadruple_64.gls_read_specfile_q_64(control::Ptr{gls_control_type{Float128,
-                                                                                      Int64}},
-                                                        specfile::Ptr{Cchar})::Cvoid
-end
-
 export gls_reset_control
 
 function gls_reset_control(::Type{Float32}, ::Type{Int32}, control, data,
