@@ -5788,8 +5788,8 @@ void l1qp_initialize_s(void **data, struct l1qp_control_type_s *control, int32_t
 void l1qp_initialize_s_64(void **data, struct l1qp_control_type_s_64 *control, int64_t *status);
 void l1qp_read_specfile_s(struct l1qp_control_type_s *control, char *specfile);
 void l1qp_read_specfile_s_64(struct l1qp_control_type_s_64 *control, char *specfile);
-void l1qp_import_s(struct l1qp_control_type_s *control, void **data, int32_t *status, int32_t n, int32_t m, char *H_type_s, int32_t H_ne, int32_t *H_row, int32_t *H_col, int32_t *H_ptr, char *A_type_s, int32_t A_ne, int32_t *A_row, int32_t *A_col, int32_t *A_ptr);
-void l1qp_import_s_64(struct l1qp_control_type_s_64 *control, void **data, int64_t *status, int64_t n, int64_t m, char *H_type_s, int64_t H_ne, int64_t *H_row, int64_t *H_col, int64_t *H_ptr, char *A_type_s, int64_t A_ne, int64_t *A_row, int64_t *A_col, int64_t *A_ptr);
+void l1qp_import_s(struct l1qp_control_type_s *control, void **data, int32_t *status, int32_t n, int32_t m, char *H_type, int32_t H_ne, int32_t *H_row, int32_t *H_col, int32_t *H_ptr, char *A_type, int32_t A_ne, int32_t *A_row, int32_t *A_col, int32_t *A_ptr);
+void l1qp_import_s_64(struct l1qp_control_type_s_64 *control, void **data, int64_t *status, int64_t n, int64_t m, char *H_type, int64_t H_ne, int64_t *H_row, int64_t *H_col, int64_t *H_ptr, char *A_type, int64_t A_ne, int64_t *A_row, int64_t *A_col, int64_t *A_ptr);
 void l1qp_reset_control_s(struct l1qp_control_type_s *control, void **data, int32_t *status);
 void l1qp_reset_control_s_64(struct l1qp_control_type_s_64 *control, void **data, int64_t *status);
 void l1qp_solve_qp_s(void **data, int32_t *status, int32_t n, int32_t m, int32_t h_ne, float *H_val, float *g, float f, int32_t a_ne, float *A_val, float *c_l, float *c_u, float *x_l, float *x_u, float *x, float *c, float *y, float *z, int32_t *x_stat, int32_t *c_stat);
