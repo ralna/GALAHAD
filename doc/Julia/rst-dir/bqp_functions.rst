@@ -121,8 +121,10 @@ Import problem data into internal storage prior to solution.
 
 		  * **-3**
                     The restriction n > 0 or requirement that type
-                    contains its relevant string 'dense', 'coordinate',
-                    'sparse_by_rows' or 'diagonal' has been violated.
+                    contains its relevant string 'dense',
+                    'dense_by_rows', 'dense_by_columns', 'coordinate',
+                    'sparse_by_rows', 'sparse_by_columns' or 'diagonal'
+                    has been violated.
 
 	*
 		- n
@@ -132,7 +134,7 @@ Import problem data into internal storage prior to solution.
 	*
 		- H_type
 
-		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`symmetric storage scheme<details-h_storage__sym>` used for the Hessian. It should be one of 'coordinate', 'sparse_by_rows', 'dense', 'diagonal' or 'absent', the latter if access to the Hessian is via matrix-vector products; lower or upper case variants are allowed.
+		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`symmetric storage scheme<details-hc_storage__sym>` used for the Hessian. It should be one of 'coordinate', 'sparse_by_rows', 'sparse_by_columns', 'dense', 'dense_by_rows', 'dense_by_columns', 'diagonal' or 'absent', the latter if access to the Hessian is via matrix-vector products; lower or upper case variants are allowed.
 
 	*
 		- ne
@@ -142,17 +144,17 @@ Import problem data into internal storage prior to solution.
 	*
 		- H_row
 
-		- is a one-dimensional array of size ne and type INT that holds the row indices of the lower triangular part of H in the sparse co-ordinate storage scheme. It need not be set for any of the other three schemes, and in this case can be C_NULL
+		- is a one-dimensional array of size ne and type INT that holds the row indices of the lower triangular part of H in the sparse co-ordinate or sparse column-wise storage schemes. It need not be set for any of the other schemes, and in this case can be C_NULL
 
 	*
 		- H_col
 
-		- is a one-dimensional array of size ne and type INT that holds the column indices of the lower triangular part of H in either the sparse co-ordinate, or the sparse row-wise storage scheme. It need not be set when the dense or diagonal storage schemes are used, and in this case can be C_NULL
+		- is a one-dimensional array of size ne and type INT that holds the column indices of the lower triangular part of H in either the sparse co-ordinate, or the sparse row-wise storage scheme. It need not be set when the other storage schemes are used, and in this case can be C_NULL
 
 	*
 		- H_ptr
 
-		- is a one-dimensional array of size n+1 and type INT that holds the starting position of each row of the lower triangular part of H, as well as the total number of entries, in the sparse row-wise storage scheme. It need not be set when the other schemes are used, and in this case can be C_NULL
+		- is a one-dimensional array of size n+1 and type INT that holds the starting position of each row of the lower triangular part of H in the sparse row-wise storage scheme, or of each column in the sparse column-wise scheme, as well as the total number of entries. It need not be set when the other schemes are used, and in this case can be C_NULL
 
 .. index:: pair: function; bqp_import_without_h
 .. _doxid-galahad__bqp_8h_1a9a99d880b3bfbcfb7b093756019c5f0e:

@@ -1,7 +1,7 @@
 //* \file galahad_bqp.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_BQP C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -153,7 +153,7 @@
   by only storing values from the lower triangular part
   (i.e, those entries that lie on or below the leading diagonal).
 
-  \subsubsection symmetric_matrix_dense Dense storage format
+  \subsubsection symmetric_matrix_dense Dense row-wise storage format
 
   The matrix \f$H\f$ is stored as a compact  dense matrix by rows, that is,
   the values of the entries of each row in turn are
@@ -161,7 +161,20 @@
   Since \f$H\f$ is symmetric, only the lower triangular part (that is the part
   \f$h_{ij}\f$ for \f$0 \leq j \leq i \leq n-1\f$) need be held.
   In this case the lower triangle should be stored by rows, that is
-  component \f$i \ast i / 2 + j\f$  of the storage array H_val
+  component \f$i \ast (i + 1) / 2 + j\f$  of the storage array H_val
+  will hold the value \f$h_{ij}\f$ (and, by symmetry, \f$h_{ji}\f$)
+  for \f$0 \leq j \leq i \leq n-1\f$.
+  The type string 'dense_by_rows' is a synonym for 'dense'.
+
+  \subsubsection symmetric_matrix_dense_by_columns Dense column-wise storage format
+
+  The matrix \f$H\f$ is stored as a compact dense matrix by columns, that is,
+  the values of the entries of each column in turn are
+  stored in order within an appropriate real one-dimensional array.
+  Since \f$H\f$ is symmetric, only the lower triangular part (that is the part
+  \f$h_{ij}\f$ for \f$0 \leq j \leq i \leq n-1\f$) need be held.
+  In this case the lower triangle should be stored by columns, that is
+  component \f$n \ast j - j \ast (j-1)/2 + i - j\f$ of the storage array H_val
   will hold the value \f$h_{ij}\f$ (and, by symmetry, \f$h_{ji}\f$)
   for \f$0 \leq j \leq i \leq n-1\f$.
 
@@ -188,8 +201,21 @@
   l = H_ptr(i), \f$\ldots\f$, H_ptr(i+1)-1 of the
   integer array H_col, and real array H_val, respectively.
   Note that as before only the entries in the lower triangle should be stored.
-  For sparse matrices, this scheme almost always requires less storage than
-  its predecessor.
+
+  \subsubsection symmetric_matrix_column_wise Sparse column-wise storage format
+
+  Once again only the nonzero entries are stored, but this time
+  they are ordered so that those in column j appear directly before those
+  in column j+1. For the j-th column of \f$H\f$ the j-th component of the
+  integer array H_ptr holds the position of the first entry in this column,
+  while H_ptr(n) holds the total number of entries.
+  The row indices i, \f$j \leq i \leq n-1\f$, and values
+  \f$h_{ij}\f$ of the entries in the j-th column are stored in components
+  l = H_ptr(j), \f$\ldots\f$, H_ptr(j+1)-1 of the
+  integer array H_row, and real array H_val, respectively.
+  Note that as before only the entries in the lower triangle should be stored.
+  For sparse matrices, the row- and column-wise schemes almost always
+  require less storage than the co-ordinate scheme.
 
   \subsubsection symmetric_matrix_diagonal Diagonal storage format
 
@@ -501,8 +527,9 @@ void bqp_import( struct bqp_control_type *control,
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
   \li -3. The restriction n > 0 or requirement that type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows' or
-       'diagonal' has been violated.
+       its relevant string 'dense', 'dense_by_rows', 'dense_by_columns',
+       'coordinate', 'sparse_by_rows', 'sparse_by_columns' or 'diagonal' has
+       been violated.
 
 @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.
@@ -510,7 +537,8 @@ void bqp_import( struct bqp_control_type *control,
  @param[in]  H_type is a one-dimensional array of type char that specifies the
    \link main_symmetric_matrices symmetric storage scheme \endlink
    used for the Hessian. It should be one of 'coordinate', 'sparse_by_rows',
-  'dense', 'diagonal' or 'absent', the latter if access to the Hessian is
+   'sparse_by_columns', 'dense', 'dense_by_rows', 'dense_by_columns',
+   'diagonal' or 'absent', the latter if access to the Hessian is
   via matrix-vector products; lower or upper case variants are allowed.
 
  @param[in]  ne is a scalar variable of type ipc_, that holds the number of
@@ -519,20 +547,20 @@ void bqp_import( struct bqp_control_type *control,
 
  @param[in]  H_row is a one-dimensional array of size ne and type ipc_, that
    holds the row indices of the lower triangular part of H in the sparse
-   co-ordinate storage scheme. It need not be set for any of the other
-   three schemes, and in this case can be NULL
+   co-ordinate or sparse column-wise storage schemes. It need not be set for
+   any of the other schemes, and in this case can be NULL
 
  @param[in]  H_col is a one-dimensional array of size ne and type ipc_,
    that holds the column indices of the  lower triangular part of H in either
    the sparse co-ordinate, or the sparse row-wise storage scheme. It need not
-   be set when the dense or diagonal storage schemes are used, and in this
-   case can be NULL
+   be set when the other storage schemes are used, and in this case can be NULL
 
  @param[in]  H_ptr is a one-dimensional array of size n+1 and type ipc_,
    that holds the starting position of  each row of the lower
-   triangular part of H, as well as the total number of entries,
-   in the sparse row-wise storage scheme. It need not be set when the
-   other schemes are used, and in this case can be NULL
+   triangular part of H in the sparse row-wise storage scheme, or of each
+   column in the sparse column-wise scheme, as well as the total number of
+   entries. It need not be set when the other schemes are used, and in this
+   case can be NULL
 
 */
 

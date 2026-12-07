@@ -8,17 +8,29 @@ be presented and stored in a variety of formats. But crucially symmetry
 is exploited by only storing values from the *lower triangular* part
 (i.e, those entries that lie on or below the leading diagonal).
 
-*Dense* storage format:
+*Dense row-wise* storage format:
 The matrix $H$ is stored as a compact  dense matrix by rows, that
 is, the values of the entries of each row in turn are stored in order
 within an appropriate real one-dimensional array. Since $H$ is
 symmetric, only the lower triangular part (that is the part
 $H_{ij}$ for $0 \leq j \leq i \leq n-1$) need be held.
 In this case the lower triangle should be stored by rows, that is
-component $i * i / 2 + j$  of the storage array H_val
+component $i * (i + 1) / 2 + j$  of the storage array H_val
 will hold the value $H_{ij}$ (and, by symmetry, $H_{ji}$)
 for $0 \leq j \leq i \leq n-1$.
-The string H_type = 'dense' should be specified.
+The string H_type = 'dense' or 'dense_by_rows' should be specified.
+
+*Dense by columns* storage format:
+The matrix $H$ is stored as a compact dense matrix by columns, that
+is, the values of the entries of each column in turn are stored in order
+within an appropriate real one-dimensional array. Since $H$ is
+symmetric, only the lower triangular part (that is the part
+$H_{ij}$ for $0 \leq j \leq i \leq n-1$) need be held.
+In this case the lower triangle should be stored by columns, that is
+component $n \ast j - j \ast (j-1) / 2 + i - j$  of the storage array H_val
+will hold the value $H_{ij}$ (and, by symmetry, $H_{ji}$)
+for $0 \leq j \leq i \leq n-1$.
+The string H_type = 'dense_by_columns' should be specified.
 
 *Sparse co-ordinate* storage format:
 Only the nonzero entries of the matrices are stored.
@@ -44,6 +56,20 @@ integer array H_col, and real array H_val, respectively. Note that as before
 only the entries in the lower triangle should be stored. For sparse matrices, 
 this scheme almost always requires less storage than its predecessor.
 The string H_type = 'sparse_by_rows' should be specified.
+
+*Sparse column-wise* storage format:
+Once again only the nonzero entries are stored, but this time
+they are ordered so that those in column j appear directly before those
+in column j+1. For the j-th column of $H$ the j-th component of the
+integer array H_ptr holds the position of the first entry in this column,
+while H_ptr(n) holds the total number of entries.
+The row indices i, $j \leq i \leq n-1$, and values $H_{ij}$ of the entries
+in the j-th column are stored in components l = H_ptr(j), ..., H_ptr(j+1)-1,
+$0 \leq j \leq n-1,$ of the integer array H_row, and real array H_val,
+respectively. Note that as before only the entries in the lower triangle
+should be stored. As before, for sparse matrices, this scheme almost always
+requires less storage than the co-ordinate format.
+The string H_type = 'sparse_by_columns' should be specified.
 
 *Diagonal* storage format:
 If $H$ is diagonal (i.e., $H_{ij} = 0$ for all

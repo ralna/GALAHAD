@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-17 AT 15:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -566,7 +566,8 @@
   TYPE ( C_PTR ), INTENT( IN ), VALUE :: chtype
   INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ane ), OPTIONAL :: arow
   INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ane ), OPTIONAL :: acol
-  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( m + 1 ), OPTIONAL :: aptr
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), OPTIONAL,                             &
+                           DIMENSION( MAX( m, n ) + 1 ) :: aptr
   TYPE ( C_PTR ), INTENT( IN ), VALUE :: catype
 
 !  local variables
