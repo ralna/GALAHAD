@@ -717,6 +717,7 @@ See {\tt https://www.galahad.rl.ac.uk/download/} for full details.}}
 %  Specifics
 
 \newcommand{\itt}[1]{\item[\tt #1]}
+\newcommand{\ittc}[1]{\item[{\tt #1},]}
 \newcommand{\itte}[1]{\item[\tt #1$^{\ddagger}$]}
 \newcommand{\ittf}[1]{\item[\tt \parbox{7mm}{{#1}}]}
 \newcommand{\ittt}[1]{\item[\tt #1]\hspace*{-2mm}}
