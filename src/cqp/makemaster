@@ -46,7 +46,7 @@ PYDEPENDENCIES = make_pyiface_sbls_deps make_pyiface_sbls make_pyiface_fdc \
 
 #  other python interface packages that depend on current interface package
 
-PYDEPENDS =
+PYDEPENDS = l1qp_pyiface
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
