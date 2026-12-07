@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 08:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -16,6 +16,7 @@
    MODULE GALAHAD_NREK_precision
 
      USE GALAHAD_KINDS_precision, ONLY: ip_, rp_, sp_
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK, ONLY: CLOCK_time
      USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_allocate,            &
            GALAHAD_error_deallocate, GALAHAD_error_restrictions,               &
@@ -3646,7 +3647,7 @@
 
 !  set H appropriately in its storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%nrek_inform%status = GALAHAD_error_optional
@@ -3889,7 +3890,7 @@
 
 !  set S appropriately in its storage type
 
-     SELECT CASE ( S_type )
+     SELECT CASE ( STRING_upper_case( S_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( S_ne ) .AND. PRESENT( S_row ) .AND.               &
                     PRESENT( S_col ) ) ) THEN

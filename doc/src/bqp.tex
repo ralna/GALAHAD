@@ -77,7 +77,7 @@ must be renamed on one of the {\tt USE} statements.
 When it is explicitly available,  
 the Hessian matrix $\bmH$ may be stored in a variety of input formats.
 
-\subsubsection{Dense storage format}\label{dense}
+\subsubsection{Dense row-wise storage format}\label{dense}
 Since $\bmH$ is symmetric, only the lower triangular part (that is the part 
 $h_{ij}$ for $1 \leq j \leq i \leq n$) need be held. 
 The lower-triangular part of $\bmH$ is stored as a compact 
@@ -86,6 +86,15 @@ or on the diagonal of each row in turn are
 stored in order within an appropriate real one-dimensional array.
 That is component $i \ast (i-1)/2 + j$ of the storage array {\tt H\%val}  
 will hold the value $h_{ij}$ (and, by symmetry, $h_{ji}$)
+for $1 \leq j \leq i \leq n$.
+
+\subsubsection{Dense column-wise storage format}\label{densec}
+The lower triangle of $\bmH$ is stored as a compact dense matrix by columns,
+that is, the values of the entries that occur on or after the diagonal of
+each column in turn are stored in order within an appropriate real
+one-dimensional array. That is
+component $n \ast (j-1) - j \ast (j-1)/2 + i$ of the storage array
+{\tt H\%val} will hold the value $h_{ij}$ (and, by symmetry, $h_{ji}$)
 for $1 \leq j \leq i \leq n$.
 
 \subsubsection{Sparse co-ordinate storage format}\label{coordinate}
@@ -109,8 +118,20 @@ occurring before or on the diagonal in the $i$-th row are stored in components
 $l =$ {\tt H\%ptr}$(i)$, \ldots ,{\tt H\%ptr} $(i+1)-1$ of the 
 integer array {\tt H\%col}, and real array {\tt H\%val}, respectively. 
 
-For sparse matrices, this scheme almost always requires less storage than 
-its predecessor.
+\subsubsection{Sparse column-wise storage format}\label{columnwise}
+Once again only the nonzero entries of the lower triangular part of $\bmH$
+are stored, but this time they are ordered so that those that occur on or
+after the diagonal in column $j$ appear directly before those in column $j+1$.
+For the $j$-th column of $\bmH$, the $j$-th component of the
+integer array {\tt H\%ptr} holds the position of the first entry in this
+column, while {\tt H\%ptr} $(n+1)$ holds the total number of entries plus one.
+The row indices $i$ and values $h_{ij}$ of the entries occurring on or after
+the diagonal in the $j$-th column are stored in components
+$l =$ {\tt H\%ptr}$(j)$, \ldots ,{\tt H\%ptr} $(j+1)-1$ of the
+integer array {\tt H\%row}, and real array {\tt H\%val}, respectively.
+
+For sparse matrices, the row- and column-wise schemes almost always require
+less storage than the co-ordinate scheme.
 
 \subsubsection{Diagonal storage format}\label{diagonal}
 If $\bmH$ is diagonal (i.e., $h_{ij} = 0$ for all $1 \leq i \neq j \leq n$)
@@ -190,16 +211,27 @@ are used:
 is used to indicate the storage scheme used. If the dense storage scheme 
 (see Section~\ref{dense}) is used, 
 the first five components of {\tt H\%type} must contain the
-string {\tt DENSE}.
+string {\tt DENSE} (or the first thirteen the string
+{\tt DENSE\_BY\_ROWS}), while for the dense column-wise
+storage scheme (see Section~\ref{densec}),
+the first sixteen components of {\tt H\%type} must contain the
+string {\tt DENSE\_BY\_COLUMNS}.
 For the sparse co-ordinate scheme (see Section~\ref{coordinate}), 
 the first ten components of {\tt H\%type} must contain the
 string {\tt COORDINATE},  
 for the sparse row-wise storage scheme (see Section~\ref{rowwise}),
 the first fourteen components of {\tt H\%type} must contain the
 string {\tt SPARSE\_BY\_ROWS},
+for the sparse column-wise storage scheme (see Section~\ref{columnwise}),
+the first seventeen components of {\tt H\%type} must contain the
+string {\tt SPARSE\_BY\_COLUMNS},
 and for the diagonal storage scheme (see Section~\ref{diagonal}),
 the first eight components of {\tt H\%type} must contain the
 string {\tt DIAGONAL}.
+
+If the procedure {\tt QPT\_put\_H} is used in place of {\tt SMT\_put}
+(see below), upper- and lower-case letters may be used interchangeably
+in the string, since it will be converted to upper case.
 
 For convenience, the procedure {\tt SMT\_put} 
 may be used to allocate sufficient space and insert the required keyword
@@ -703,8 +735,10 @@ will contain the best estimates of the primal variables $\bmx$,
 and dual variables for the bound constraints $\bmz$, respectively.
 \restrictions {\tt prob\%n} $> 0$
               and (if $\bmH$ is provided) {\tt prob\%H\%ne} $\geq -2$.
-{\tt prob\%H\_type} $\in \{${\tt 'DENSE'}, 
- {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_\-ROWS'}, {\tt 'DIAGONAL'} $\}$. 
+{\tt prob\%H\_type} $\in \{${\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'},
+ {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_\-ROWS'},
+ {\tt 'SPARSE\_BY\_\-COLUMNS'}, {\tt 'DIAGONAL'} $\}$. 
 
 \itt{B\_stat} is a rank-one \intentinout\ array argument of dimension {\tt prob\%n}
 and type \integer, that indicates which of the simple bound 
@@ -978,8 +1012,9 @@ and {\tt inform\%bad\_alloc} respectively.
  {\tt prob\%n} $> 0$ 
     or the requirement that 
     {\tt prob\%H\_type} contain its relevant string
-    {\tt 'DENSE'}, {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'}
-    or {\tt 'DIAGONAL'} when $\bmH$ is available,
+    {\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'}, {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'},
+    {\tt 'SPARSE\_BY\_COLUMNS'} or {\tt 'DIAGONAL'} when $\bmH$ is available,
     has been violated.
 
 %\itt{-3.} At least one of the arrays 
@@ -1221,8 +1256,10 @@ variables and Lagrange multipliers.
 \galio Output is under control of the arguments
  {\tt control\%error}, {\tt control\%out} and {\tt control\%print\_level}.
 \galrestrictions {\tt prob\%n} $> 0$, 
-{\tt prob\%H\_type} $\in \{${\tt 'DENSE'}, 
- {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_\-ROWS'}, {\tt 'DIAGONAL'} $\}$
+{\tt prob\%H\_type} $\in \{${\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'},
+ {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_\-ROWS'},
+ {\tt 'SPARSE\_BY\_\-COLUMNS'}, {\tt 'DIAGONAL'} $\}$
 (if $\bmH$ is explicit).
 \galportability ISO Fortran~95 + TR 15581 or Fortran~2003. 
 The package is thread-safe.

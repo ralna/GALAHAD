@@ -1,8 +1,9 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-11 AT 09:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_LSQP_precision
+   USE GALAHAD_QPT_precision, ONLY: QPT_put_H, QPT_put_A
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
@@ -607,6 +608,25 @@
    DEALLOCATE( p%X, p%Y, p%Z, p%C, p%X0, p%G )
    DEALLOCATE( p%A%ptr )
    DEALLOCATE( p%A%type )
+!  storage format tests
+
+   CALL FORMAT_TESTS( )
+
+!  storage formats in the import routine
+
+   CALL IMPORT_FORMAT_TESTS( )
+
+!  re-solve test with weights and targets
+
+   CALL RESOLVE_TEST( )
+
+!  re-solve shifted least-distance problems with different weights
+
+   CALL SLDQP_RESOLVE_TESTS( )
+!  test with constant targets
+
+   CALL TARGET_TEST( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -618,6 +638,692 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+!-*-*-*-*-*-*-   F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE FORMAT_TESTS( )
+
+!  Check that A may be given in any of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with DENSE a synonym for DENSE_BY_ROWS), with the type strings in either
+!  case (the types are set by QPT_put_H and QPT_put_A, which convert them
+!  to upper case). The problem
+
+!    minimize 1/2 || x ||^2 + g'x
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), is solved for each format, and then solved
+!  again with A scaled by 2 and the structure reused
+!  (new_problem_structure = .FALSE.). The solutions must agree with
+!  those found with the matrices in upper-case co-ordinate form
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: ih, ia, pass, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_f
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
+     CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
+       types = (/ 'COORDINATE       ', 'coordinate       ',                    &
+                  'Sparse_By_Rows   ', 'sparse_by_columns',                    &
+                  'dense            ', 'Dense_By_Rows    ',                    &
+                  'DENSE_BY_COLUMNS ' /)
+     TYPE ( QPT_problem_type ) :: pf
+     TYPE ( LSQP_data_type ), SAVE :: dataf
+     TYPE ( LSQP_control_type ) :: controlf
+     TYPE ( LSQP_inform_type ) :: informf
+
+     WRITE( 6, "( /, ' storage format tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pf%n = n ; pf%m = m ; pf%f = 0.0_rp_
+     ALLOCATE( pf%G( n ), pf%X_l( n ), pf%X_u( n ), pf%C( m ), pf%C_l( m ),    &
+               pf%C_u( m ), pf%X( n ), pf%Y( m ), pf%Z( n ) )
+     pf%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pf%X_l = (/ - 1.0_rp_, - infty_f, - infty_f /)
+     pf%X_u = (/ 1.0_rp_, infty_f, 2.0_rp_ /)
+     pf%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pf%C_u = (/ 4.0_rp_, infty_f /)
+     pf%Hessian_kind = 1 ; pf%target_kind = 0
+     ALLOCATE( pf%X0( n ) ) ; pf%X0 = 0.0_rp_
+
+!  loop over the formats for A, the first being the reference
+
+     DO ih = 0, nf
+       IF ( ih == 0 ) THEN
+         ia = 0
+       ELSE
+         ia = ih
+       END IF
+       CALL LSQP_initialize( dataf, controlf, informf )
+       CALL WHICH_sls( controlf )
+       controlf%infinity = infty_f
+       DO pass = 1, 2
+         pf%new_problem_structure = pass == 1
+         CALL FORMAT_SET_MATRICES( pf, .FALSE., types( ih ), types( ia ),      &
+                                   fmt_id( ih ), fmt_id( ia ),                 &
+                                   REAL( pass, KIND = rp_ ) )
+         pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
+         CALL LSQP_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
+         IF ( informf%status == GALAHAD_error_unknown_solver .OR.              &
+              informf%status == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
+          &             ' skipped' )" ) types( ih ), types( ia ), pass,        &
+             informf%status
+           EXIT
+         ELSE IF ( informf%status /= 0 ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
+          &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
+             informf%status
+           failures = failures + 1
+         ELSE IF ( ih == 0 ) THEN
+           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X
+         ELSE
+           err = MAX( ABS( informf%obj - obj_ref( pass ) )                     &
+                        / MAX( 1.0_rp_, ABS( obj_ref( pass ) ) ),              &
+                      MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                &
+                        / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) ) )
+           IF ( err > tol ) THEN
+             WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': error ',        &
+            &               ES8.1, ' FAILED' )" ) types( ih ), types( ia ),    &
+               pass, err
+             failures = failures + 1
+           END IF
+         END IF
+       END DO
+       CALL LSQP_terminate( dataf, controlf, informf )
+     END DO
+
+     DEALLOCATE( pf%G, pf%X_l, pf%X_u, pf%C, pf%C_l, pf%C_u, pf%X, pf%Y,       &
+                 pf%Z )
+     DEALLOCATE( pf%X0 )
+     IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+     IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+     IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+     IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+     IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' storage format tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' storage format tests: all solutions agree' )" )
+
+!  End of subroutine FORMAT_TESTS
+
+     END SUBROUTINE FORMAT_TESTS
+
+!-*-*-*-   F O R M A T _ S E T _ M A T R I C E S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE FORMAT_SET_MATRICES( pf, set_h, type_h, type_a, format_h,      &
+                                     format_a, scale )
+
+!  Set H (if set_h is true) and A in the formats format_h and format_a
+!  (1 = co-ordinate, 2 = sparse by rows, 3 = sparse by columns, 4 = dense
+!  by rows and 5 = dense by columns), with types type_h and type_a, and
+!  their values scaled by scale. The structure is only set if
+!  pf%new_problem_structure is true
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: pf
+     LOGICAL, INTENT( IN ) :: set_h
+     CHARACTER ( LEN = * ), INTENT( IN ) :: type_h, type_a
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: format_h, format_a
+     REAL ( KIND = rp_ ), INTENT( IN ) :: scale
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: stat
+
+!  H = ( 4 1 0 / 1 3 1 / 0 1 2 ), stored by its lower triangle
+
+     IF ( set_h ) THEN
+       IF ( pf%new_problem_structure ) THEN
+         IF ( ALLOCATED( pf%H%type ) ) DEALLOCATE( pf%H%type )
+         IF ( ALLOCATED( pf%H%row ) ) DEALLOCATE( pf%H%row )
+         IF ( ALLOCATED( pf%H%col ) ) DEALLOCATE( pf%H%col )
+         IF ( ALLOCATED( pf%H%ptr ) ) DEALLOCATE( pf%H%ptr )
+         IF ( ALLOCATED( pf%H%val ) ) DEALLOCATE( pf%H%val )
+         CALL QPT_put_H( pf%H%type, TRIM( type_h ), inform = stat )
+         IF ( stat /= 0 ) STOP 1
+         SELECT CASE ( format_h )
+         CASE ( 1 )
+           ALLOCATE( pf%H%row( 5 ), pf%H%col( 5 ), pf%H%val( 5 ) )
+           pf%H%ne = 5
+           pf%H%row = (/ 1, 2, 2, 3, 3 /) ; pf%H%col = (/ 1, 1, 2, 2, 3 /)
+         CASE ( 2 )
+           ALLOCATE( pf%H%col( 5 ), pf%H%ptr( n + 1 ), pf%H%val( 5 ) )
+           pf%H%col = (/ 1, 1, 2, 2, 3 /) ; pf%H%ptr = (/ 1, 2, 4, 6 /)
+         CASE ( 3 )
+           ALLOCATE( pf%H%row( 5 ), pf%H%ptr( n + 1 ), pf%H%val( 5 ) )
+           pf%H%row = (/ 1, 2, 2, 3, 3 /) ; pf%H%ptr = (/ 1, 3, 5, 6 /)
+         CASE DEFAULT
+           ALLOCATE( pf%H%val( n * ( n + 1 ) / 2 ) )
+         END SELECT
+       END IF
+       SELECT CASE ( format_h )
+       CASE ( 1, 2, 3 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_,             &
+                               2.0_rp_ /)
+       CASE ( 4 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 3.0_rp_, 0.0_rp_,             &
+                               1.0_rp_, 2.0_rp_ /)
+       CASE ( 5 )
+         pf%H%val = scale * (/ 4.0_rp_, 1.0_rp_, 0.0_rp_, 3.0_rp_,             &
+                               1.0_rp_, 2.0_rp_ /)
+       END SELECT
+     END IF
+
+!  A = ( 2 1 0 / 0 1 1 )
+
+     IF ( pf%new_problem_structure ) THEN
+       IF ( ALLOCATED( pf%A%type ) ) DEALLOCATE( pf%A%type )
+       IF ( ALLOCATED( pf%A%row ) ) DEALLOCATE( pf%A%row )
+       IF ( ALLOCATED( pf%A%col ) ) DEALLOCATE( pf%A%col )
+       IF ( ALLOCATED( pf%A%ptr ) ) DEALLOCATE( pf%A%ptr )
+       IF ( ALLOCATED( pf%A%val ) ) DEALLOCATE( pf%A%val )
+       CALL QPT_put_A( pf%A%type, TRIM( type_a ), inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       SELECT CASE ( format_a )
+       CASE ( 1 )
+         ALLOCATE( pf%A%row( 4 ), pf%A%col( 4 ), pf%A%val( 4 ) )
+         pf%A%ne = 4
+         pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%col = (/ 1, 2, 2, 3 /)
+       CASE ( 2 )
+         ALLOCATE( pf%A%col( 4 ), pf%A%ptr( m + 1 ), pf%A%val( 4 ) )
+         pf%A%col = (/ 1, 2, 2, 3 /) ; pf%A%ptr = (/ 1, 3, 5 /)
+       CASE ( 3 )
+         ALLOCATE( pf%A%row( 4 ), pf%A%ptr( n + 1 ), pf%A%val( 4 ) )
+         pf%A%row = (/ 1, 1, 2, 2 /) ; pf%A%ptr = (/ 1, 2, 4, 5 /)
+       CASE DEFAULT
+         ALLOCATE( pf%A%val( m * n ) )
+       END SELECT
+     END IF
+     SELECT CASE ( format_a )
+     CASE ( 1, 2, 3 )
+       pf%A%val = scale * (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     CASE ( 4 )
+       pf%A%val = scale * (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_,      &
+                             1.0_rp_ /)
+     CASE ( 5 )
+       pf%A%val = scale * (/ 2.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_,      &
+                             1.0_rp_ /)
+     END SELECT
+
+!  End of subroutine FORMAT_SET_MATRICES
+
+     END SUBROUTINE FORMAT_SET_MATRICES
+
+
+!-*-*-*-   I M P O R T _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE IMPORT_FORMAT_TESTS( )
+
+!  Check that LSQP_import accepts A in each of the six storage formats
+!  (co-ordinate, sparse by rows or columns, and dense by rows or columns,
+!  with some of the types in lower or mixed case). For each format, the
+!  problem is solved, and then solved again with different values, so that
+!  values given in the wrong order would show; the results must agree with
+!  those for co-ordinate storage
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, h_ne = 4
+     INTEGER ( KIND = ip_ ), PARAMETER :: nformats = 6
+     REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, pass, status_f, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /),                     &
+       a_row_c = (/ 1, 2, 1, 2 /), a_perm = (/ 1, 3, 2, 4 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ), PARAMETER ::                  &
+       a_ptr_c = (/ 1, 2, 4, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 1.0_rp_ /), c_u = (/ 3.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       w = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_ /), x0 = (/ 0.0_rp_, 0.0_rp_, 0.0_rp_ /)
+     REAL ( KIND = rp_ ) :: tol
+     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_f, Z_f
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_f, Y_f
+     REAL ( KIND = rp_ ), DIMENSION( a_ne, 2 ) :: a_coord
+     REAL ( KIND = rp_ ), DIMENSION( m * n ) :: A_v
+     LOGICAL :: ok
+     CHARACTER ( LEN = 17 ), DIMENSION( nformats ), PARAMETER ::               &
+       types = (/ 'COORDINATE       ', 'SPARSE_BY_ROWS   ',                    &
+                  'sparse_by_columns', 'DENSE            ',                    &
+                  'Dense_By_Rows    ', 'DENSE_BY_COLUMNS ' /)
+     TYPE ( LSQP_control_type ) :: control_f
+     TYPE ( LSQP_inform_type ) :: inform_f
+     TYPE ( LSQP_full_data_type ), SAVE :: data_f
+
+!  the entries of A and H, in co-ordinate order, for the two solves
+
+     a_coord( : , 1 ) = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     a_coord( : , 2 ) = (/ 2.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' import storage format tests', / )" )
+     failures = 0 ; ref = 0.0_rp_
+     DO k = 1, nformats
+       CALL LSQP_initialize( data_f, control_f, inform_f )
+       CALL WHICH_sls( control_f )
+       control_f%infinity = infty_f
+       CALL LSQP_import( control_f, data_f, status_f, n, m,                    &
+                        TRIM( types( k ) ), a_ne,                              &
+                        MERGE( a_row_c, a_row, k == 3 ), a_col,                &
+                        MERGE( a_ptr_c, (/ a_ptr, 0_ip_ /), k == 3 ) )
+       ok = status_f == 0
+       DO pass = 1, 2
+         IF ( .NOT. ok ) EXIT
+
+!  set the values of A and H in the storage format
+
+         A_v = 0.0_rp_
+         SELECT CASE ( k )
+         CASE ( 1, 2 )
+           A_v( : a_ne ) = a_coord( : , pass )
+         CASE ( 3 )
+           A_v( : a_ne ) = a_coord( a_perm, pass )
+         CASE ( 4, 5 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( n * ( i - 1 ) + j ) = a_coord( l, pass )
+           END DO
+         CASE ( 6 )
+           DO l = 1, a_ne
+             i = a_row( l ) ; j = a_col( l )
+             A_v( m * ( j - 1 ) + i ) = a_coord( l, pass )
+           END DO
+         END SELECT
+
+!  solve the problem
+
+         X_f = 0.0_rp_ ; Y_f = 0.0_rp_ ; Z_f = 0.0_rp_
+         CALL LSQP_solve_qp( data_f, status_f, w, x0, g, 1.0_rp_, A_v,         &
+                             c_l, c_u, x_l, x_u, X_f, C_f, Y_f, Z_f,           &
+                             X_stat_f, C_stat_f )
+         CALL LSQP_information( data_f, inform_f, status_f )
+         IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.             &
+              inform_f%status == GALAHAD_unavailable_option ) THEN
+           EXIT
+         ELSE IF ( status_f /= 0 .OR. inform_f%status /= 0 ) THEN
+           ok = .FALSE.
+         ELSE IF ( k == 1 ) THEN
+           ref( pass ) = inform_f%obj
+         ELSE
+           ok = ABS( inform_f%obj - ref( pass ) ) <=                           &
+                  tol * MAX( 1.0_rp_, ABS( ref( pass ) ) )
+         END IF
+       END DO
+       IF ( inform_f%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_f%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': inform%status = ', I0, ' skipped' )" )   &
+           TRIM( types( k ) ), inform_f%status
+       ELSE IF ( ok ) THEN
+         WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
+       ELSE
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &
+        &  I0, ' FAILED' )" ) TRIM( types( k ) ), status_f, inform_f%status
+         failures = failures + 1
+       END IF
+       CALL LSQP_terminate( data_f, control_f, inform_f )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine IMPORT_FORMAT_TESTS
+
+     END SUBROUTINE IMPORT_FORMAT_TESTS
+
+!-*-*-*-*-*-*-   R E S O L V E _ T E S T   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE RESOLVE_TEST( )
+
+!  Solve the weighted least-distance problem
+
+!    minimize 1/2 || W ( x - x0 ) ||^2 + g'x
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), and then solve it again with A scaled by 2
+!  and the structure reused (new_problem_structure = .FALSE.). The second
+!  solution must agree with that of the scaled problem solved from
+!  scratch, and the weights W and targets x0 must not be changed
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       w = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_ /),                                    &
+       x0 = (/ 0.5_rp_, - 0.5_rp_, 0.25_rp_ /)
+     INTEGER ( KIND = ip_ ) :: run, smt_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_r
+     REAL ( KIND = rp_ ) :: tol, obj_resolve, err
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_resolve
+     LOGICAL :: unchanged
+     TYPE ( QPT_problem_type ) :: pr
+     TYPE ( LSQP_data_type ), SAVE :: data_r
+     TYPE ( LSQP_control_type ) :: control_r
+     TYPE ( LSQP_inform_type ) :: inform_r
+
+     WRITE( 6, "( /, ' re-solve test', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; unchanged = .TRUE.
+     pr%n = n ; pr%m = m ; pr%f = 0.0_rp_
+     ALLOCATE( pr%G( n ), pr%X_l( n ), pr%X_u( n ), pr%C( m ), pr%C_l( m ),    &
+               pr%C_u( m ), pr%X( n ), pr%Y( m ), pr%Z( n ) )
+     pr%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pr%X_l = (/ - 1.0_rp_, - infty_r, - infty_r /)
+     pr%X_u = (/ 1.0_rp_, infty_r, 2.0_rp_ /)
+     pr%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pr%C_u = (/ 4.0_rp_, infty_r /)
+     pr%Hessian_kind = 2 ; pr%target_kind = 2
+     ALLOCATE( pr%WEIGHT( n ), pr%X0( n ) )
+     pr%WEIGHT = w ; pr%X0 = x0
+     CALL SMT_put( pr%A%type, 'COORDINATE', smt_stat_r )
+     ALLOCATE( pr%A%row( 4 ), pr%A%col( 4 ), pr%A%val( 4 ) )
+     pr%A%ne = 4 ; pr%A%row = (/ 1, 1, 2, 2 /) ; pr%A%col = (/ 1, 2, 2, 3 /)
+
+!  run 1: solve the problem, and then the scaled one reusing the structure.
+!  run 2: solve the scaled problem from scratch
+
+     DO run = 1, 2
+       CALL LSQP_initialize( data_r, control_r, inform_r )
+       CALL WHICH_sls( control_r )
+       control_r%infinity = infty_r
+       IF ( run == 1 ) THEN
+         pr%new_problem_structure = .TRUE.
+         pr%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+         CALL LSQP_solve( pr, data_r, control_r, inform_r, C_stat_r,           &
+                          B_stat_r )
+         IF ( inform_r%status /= 0 ) EXIT
+         unchanged = unchanged .AND. ALL( pr%WEIGHT == w ) .AND.               &
+                     ALL( pr%X0 == x0 )
+       END IF
+       pr%new_problem_structure = run == 2
+       pr%A%val = (/ 4.0_rp_, 2.0_rp_, 2.0_rp_, 2.0_rp_ /)
+       pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+       CALL LSQP_solve( pr, data_r, control_r, inform_r, C_stat_r, B_stat_r )
+       IF ( inform_r%status /= 0 ) EXIT
+       unchanged = unchanged .AND. ALL( pr%WEIGHT == w ) .AND.                 &
+                   ALL( pr%X0 == x0 )
+       IF ( run == 1 ) THEN
+         obj_resolve = inform_r%obj ; X_resolve = pr%X
+       END IF
+       CALL LSQP_terminate( data_r, control_r, inform_r )
+     END DO
+
+!  skip the test if the requested linear solver is unavailable
+
+     IF ( inform_r%status == GALAHAD_error_unknown_solver .OR.                 &
+          inform_r%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
+      &             ' skipped' )" ) inform_r%status
+       CALL LSQP_terminate( data_r, control_r, inform_r )
+       DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,     &
+                   pr%Z, pr%WEIGHT, pr%X0 )
+       DEALLOCATE( pr%A%type, pr%A%row, pr%A%col, pr%A%val )
+       RETURN
+     ELSE IF ( inform_r%status /= 0 ) THEN
+       WRITE( 6, "( ' re-solve test: LSQP_solve exit status = ', I0,           &
+      &             ' FAILED' )" ) inform_r%status
+       STOP 1
+     END IF
+     err = MAX( ABS( inform_r%obj - obj_resolve )                              &
+                  / MAX( 1.0_rp_, ABS( inform_r%obj ) ),                       &
+                MAXVAL( ABS( pr%X - X_resolve ) )                              &
+                  / MAX( 1.0_rp_, MAXVAL( ABS( pr%X ) ) ) )
+     DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,       &
+                 pr%Z, pr%WEIGHT, pr%X0 )
+     DEALLOCATE( pr%A%type, pr%A%row, pr%A%col, pr%A%val )
+     IF ( .NOT. unchanged ) THEN
+       WRITE( 6, "( ' re-solve test: the weights or targets were changed',     &
+      &             ' FAILED' )" )
+       STOP 1
+     ELSE IF ( err > tol ) THEN
+       WRITE( 6, "( ' re-solve test: solution differs by ', ES8.1,             &
+      &             ' from that from scratch FAILED' )" ) err
+       STOP 1
+     END IF
+     WRITE( 6, "( ' re-solve test: solutions agree' )" )
+
+!  End of subroutine RESOLVE_TEST
+
+     END SUBROUTINE RESOLVE_TEST
+
+!-*-*-*-   S L D Q P _ R E S O L V E _ T E S T S   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE SLDQP_RESOLVE_TESTS( )
+
+!  Check that a shifted least-distance problem imported once may be solved
+!  repeatedly by LSQP_solve_qp with different weights w: each solve must
+!  succeed and agree with a solve after a fresh import. LSQP_solve
+!  once changed the internal Hessian kind when w was all ones or all
+!  zeros, so that any later solve failed with status -92
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4
+     INTEGER ( KIND = ip_ ), PARAMETER :: nseq = 5
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, k, status_r, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( nseq ), PARAMETER ::                   &
+       seq = (/ 1, 2, 3, 1, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( a_ne ), PARAMETER ::                      &
+       a_val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     INTEGER ( KIND = ip_ ), DIMENSION( 1 ), PARAMETER :: h_dum = (/ 1 /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 1.0_rp_, 2.0_rp_, - 1.0_rp_ /),                                  &
+       x0 = (/ 0.5_rp_, 0.0_rp_, 0.25_rp_ /),                                  &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 1.0_rp_ /), c_u = (/ 3.0_rp_, 3.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n, 3 ) :: W
+     REAL ( KIND = rp_ ), DIMENSION( 3 ) :: ref
+     REAL ( KIND = rp_ ) :: tol, obj
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_r, Z_r
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_r, Y_r
+     LOGICAL :: ok
+     TYPE ( LSQP_control_type ) :: control_r
+     TYPE ( LSQP_inform_type ) :: inform_r
+     TYPE ( LSQP_full_data_type ), SAVE :: data_r
+
+!  the weights: all ones, all zeros and general
+
+     W( : , 1 ) = 1.0_rp_ ; W( : , 2 ) = 0.0_rp_
+     W( : , 3 ) = (/ 1.0_rp_, 2.0_rp_, 0.5_rp_ /)
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+
+     WRITE( 6, "( /, ' shifted least-distance re-solve tests', / )" )
+     failures = 0 ; ref = 0.0_rp_
+
+!  reference values: each weight after a fresh import (k <= 0), then the
+!  sequence of weights seq after a single import (k = 1, ..., nseq)
+
+     DO k = 1 - 3, nseq
+       IF ( k <= 1 ) THEN
+         IF ( k <= 0 ) THEN
+           i = k + 3
+         ELSE
+           i = seq( 1 )
+         END IF
+         IF ( k == 1 .OR. k <= 0 ) THEN
+           IF ( k /= 1 - 3 ) CALL LSQP_terminate( data_r, control_r, inform_r )
+           CALL LSQP_initialize( data_r, control_r, inform_r )
+           CALL WHICH_sls( control_r )
+           control_r%infinity = infty_r
+           CALL LSQP_import( control_r, data_r, status_r, n, m,                &
+                             'COORDINATE', a_ne, a_row, a_col, a_ptr )
+           IF ( status_r /= 0 ) THEN
+             WRITE( 6, "( ' import status = ', I0, ' FAILED' )" ) status_r
+             failures = failures + 1 ; CYCLE
+           END IF
+         END IF
+       ELSE
+         i = seq( k )
+       END IF
+       IF ( k <= 0 .AND. .NOT. ANY( seq == i ) ) CYCLE
+
+!  solve the problem with weights W( : , i )
+
+       X_r = 0.0_rp_ ; Y_r = 0.0_rp_ ; Z_r = 0.0_rp_
+       CALL LSQP_solve_qp( data_r, status_r, W( : , i ), x0, g, 1.0_rp_,       &
+              a_val, c_l, c_u, x_l, x_u, X_r, C_r, Y_r, Z_r,                   &
+              X_stat_r, C_stat_r )
+       CALL LSQP_information( data_r, inform_r, status_r )
+       obj = inform_r%obj
+       IF ( inform_r%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_r%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': status = ', I0,       &
+        &  ' skipped' )" ) k, W( : , i ), inform_r%status
+         CYCLE
+       END IF
+       IF ( k <= 0 ) THEN
+         ok = inform_r%status == 0
+         ref( i ) = obj
+       ELSE
+         ok = inform_r%status == 0 .AND.                                       &
+              ABS( obj - ref( i ) ) <= tol * MAX( 1.0_rp_, ABS( ref( i ) ) )
+       END IF
+       IF ( k > 0 .OR. .NOT. ok ) THEN
+         IF ( ok ) THEN
+           WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': ok' )" )            &
+             k, W( : , i )
+         ELSE
+           WRITE( 6, "( ' solve ', I0, ', w = ', 3F4.1, ': status = ', I0,     &
+          &  ' FAILED' )" ) k, W( : , i ), inform_r%status
+           failures = failures + 1
+         END IF
+       END IF
+     END DO
+     CALL LSQP_terminate( data_r, control_r, inform_r )
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine SLDQP_RESOLVE_TESTS
+
+     END SUBROUTINE SLDQP_RESOLVE_TESTS
+!-*-*-*-*-*-*-*-   T A R G E T _ T E S T   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+     SUBROUTINE TARGET_TEST( )
+
+!  Solve the least-distance problem
+
+!    minimize 1/2 || W ( x - x0 ) ||^2 + g'x
+!      subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with W = I (Hessian_kind = 1) or general W (Hessian_kind = 2), and
+!  constant targets x0 = 0 or 1. The variables are reordered by the
+!  preprocessor, and one is fixed. Each problem is solved with
+!  target_kind = 2 and explicit targets, and then with target_kind = 0 or 1,
+!  first with %X0 set to a wrong value that must be ignored, and then with
+!  %X0 not allocated. The three solutions must agree
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 4, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_t = 10.0_rp_ ** 20
+     REAL ( KIND = rp_ ), PARAMETER :: wrong = 5.0_rp_
+     INTEGER ( KIND = ip_ ) :: h_kind, t_kind, run, smt_stat_t
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_t
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_t
+     REAL ( KIND = rp_ ) :: tol, obj_ref, err
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_ref
+     TYPE ( QPT_problem_type ) :: pt
+     TYPE ( LSQP_data_type ), SAVE :: data_t
+     TYPE ( LSQP_control_type ) :: control_t
+     TYPE ( LSQP_inform_type ) :: inform_t
+
+     WRITE( 6, "( /, ' constant target test', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     pt%n = n ; pt%m = m ; pt%f = 0.0_rp_ ; pt%gradient_kind = 2
+     ALLOCATE( pt%G( n ), pt%X_l( n ), pt%X_u( n ), pt%C( m ), pt%C_l( m ),    &
+               pt%C_u( m ), pt%X( n ), pt%Y( m ), pt%Z( n ), pt%WEIGHT( n ) )
+     pt%G = (/ 1.0_rp_, - 1.0_rp_, 0.5_rp_, 1.0_rp_ /)
+     pt%WEIGHT = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     pt%X_l = (/ 0.0_rp_, - infty_t, - 1.0_rp_, 0.5_rp_ /)
+     pt%X_u = (/ 2.0_rp_, infty_t, 1.0_rp_, 0.5_rp_ /)
+     pt%C_l = (/ 1.0_rp_, - infty_t /) ; pt%C_u = (/ 1.0_rp_, 3.0_rp_ /)
+     CALL SMT_put( pt%A%type, 'COORDINATE', smt_stat_t )
+     ALLOCATE( pt%A%row( 5 ), pt%A%col( 5 ), pt%A%val( 5 ) )
+     pt%A%ne = 5 ; pt%A%row = (/ 1, 1, 2, 2, 2 /)
+     pt%A%col = (/ 1, 2, 2, 3, 4 /)
+     pt%A%val = (/ 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+
+!  run 1: target_kind = 2 with explicit targets; run 2: target_kind = 0 or 1
+!  with wrong explicit targets; run 3: target_kind = 0 or 1 without targets
+
+     DO h_kind = 1, 2
+       DO t_kind = 0, 1
+         DO run = 1, 3
+           pt%Hessian_kind = h_kind
+           SELECT CASE ( run )
+           CASE ( 1 )
+             pt%target_kind = 2
+             ALLOCATE( pt%X0( n ) ) ; pt%X0 = REAL( t_kind, KIND = rp_ )
+           CASE ( 2 )
+             pt%target_kind = t_kind
+             ALLOCATE( pt%X0( n ) ) ; pt%X0 = wrong
+           CASE DEFAULT
+             pt%target_kind = t_kind
+           END SELECT
+           CALL LSQP_initialize( data_t, control_t, inform_t )
+           CALL WHICH_sls( control_t )
+           control_t%infinity = infty_t
+           pt%new_problem_structure = .TRUE.
+           pt%X = 0.0_rp_ ; pt%Y = 0.0_rp_ ; pt%Z = 0.0_rp_
+           CALL LSQP_solve( pt, data_t, control_t, inform_t, C_stat_t,         &
+                            B_stat_t )
+           CALL LSQP_terminate( data_t, control_t, inform_t )
+           IF ( ALLOCATED( pt%X0 ) ) DEALLOCATE( pt%X0 )
+           IF ( inform_t%status /= 0 ) THEN
+             WRITE( 6, "( ' constant target test ', 3I2, ': LSQP_solve exit',  &
+            &             ' status = ', I0, ' FAILED' )" )                     &
+               h_kind, t_kind, run, inform_t%status
+             STOP 1
+           END IF
+           IF ( run == 1 ) THEN
+             obj_ref = inform_t%obj ; X_ref = pt%X
+           ELSE
+             err = MAX( ABS( inform_t%obj - obj_ref )                          &
+                          / MAX( 1.0_rp_, ABS( obj_ref ) ),                    &
+                        MAXVAL( ABS( pt%X - X_ref ) )                          &
+                          / MAX( 1.0_rp_, MAXVAL( ABS( X_ref ) ) ) )
+             IF ( err > tol ) THEN
+               WRITE( 6, "( ' constant target test ', 3I2, ': solution',       &
+              &             ' differs by ', ES8.1, ' FAILED' )" )              &
+                 h_kind, t_kind, run, err
+               STOP 1
+             END IF
+           END IF
+         END DO
+       END DO
+     END DO
+     DEALLOCATE( pt%G, pt%X_l, pt%X_u, pt%C, pt%C_l, pt%C_u, pt%X, pt%Y,       &
+                 pt%Z, pt%WEIGHT )
+     DEALLOCATE( pt%A%type, pt%A%row, pt%A%col, pt%A%val )
+     WRITE( 6, "( ' constant target test: solutions agree' )" )
+
+!  End of subroutine TARGET_TEST
+
+     END SUBROUTINE TARGET_TEST
+
    END PROGRAM GALAHAD_LSQP_test_deck
 
 

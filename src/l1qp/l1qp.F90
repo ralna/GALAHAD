@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 08:28 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -1076,7 +1076,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
 !       has been violated.
 !
 !    -4 The constraints are inconsistent.
@@ -1188,12 +1189,12 @@
         SELECT CASE ( SMT_get( prob%H%type ) )
         CASE ( 'NONE', 'ZERO' )
           data%is_lp = .TRUE.
-        CASE ( 'SPARSE_BY_ROWS' )
+        CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
           data%is_lp = COUNT( prob%H%val( : prob%H%ptr( prob%n + 1 ) - 1 )     &
                               /= zero ) == 0
         CASE ( 'COORDINATE' )
           data%is_lp = COUNT( prob%H%val( : prob%H%ne ) /= zero ) == 0
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%is_lp = COUNT( prob%H%val( : ( prob%n * ( prob%n + 1 ) ) / 2 )  &
                               /= zero ) == 0
         CASE ( 'DIAGONAL' )
@@ -1325,10 +1326,12 @@
 !write(6,*) '  Hessian_kind ',  prob%Hessian_kind
       IF ( prob%new_problem_structure ) THEN
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1344,9 +1347,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -1393,10 +1396,20 @@
         separable_bqp = .TRUE.
         SELECT CASE ( SMT_get( prob%H%type ) )
         CASE ( 'NONE', 'ZERO', 'IDENTITY', 'SCALED_IDENTITY', 'DIAGONAL' )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS' )
           l = 0
           DO i = 1, prob%n
             DO j = 1, i
+              l = l + 1
+              IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                separable_bqp = .FALSE. ; GO TO 10
+              END IF
+            END DO
+          END DO
+        CASE ( 'DENSE_BY_COLUMNS' )
+          l = 0
+          DO j = 1, prob%n
+            DO i = j, prob%n
               l = l + 1
               IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                 separable_bqp = .FALSE. ; GO TO 10
@@ -1407,6 +1420,15 @@
           DO i = 1, prob%n
             DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
               j = prob%H%col( l )
+              IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                separable_bqp = .FALSE. ; GO TO 10
+              END IF
+            END DO
+          END DO
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          DO j = 1, prob%n
+            DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+              i = prob%H%row( l )
               IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                 separable_bqp = .FALSE. ; GO TO 10
               END IF
@@ -1522,10 +1544,12 @@
         END IF
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1538,9 +1562,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -1590,10 +1614,12 @@
 !  record array lengths
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1606,9 +1632,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -2515,10 +2541,12 @@
       IF ( prob%new_problem_structure ) THEN
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           a_ne = prob%A%ne
         END SELECT
@@ -2531,9 +2559,9 @@
             h_ne = 1
           CASE ( 'DIAGONAL' )
             h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             h_ne = prob%H%ne
@@ -2579,10 +2607,12 @@
 !  record array lengths
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           a_ne = prob%A%ne
         END SELECT
@@ -2595,9 +2625,9 @@
             h_ne = 1
           CASE ( 'DIAGONAL' )
             h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             h_ne = prob%H%ne
@@ -3404,11 +3434,9 @@ H_loop: DO i = 1, prob%n
         END IF
       END IF
 
-!  if some of the constraints were freed during the computation, refix them now
-
-  600 CONTINUE
-
-!  retore the problem to its original form
+!  restore the problem to its original form from the version preprocessed
+!  for DQP. This is skipped by the jumps to label 600, which are taken when
+!  DQP has not been used, so that the problem has not been preprocessed
 
       data%trans = data%trans - 1
       IF ( data%trans == 0 ) THEN
@@ -3450,10 +3478,12 @@ H_loop: DO i = 1, prob%n
         inform%time%clock_preprocess =                                         &
           inform%time%clock_preprocess + clock_now - clock_record
         prob%new_problem_structure = data%new_problem_structure_dqp
-        data%save_structure = .TRUE.
+        data%save_structure_dqp = .TRUE.
       END IF
 
-!  if required, recond the variable and constraint status
+!  if required, record the variable and constraint status
+
+  600 CONTINUE
 
       IF ( stat_required ) THEN
         X_stat( : prob%n ) = data%X_stat( : prob%n )

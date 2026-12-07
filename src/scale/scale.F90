@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-08-07 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 16:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -183,6 +183,16 @@
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: RES
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: P
        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: PROD
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: W_col
+     END TYPE
+
+!  the original storage schemes of matrices converted by SCALE_columns_to_rows
+
+     TYPE :: SCALE_save_type
+       CHARACTER ( LEN = 30 ) :: a_type = REPEAT( ' ', 30 )
+       CHARACTER ( LEN = 30 ) :: h_type = REPEAT( ' ', 30 )
+       INTEGER ( KIND = ip_ ) :: a_ne = 0, h_ne = 0
+       LOGICAL :: a_col_allocated = .FALSE., h_col_allocated = .FALSE.
      END TYPE
 
    CONTAINS
@@ -390,9 +400,9 @@
 
      END SUBROUTINE SCALE_read_specfile
 
-!-*-*-*-*-*-*-*-*-   S C A L E _ g e t  S U B R O U T I N E   -*-*-*-*-*-*-*-
+!-*-*-*-*-*-*-   S C A L E _ g e t _ m a i n  S U B R O U T I N E   -*-*-*-*-*-
 
-      SUBROUTINE SCALE_get( prob, scale, trans, data, control, inform )
+      SUBROUTINE SCALE_get_main( prob, scale, trans, data, control, inform )
 
 !  ---------------------------------------------------------------------------
 !
@@ -631,8 +641,11 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%H%type in { 'DIAGONAL', 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%H%type in { 'DIAGONAL', 'DENSE', 'DENSE_BY_ROWS',
+!                         'DENSE_BY_COLUMNS', 'SPARSE_BY_ROWS',
+!                         'SPARSE_BY_COLUMNS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
 !       has been violated.
 !
 !  ---------------------------------------------------------------------------
@@ -832,13 +845,13 @@
  2000 FORMAT( /, A, ' problem will be scaled based on ', A )
  2010 FORMAT( /, A, ' (further) equibration scaling will be applied to A')
 
-!  End of SCALE_get
+!  End of SCALE_get_main
 
-      END SUBROUTINE SCALE_get
+      END SUBROUTINE SCALE_get_main
 
-!-*-*-*-*-*-*-*-   S C A L E _ a p p l y  S U B R O U T I N E   -*-*-*-*-*-*-
+!-*-*-*-*-*-   S C A L E _ a p p l y _ m a i n  S U B R O U T I N E   -*-*-*-*-
 
-      SUBROUTINE SCALE_apply( prob, trans, data, control, inform )
+      SUBROUTINE SCALE_apply_main( prob, trans, data, control, inform )
 
 !  ----------------------------------------------------------------------------
 !  Apply the shifts (x_s,f_s) and scale factors (X_s,F_s,C_s) computed
@@ -987,13 +1000,13 @@
 
       RETURN
 
-!  End of SCALE_apply
+!  End of SCALE_apply_main
 
-      END SUBROUTINE SCALE_apply
+      END SUBROUTINE SCALE_apply_main
 
-!-*-*-*-*-*-*-   S C A L E _ r e c o v e r  S U B R O U T I N E   -*-*-*-*-*-*-
+!-*-*-*-   S C A L E _ r e c o v e r _ m a i n  S U B R O U T I N E   -*-*-*-*-
 
-      SUBROUTINE SCALE_recover( prob, trans, data, control, inform )
+      SUBROUTINE SCALE_recover_main( prob, trans, data, control, inform )
 
 !  ----------------------------------------------------------------------------
 !  Undo the effects of the shifts (x_s,f_s) and scale factors (X_s,F_s,C_s)
@@ -1090,9 +1103,288 @@
 
       RETURN
 
+!  End of SCALE_recover_main
+
+      END SUBROUTINE SCALE_recover_main
+
+!-*-*-*-*-*-*-*-*-   S C A L E _ g e t   S U B R O U T I N E   -*-*-*-*-*-*-*-*-
+
+      SUBROUTINE SCALE_get( prob, scale, trans, data, control, inform )
+
+!  Compute suitable shifts and scale factors for a quadratic program; see
+!  SCALE_get_main for details of the arguments. H and A may also be stored
+!  by columns (SPARSE_BY_COLUMNS or DENSE_BY_COLUMNS) or as DENSE_BY_ROWS;
+!  they are temporarily converted to schemes handled by SCALE_get_main,
+!  and are returned as they were given
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: scale
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( SCALE_trans_type ), INTENT( INOUT ) :: trans
+      TYPE ( SCALE_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SCALE_control_type ), INTENT( IN ) :: control
+      TYPE ( SCALE_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      TYPE ( SCALE_save_type ) :: save
+
+      CALL SCALE_columns_to_rows( prob, data, control, inform, save )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      CALL SCALE_get_main( prob, scale, trans, data, control, inform )
+      CALL SCALE_rows_to_columns( prob, data, save )
+      RETURN
+
+!  End of SCALE_get
+
+      END SUBROUTINE SCALE_get
+
+!-*-*-*-*-*-*-*   S C A L E _ a p p l y   S U B R O U T I N E   -*-*-*-*-*-*-*-*
+
+      SUBROUTINE SCALE_apply( prob, trans, data, control, inform )
+
+!  Apply the shifts and scale factors computed by SCALE_get; see
+!  SCALE_apply_main for details of the arguments. H and A may also be
+!  stored by columns or as DENSE_BY_ROWS, as for SCALE_get
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( SCALE_trans_type ), INTENT( IN ) :: trans
+      TYPE ( SCALE_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SCALE_control_type ), INTENT( IN ) :: control
+      TYPE ( SCALE_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      TYPE ( SCALE_save_type ) :: save
+
+      CALL SCALE_columns_to_rows( prob, data, control, inform, save )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      CALL SCALE_apply_main( prob, trans, data, control, inform )
+      CALL SCALE_rows_to_columns( prob, data, save )
+      RETURN
+
+!  End of SCALE_apply
+
+      END SUBROUTINE SCALE_apply
+
+!-*-*-*-*-*-*   S C A L E _ r e c o v e r   S U B R O U T I N E   -*-*-*-*-*-*-*
+
+      SUBROUTINE SCALE_recover( prob, trans, data, control, inform )
+
+!  Undo the effects of the shifts and scale factors computed by SCALE_get;
+!  see SCALE_recover_main for details of the arguments. H and A may also be
+!  stored by columns or as DENSE_BY_ROWS, as for SCALE_get
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( SCALE_trans_type ), INTENT( IN ) :: trans
+      TYPE ( SCALE_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SCALE_control_type ), INTENT( IN ) :: control
+      TYPE ( SCALE_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      TYPE ( SCALE_save_type ) :: save
+
+      CALL SCALE_columns_to_rows( prob, data, control, inform, save )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      CALL SCALE_recover_main( prob, trans, data, control, inform )
+      CALL SCALE_rows_to_columns( prob, data, save )
+      RETURN
+
 !  End of SCALE_recover
 
       END SUBROUTINE SCALE_recover
+
+!-*-*   S C A L E _ c o l u m n s _ t o _ r o w s   S U B R O U T I N E   -*-*-*
+
+      SUBROUTINE SCALE_columns_to_rows( prob, data, control, inform, save )
+
+!  Convert H and A to storage schemes handled by the main SCALE routines:
+!  DENSE_BY_ROWS becomes DENSE, DENSE_BY_COLUMNS is transposed in place to
+!  DENSE, and SPARSE_BY_COLUMNS becomes COORDINATE once the column indices
+!  have been recorded (in a component col that is allocated if necessary).
+!  The original schemes are recorded in save, so that SCALE_rows_to_columns
+!  can reverse the conversions. As every operation performed by SCALE acts
+!  on each entry separately, the order of the entries does not matter
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( SCALE_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SCALE_control_type ), INTENT( IN ) :: control
+      TYPE ( SCALE_inform_type ), INTENT( INOUT ) :: inform
+      TYPE ( SCALE_save_type ), INTENT( OUT ) :: save
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, m, n, ne, alloc_status
+      CHARACTER ( LEN = 80 ) :: array_name
+
+      inform%status = GALAHAD_ok
+      m = prob%m ; n = prob%n
+
+!  convert A
+
+      IF ( ALLOCATED( prob%A%type ) ) THEN
+        save%a_type = SMT_get( prob%A%type ) ; save%a_ne = prob%A%ne
+        SELECT CASE ( TRIM( save%a_type ) )
+        CASE ( 'DENSE_BY_ROWS' )
+          CALL SMT_put( prob%A%type, 'DENSE', alloc_status )
+        CASE ( 'DENSE_BY_COLUMNS' )
+          array_name = 'scale: data%W_col'
+          CALL SPACE_resize_array( m * n, data%W_col,                          &
+                 inform%status, inform%alloc_status, array_name = array_name,  &
+                 deallocate_error_fatal = control%deallocate_error_fatal,      &
+                 exact_size = control%space_critical,                          &
+                 bad_alloc = inform%bad_alloc, out = control%error )
+          IF ( inform%status /= GALAHAD_ok ) RETURN
+          DO j = 1, n
+            DO i = 1, m
+              data%W_col( n * ( i - 1 ) + j ) = prob%A%val( m * ( j - 1 ) + i )
+            END DO
+          END DO
+          prob%A%val( : m * n ) = data%W_col( : m * n )
+          CALL SMT_put( prob%A%type, 'DENSE', alloc_status )
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          ne = prob%A%ptr( n + 1 ) - 1
+          save%a_col_allocated = .NOT. ALLOCATED( prob%A%col )
+          array_name = 'scale: prob%A%col'
+          CALL SPACE_resize_array( ne, prob%A%col,                             &
+                 inform%status, inform%alloc_status, array_name = array_name,  &
+                 deallocate_error_fatal = control%deallocate_error_fatal,      &
+                 exact_size = control%space_critical,                          &
+                 bad_alloc = inform%bad_alloc, out = control%error )
+          IF ( inform%status /= GALAHAD_ok ) RETURN
+          DO j = 1, n
+            prob%A%col( prob%A%ptr( j ) : prob%A%ptr( j + 1 ) - 1 ) = j
+          END DO
+          prob%A%ne = ne
+          CALL SMT_put( prob%A%type, 'COORDINATE', alloc_status )
+        END SELECT
+      END IF
+
+!  convert H; only its lower triangle is stored
+
+      IF ( ALLOCATED( prob%H%type ) ) THEN
+        save%h_type = SMT_get( prob%H%type ) ; save%h_ne = prob%H%ne
+        SELECT CASE ( TRIM( save%h_type ) )
+        CASE ( 'DENSE_BY_ROWS' )
+          CALL SMT_put( prob%H%type, 'DENSE', alloc_status )
+        CASE ( 'DENSE_BY_COLUMNS' )
+          array_name = 'scale: data%W_col'
+          CALL SPACE_resize_array( ( n * ( n + 1 ) ) / 2, data%W_col,          &
+                 inform%status, inform%alloc_status, array_name = array_name,  &
+                 deallocate_error_fatal = control%deallocate_error_fatal,      &
+                 exact_size = control%space_critical,                          &
+                 bad_alloc = inform%bad_alloc, out = control%error )
+          IF ( inform%status /= GALAHAD_ok ) GO TO 900
+          DO j = 1, n
+            DO i = j, n
+              data%W_col( ( i * ( i - 1 ) ) / 2 + j )                          &
+                = prob%H%val( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )
+            END DO
+          END DO
+          prob%H%val( : ( n * ( n + 1 ) ) / 2 )                                &
+            = data%W_col( : ( n * ( n + 1 ) ) / 2 )
+          CALL SMT_put( prob%H%type, 'DENSE', alloc_status )
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          ne = prob%H%ptr( n + 1 ) - 1
+          save%h_col_allocated = .NOT. ALLOCATED( prob%H%col )
+          array_name = 'scale: prob%H%col'
+          CALL SPACE_resize_array( ne, prob%H%col,                             &
+                 inform%status, inform%alloc_status, array_name = array_name,  &
+                 deallocate_error_fatal = control%deallocate_error_fatal,      &
+                 exact_size = control%space_critical,                          &
+                 bad_alloc = inform%bad_alloc, out = control%error )
+          IF ( inform%status /= GALAHAD_ok ) GO TO 900
+          DO j = 1, n
+            prob%H%col( prob%H%ptr( j ) : prob%H%ptr( j + 1 ) - 1 ) = j
+          END DO
+          prob%H%ne = ne
+          CALL SMT_put( prob%H%type, 'COORDINATE', alloc_status )
+        END SELECT
+      END IF
+      RETURN
+
+!  if H cannot be converted, undo the conversion of A
+
+  900 CONTINUE
+      save%h_type = REPEAT( ' ', 30 )
+      CALL SCALE_rows_to_columns( prob, data, save )
+      RETURN
+
+!  End of SCALE_columns_to_rows
+
+      END SUBROUTINE SCALE_columns_to_rows
+
+!-*-*   S C A L E _ r o w s _ t o _ c o l u m n s   S U B R O U T I N E   -*-*-*
+
+      SUBROUTINE SCALE_rows_to_columns( prob, data, save )
+
+!  Reverse the conversions made by SCALE_columns_to_rows
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+      TYPE ( SCALE_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SCALE_save_type ), INTENT( IN ) :: save
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, m, n, alloc_status
+
+      m = prob%m ; n = prob%n
+
+!  convert A back
+
+      SELECT CASE ( TRIM( save%a_type ) )
+      CASE ( 'DENSE_BY_ROWS' )
+        CALL SMT_put( prob%A%type, 'DENSE_BY_ROWS', alloc_status )
+      CASE ( 'DENSE_BY_COLUMNS' )
+        DO i = 1, m
+          DO j = 1, n
+            data%W_col( m * ( j - 1 ) + i ) = prob%A%val( n * ( i - 1 ) + j )
+          END DO
+        END DO
+        prob%A%val( : m * n ) = data%W_col( : m * n )
+        CALL SMT_put( prob%A%type, 'DENSE_BY_COLUMNS', alloc_status )
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        IF ( save%a_col_allocated ) DEALLOCATE( prob%A%col, STAT = i )
+        prob%A%ne = save%a_ne
+        CALL SMT_put( prob%A%type, 'SPARSE_BY_COLUMNS', alloc_status )
+      END SELECT
+
+!  convert H back
+
+      SELECT CASE ( TRIM( save%h_type ) )
+      CASE ( 'DENSE_BY_ROWS' )
+        CALL SMT_put( prob%H%type, 'DENSE_BY_ROWS', alloc_status )
+      CASE ( 'DENSE_BY_COLUMNS' )
+        DO i = 1, n
+          DO j = 1, i
+            data%W_col( n * ( j - 1 ) - ( j * ( j - 1 ) ) / 2 + i )            &
+              = prob%H%val( ( i * ( i - 1 ) ) / 2 + j )
+          END DO
+        END DO
+        prob%H%val( : ( n * ( n + 1 ) ) / 2 )                                  &
+          = data%W_col( : ( n * ( n + 1 ) ) / 2 )
+        CALL SMT_put( prob%H%type, 'DENSE_BY_COLUMNS', alloc_status )
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        IF ( save%h_col_allocated ) DEALLOCATE( prob%H%col, STAT = i )
+        prob%H%ne = save%h_ne
+        CALL SMT_put( prob%H%type, 'SPARSE_BY_COLUMNS', alloc_status )
+      END SELECT
+      RETURN
+
+!  End of SCALE_rows_to_columns
+
+      END SUBROUTINE SCALE_rows_to_columns
+
 
 !-*-*-*-*-*-*   S C A L E _ g e t _ f a c t o r s _ f r o m _ K  *-*-*-*-*-
 
@@ -3945,6 +4237,13 @@
 
       array_name = 'scale: data%PROD'
       CALL SPACE_dealloc_array( data%PROD,                                     &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'scale: data%W_col'
+      CALL SPACE_dealloc_array( data%W_col,                                    &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &

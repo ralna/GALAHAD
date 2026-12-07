@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-25 AT 15:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 07:55 GMT.
 
 #include "galahad_modules.h"
 
@@ -468,7 +468,7 @@
 !  Check to see if the string is an appropriate keyword
 
      IF ( PRESENT( inform ) ) THEN
-       IF ( QPT_keyword_H( array ) ) inform = - 2
+       IF ( .NOT. QPT_keyword_H( array ) ) inform = - 2
      END IF
 
      RETURN
@@ -494,7 +494,7 @@
 
      CASE( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'SPARSE_BY_ROWS',     &
            'SPARSE_BY_COLUMNS', 'COORDINATE', 'LBFGS', 'DIAGONAL',             &
-            'SCALED_IDENTITY', 'IDENTITY', 'NONE', 'ZERO' )
+           'SCALED_IDENTITY', 'IDENTITY', 'NONE', 'ZERO' )
        QPT_keyword_H = .TRUE.
 
 !  Keyword unknown
@@ -549,7 +549,7 @@
 !  Check to see if the string is an appropriate keyword
 
      IF ( PRESENT( inform ) ) THEN
-       IF ( QPT_keyword_A( array ) ) inform = - 2
+       IF ( .NOT. QPT_keyword_A( array ) ) inform = - 2
      END IF
 
      RETURN

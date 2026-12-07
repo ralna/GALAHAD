@@ -646,7 +646,8 @@ static PyObject* py_lsqp_load(PyObject *self, PyObject *args, PyObject *keywds){
     if(!(
         check_array_int("A_row", py_A_row, A_ne) &&
         check_array_int("A_col", py_A_col, A_ne) &&
-        check_array_int("A_ptr", py_A_ptr, m+1)
+        check_array_int("A_ptr", py_A_ptr,
+                        (is_sparse_by_columns(A_type) ? n : m)+1)
         ))
         return NULL;
 

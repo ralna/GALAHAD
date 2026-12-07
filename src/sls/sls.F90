@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-29 AT 11:15 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -45,6 +45,7 @@
 !     ---------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_CLOCK
      USE GALAHAD_SYMBOLS
      USE GALAHAD_STRING, ONLY: STRING_lower_word, STRING_upper_word
@@ -74,7 +75,8 @@
      USE galahad_spmf_interfaces
      USE galahad_pastixf_enums, MPI_COMM_WORLD_pastix_duplic8 => MPI_COMM_WORLD
      USE galahad_pastixf_interfaces
-!    USE omp_lib
+!$   USE omp_lib, ONLY: OMP_GET_CANCELLATION, OMP_GET_PROC_BIND,            &
+!$                      OMP_GET_NUM_THREADS
 
      IMPLICIT NONE
 
@@ -1644,8 +1646,6 @@
      INTEGER ( KIND = ip_ ), DIMENSION( 30 ) :: ICNTL_ma27
      REAL ( KIND = rp_ ), DIMENSION( 5 ) :: CNTL_ma27
      TYPE ( MA57_control ) :: control_ma57
-!$   LOGICAL :: OMP_GET_CANCELLATION
-!$   INTEGER ( KIND = i4_ ) :: OMP_GET_PROC_BIND
 !$   INTEGER ( KIND = i4_ ) :: omp_status
 
 !  record the solver
@@ -3174,7 +3174,6 @@
      CHARACTER ( LEN = 400 ), DIMENSION( 1 ) :: path
      CHARACTER ( LEN = 400 ), DIMENSION( 4 ) :: filename
      TYPE ( MA77_keep ) :: fresh_ma77_keep
-!$   INTEGER ( KIND = i4_ ) :: OMP_GET_NUM_THREADS
 
      CHARACTER ( LEN = LEN( TRIM( control%prefix ) ) - 2 ) :: prefix
      IF ( LEN( TRIM( control%prefix ) ) > 2 )                                  &
@@ -5781,11 +5780,29 @@
            inform%status = GALAHAD_ok
 
 !  PaStiX does not detect rank deficiency, so a successful factorization is
-!  reported as having full rank. It does not report the inertia, which is
-!  flagged as unknown by setting negative_eigenvalues to - 1
+!  reported as having full rank. It does not report the inertia directly,
+!  but its LDL^T factorization (IPARM_FACTORIZATION = PastixFactLDLT, set
+!  when PaStiX is initialized) uses only 1x1 pivots, never 2x2 blocks, so D is
+!  diagonal and (by Sylvester's law of inertia) the number of negative
+!  eigenvalues is the number of negative entries of D. Pivots smaller than
+!  PaStiX's threshold are replaced by plus or minus the threshold, keeping
+!  their signs, and are counted as static pivots (IPARM_STATIC_PIVOTING); the
+!  signs of such pivots are unreliable, and callers relying on the inertia
+!  should check static_pivots. If D is not available, the inertia is flagged
+!  as unknown by setting negative_eigenvalues to - 1
 
            inform%rank = data%matrix%n
            inform%negative_eigenvalues = - 1
+           inform%static_pivots = INT( data%iparm_pastix( 46 ), KIND = ip_ )
+           CALL SPACE_resize_array( data%matrix%n, data%WORK,                  &
+                                    inform%status, inform%alloc_status )
+           IF ( inform%status /= GALAHAD_ok ) THEN
+             inform%bad_alloc = 'sls: data%WORK' ; GO TO 900 ; END IF
+           CALL pastixGetDiag( data%pastix_data,                               &
+                               data%WORK( : data%matrix%n ),                   &
+                               1_pastix_int_t, pastix_info )
+           IF ( pastix_info == PASTIX_SUCCESS ) inform%negative_eigenvalues    &
+             = COUNT( data%WORK( : data%matrix%n ) < 0.0_rp_ )
          ELSE IF ( pastix_info == PASTIX_ERR_BADPARAMETER ) THEN
            inform%status = GALAHAD_error_restrictions
          ELSE IF ( pastix_info == PASTIX_ERR_OUTOFMEMORY ) THEN
@@ -8097,7 +8114,7 @@
 
 !  local variables
 
-     INTEGER ( KIND = ip_ ) :: i, ip, k, pk
+     INTEGER ( KIND = ip_ ) :: i, ip, k
      REAL :: time_start, time_now
      REAL ( KIND = rp_ ) :: clock_start, clock_now, det
 !    INTEGER, DIMENSION( data%n ) :: INV
@@ -11420,7 +11437,7 @@
 !  set A appropriately in the smt storage type
 
      data%matrix%n = n ; data%matrix%m = n
-     SELECT CASE ( matrix_type )
+     SELECT CASE ( STRING_upper_case( matrix_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
       IF ( .NOT. ( PRESENT( matrix_row ) .AND. PRESENT( matrix_col ) ) ) THEN
          data%sls_inform%status = GALAHAD_error_optional

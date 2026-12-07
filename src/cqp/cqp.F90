@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 12:04 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
 
 #include "galahad_modules.h"
 
@@ -38,6 +38,7 @@
 !     ------------------------------------------------
 
       USE GALAHAD_KINDS_precision, ONLY: ip_, rp_, long_
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
 !$    USE omp_lib, ONLY: OMP_GET_MAX_THREADS, OMP_GET_THREAD_NUM
       USE GALAHAD_CLOCK, ONLY: CLOCK_time
       USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok,                                   &
@@ -668,6 +669,7 @@
 
       TYPE, PUBLIC :: CQP_full_data_type
         LOGICAL :: f_indexing = .TRUE.
+        LOGICAL :: shifted_least_distance = .FALSE.
         TYPE ( CQP_data_type ) :: CQP_data
         TYPE ( CQP_control_type ) :: CQP_control
         TYPE ( CQP_inform_type ) :: CQP_inform
@@ -1532,7 +1534,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' }
 !       has been violated.
 !
 !    -4 The constraints are inconsistent.
@@ -1745,10 +1748,12 @@
 !  store the problem dimensions
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1761,9 +1766,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -1780,10 +1785,20 @@
         IF ( prob%Hessian_kind < 0 ) THEN
           SELECT CASE ( SMT_get( prob%H%type ) )
           CASE ( 'NONE', 'ZERO', 'IDENTITY', 'SCALED_IDENTITY', 'DIAGONAL' )
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS' )
             l = 0
             DO i = 1, prob%n
               DO j = 1, i
+                l = l + 1
+                IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                  separable_bqp = .FALSE. ; GO TO 10
+                END IF
+              END DO
+            END DO
+          CASE ( 'DENSE_BY_COLUMNS' )
+            l = 0
+            DO j = 1, prob%n
+              DO i = j, prob%n
                 l = l + 1
                 IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                   separable_bqp = .FALSE. ; GO TO 10
@@ -1794,6 +1809,15 @@
             DO i = 1, prob%n
               DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
                 j = prob%H%col( l )
+                IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
+                  separable_bqp = .FALSE. ; GO TO 10
+                END IF
+              END DO
+            END DO
+          CASE ( 'SPARSE_BY_COLUMNS' )
+            DO j = 1, prob%n
+              DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+                i = prob%H%row( l )
                 IF ( i /= j .AND. prob%H%val( l ) /= zero ) THEN
                   separable_bqp = .FALSE. ; GO TO 10
                 END IF
@@ -1908,10 +1932,12 @@
 !  record array lengths
 
         SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
         CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
         CASE ( 'COORDINATE' )
           data%a_ne = prob%A%ne
         END SELECT
@@ -1924,9 +1950,9 @@
             data%h_ne = 1
           CASE ( 'DIAGONAL' )
             data%h_ne = prob%n
-          CASE ( 'DENSE' )
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
             data%h_ne = ( prob%n * ( prob%n + 1 ) ) / 2
-          CASE ( 'SPARSE_BY_ROWS' )
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
             data%h_ne = prob%H%ptr( prob%n + 1 ) - 1
           CASE ( 'COORDINATE' )
             data%h_ne = prob%H%ne
@@ -2174,13 +2200,16 @@
 
 !  record revised array lengths
 
-        IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
           data%a_ne = prob%m * prob%n
-        ELSE IF ( SMT_get( prob%A%type ) == 'SPARSE_BY_ROWS' ) THEN
+        CASE ( 'SPARSE_BY_ROWS' )
           data%a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        ELSE
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          data%a_ne = prob%A%ptr( prob%n + 1 ) - 1
+        CASE DEFAULT
           data%a_ne = prob%A%ne
-        END IF
+        END SELECT
 
         IF ( printi ) WRITE( control%out,                                      &
                "( /, A, ' problem dimensions after removal of dependencies: ', &
@@ -12684,7 +12713,8 @@
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     data%shifted_least_distance = .FALSE.
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%cqp_inform%status = GALAHAD_error_optional
@@ -12781,8 +12811,74 @@
          data%prob%H%col( : data%prob%H%ne ) = H_col( : data%prob%H%ne ) + 1
        END IF
 
-     CASE ( 'dense', 'DENSE' )
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( H_ptr ) .AND. PRESENT( H_row ) ) ) THEN
+         data%cqp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%H%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%cqp_inform%alloc_status )
+       data%prob%H%n = n
+       IF ( data%f_indexing ) THEN
+         data%prob%H%ne = H_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%H%ne = H_ptr( n + 1 )
+       END IF
+       data%prob%Hessian_kind = - 1
+
+       array_name = 'cqp: data%prob%H%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%H%ptr,                        &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'cqp: data%prob%H%row'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%row,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'cqp: data%prob%H%val'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%H%ptr( : n + 1 ) = H_ptr( : n + 1 )
+         data%prob%H%row( : data%prob%H%ne ) = H_row( : data%prob%H%ne )
+       ELSE
+         data%prob%H%ptr( : n + 1 ) = H_ptr( : n + 1 ) + 1
+         data%prob%H%row( : data%prob%H%ne ) = H_row( : data%prob%H%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
        CALL SMT_put( data%prob%H%type, 'DENSE',                                &
+                     data%cqp_inform%alloc_status )
+       data%prob%H%n = n
+       data%prob%H%ne = ( n * ( n + 1 ) ) / 2
+       data%prob%Hessian_kind = - 1
+
+       array_name = 'cqp: data%prob%H%val'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%H%type, 'DENSE_BY_COLUMNS',                     &
                      data%cqp_inform%alloc_status )
        data%prob%H%n = n
        data%prob%H%ne = ( n * ( n + 1 ) ) / 2
@@ -12844,6 +12940,7 @@
        data%prob%Hessian_kind = 0
      CASE ( 'shifted_least_distance', 'SHIFTED_LEAST_DISTANCE' )
        data%prob%Hessian_kind = 2
+       data%shifted_least_distance = .TRUE.
      CASE DEFAULT
        data%cqp_inform%status = GALAHAD_error_unknown_storage
        GO TO 900
@@ -12851,7 +12948,7 @@
 
 !  set A appropriately in the qpt storage type
 
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%cqp_inform%status = GALAHAD_error_optional
@@ -12945,8 +13042,71 @@
          data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne ) + 1
        END IF
 
-     CASE ( 'dense', 'DENSE' )
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( A_ptr ) .AND. PRESENT( A_row ) ) ) THEN
+         data%cqp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%cqp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ne = A_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%A%ne = A_ptr( n + 1 )
+       END IF
+       array_name = 'cqp: data%prob%A%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%A%ptr,                        &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'cqp: data%prob%A%row'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'cqp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 )
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne )
+       ELSE
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 ) + 1
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
        CALL SMT_put( data%prob%A%type, 'DENSE',                                &
+                     data%cqp_inform%alloc_status )
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = m * n
+
+       array_name = 'cqp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%cqp_inform%status, data%cqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%cqp_inform%bad_alloc, out = error )
+       IF ( data%cqp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%A%type, 'DENSE_BY_COLUMNS',                     &
                      data%cqp_inform%alloc_status )
        data%prob%A%n = n ; data%prob%A%m = m
        data%prob%A%ne = m * n
@@ -13161,7 +13321,7 @@
 
 !  save the Hessian entries
 
-     IF ( data%prob%Hessian_kind /= 2 ) THEN
+     IF ( .NOT. data%shifted_least_distance ) THEN
        IF ( data%prob%H%ne > 0 )                                               &
          data%prob%H%val( : data%prob%H%ne ) = H_val( : data%prob%H%ne )
      ELSE
@@ -13359,7 +13519,7 @@
 
 !  save the Hessian entries
 
-     IF ( data%prob%Hessian_kind == 2 ) THEN
+     IF ( data%shifted_least_distance ) THEN
        IF ( COUNT( W( : n ) == 0.0_rp_ ) == n ) THEN
          data%prob%Hessian_kind = 0
        ELSE IF ( COUNT( W( : n ) == 1.0_rp_ ) == n ) THEN
@@ -13376,6 +13536,7 @@
                 out = data%cqp_control%error )
          IF ( data%cqp_inform%status /= 0 ) GO TO 900
          data%prob%WEIGHT( : n ) = W( : n )
+         data%prob%Hessian_kind = 2
        END IF
 
        IF ( COUNT( X0( : n ) == 0.0_rp_ ) == n ) THEN

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-22 AT 17:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
 
 #include "galahad_modules.h"
 
@@ -30,6 +30,7 @@
 !  ** This is essentially a wrapper for GALAHAD_CQP with m = a_ne = 0 **
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CQP_precision, BQPB_control_type => CQP_control_type,        &
                                  BQPB_time_type => CQP_time_type,              &
                                  BQPB_inform_type => CQP_inform_type
@@ -79,6 +80,7 @@
 
       TYPE, PUBLIC :: BQPB_full_data_type
         LOGICAL :: f_indexing = .TRUE.
+        LOGICAL :: shifted_least_distance = .FALSE.
         TYPE ( BQPB_data_type ) :: BQPB_data
         TYPE ( BQPB_control_type ) :: BQPB_control
         TYPE ( BQPB_inform_type ) :: BQPB_inform
@@ -1328,7 +1330,8 @@
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     data%shifted_least_distance = .FALSE.
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%bqpb_inform%status = GALAHAD_error_optional
@@ -1488,6 +1491,7 @@
        data%prob%Hessian_kind = 0
      CASE ( 'shifted_least_distance', 'SHIFTED_LEAST_DISTANCE' )
        data%prob%Hessian_kind = 2
+       data%shifted_least_distance = .TRUE.
      CASE DEFAULT
        data%bqpb_inform%status = GALAHAD_error_unknown_storage
        GO TO 900
@@ -1609,7 +1613,7 @@
 
 !  save the Hessian entries
 
-     IF ( data%prob%Hessian_kind /= 2 ) THEN
+     IF ( .NOT. data%shifted_least_distance ) THEN
        IF ( data%prob%H%ne > 0 )                                               &
          data%prob%H%val( : data%prob%H%ne ) = H_val( : data%prob%H%ne )
      ELSE
@@ -1708,7 +1712,7 @@
 
 !  save the Hessian entries
 
-     IF ( data%prob%Hessian_kind == 2 ) THEN
+     IF ( data%shifted_least_distance ) THEN
        IF ( COUNT( W( : n ) == 0.0_rp_ ) == n ) THEN
          data%prob%Hessian_kind = 0
        ELSE IF ( COUNT( W( : n ) == 1.0_rp_ ) == n ) THEN
@@ -1725,6 +1729,7 @@
                 out = data%bqpb_control%error )
          IF ( data%bqpb_inform%status /= 0 ) GO TO 900
          data%prob%WEIGHT( : n ) = W( : n )
+         data%prob%Hessian_kind = 2
        END IF
 
        IF ( COUNT( X0( : n ) == 0.0_rp_ ) == n ) THEN

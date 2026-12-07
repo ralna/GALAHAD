@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2026-11-08 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
 
 #include "galahad_modules.h"
 
@@ -27,6 +27,7 @@
 !        ----------------------------------------------------------------
 
      USE GALAHAD_KINDS_precision
+     USE GALAHAD_STRING, ONLY: STRING_upper_case
      USE GALAHAD_SYMBOLS
      USE GALAHAD_STRING, ONLY: STRING_integer_right_6, STRING_real_7
      USE GALAHAD_SPACE_precision
@@ -849,7 +850,8 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%H%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE',
+!        prob%H%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE',
 !                         'DIAGONAL', 'REVERSE' }
 !       has been violated.
 !
@@ -1121,15 +1123,26 @@
        IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
          WRITE( control%out, "( ' H (diagonal) = ', /, ( 5ES12.4 ) )" )        &
            prob%H%val( : prob%n )
-       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
+       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' .OR.                        &
+                 SMT_get( prob%H%type ) == 'DENSE_BY_ROWS' ) THEN
          WRITE( control%out, "( ' H (dense) = ', /, ( 5ES12.4 ) )" )           &
+           prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
+       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE_BY_COLUMNS' ) THEN
+         WRITE( control%out, "( ' H (dense by columns) = ', /, ( 5ES12.4 ) )" )&
            prob%H%val( : prob%n * ( prob%n + 1 ) / 2 )
        ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
          WRITE( control%out, "( ' H (row-wise) = ' )" )
-         DO i = 1, prob%m
+         DO i = 1, prob%n
            WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                    &
              ( i, prob%H%col( j ), prob%H%val( j ),                            &
                j = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1 )
+         END DO
+       ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_COLUMNS' ) THEN
+         WRITE( control%out, "( ' H (column-wise) = ' )" )
+         DO j = 1, prob%n
+           WRITE( control%out, "( ( 2( 2I8, ES12.4 ) ) )" )                    &
+             ( prob%H%row( i ), j, prob%H%val( i ),                            &
+               i = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1 )
          END DO
        ELSE
          WRITE( control%out, "( ' H (co-ordinate) = ' )" )
@@ -1378,7 +1391,16 @@
              IF ( i /= j ) data%H%ptr( j ) = data%H%ptr( j ) + 1
            END DO
          END DO
-       CASE ( 'DENSE' )
+       CASE ( 'SPARSE_BY_COLUMNS' )
+         data%H%ptr = 0
+         DO j = 1, prob%n
+           DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+             i = prob%H%row( l )
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) data%H%ptr( j ) = data%H%ptr( j ) + 1
+           END DO
+         END DO
+       CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
          data%H%ptr = prob%n
        CASE ( 'DIAGONAL' )
          data%H%ptr = 1
@@ -1441,10 +1463,40 @@
              END IF
            END DO
          END DO
-       CASE ( 'DENSE' )
+       CASE ( 'SPARSE_BY_COLUMNS' )
+         DO j = 1, prob%n
+           DO l = prob%H%ptr( j ), prob%H%ptr( j + 1 ) - 1
+             i = prob%H%row( l ) ; val = prob%H%val( l )
+             data%H%col( data%H%ptr( i ) ) = j
+             data%H%val( data%H%ptr( i ) ) = val
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) THEN
+               data%H%col( data%H%ptr( j ) ) = i
+               data%H%val( data%H%ptr( j ) ) = val
+               data%H%ptr( j ) = data%H%ptr( j ) + 1
+             END IF
+           END DO
+         END DO
+       CASE ( 'DENSE', 'DENSE_BY_ROWS' )
          l = 0
          DO i = 1, prob%n
            DO j = 1, i
+             l = l + 1
+             val = prob%H%val( l )
+             data%H%col( data%H%ptr( i ) ) = j
+             data%H%val( data%H%ptr( i ) ) = val
+             data%H%ptr( i ) = data%H%ptr( i ) + 1
+             IF ( i /= j ) THEN
+               data%H%col( data%H%ptr( j ) ) = i
+               data%H%val( data%H%ptr( j ) ) = val
+               data%H%ptr( j ) = data%H%ptr( j ) + 1
+             END IF
+           END DO
+         END DO
+       CASE ( 'DENSE_BY_COLUMNS' )
+         l = 0
+         DO j = 1, prob%n
+           DO i = j, prob%n
              l = l + 1
              val = prob%H%val( l )
              data%H%col( data%H%ptr( i ) ) = j
@@ -3932,7 +3984,7 @@
 
 !  set H appropriately in the qpt storage type
 
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%bqp_inform%status = GALAHAD_error_optional
@@ -4029,8 +4081,74 @@
          data%prob%H%col( : data%prob%H%ne ) = H_col( : data%prob%H%ne ) + 1
        END IF
 
-     CASE ( 'dense', 'DENSE' )
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( H_ptr ) .AND. PRESENT( H_row ) ) ) THEN
+         data%bqp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%H%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%bqp_inform%alloc_status )
+       data%prob%H%n = n
+       IF ( data%f_indexing ) THEN
+         data%prob%H%ne = H_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%H%ne = H_ptr( n + 1 )
+       END IF
+       data%prob%Hessian_kind = - 1
+
+       array_name = 'bqp: data%prob%H%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%H%ptr,                        &
+              data%bqp_inform%status, data%bqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%bqp_inform%bad_alloc, out = error )
+       IF ( data%bqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'bqp: data%prob%H%row'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%row,               &
+              data%bqp_inform%status, data%bqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%bqp_inform%bad_alloc, out = error )
+       IF ( data%bqp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'bqp: data%prob%H%val'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
+              data%bqp_inform%status, data%bqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%bqp_inform%bad_alloc, out = error )
+       IF ( data%bqp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%H%ptr( : n + 1 ) = H_ptr( : n + 1 )
+         data%prob%H%row( : data%prob%H%ne ) = H_row( : data%prob%H%ne )
+       ELSE
+         data%prob%H%ptr( : n + 1 ) = H_ptr( : n + 1 ) + 1
+         data%prob%H%row( : data%prob%H%ne ) = H_row( : data%prob%H%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
        CALL SMT_put( data%prob%H%type, 'DENSE',                                &
+                     data%bqp_inform%alloc_status )
+       data%prob%H%n = n
+       data%prob%H%ne = ( n * ( n + 1 ) ) / 2
+       data%prob%Hessian_kind = - 1
+
+       array_name = 'bqp: data%prob%H%val'
+       CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
+              data%bqp_inform%status, data%bqp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%bqp_inform%bad_alloc, out = error )
+       IF ( data%bqp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%H%type, 'DENSE_BY_COLUMNS',                     &
                      data%bqp_inform%alloc_status )
        data%prob%H%n = n
        data%prob%H%ne = ( n * ( n + 1 ) ) / 2

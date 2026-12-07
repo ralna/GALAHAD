@@ -1,7 +1,7 @@
 //* \file galahad_cqp.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-11-19 AT 08:36 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 18:07 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_CQP C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -239,12 +239,22 @@
   conversion involves both time and memory overheads that may be avoided
   by supplying data that is already stored using 1-based indexing.
 
-  \subsubsection unsymmetric_matrix_dense Dense storage format
+  \subsubsection unsymmetric_matrix_dense Dense row-wise storage format
 
   The matrix \f$A\f$ is stored as a compact  dense matrix by rows, that is,
   the values of the entries of each row in turn are
   stored in order within an appropriate real one-dimensional array.
   In this case, component \f$n \ast i + j\f$  of the storage array A_val
+  will hold the value \f$A_{ij}\f$ for \f$0 \leq i \leq m-1\f$,
+  \f$0 \leq j \leq n-1\f$.
+  The type string 'dense_by_rows' is a synonym for 'dense'.
+
+  \subsubsection unsymmetric_matrix_dense_by_columns Dense column-wise storage format
+
+  The matrix \f$A\f$ is stored as a compact dense matrix by columns, that is,
+  the values of the entries of each column in turn are
+  stored in order within an appropriate real one-dimensional array.
+  In this case, component \f$m \ast j + i\f$ of the storage array A_val
   will hold the value \f$A_{ij}\f$ for \f$0 \leq i \leq m-1\f$,
   \f$0 \leq j \leq n-1\f$.
 
@@ -270,8 +280,20 @@
   \f$A_{ij}\f$ of the  nonzero entries in the i-th row are stored in components
   l = A_ptr(i), \f$\ldots\f$, A_ptr(i+1)-1,  \f$0 \leq i \leq m-1\f$,
   of the integer array A_col, and real array A_val, respectively.
-  For sparse matrices, this scheme almost always requires less storage than
-  its predecessor.
+
+  \subsubsection unsymmetric_matrix_column_wise Sparse column-wise storage format
+
+  Once again only the nonzero entries are stored, but this time
+  they are ordered so that those in column j appear directly before those
+  in column j+1. For the j-th column of \f$A\f$ the j-th component of the
+  integer array A_ptr holds the position of the first entry in this column,
+  while A_ptr(n) holds the total number of entries.
+  The row indices i, \f$0 \leq i \leq m-1\f$, and values
+  \f$A_{ij}\f$ of the nonzero entries in the j-th column are stored in
+  components l = A_ptr(j), \f$\ldots\f$, A_ptr(j+1)-1, \f$0 \leq j \leq n-1\f$,
+  of the integer array A_row, and real array A_val, respectively.
+  For sparse matrices, the row- and column-wise schemes almost always
+  require less storage than the co-ordinate scheme.
 
   \subsection main_symmetric_matrices Symmetric matrix storage formats
 
@@ -281,7 +303,7 @@
   by only storing values from the lower triangular part
   (i.e, those entries that lie on or below the leading diagonal).
 
-  \subsubsection symmetric_matrix_dense Dense storage format
+  \subsubsection symmetric_matrix_dense Dense row-wise storage format
 
   The matrix \f$H\f$ is stored as a compact  dense matrix by rows, that is,
   the values of the entries of each row in turn are
@@ -289,7 +311,20 @@
   Since \f$H\f$ is symmetric, only the lower triangular part (that is the part
   \f$h_{ij}\f$ for \f$0 \leq j \leq i \leq n-1\f$) need be held.
   In this case the lower triangle should be stored by rows, that is
-  component \f$i \ast i / 2 + j\f$  of the storage array H_val
+  component \f$i \ast (i + 1) / 2 + j\f$  of the storage array H_val
+  will hold the value \f$h_{ij}\f$ (and, by symmetry, \f$h_{ji}\f$)
+  for \f$0 \leq j \leq i \leq n-1\f$.
+  The type string 'dense_by_rows' is a synonym for 'dense'.
+
+  \subsubsection symmetric_matrix_dense_by_columns Dense column-wise storage format
+
+  The matrix \f$H\f$ is stored as a compact dense matrix by columns, that is,
+  the values of the entries of each column in turn are
+  stored in order within an appropriate real one-dimensional array.
+  Since \f$H\f$ is symmetric, only the lower triangular part (that is the part
+  \f$h_{ij}\f$ for \f$0 \leq j \leq i \leq n-1\f$) need be held.
+  In this case the lower triangle should be stored by columns, that is
+  component \f$n \ast j - j \ast (j-1)/2 + i - j\f$ of the storage array H_val
   will hold the value \f$h_{ij}\f$ (and, by symmetry, \f$h_{ji}\f$)
   for \f$0 \leq j \leq i \leq n-1\f$.
 
@@ -316,8 +351,21 @@
   l = H_ptr(i), \f$\ldots\f$, H_ptr(i+1)-1 of the
   integer array H_col, and real array H_val, respectively.
   Note that as before only the entries in the lower triangle should be stored.
-  For sparse matrices, this scheme almost always requires less storage than
-  its predecessor.
+
+  \subsubsection symmetric_matrix_column_wise Sparse column-wise storage format
+
+  Once again only the nonzero entries are stored, but this time
+  they are ordered so that those in column j appear directly before those
+  in column j+1. For the j-th column of \f$H\f$ the j-th component of the
+  integer array H_ptr holds the position of the first entry in this column,
+  while H_ptr(n) holds the total number of entries.
+  The row indices i, \f$j \leq i \leq n-1\f$, and values
+  \f$h_{ij}\f$ of the entries in the j-th column are stored in components
+  l = H_ptr(j), \f$\ldots\f$, H_ptr(j+1)-1 of the
+  integer array H_row, and real array H_val, respectively.
+  Note that as before only the entries in the lower triangle should be stored.
+  For sparse matrices, the row- and column-wise schemes almost always
+  require less storage than the co-ordinate scheme.
 
   \subsubsection symmetric_matrix_diagonal Diagonal storage format
 
@@ -954,8 +1002,9 @@ void cqp_import( struct cqp_control_type *control,
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
   \li -3. The restrictions n > 0 or m > 0 or requirement that a type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       'diagonal', 'scaled_identity', 'identity', 'zero' or 'none'
+       its relevant string 'dense', 'dense_by_rows', 'dense_by_columns',
+       'coordinate', 'sparse_by_rows', 'sparse_by_columns', 'diagonal',
+       'scaled_identity', 'identity', 'zero' or 'none'
         has been violated.
   \li -23. An entry from the strict upper triangle of \f$H\f$ has been
        specified.
@@ -969,9 +1018,10 @@ void cqp_import( struct cqp_control_type *control,
  @param[in]  H_type is a one-dimensional array of type char that specifies the
    \link main_symmetric_matrices symmetric storage scheme \endlink
    used for the Hessian, \f$H\f$. It should be one of 'coordinate',
-   'sparse_by_rows', 'dense', 'diagonal', 'scaled_identity', 'identity',
-   'zero' or 'none', the latter pair if \f$H=0\f$; lower or upper
-   case variants are allowed.
+   'sparse_by_rows', 'sparse_by_columns', 'dense', 'dense_by_rows',
+   'dense_by_columns', 'diagonal', 'scaled_identity', 'identity', 'zero' or
+   'none', the latter pair if \f$H=0\f$; lower or upper case variants are
+   allowed.
 
  @param[in]  H_ne is a scalar variable of type ipc_, that holds the number of
    entries in the lower triangular part of \f$H\f$ in the sparse co-ordinate
@@ -979,44 +1029,47 @@ void cqp_import( struct cqp_control_type *control,
 
  @param[in]  H_row is a one-dimensional array of size H_ne and type ipc_, that
    holds the row indices of the lower triangular part of \f$H\f$ in the sparse
-   co-ordinate storage scheme. It need not be set for any of the other
-   three schemes, and in this case can be NULL.
+   co-ordinate or sparse column-wise storage schemes. It need not be set for
+   any of the other schemes, and in this case can be NULL.
 
  @param[in]  H_col is a one-dimensional array of size H_ne and type ipc_,
    that holds the column indices of the lower triangular part of \f$H\f$ in
    either the sparse co-ordinate, or the sparse row-wise storage scheme. It
-   need not be set when the dense, diagonal or (scaled) identity storage
-   schemes are used,  and in this case can be NULL.
+   need not be set when the other storage schemes are used,  and in this case
+   can be NULL.
 
  @param[in]  H_ptr is a one-dimensional array of size n+1 and type ipc_,
    that holds the starting position of  each row of the lower
-   triangular part of \f$H\f$, as well as the total number of entries,
-   in the sparse row-wise storage scheme. It need not be set when the
-   other schemes are used, and in this case can be NULL.
+   triangular part of \f$H\f$ in the sparse row-wise storage scheme, or of each
+   column in the sparse column-wise scheme, as well as the total number of
+   entries. It need not be set when the other schemes are used, and in this
+   case can be NULL.
 
  @param[in]  A_type is a one-dimensional array of type char that specifies the
    \link main_unsymmetric_matrices unsymmetric storage scheme \endlink
    used for the constraint Jacobian, \f$A\f$. It should be one of 'coordinate',
-  'sparse_by_rows' or 'dense; lower or upper case variants are allowed.
+   'sparse_by_rows', 'sparse_by_columns', 'dense', 'dense_by_rows' or
+   'dense_by_columns'; lower or upper case variants are allowed.
 
  @param[in]  A_ne is a scalar variable of type ipc_, that holds the number of
    entries in \f$A\f$ in the sparse co-ordinate storage scheme.
    It need not be set for any of the other schemes.
 
  @param[in]  A_row is a one-dimensional array of size A_ne and type ipc_, that
-   holds the row indices of \f$A\f$ in the sparse co-ordinate storage scheme.
-   It need not be set for any of the other schemes,
-   and in this case can be NULL.
+   holds the row indices of \f$A\f$ in the sparse co-ordinate or sparse
+   column-wise storage schemes. It need not be set for any of the other
+   schemes, and in this case can be NULL.
 
  @param[in]  A_col is a one-dimensional array of size A_ne and type ipc_,
    that holds the column indices of \f$A\f$ in either the sparse co-ordinate,
-   or the sparse row-wise storage scheme. It need not be set when the
-   dense or diagonal storage schemes are used, and in this case can be NULL.
+   or the sparse row-wise storage scheme. It need not be set when the other
+   storage schemes are used, and in this case can be NULL.
 
- @param[in]  A_ptr is a one-dimensional array of size n+1 and type ipc_,
-   that holds the starting position of each row of \f$A\f$, as well as the
-   total number of entries, in the sparse row-wise storage scheme.
-   It need not be set when the other schemes are used,
+ @param[in]  A_ptr is a one-dimensional array of size m+1 (sparse row-wise
+   scheme) or n+1 (sparse column-wise scheme) and type ipc_, that holds the
+   starting position of each row of \f$A\f$ in the sparse row-wise storage
+   scheme, or of each column in the sparse column-wise scheme, as well as the
+   total number of entries. It need not be set when the other schemes are used,
    and in this case can be NULL.
 */
 

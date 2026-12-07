@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 06:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
 
 #include "galahad_modules.h"
 
@@ -35,6 +35,7 @@
 !      ---------------------------------------------------------------
 
       USE GALAHAD_KINDS_precision
+      USE GALAHAD_STRING, ONLY: STRING_upper_case
       USE GALAHAD_CLOCK
       USE GALAHAD_SYMBOLS
       USE GALAHAD_SPACE_precision
@@ -60,6 +61,7 @@
                 SBLS_solve_implicit, SBLS_solve_null_space, SBLS_terminate,    &
                 SBLS_fredholm_alternative, SBLS_part_solve, SBLS_eigs,         &
                 SBLS_solve_iterative, SBLS_cond, SMT_type, SMT_put, SMT_get,   &
+                SBLS_copy_matrix,                                              &
                 SBLS_full_initialize, SBLS_full_terminate,                     &
                 SBLS_import, SBLS_factorize_matrix, SBLS_solve_system,         &
                 SBLS_reset_control, SBLS_information,                          &
@@ -530,6 +532,14 @@
         TYPE ( SBLS_explicit_factors_type ) :: efactors
         TYPE ( SBLS_implicit_factors_type ) :: ifactors
         TYPE ( SBLS_null_space_factors_type ) :: nfactors
+
+!  copies of H, A and C when they are given in a format (stored by columns,
+!  or as DENSE_BY_ROWS) that is not used internally
+
+        LOGICAL :: h_copied = .FALSE.
+        LOGICAL :: a_copied = .FALSE.
+        LOGICAL :: c_copied = .FALSE.
+        TYPE ( SMT_type ) :: H_copy, A_copy, C_copy
       END TYPE SBLS_data_type
 
 !  ====================================
@@ -1715,6 +1725,31 @@
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
+!  deallocate any copies of H, A and C
+
+      array_name = 'sbls: data%H_copy'
+      CALL SPACE_dealloc_smt_type( data%H_copy,                                &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'sbls: data%A_copy'
+      CALL SPACE_dealloc_smt_type( data%A_copy,                                &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'sbls: data%C_copy'
+      CALL SPACE_dealloc_smt_type( data%C_copy,                                &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+      data%h_copied = .FALSE. ; data%a_copied = .FALSE.
+      data%c_copied = .FALSE.
+
       RETURN
 
 !  End of subroutine SBLS_terminate
@@ -1876,8 +1911,8 @@
 !  Dummy arguments
 
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m
-      TYPE ( SMT_type ), INTENT( IN ) :: H, A, C
-      TYPE ( SBLS_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SMT_type ), INTENT( IN ), TARGET :: H, A, C
+      TYPE ( SBLS_data_type ), INTENT( INOUT ), TARGET :: data
       TYPE ( SBLS_control_type ), INTENT( IN ) :: control
       TYPE ( SBLS_inform_type ), INTENT( INOUT ) :: inform
       REAL ( KIND = rp_ ), OPTIONAL, INTENT( IN ), DIMENSION( n ) :: D
@@ -1887,6 +1922,7 @@
 
       INTEGER ( KIND = ip_ ) :: c_ne
 !     INTEGER ( KIND = ip_ ) :: i
+      TYPE ( SMT_type ), POINTER :: H_used, A_used, C_used
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now
 
@@ -1947,6 +1983,34 @@
         GO TO 900
       END IF
 
+!  if H, A or C are stored by columns, or as DENSE_BY_ROWS, use copies in
+!  formats that are used internally
+
+      CALL SBLS_copy_matrix( n, n, .TRUE., H, data%H_copy, data%h_copied,      &
+                             'H', control, inform )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+      CALL SBLS_copy_matrix( m, n, .FALSE., A, data%A_copy, data%a_copied,     &
+                             'A', control, inform )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+      CALL SBLS_copy_matrix( m, m, .TRUE., C, data%C_copy, data%c_copied,      &
+                             'C', control, inform )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+      IF ( data%h_copied ) THEN
+        H_used => data%H_copy
+      ELSE
+        H_used => H
+      END IF
+      IF ( data%a_copied ) THEN
+        A_used => data%A_copy
+      ELSE
+        A_used => A
+      END IF
+      IF ( data%c_copied ) THEN
+        C_used => data%C_copy
+      ELSE
+        C_used => C
+      END IF
+
       IF ( control%out >= 0 .AND. control%print_level >= 1 ) THEN
         WRITE( control%out,                                                    &
           "( /, A, ' n = ', I0, ', m = ', I0 )" ) prefix, n, m
@@ -1988,19 +2052,19 @@
 !  Only allow the null-space method if C = 0
 
       IF ( inform%factorization == 3 ) THEN
-        IF ( SMT_get( C%type ) == 'ZERO' .OR.                                  &
-             SMT_get( C%type ) == 'NONE' ) THEN
+        IF ( SMT_get( C_used%type ) == 'ZERO' .OR.                             &
+             SMT_get( C_used%type ) == 'NONE' ) THEN
           c_ne = 0
-        ELSE IF ( SMT_get( C%type ) == 'DIAGONAL' .OR.                         &
-                  SMT_get( C%type ) == 'SCALED_IDENTITY' .OR.                  &
-                  SMT_get( C%type ) == 'IDENTITY' ) THEN
+        ELSE IF ( SMT_get( C_used%type ) == 'DIAGONAL' .OR.                    &
+                  SMT_get( C_used%type ) == 'SCALED_IDENTITY' .OR.             &
+                  SMT_get( C_used%type ) == 'IDENTITY' ) THEN
           c_ne = m
-        ELSE IF ( SMT_get( C%type ) == 'DENSE' ) THEN
+        ELSE IF ( SMT_get( C_used%type ) == 'DENSE' ) THEN
           c_ne = ( m * ( m + 1 ) ) / 2
-        ELSE IF ( SMT_get( C%type ) == 'SPARSE_BY_ROWS' ) THEN
-          c_ne = C%ptr( m + 1 ) - 1
+        ELSE IF ( SMT_get( C_used%type ) == 'SPARSE_BY_ROWS' ) THEN
+          c_ne = C_used%ptr( m + 1 ) - 1
         ELSE
-          c_ne = C%ne
+          c_ne = C_used%ne
         END IF
         IF ( c_ne /= 0 ) inform%factorization = 1
       END IF
@@ -2024,18 +2088,21 @@
 !  Form and factorize the preconditioner
 
       IF ( inform%factorization == 3 ) THEN
-        CALL SBLS_form_n_factorize_nullspace( n, m, H, A, data%nfactors,       &
+        CALL SBLS_form_n_factorize_nullspace( n, m, H_used, A_used,            &
+                                              data%nfactors,                   &
                                               data%last_factorization,         &
                                               control, inform )
         data%len_sol = data%nfactors%k_n
       ELSE IF ( inform%preconditioner >= 0 ) THEN
-        CALL SBLS_form_n_factorize_explicit( n, m, H, A, C, data%efactors,     &
+        CALL SBLS_form_n_factorize_explicit( n, m, H_used, A_used, C_used,     &
+                                             data%efactors,                    &
                                              data%last_factorization,          &
                                              control, inform, D, H_lm )
         data%len_sol = data%efactors%K%n
       ELSE
 !       CALL SBLS_form_n_factorize_implicit( n, m, H, A, C, data%ifactors,     &
-        CALL SBLS_form_n_factorize_implicit( n, m, H, A, data%ifactors,        &
+        CALL SBLS_form_n_factorize_implicit( n, m, H_used, A_used,             &
+                                             data%ifactors,                    &
                                              data%last_factorization,          &
                                              control, inform )
         data%len_sol = data%ifactors%k_n
@@ -2061,6 +2128,136 @@
 !  End of subroutine SBLS_form_and_factorize
 
       END SUBROUTINE SBLS_form_and_factorize
+
+!-*-*-*-*-   S B L S _ C O P Y _ M A T R I X   S U B R O U T I N E   -*-*-*-*-
+
+      SUBROUTINE SBLS_copy_matrix( nrow, ncol, symmetric, M, M_copy, copied,   &
+                                   name, control, inform )
+
+!  If the nrow by ncol matrix M is stored by columns (dense or sparse), or
+!  as DENSE_BY_ROWS, copy it into M_copy in a format that is used
+!  internally (dense by rows or co-ordinate), and set copied to .TRUE.;
+!  otherwise set copied to .FALSE. and leave M_copy alone. If symmetric is
+!  .TRUE., M is square and only its lower triangle is stored
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: nrow, ncol
+      LOGICAL, INTENT( IN ) :: symmetric
+      TYPE ( SMT_type ), INTENT( IN ) :: M
+      TYPE ( SMT_type ), INTENT( INOUT ) :: M_copy
+      LOGICAL, INTENT( OUT ) :: copied
+      CHARACTER ( LEN = 1 ), INTENT( IN ) :: name
+      TYPE ( SBLS_control_type ), INTENT( IN ) :: control
+      TYPE ( SBLS_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, l, ne
+      CHARACTER ( LEN = 80 ) :: array_name
+      CHARACTER ( LEN = 17 ) :: m_type
+
+      copied = .FALSE.
+      IF ( .NOT. ALLOCATED( M%type ) ) RETURN
+      m_type = SMT_get( M%type )
+      SELECT CASE ( TRIM( m_type ) )
+      CASE ( 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+        IF ( symmetric ) THEN
+          ne = ( nrow * ( nrow + 1 ) ) / 2
+        ELSE
+          ne = nrow * ncol
+        END IF
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        ne = M%ptr( ncol + 1 ) - 1
+      CASE DEFAULT
+        RETURN
+      END SELECT
+
+!  record the dimensions and type of the copy
+
+      M_copy%m = nrow ; M_copy%n = ncol ; M_copy%ne = ne
+      array_name = 'sbls: data%' // name // '_copy%type'
+      CALL SPACE_dealloc_array( M_copy%type, inform%status,                    &
+             inform%alloc_status, array_name = array_name,                     &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      IF ( TRIM( m_type ) == 'SPARSE_BY_COLUMNS' ) THEN
+        CALL SMT_put( M_copy%type, 'COORDINATE', inform%alloc_status )
+      ELSE
+        CALL SMT_put( M_copy%type, 'DENSE', inform%alloc_status )
+      END IF
+      IF ( inform%alloc_status /= 0 ) THEN
+        inform%status = GALAHAD_error_allocate
+        inform%bad_alloc = array_name ; RETURN
+      END IF
+
+      array_name = 'sbls: data%' // name // '_copy%val'
+      CALL SPACE_resize_array( ne, M_copy%val,                                 &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+
+      SELECT CASE ( TRIM( m_type ) )
+
+!  dense by rows: copy the values
+
+      CASE ( 'DENSE_BY_ROWS' )
+        M_copy%val( : ne ) = M%val( : ne )
+
+!  dense by columns: reorder the values by rows
+
+      CASE ( 'DENSE_BY_COLUMNS' )
+        l = 0
+        IF ( symmetric ) THEN
+          DO j = 1, ncol
+            DO i = j, nrow
+              l = l + 1
+              M_copy%val( ( i * ( i - 1 ) ) / 2 + j ) = M%val( l )
+            END DO
+          END DO
+        ELSE
+          DO j = 1, ncol
+            DO i = 1, nrow
+              l = l + 1
+              M_copy%val( ncol * ( i - 1 ) + j ) = M%val( l )
+            END DO
+          END DO
+        END IF
+
+!  sparse by columns: record the row and column indices
+
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        array_name = 'sbls: data%' // name // '_copy%row'
+        CALL SPACE_resize_array( ne, M_copy%row,                               &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) RETURN
+
+        array_name = 'sbls: data%' // name // '_copy%col'
+        CALL SPACE_resize_array( ne, M_copy%col,                               &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) RETURN
+
+        DO j = 1, ncol
+          DO l = M%ptr( j ), M%ptr( j + 1 ) - 1
+            M_copy%row( l ) = M%row( l ) ; M_copy%col( l ) = j
+            M_copy%val( l ) = M%val( l )
+          END DO
+        END DO
+      END SELECT
+      copied = .TRUE.
+      RETURN
+
+!  End of subroutine SBLS_copy_matrix
+
+      END SUBROUTINE SBLS_copy_matrix
 
 !-*-*-   S B L S _ FORM _ N _ FACTORIZE _ EXPLICIT   S U B R O U T I N E   -*-
 
@@ -4278,9 +4475,10 @@
          &  ', nnz(prec,predicted factors) = ', I0, ', ', I0 )" )              &
                prefix, efactors%K%n, efactors%K%ne,                            &
                inform%SLS_inform%entries_in_factors
-          IF ( inform%SLS_inform%entries_in_factors < 0 ) THEN
-            inform%status = GALAHAD_error_analysis ; GO TO 900
-          END IF
+
+!  a negative number of entries in the factors means that the solver (e.g.,
+!  PaStiX or MUMPS) does not predict it; this is not an error
+
         ELSE
           IF ( printi ) WRITE( out,                                            &
              "(  A, ' no analysis need for matrix of order 0 ')" ) prefix
@@ -5119,8 +5317,8 @@
 !  Dummy arguments
 
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m
-      TYPE ( SMT_type ), INTENT( IN ) :: A, C
-      TYPE ( SBLS_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SMT_type ), INTENT( IN ), TARGET :: A, C
+      TYPE ( SBLS_data_type ), INTENT( INOUT ), TARGET :: data
       TYPE ( SBLS_control_type ), INTENT( IN ) :: control
       TYPE ( SBLS_inform_type ), INTENT( INOUT ) :: inform
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n + m ) :: SOL
@@ -5130,6 +5328,7 @@
 
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now
+      TYPE ( SMT_type ), POINTER :: A_used, C_used
 
 !  prefix for all output
 
@@ -5151,15 +5350,30 @@
 
       CALL CPU_TIME( time_start ) ; CALL CLOCK_time( clock_start )
 
+!  use the copies of A and C made when the matrix was factorized, if any
+
+      IF ( data%a_copied ) THEN
+        A_used => data%A_copy
+      ELSE
+        A_used => A
+      END IF
+      IF ( data%c_copied ) THEN
+        C_used => data%C_copy
+      ELSE
+        C_used => C
+      END IF
+
 !  Solve the preconditioned system
 
       IF ( inform%factorization == 3 ) THEN
         CALL SBLS_solve_null_space( data%nfactors, control, inform, SOL )
       ELSE IF ( data%efactors%lm ) THEN
-        CALL SBLS_solve_explicit_lm( n, m, A, C, data%efactors, control,       &
+        CALL SBLS_solve_explicit_lm( n, m, A_used, C_used, data%efactors,      &
+                                     control,                                  &
                                      inform, SOL, H_lm )
       ELSE IF ( inform%preconditioner >= 0 ) THEN
-        CALL SBLS_solve_explicit( n, m, A, C, data%efactors, control, inform,  &
+        CALL SBLS_solve_explicit( n, m, A_used, C_used, data%efactors,         &
+                                  control, inform,                             &
                                   SOL )
       ELSE
         CALL SBLS_solve_implicit( data%ifactors, control, inform, SOL )
@@ -5202,8 +5416,8 @@
 
       CHARACTER( LEN = 1 ) :: part
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m
-      TYPE ( SMT_type ), INTENT( IN ) :: A
-      TYPE ( SBLS_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SMT_type ), INTENT( IN ), TARGET :: A
+      TYPE ( SBLS_data_type ), INTENT( INOUT ), TARGET :: data
       TYPE ( SBLS_control_type ), INTENT( IN ) :: control
       TYPE ( SBLS_inform_type ), INTENT( INOUT ) :: inform
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n + m ) :: SOL
@@ -5212,6 +5426,7 @@
 
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now
+      TYPE ( SMT_type ), POINTER :: A_used
 
 !  the factors must have been formed successfully
 
@@ -5223,13 +5438,22 @@
 
       CALL CPU_TIME( time_start ) ; CALL CLOCK_time( clock_start )
 
+!  use the copy of A made when the matrix was factorized, if any
+
+      IF ( data%a_copied ) THEN
+        A_used => data%A_copy
+      ELSE
+        A_used => A
+      END IF
+
 !  Solve the preconditioned system
 
       IF ( inform%factorization == 3 ) THEN
 ! ** to do
 !       CALL SBLS_solve_null_space( data%nfactors, control, inform, SOL )
       ELSE IF ( inform%preconditioner >= 0 ) THEN
-        CALL SBLS_part_solve_explicit( part, n, m, A, data%efactors, control,  &
+        CALL SBLS_part_solve_explicit( part, n, m, A_used, data%efactors,      &
+                                       control,                                &
                                        inform, SOL )
       ELSE
 ! ** to do
@@ -9848,7 +10072,7 @@
 !  set H appropriately in the smt storage type
 
      data%H%n = n ; data%H%m = n
-     SELECT CASE ( H_type )
+     SELECT CASE ( STRING_upper_case( H_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
       IF ( .NOT. ( PRESENT( H_row ) .AND. PRESENT( H_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional
@@ -10001,7 +10225,7 @@
 !  set A appropriately in the smt storage type
 
      data%A%n = n ; data%A%m = m
-     SELECT CASE ( A_type )
+     SELECT CASE ( STRING_upper_case( A_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional
@@ -10150,7 +10374,7 @@
 !  set C appropriately in the smt storage type
 
      data%C%m = m ;  data%C%n = m
-     SELECT CASE ( C_type )
+     SELECT CASE ( STRING_upper_case( C_type ) )
      CASE ( 'coordinate', 'COORDINATE' )
        IF ( .NOT. ( PRESENT( C_row ) .AND. PRESENT( C_col ) ) ) THEN
          data%sbls_inform%status = GALAHAD_error_optional

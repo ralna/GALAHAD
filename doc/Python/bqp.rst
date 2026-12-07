@@ -126,17 +126,19 @@ functions
           holds the number of variables.
       H_type : string
           specifies the symmetric storage scheme used for the Hessian $H$.
-          It should be one of 'coordinate', 'sparse_by_rows', 'dense',
-          'diagonal', 'scaled_identity', 'identity', 'zero'  or 'none'; 
-          lower or upper case variants are allowed.
+          It should be one of 'coordinate', 'sparse_by_rows',
+          'sparse_by_columns', 'dense', 'dense_by_rows', 'dense_by_columns',
+          'diagonal', 'scaled_identity', 'identity', 'zero'  or 'none'; lower
+          or upper case variants are allowed.
       H_ne : int
           holds the number of entries in the  lower triangular part of
           $H$ in the sparse co-ordinate storage scheme. It need
           not be set for any of the other schemes.
       H_row : ndarray(H_ne)
           holds the row indices of the lower triangular part of $H$
-          in the sparse co-ordinate storage scheme. It need not be set for
-          any of the other schemes, and in this case can be None.
+          in the sparse co-ordinate or sparse column-wise storage schemes. It
+          need not be set for any of the other schemes, and in this case can
+          be None.
       H_col : ndarray(H_ne)
           holds the column indices of the  lower triangular part of
           $H$ in either the sparse co-ordinate, or the sparse row-wise
@@ -144,9 +146,10 @@ functions
           are used, and in this case can be None.
       H_ptr : ndarray(n+1)
           holds the starting position of each row of the lower triangular
-          part of $H$, as well as the total number of entries,
-          in the sparse row-wise storage scheme. It need not be set when the
-          other schemes are used, and in this case can be None.
+          part of $H$ in the sparse row-wise storage scheme, or of each column
+          in the sparse column-wise scheme, as well as the total number of
+          entries. It need not be set when the other schemes are used, and in
+          this case can be None.
       options : dict, optional
           dictionary of control options (see ``bqp.initialize``).
 
