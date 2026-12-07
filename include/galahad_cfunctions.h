@@ -543,6 +543,8 @@
 #define lpb_control_type lpb_control_type_s_64
 #define lpb_inform_type lpb_inform_type_s_64
 #define lpb_time_type lpb_time_type_s_64
+#define lpqp_control_type lpqp_control_type_s_64
+#define lpqp_inform_type lpqp_inform_type_s_64
 #define lsqp_control_type lsqp_control_type_s_64
 #define lsqp_inform_type lsqp_inform_type_s_64
 #define lsqp_time_type lsqp_time_type_s_64
@@ -1168,6 +1170,8 @@
 #define lpb_control_type lpb_control_type_q_64
 #define lpb_inform_type lpb_inform_type_q_64
 #define lpb_time_type lpb_time_type_q_64
+#define lpqp_control_type lpqp_control_type_q_64
+#define lpqp_inform_type lpqp_inform_type_q_64
 #define lsqp_control_type lsqp_control_type_q_64
 #define lsqp_inform_type lsqp_inform_type_q_64
 #define lsqp_time_type lsqp_time_type_q_64
@@ -1793,6 +1797,8 @@
 #define lpb_control_type lpb_control_type_64
 #define lpb_inform_type lpb_inform_type_64
 #define lpb_time_type lpb_time_type_64
+#define lpqp_control_type lpqp_control_type_64
+#define lpqp_inform_type lpqp_inform_type_64
 #define lsqp_control_type lsqp_control_type_64
 #define lsqp_inform_type lsqp_inform_type_64
 #define lsqp_time_type lsqp_time_type_64
@@ -2420,6 +2426,8 @@
 #define lpb_control_type lpb_control_type_s
 #define lpb_inform_type lpb_inform_type_s
 #define lpb_time_type lpb_time_type_s
+#define lpqp_control_type lpqp_control_type_s
+#define lpqp_inform_type lpqp_inform_type_s
 #define lsqp_control_type lsqp_control_type_s
 #define lsqp_inform_type lsqp_inform_type_s
 #define lsqp_time_type lsqp_time_type_s
@@ -3045,6 +3053,8 @@
 #define lpb_control_type lpb_control_type_q
 #define lpb_inform_type lpb_inform_type_q
 #define lpb_time_type lpb_time_type_q
+#define lpqp_control_type lpqp_control_type_q
+#define lpqp_inform_type lpqp_inform_type_q
 #define lsqp_control_type lsqp_control_type_q
 #define lsqp_inform_type lsqp_inform_type_q
 #define lsqp_time_type lsqp_time_type_q

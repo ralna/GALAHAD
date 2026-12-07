@@ -4428,6 +4428,47 @@ void cro_crossover_solution_64(void **data, struct cro_control_type_64 *control,
 void cro_terminate(void **data, struct cro_control_type *control, struct cro_inform_type *inform);
 void cro_terminate_64(void **data, struct cro_control_type_64 *control, struct cro_inform_type_64 *inform);
 
+// C interface for LPQP
+struct lpqp_control_type {
+    int32_t error;
+    int32_t out;
+    int32_t print_level;
+    double infinity;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    char h_output_format[31];
+    char a_output_format[31];
+    char prefix[31];
+};
+
+struct lpqp_control_type_64 {
+    int64_t error;
+    int64_t out;
+    int64_t print_level;
+    double infinity;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    char h_output_format[31];
+    char a_output_format[31];
+    char prefix[31];
+};
+
+struct lpqp_inform_type {
+    int32_t status;
+    int32_t alloc_status;
+    char bad_alloc[81];
+    double time;
+    double clock_time;
+};
+
+struct lpqp_inform_type_64 {
+    int64_t status;
+    int64_t alloc_status;
+    char bad_alloc[81];
+    double time;
+    double clock_time;
+};
+
 // C interface for BQPB
 struct bqpb_control_type {
     bool f_indexing;
