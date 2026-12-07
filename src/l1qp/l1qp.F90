@@ -2367,6 +2367,7 @@
       inform%primal_infeasibility = inform%CQP_inform%primal_infeasibility
       inform%dual_infeasibility = inform%CQP_inform%dual_infeasibility
       inform%complementary_slackness = inform%CQP_inform%complementary_slackness
+      inform%feasible = inform%CQP_inform%feasible
       inform%time%analyse = inform%time%analyse +                              &
         inform%CQP_inform%time%analyse - time_analyse
       inform%time%factorize = inform%time%factorize +                          &
