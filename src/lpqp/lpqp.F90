@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 15:01 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -2533,6 +2533,12 @@
              IF ( prob%A%col( l ) <= data%n ) THEN
                prob%A%val( k ) = prob%A%val( l )
                k = k + 1
+
+!  Remove the contributions from the slacks from the constraint values
+
+             ELSE
+               prob%C( i ) =                                                   &
+                 prob%C( i ) - prob%A%val( l ) * prob%X( prob%A%col( l ) )
              END IF
            END DO
          END DO
@@ -2549,6 +2555,12 @@
                prob%A%col( k ) = prob%A%col( l )
                prob%A%val( k ) = prob%A%val( l )
                k = k + 1
+
+!  Remove the contributions from the slacks from the constraint values
+
+             ELSE
+               prob%C( i ) =                                                   &
+                 prob%C( i ) - prob%A%val( l ) * prob%X( prob%A%col( l ) )
              END IF
            END DO
          END DO
