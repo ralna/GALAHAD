@@ -37,6 +37,7 @@ if build_ciface
                            'galahad_gltr.h',
                            'galahad_hash.h',
                            'galahad_ir.h',
+                           'galahad_l1qp.h',
                            'galahad_l2rt.h',
                            'galahad_lhs.h',
                            'galahad_llsr.h',
