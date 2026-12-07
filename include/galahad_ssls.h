@@ -1,7 +1,7 @@
 //* \file galahad_ssls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:05 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SSLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -442,6 +442,11 @@ void ssls_import( struct ssls_control_type *control,
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
   \li -3. The restrictions n > 0 and m >= 0 have been violated.
+  \li -9. An error was reported by SLS analyse. The return status from SLS
+       analyse is given in inform.sls_inform.status. See the documentation for
+       the GALAHAD package SLS for further details.
+  \li -26. The requested linear equation solver
+       (control.symmetric_linear_solver) is not available.
   \li -79. An optional array required by the chosen storage scheme (for
        example H_ptr for 'sparse_by_rows') has not been provided.
   \li -90. A storage type does not contain one of the relevant strings

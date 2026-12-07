@@ -132,6 +132,10 @@ and analyse the resuting structure.
                     inform.sls_inform.status. See the documentation for
                     the GALAHAD package SLS for further details.
 
+		  * **-26**
+                    The requested linear equation solver
+                    (control.symmetric_linear_solver) is not available.
+
 		  * **-79**
                     An optional array required by the chosen storage
                     scheme (for example H_ptr for 'sparse_by_rows') has

@@ -123,6 +123,10 @@ Import problem data into internal storage prior to solution.
                   * **-3**
                     The restriction m > 0 has been violated.
 
+                  * **-46**
+                    A column of A has more than control.max_col entries,
+                    so the Schur complement has been abandoned.
+
                   * **-79**
                     An optional array required by the chosen storage
                     scheme (for example A_ptr for 'sparse_by_rows') has

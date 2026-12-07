@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:05 GMT.
 
 #include "galahad_modules.h"
 
@@ -1516,6 +1516,8 @@
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
 !   -3. The restriction m > 0 has been violated.
+!  -46. A column of A has more than control%max_col entries, so the Schur
+!       complement has been abandoned.
 !  -79. An optional array required by the chosen storage scheme (for example
 !       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
 !  -90. A storage type does not contain one of the relevant strings 'DENSE',

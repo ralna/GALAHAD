@@ -1,7 +1,7 @@
 //* \file galahad_bsc.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:05 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_BSC C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -315,6 +315,8 @@ void bsc_import( struct bsc_control_type *control,
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
   \li -3. The restriction m > 0 has been violated.
+  \li -46. A column of A has more than control.max_col entries, so the Schur
+       complement has been abandoned.
   \li -79. An optional array required by the chosen storage scheme (for
        example A_ptr for 'sparse_by_rows') has not been provided.
   \li -90. A storage type does not contain one of the relevant strings

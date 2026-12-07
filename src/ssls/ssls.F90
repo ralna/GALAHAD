@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:05 GMT.
 
 #include "galahad_modules.h"
 
@@ -953,6 +953,11 @@
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
 !   -3. The restrictions n > 0 and m >= 0 have been violated.
+!   -9. An error was reported by SLS analyse. The return status from SLS analyse
+!       is given in inform%sls_inform%status. See the documentation for the
+!       GALAHAD package SLS for further details.
+!  -26. The requested linear equation solver (control%symmetric_linear_solver)
+!       is not available.
 !  -79. An optional array required by the chosen storage scheme (for example
 !       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
 !  -90. A storage type does not contain one of the relevant strings 'DENSE',
