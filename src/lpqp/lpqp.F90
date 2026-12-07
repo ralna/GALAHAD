@@ -1320,130 +1320,134 @@
 
 !  provide real workspace
 
-     IF ( lw > 0 ) THEN
+!  (data%W must be allocated, as it is passed to LPQP_real_reallocate)
+
+     IF ( lw > 0 .OR. .NOT. ALLOCATED( data%W ) ) THEN
        array_name = 'lpqp: data%W'
-       CALL SPACE_resize_array( lw, data%W,                                    &
+       CALL SPACE_resize_array( MAX( lw, 1_ip_ ), data%W,                      &
              inform%status, inform%alloc_status, array_name = array_name,      &
              deallocate_error_fatal = control%deallocate_error_fatal,          &
              exact_size = control%space_critical,                              &
              bad_alloc = inform%bad_alloc, out = error )
        IF ( inform%status /= 0 ) GO TO 900
+     END IF
 
-!  enlarge real components if required
+!  enlarge real components if required. This must be done even if no more
+!  workspace is needed, as the arrays may have been reallocated since a
+!  previous call
 
-       array_name = 'lpqp: prob%A%val'
-       CALL LPQP_real_reallocate( a_ne_orig, a_ne, prob%A%val, data%W,         &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
+     array_name = 'lpqp: prob%A%val'
+     CALL LPQP_real_reallocate( a_ne_orig, a_ne, prob%A%val, data%W,           &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
-       IF ( h_val_wanted ) THEN
-         array_name = 'lpqp: prob%H%val'
-         IF ( h_val_available ) THEN
-           CALL LPQP_real_reallocate( h_ne_orig, h_ne, prob%H%val, data%W,     &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-         ELSE
-           CALL SPACE_resize_array( h_ne, prob%H%val,                          &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 deallocate_error_fatal = control%deallocate_error_fatal,      &
-                 exact_size = control%space_critical,                          &
-                 bad_alloc = inform%bad_alloc, out = error )
-         END IF
-         IF ( inform%status /= GALAHAD_ok ) GO TO 900
-       END IF
-
-       array_name = 'lpqp: prob%G'
-       IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
-         CALL SPACE_resize_array( n, prob%G,                                   &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 deallocate_error_fatal = control%deallocate_error_fatal,      &
-                 exact_size = control%space_critical,                          &
-                 bad_alloc = inform%bad_alloc, out = error )
-         IF ( inform%status /= GALAHAD_ok ) GO TO 900
-         IF ( prob%gradient_kind == 0 ) THEN
-           prob%G( : n_orig ) = zero
-         ELSE
-           prob%G( : n_orig ) = one
-         END IF
+     IF ( h_val_wanted ) THEN
+       array_name = 'lpqp: prob%H%val'
+       IF ( h_val_available ) THEN
+         CALL LPQP_real_reallocate( h_ne_orig, h_ne, prob%H%val, data%W,       &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
        ELSE
-         CALL LPQP_real_reallocate( n_orig, n, prob%G, data%W,                 &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-         IF ( inform%status /= GALAHAD_ok ) GO TO 900
+         CALL SPACE_resize_array( h_ne, prob%H%val,                            &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = error )
        END IF
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
+     END IF
+
+     array_name = 'lpqp: prob%G'
+     IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
+       CALL SPACE_resize_array( n, prob%G,                                     &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = error )
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
+       IF ( prob%gradient_kind == 0 ) THEN
+         prob%G( : n_orig ) = zero
+       ELSE
+         prob%G( : n_orig ) = one
+       END IF
+     ELSE
+       CALL LPQP_real_reallocate( n_orig, n, prob%G, data%W,                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
+     END IF
 
 !  include gradient and function terms from original least-distance format
 
-       IF ( prob%Hessian_kind == 1 ) THEN
-         IF ( prob%target_kind == 1 ) THEN
-           prob%G( : n_orig ) = prob%G( : n_orig ) - one
-           prob%f = prob%f + half * REAL( n_orig, rp_ )
-         ELSE IF ( prob%target_kind /= 0 ) THEN
-           prob%G( : n_orig ) = prob%G( : n_orig ) - prob%X0( : n_orig )
-           prob%f = prob%f + half * SUM( prob%X0( : n_orig ) ** 2 )
-         END IF
-       ELSE IF ( prob%Hessian_kind == 2 ) THEN
-         IF ( prob%target_kind == 1 ) THEN
-           prob%G( : n_orig ) = prob%G( : n_orig )                             &
-             - prob%WEIGHT( : n_orig ) ** 2
-           prob%f = prob%f + half * SUM( prob%WEIGHT( : n_orig ) ** 2 )
-         ELSE IF ( prob%target_kind /= 0 ) THEN
-           prob%G( : n_orig ) = prob%G( : n_orig )                             &
-             - prob%X0( : n_orig ) * prob%WEIGHT( : n_orig ) ** 2
-           prob%f = prob%f + half                                              &
-             * SUM( ( prob%X0( : n_orig ) * prob%WEIGHT( : n_orig ) ) ** 2 )
-         END IF
+     IF ( prob%Hessian_kind == 1 ) THEN
+       IF ( prob%target_kind == 1 ) THEN
+         prob%G( : n_orig ) = prob%G( : n_orig ) - one
+         prob%f = prob%f + half * REAL( n_orig, rp_ )
+       ELSE IF ( prob%target_kind /= 0 ) THEN
+         prob%G( : n_orig ) = prob%G( : n_orig ) - prob%X0( : n_orig )
+         prob%f = prob%f + half * SUM( prob%X0( : n_orig ) ** 2 )
        END IF
-
-       array_name = 'lpqp: prob%C_l'
-       CALL LPQP_real_reallocate( m_orig, m, prob%C_l, data%W,                 &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%C_u'
-       CALL LPQP_real_reallocate( m_orig, m, prob%C_u, data%W,                 &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%X_l'
-       CALL LPQP_real_reallocate( n_orig, n, prob%X_l, data%W,                 &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%X_u'
-       CALL LPQP_real_reallocate( n_orig, n, prob%X_u, data%W,                 &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%X'
-       CALL LPQP_real_reallocate( n_orig, n, prob%X, data%W,                   &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%Y'
-       CALL LPQP_real_reallocate( m_orig, m, prob%Y, data%W,                   &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%Z'
-       CALL LPQP_real_reallocate( n_orig, n, prob%Z, data%W,                   &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
-
-       array_name = 'lpqp: prob%C'
-       CALL LPQP_real_reallocate( m_orig, m, prob%C, data%W,                   &
-                 inform%status, inform%alloc_status, array_name = array_name,  &
-                 bad_alloc = inform%bad_alloc )
-       IF ( inform%status /= GALAHAD_ok ) GO TO 900
+     ELSE IF ( prob%Hessian_kind == 2 ) THEN
+       IF ( prob%target_kind == 1 ) THEN
+         prob%G( : n_orig ) = prob%G( : n_orig )                               &
+           - prob%WEIGHT( : n_orig ) ** 2
+         prob%f = prob%f + half * SUM( prob%WEIGHT( : n_orig ) ** 2 )
+       ELSE IF ( prob%target_kind /= 0 ) THEN
+         prob%G( : n_orig ) = prob%G( : n_orig )                               &
+           - prob%X0( : n_orig ) * prob%WEIGHT( : n_orig ) ** 2
+         prob%f = prob%f + half                                                &
+           * SUM( ( prob%X0( : n_orig ) * prob%WEIGHT( : n_orig ) ) ** 2 )
+       END IF
      END IF
+
+     array_name = 'lpqp: prob%C_l'
+     CALL LPQP_real_reallocate( m_orig, m, prob%C_l, data%W,                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%C_u'
+     CALL LPQP_real_reallocate( m_orig, m, prob%C_u, data%W,                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%X_l'
+     CALL LPQP_real_reallocate( n_orig, n, prob%X_l, data%W,                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%X_u'
+     CALL LPQP_real_reallocate( n_orig, n, prob%X_u, data%W,                   &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%X'
+     CALL LPQP_real_reallocate( n_orig, n, prob%X, data%W,                     &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%Y'
+     CALL LPQP_real_reallocate( m_orig, m, prob%Y, data%W,                     &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%Z'
+     CALL LPQP_real_reallocate( n_orig, n, prob%Z, data%W,                     &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+     array_name = 'lpqp: prob%C'
+     CALL LPQP_real_reallocate( m_orig, m, prob%C, data%W,                     &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               bad_alloc = inform%bad_alloc )
+     IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  if required, allocate space for names for additional variables/constraints
 
