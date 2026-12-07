@@ -55,7 +55,8 @@
       USE GALAHAD_CQP_precision
       USE GALAHAD_DQP_precision
       USE GALAHAD_DLP_precision, ONLY: DLP_control_type, DLP_read_specfile,    &
-                                       DLP_next_perturbation, DLP_pounce
+                                       DLP_next_perturbation, DLP_pounce,      &
+                                       DLP_initialize
       USE GALAHAD_RPD_precision, ONLY: RPD_inform_type,                        &
                                        RPD_write_qp_problem_data
       USE GALAHAD_ROOTS_precision, ONLY: ROOTS_terminate
@@ -450,7 +451,7 @@
       control%CQP_control%stop_rel_c = - one
       control%CQP_control%stop_abs_d = - one
       control%CQP_control%stop_rel_d = - one
-!     CALL DLP_initialize( data, control%DLP_control, inform%DQP_inform )
+      CALL DLP_initialize( data, control%DLP_control, inform%DQP_inform )
       control%DLP_control%prefix = '" - DLP:"                     '
       control%DLP_control%stop_abs_p = - one
       control%DLP_control%stop_rel_p = - one
