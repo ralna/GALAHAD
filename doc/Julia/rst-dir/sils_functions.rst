@@ -68,63 +68,6 @@ keywords relate to the components of the control structure.
 
 		- is a one-dimensional array of type Vararg{Cchar} that must give the name of the specification file
 
-.. index:: pair: function; sils_import
-.. _doxid-galahad__sils_8h_1a78d5647031a8a4522541064853b021ba:
-
-.. ref-code-block:: julia
-	:class: doxyrest-title-code-block
-
-        function sils_import(T, INT, control, data, status)
-
-Import problem data into internal storage prior to solution.
-
-.. rubric:: Parameters:
-
-.. list-table::
-	:widths: 20 80
-
-	*
-		- control
-
-		- is a structure whose members provide control parameters for the remaining procedures (see :ref:`sils_control_type <doxid-structsils__control__type>`)
-
-	*
-		- data
-
-		- holds private internal data
-
-	*
-		- status
-
-		- is a scalar variable of type INT that gives the exit
-		  status from the package. Possible values are:
-
-		  * **1**
-                    The import was successful, and the package is ready
-                    for the solve phase
-
-		  * **-1**
-                    An allocation error occurred. A message indicating
-                    the offending array is written on unit
-                    control.error, and the returned allocation status
-                    and a string containing the name of the offending
-                    array are held in inform.alloc_status and
-                    inform.bad_alloc respectively.
-
-		  * **-2**
-                    A deallocation error occurred. A message indicating
-                    the offending array is written on unit control.error
-                    and the returned allocation status and a string
-                    containing the name of the offending array are held
-                    in inform.alloc_status and inform.bad_alloc
-                    respectively.
-
-		  * **-3**
-                    The restriction n > 0 or requirement that type
-                    contains its relevant string 'dense', 'coordinate',
-                    'sparse_by_rows', 'diagonal' or 'absent' has been
-                    violated.
-
 .. index:: pair: function; sils_reset_control
 .. _doxid-galahad__sils_8h_1a34e5304b29c89525543cd512f426ac4f:
 
@@ -133,7 +76,7 @@ Import problem data into internal storage prior to solution.
 
         function sils_reset_control(T, INT, control, data, status)
 
-Reset control parameters after import if required.
+Reset control parameters if required.
 
 .. rubric:: Parameters:
 
@@ -156,9 +99,8 @@ Reset control parameters after import if required.
 		- is a scalar variable of type INT that gives the exit
 		  status from the package. Possible values are:
 
-		  * **1**
-                    The import was successful, and the package is ready
-                    for the solve phase
+		  * **0**
+                    The control parameters were reset.
 
 .. index:: pair: function; sils_information
 .. _doxid-galahad__sils_8h_1a27320b6d18c7508283cfb19dc8fecf37:

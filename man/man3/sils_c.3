@@ -41,9 +41,6 @@ galahad_sils.h
 .RI "void \fBsils_read_specfile\fP (struct \fBsils_control_type\fP *control, const char specfile[])"
 .br
 .ti -1c
-.RI "void \fBsils_import\fP (struct \fBsils_control_type\fP *control, void **data, int *status)"
-.br
-.ti -1c
 .RI "void \fBsils_reset_control\fP (struct \fBsils_control_type\fP *control, void **data, int *status)"
 .br
 .ti -1c
@@ -426,32 +423,8 @@ Read the content of a specification file, and assign values associated with give
 .RE
 .PP
 
-.SS "void sils_import (struct \fBsils_control_type\fP * control, void ** data, int * status)"
-Import problem data into internal storage prior to solution\&.
-.PP
-\fBParameters\fP
-.RS 4
-\fIcontrol\fP is a struct whose members provide control paramters for the remaining prcedures (see \fBsils_control_type\fP)
-.br
-\fIdata\fP holds private internal data
-.br
-\fIstatus\fP is a scalar variable of type int, that gives the exit status from the package\&. Possible values are: 
-.PD 0
-
-.IP "\(bu" 2
-1\&. The import was succesful, and the package is ready for the solve phase 
-.IP "\(bu" 2
--1\&. An allocation error occurred\&. A message indicating the offending array is written on unit control\&.error, and the returned allocation status and a string containing the name of the offending array are held in inform\&.alloc_status and inform\&.bad_alloc respectively\&. 
-.IP "\(bu" 2
--2\&. A deallocation error occurred\&. A message indicating the offending array is written on unit control\&.error and the returned allocation status and a string containing the name of the offending array are held in inform\&.alloc_status and inform\&.bad_alloc respectively\&. 
-.IP "\(bu" 2
--3\&. The restriction n > 0 or requirement that type contains its relevant string 'dense', 'coordinate', 'sparse_by_rows', 'diagonal' or 'absent' has been violated\&. 
-.PP
-.RE
-.PP
-
 .SS "void sils_reset_control (struct \fBsils_control_type\fP * control, void ** data, int * status)"
-Reset control parameters after import if required\&.
+Reset control parameters if required\&.
 .PP
 \fBParameters\fP
 .RS 4
@@ -463,7 +436,7 @@ Reset control parameters after import if required\&.
 .PD 0
 
 .IP "\(bu" 2
-1\&. The import was succesful, and the package is ready for the solve phase 
+0\&. The control parameters were reset\&. 
 .PP
 .RE
 .PP

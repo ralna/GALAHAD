@@ -143,50 +143,6 @@ function gls_read_specfile(::Type{Float128}, ::Type{Int64}, control, specfile)
                                                         specfile::Ptr{Cchar})::Cvoid
 end
 
-export gls_import
-
-function gls_import(::Type{Float32}, ::Type{Int32}, control, data, status)
-  @ccall libgalahad_single.gls_import_s(control::Ptr{gls_control_type{Float32,
-                                                                      Int32}},
-                                        data::Ptr{Ptr{Cvoid}},
-                                        status::Ptr{Int32})::Cvoid
-end
-
-function gls_import(::Type{Float32}, ::Type{Int64}, control, data, status)
-  @ccall libgalahad_single_64.gls_import_s_64(control::Ptr{gls_control_type{Float32,
-                                                                            Int64}},
-                                              data::Ptr{Ptr{Cvoid}},
-                                              status::Ptr{Int64})::Cvoid
-end
-
-function gls_import(::Type{Float64}, ::Type{Int32}, control, data, status)
-  @ccall libgalahad_double.gls_import(control::Ptr{gls_control_type{Float64,
-                                                                    Int32}},
-                                      data::Ptr{Ptr{Cvoid}},
-                                      status::Ptr{Int32})::Cvoid
-end
-
-function gls_import(::Type{Float64}, ::Type{Int64}, control, data, status)
-  @ccall libgalahad_double_64.gls_import_64(control::Ptr{gls_control_type{Float64,
-                                                                          Int64}},
-                                            data::Ptr{Ptr{Cvoid}},
-                                            status::Ptr{Int64})::Cvoid
-end
-
-function gls_import(::Type{Float128}, ::Type{Int32}, control, data, status)
-  @ccall libgalahad_quadruple.gls_import_q(control::Ptr{gls_control_type{Float128,
-                                                                         Int32}},
-                                           data::Ptr{Ptr{Cvoid}},
-                                           status::Ptr{Int32})::Cvoid
-end
-
-function gls_import(::Type{Float128}, ::Type{Int64}, control, data, status)
-  @ccall libgalahad_quadruple_64.gls_import_q_64(control::Ptr{gls_control_type{Float128,
-                                                                               Int64}},
-                                                 data::Ptr{Ptr{Cvoid}},
-                                                 status::Ptr{Int64})::Cvoid
-end
-
 export gls_reset_control
 
 function gls_reset_control(::Type{Float32}, ::Type{Int32}, control, data,

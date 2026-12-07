@@ -325,8 +325,6 @@ void gls_initialize(void **data, struct gls_control_type *control);
 void gls_initialize_64(void **data, struct gls_control_type_64 *control);
 void gls_read_specfile(struct gls_control_type *control, char *specfile);
 void gls_read_specfile_64(struct gls_control_type_64 *control, char *specfile);
-void gls_import(struct gls_control_type *control, void **data, int32_t *status);
-void gls_import_64(struct gls_control_type_64 *control, void **data, int64_t *status);
 void gls_reset_control(struct gls_control_type *control, void **data, int32_t *status);
 void gls_reset_control_64(struct gls_control_type_64 *control, void **data, int64_t *status);
 void gls_information(void **data, struct gls_ainfo_type *ainfo, struct gls_finfo_type *finfo, struct gls_sinfo_type *sinfo, int32_t *status);
@@ -2112,8 +2110,6 @@ void sils_initialize(void **data, struct sils_control_type *control, int32_t *st
 void sils_initialize_64(void **data, struct sils_control_type_64 *control, int64_t *status);
 void sils_read_specfile(struct sils_control_type *control, char *specfile);
 void sils_read_specfile_64(struct sils_control_type_64 *control, char *specfile);
-void sils_import(struct sils_control_type *control, void **data, int32_t *status);
-void sils_import_64(struct sils_control_type_64 *control, void **data, int64_t *status);
 void sils_reset_control(struct sils_control_type *control, void **data, int32_t *status);
 void sils_reset_control_64(struct sils_control_type_64 *control, void **data, int64_t *status);
 void sils_information(void **data, struct sils_ainfo_type *ainfo, struct sils_finfo_type *finfo, struct sils_sinfo_type *sinfo, int32_t *status);

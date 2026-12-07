@@ -1,7 +1,7 @@
 //* \file galahad_sils.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:04 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SILS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -516,38 +516,6 @@ void sils_read_specfile( struct sils_control_type *control,
               the specification file
 */
 
-// *-*-*-*-*-*-*-*-*-*-*-*-    S I L S  _ I M P O R T   -*-*-*-*-*-*-*-*-*-*
-
-void sils_import( struct sils_control_type *control,
-                  void **data,
-                  ipc_ *status );
-
-/*!<
- Import problem data into internal storage prior to solution.
-
- @param[in] control is a struct whose members provide control
-  paramters for the remaining prcedures (see sils_control_type)
-
- @param[in,out] data holds private internal data
-
- @param[in,out] status is a scalar variable of type ipc_, that gives
-    the exit status from the package. Possible values are:
-  \li  1. The import was succesful, and the package is ready for the solve phase
-  \li -1. An allocation error occurred. A message indicating the
-       offending array is written on unit control.error, and the
-       returned allocation status and a string containing the name
-       of the offending array are held in inform.alloc_status and
-       inform.bad_alloc respectively.
-  \li -2. A deallocation error occurred.  A message indicating the
-       offending array is written on unit control.error and the
-       returned allocation status and a string containing the
-       name of the offending array are held in
-       inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       'diagonal' or 'absent' has been violated.
-*/
-
 // *-*-*-*-*-*-*-    S I L S  _ R E S E T _ C O N T R O L   -*-*-*-*-*-*-*
 
 void sils_reset_control( struct sils_control_type *control,
@@ -555,7 +523,7 @@ void sils_reset_control( struct sils_control_type *control,
                          ipc_ *status );
 
 /*!<
- Reset control parameters after import if required.
+ Reset control parameters if required.
 
  @param[in] control is a struct whose members provide control
   paramters for the remaining prcedures (see sils_control_type)
@@ -564,7 +532,7 @@ void sils_reset_control( struct sils_control_type *control,
 
  @param[in,out] status is a scalar variable of type ipc_, that gives
     the exit status from the package. Possible values are:
-  \li  1. The import was succesful, and the package is ready for the solve phase
+  \li  0. The control parameters were reset.
 */
 
 // *-*-*-*-*-*-*-*-*-*-    S I L S  _ I N F O R M A T I O N   -*-*-*-*-*-*-*-*
