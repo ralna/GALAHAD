@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -3820,7 +3820,7 @@
 
      error = data%bqp_control%error
      space_critical = data%bqp_control%space_critical
-     deallocate_error_fatal = data%bqp_control%space_critical
+     deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
 !  record that the Hessian is not explicitly available
 
@@ -3976,7 +3976,7 @@
 
      error = data%bqp_control%error
      space_critical = data%bqp_control%space_critical
-     deallocate_error_fatal = data%bqp_control%space_critical
+     deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
 !  record that the Hessian is explicitly available
 
@@ -4494,7 +4494,7 @@
 
        error = data%bqp_control%error
        space_critical = data%bqp_control%space_critical
-       deallocate_error_fatal = data%bqp_control%space_critical
+       deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
        array_name = 'bqp: data%reverse%NZ_prod'
        CALL SPACE_resize_array( n, data%reverse%NZ_prod,                       &
