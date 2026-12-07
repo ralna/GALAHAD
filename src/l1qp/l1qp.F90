@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 09:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:11 GMT.
 
 #include "galahad_modules.h"
 
@@ -2907,7 +2907,7 @@ H_loop: DO i = 1, prob%n
                                  data%Y_last, data%HPV, data%Z_last,           &
                                  data%V_bnd, data%H_sbls, data%A_sbls,         &
                                  data%C_sbls, data%SCU_mat, H_val = H_val,     &
-                                 C_stat = C_stat, X_stat = X_stat,             &
+                                 C_stat = data%C_stat, X_stat = data%X_stat,   &
                                  initial = initial )
           ELSE
             CALL DQP_solve_main( prob%n, prob%m, data%dims_dqp, prob%A%val,    &
@@ -2939,7 +2939,7 @@ H_loop: DO i = 1, prob%n
                                  data%V_bnd, data%H_sbls, data%A_sbls,         &
                                  data%C_sbls, data%SCU_mat,                    &
                                  H_val = H_val, G = prob%G,                    &
-                                 C_stat = C_stat, X_stat = X_stat,             &
+                                 C_stat = data%C_stat, X_stat = data%X_stat,   &
                                  initial = initial )
           END IF
 !write(6,"( A, ( 5ES12.4 ) )" ) ' X ', prob%X
@@ -2958,7 +2958,8 @@ H_loop: DO i = 1, prob%n
             CALL DLP_pounce( prob%n, prob%m, data%dims_dqp, prob%A%val,        &
                              prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
                              prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
-                             prob%C, prob%gradient_kind, C_stat, X_stat,       &
+                             prob%C, prob%gradient_kind,                       &
+                             data%C_stat( : prob%m ), data%X_stat( : prob%n ), &
                              dqp_control, inform%DQP_inform, pounced,          &
                              G = prob%G )
             IF ( inform%DQP_inform%status /= GALAHAD_ok ) EXIT
@@ -3000,7 +3001,8 @@ H_loop: DO i = 1, prob%n
                                       data%SCALE_C, data%A_s, data%Y_last,     &
                                       data%Z_last, data%A_sbls, data%C_sbls,   &
                                       data%SCU_mat, G = prob%G,                &
-                                      C_stat = C_stat, X_stat = X_stat )
+                                      C_stat = data%C_stat,                    &
+                                      X_stat = data%X_stat )
 
 !  stop if the extrapolation failed (the refinement is then abandoned)
 
@@ -3444,7 +3446,8 @@ H_loop: DO i = 1, prob%n
          &   '          X_u            Z        st' )" ) prefix
           DO i = 1, prob%n
             WRITE( control%out, "( A, I7, 4ES15.7, I3 )" ) prefix, i,          &
-            prob%X_l( i ), prob%X( i ), prob%X_u( i ), prob%Z( i ), X_stat( i )
+            prob%X_l( i ), prob%X( i ), prob%X_u( i ), prob%Z( i ),            &
+            data%X_stat( i )
           END DO
 
           IF ( prob%m > 0 ) THEN
@@ -3453,7 +3456,7 @@ H_loop: DO i = 1, prob%n
             DO i = 1, prob%m
               WRITE( control%out, "( A, I7, 4ES15.7, I3 )" ) prefix, i,        &
                 prob%C_l( i ), prob%C( i ), prob%C_u( i ), prob%Y( i ),        &
-                C_stat( i )
+                data%C_stat( i )
             END DO
           END IF
         END IF
