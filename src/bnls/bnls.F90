@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -3884,7 +3884,7 @@ end if
 
      error = data%bnls_control%error
      space_critical = data%bnls_control%space_critical
-     deallocate_error_fatal = data%bnls_control%space_critical
+     deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
 !  allocate vector space if required
 
@@ -4059,7 +4059,7 @@ end if
 
      error = data%bnls_control%error
      space_critical = data%bnls_control%space_critical
-     deallocate_error_fatal = data%bnls_control%space_critical
+     deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
 !  set Jr appropriately in the nlp storage type
 
@@ -4328,7 +4328,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4416,7 +4417,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4504,7 +4506,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4604,7 +4607,7 @@ end if
 
        error = data%bnls_control%error
        space_critical = data%bnls_control%space_critical
-       deallocate_error_fatal = data%bnls_control%space_critical
+       deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
        IF ( PRESENT( W ) ) THEN
          array_name = 'bnls: data%nlp%W'

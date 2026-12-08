@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -1380,6 +1380,10 @@
           END IF
         END IF
         data%trans = data%trans + 1
+
+!  record the number of entries in A, which is now stored by rows
+
+        a_ne = prob%A%ptr( prob%m + 1 ) - 1
       END IF
 
 !  Special case: no free variables
@@ -2347,7 +2351,9 @@
                             get_x = .TRUE., get_y = .TRUE.,                    &
                             get_z = .TRUE., get_c = .TRUE. )
         END IF
-        CALL QPP_terminate( data%QPP_map, data%QPP_control, data%QPP_inform )
+
+!  the map is retained for a subsequent solve with the same structure;
+!  it is discarded by WCP_terminate
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
         inform%time%preprocess =                                               &
@@ -8166,7 +8172,7 @@
 
      error = data%wcp_control%error
      space_critical = data%wcp_control%space_critical
-     deallocate_error_fatal = data%wcp_control%space_critical
+     deallocate_error_fatal = data%wcp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 
