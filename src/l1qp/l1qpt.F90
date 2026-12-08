@@ -1097,7 +1097,8 @@
 !  random LPs below (with its inactive constraints bounded on one side
 !  only) is solved as an l_1 penalty problem, and DQP is only allowed a
 !  single iteration for each perturbed problem, so the solution found
-!  before the refinement must be returned, with statuses that match it
+!  before the refinement must be returned, with a warning, and with
+!  statuses that match it
 !  ======================================================================
 
    WRITE( 6, "( /, ' failed refinement test ', / )" )
@@ -1158,7 +1159,7 @@
          n_wrong = n_wrong + 1
      END IF
    END DO
-   IF ( info%status /= GALAHAD_ok ) THEN
+   IF ( info%status /= GALAHAD_warning_inaccurate_solution ) THEN
      WRITE( 6, "( ' failed refinement test: L1QP_solve exit status = ', I0,   &
     &             ' FAILED' )" ) info%status
      STOP 1

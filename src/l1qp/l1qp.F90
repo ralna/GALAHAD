@@ -454,8 +454,11 @@
       control%CQP_control%stop_rel_d = - one
       CALL DLP_initialize( data, control%DLP_control, inform%DQP_inform )
       control%DLP_control%prefix = '" - DLP:"                     '
-      control%DLP_control%stop_abs_p = - one
-      control%DLP_control%stop_rel_p = - one
+
+!  the primal accuracies set by DLP_initialize are kept: they are the only
+!  ones used by DQP's stopping rule, and asking for more (for example the
+!  accuracy achieved by CQP) may not be achievable when refining the solution
+
       control%DLP_control%stop_abs_c = - one
       control%DLP_control%stop_rel_c = - one
       control%DLP_control%stop_abs_d = - one
@@ -1079,6 +1082,10 @@
 !    has possible values:
 !
 !     0 Normal termination with a locally optimal solution.
+!
+!     2 The refinement of the solution of a linear program (control%refine)
+!       failed, so the less accurate solution of the perturbed problem that
+!       was found before it has been returned.
 !
 !    -1 An allocation error occured; the status is given in the component
 !       alloc_status.
@@ -3445,8 +3452,15 @@ H_loop: DO i = 1, prob%n
           inform%dual_infeasibility = dinf_save
           inform%complementary_slackness = comp_save
           inform%feasible = feasible_save
+
+!  the retained solution is that of the perturbed problem solved by CQP,
+!  and so is less accurate than the refined one would have been
+
+          IF ( inform%status == GALAHAD_ok )                                   &
+            inform%status = GALAHAD_warning_inaccurate_solution
           IF ( printi ) WRITE( control%out, "( A, ' refinement failed, so',    &
-         &  ' the solution found before it is retained' )" ) prefix
+         &  ' the less accurate solution found before it is retained' )" )     &
+            prefix
         END IF
         DEALLOCATE( X_save, Z_save, X_stat_save, Y_save, C_save, C_stat_save, &
                     STAT = save_status )
