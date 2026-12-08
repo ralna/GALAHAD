@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 09:10 GMT.
 
 #include "galahad_modules.h"
 
@@ -901,7 +901,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !   vi) identity
@@ -1054,6 +1054,17 @@
 !    x_l <= x <= x_u). On successful exit, it will contain
 !   the required vector of dual variables.
 !
+!   If control%rho is positive, the allocatable array components of prob
+!   (such as %X, %C, %Y, %Z, %G, the bounds and the matrix components) may
+!   be enlarged to accommodate the l_1 penalty reformulation of the problem.
+!   On exit, %n and %m are restored, and only the leading %n (or %m, or the
+!   original number of matrix entries) components are meaningful. The user
+!   may reallocate these arrays to their original sizes before a further
+!   call. If %new_problem_structure is .FALSE. but control%rho has changed
+!   between zero and positive since the structure was last set up, the
+!   problem is treated as having a new structure. %new_problem_structure is
+!   returned unchanged.
+!
 !  data is a structure of type L1QP_data_type which holds private internal data
 !
 !  control is a structure of type L1QP_control_type that controls the
@@ -1163,7 +1174,7 @@
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: H_val_save
       INTEGER ( KIND = ip_ ) :: hessian_kind_save, h_ne_save
       CHARACTER ( LEN = 30 ) :: h_type_save
-      LOGICAL :: h_replaced, h_val_allocated
+      LOGICAL :: h_replaced, h_val_allocated, new_structure_on_entry
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: Y_save, C_save
       CHARACTER ( LEN = 80 ) :: array_name
       TYPE ( CQP_control_type ) :: CQP_control
@@ -1180,6 +1191,10 @@
 
       IF ( control%out > 0 .AND. control%print_level >= 5 )                    &
         WRITE( control%out, "( A, ' entering L1QP_solve ' )" ) prefix
+
+!  record new_problem_structure, so that it may be returned unchanged
+
+      new_structure_on_entry = prob%new_problem_structure
 
 !  see if the problem is an LP
 
@@ -1320,6 +1335,15 @@
         data%new_problem_structure = prob%new_problem_structure
         data%save_structure = .FALSE.
       END IF
+
+!  the problem passed to the inner solvers has a different structure when
+!  rho is positive, so a structure set up with rho zero cannot be reused
+!  with rho positive, or vice versa. In this case, treat the problem as new
+
+      IF ( ( control%rho > zero ) .NEQV. data%penalty_structure )              &
+        prob%new_problem_structure = .TRUE.
+      IF ( prob%new_problem_structure )                                        &
+        data%penalty_structure = control%rho > zero
 
 !  store the problem dimensions
 
@@ -1492,6 +1516,7 @@
             END SELECT
           END IF
           IF ( inform%status /= GALAHAD_ok ) THEN
+            prob%new_problem_structure = new_structure_on_entry
             CALL L1QP_restore_hessian( )
             RETURN
           END IF
@@ -3493,6 +3518,7 @@ H_loop: DO i = 1, prob%n
 !  compute total time
 
   800 CONTINUE
+      prob%new_problem_structure = new_structure_on_entry
       CALL L1QP_restore_hessian( )
       CALL CPU_time( time_now ) ; CALL CLOCK_time( clock_now )
       inform%time%total = inform%time%total + REAL( time_now - time_start, rp_ )
@@ -3522,6 +3548,7 @@ H_loop: DO i = 1, prob%n
 !  allocation error
 
   900 CONTINUE
+      prob%new_problem_structure = new_structure_on_entry
       CALL L1QP_restore_hessian( )
       inform%status = GALAHAD_error_allocate
       CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
