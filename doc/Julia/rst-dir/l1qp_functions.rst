@@ -253,6 +253,12 @@ program (if control.rho $\leq$ 0).
 		  * **0**
                     The run was successful.
 
+		  * **2**
+                    The refinement of the solution of a linear program
+                    requested by control.refine failed, and so the less
+                    accurate solution of the perturbed problem found
+                    before it has been returned.
+
 		  * **-1**
                     An allocation error occurred. A message indicating
                     the offending array is written on unit
