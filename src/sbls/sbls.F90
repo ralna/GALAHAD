@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -10067,7 +10067,7 @@
 
      error = data%sbls_control%error
      space_critical = data%sbls_control%space_critical
-     deallocate_error_fatal = data%sbls_control%space_critical
+     deallocate_error_fatal = data%sbls_control%deallocate_error_fatal
 
 !  set H appropriately in the smt storage type
 
