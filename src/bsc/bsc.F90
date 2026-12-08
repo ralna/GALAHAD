@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -1580,7 +1580,7 @@
 
      error = data%bsc_control%error
      space_critical = data%bsc_control%space_critical
-     deallocate_error_fatal = data%bsc_control%space_critical
+     deallocate_error_fatal = data%bsc_control%deallocate_error_fatal
 
      data%n = n ; data%m = m
 
