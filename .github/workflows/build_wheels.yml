@@ -53,8 +53,10 @@ jobs:
     strategy:
       fail-fast: ${{ github.ref_type == 'tag' }}
       matrix:
-        # Note: builds on these are backward compatible
-        os: [ubuntu-latest, macos-15-intel, macos-15, windows-latest]
+        # Note: builds on these are backward compatible. The Intel macOS
+        # wheels (macos-15-intel) are only built and tested for releases
+        # (version tags), not for pull requests and pushes to master
+        os: ${{ github.ref_type == 'tag' && fromJSON('["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-15", "windows-latest"]') }}
 
     steps:
       - uses: actions/checkout@v4
