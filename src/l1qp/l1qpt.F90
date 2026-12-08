@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:11 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -23,7 +23,7 @@
    INTEGER ( KIND = i8_ ) :: lp_seed
    REAL ( KIND = rp_ ) :: lp_f, lp_f_sol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
-   INTEGER ( KIND = ip_ ) :: l, a_ne_save
+   INTEGER ( KIND = ip_ ) :: l, a_ne_save, n_wrong
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_row, A_col
    REAL ( KIND = rp_ ) :: viol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: A_val, C_l, C_u, X_l, X_u
@@ -1097,7 +1097,7 @@
 !  random LPs below (with its inactive constraints bounded on one side
 !  only) is solved as an l_1 penalty problem, and DQP is only allowed a
 !  single iteration for each perturbed problem, so the solution found
-!  before the refinement must be returned
+!  before the refinement must be returned, with statuses that match it
 !  ======================================================================
 
    WRITE( 6, "( /, ' failed refinement test ', / )" )
@@ -1135,6 +1135,29 @@
    viol = MAX( 0.0_rp_, MAXVAL( C_l - p%C( : m ) ),                           &
                MAXVAL( p%C( : m ) - C_u ), MAXVAL( X_l - p%X( : n ) ),        &
                MAXVAL( p%X( : n ) - X_u ) )
+
+!  count the variables and constraints whose returned status does not match
+!  the returned solution, i.e., that are said to be on a bound but are not
+
+   n_wrong = 0
+   DO i = 1, n
+     IF ( X_stat( i ) < 0 ) THEN
+       IF ( ABS( p%X( i ) - X_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( X_stat( i ) > 0 ) THEN
+       IF ( ABS( p%X( i ) - X_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
+   DO i = 1, m
+     IF ( C_stat( i ) < 0 ) THEN
+       IF ( ABS( p%C( i ) - C_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( C_stat( i ) > 0 ) THEN
+       IF ( ABS( p%C( i ) - C_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
    IF ( info%status /= GALAHAD_ok ) THEN
      WRITE( 6, "( ' failed refinement test: L1QP_solve exit status = ', I0,   &
     &             ' FAILED' )" ) info%status
@@ -1142,6 +1165,10 @@
    ELSE IF ( viol > control%stop_abs_p ) THEN
      WRITE( 6, "( ' failed refinement test: infeasible solution,',            &
     &             ' violation = ', ES8.1, ' FAILED' )" ) viol
+     STOP 1
+   ELSE IF ( n_wrong > 0 ) THEN
+     WRITE( 6, "( ' failed refinement test: ', I0, ' statuses do not',       &
+    &             ' match the solution FAILED' )" ) n_wrong
      STOP 1
    ELSE
      WRITE( 6, "( ' failed refinement test: feasible solution' )" )

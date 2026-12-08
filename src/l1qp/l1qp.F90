@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:11 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
 
 #include "galahad_modules.h"
 
@@ -49,7 +49,8 @@
                                  L1QP_abs_AX => QPD_abs_AX,                    &
                                  L1QP_abs_HX => QPD_abs_HX
       USE GALAHAD_QPP_precision
-      USE GALAHAD_SORT_precision, ONLY: SORT_inverse_permute
+      USE GALAHAD_SORT_precision, ONLY: SORT_inverse_permute,                  &
+                                        SORT_inplace_permute
       USE GALAHAD_CRO_precision
       USE GALAHAD_LPQP_precision
       USE GALAHAD_CQP_precision
@@ -2699,6 +2700,18 @@
           END IF
         END IF
         data%trans = data%trans + 1
+      END IF
+
+!  the statuses found by CQP refer to the original order of the variables
+!  and constraints, but DQP uses the order of the problem just preprocessed.
+!  Permute them to match; they are permuted back when the problem is
+!  restored to its original form on exit
+
+      IF ( data%trans == 1 ) THEN
+        CALL SORT_inplace_permute( data%QPP_map_dqp%m, data%QPP_map_dqp%c_map, &
+                                   IX = data%C_stat( : data%QPP_map_dqp%m ) )
+        CALL SORT_inplace_permute( data%QPP_map_dqp%n, data%QPP_map_dqp%x_map, &
+                                   IX = data%X_stat( : data%QPP_map_dqp%n ) )
       END IF
 
 !write(6,*) ' n_active, m_active ',  &
