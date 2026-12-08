@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:26 GMT.
 
 #include "galahad_modules.h"
 
@@ -687,12 +687,10 @@
       map%m = prob%m
       IF ( prob%Hessian_kind < 0 ) THEN
         CALL QPT_put_H( map%h_type_original, SMT_get( prob%H%type ) )
-        IF ( SMT_get( prob%H%type ) == 'COORDINATE' )                          &
-           map%h_ne_original = prob%H%ne
+        map%h_ne_original = prob%H%ne
       END IF
       CALL QPT_put_A( map%a_type_original, SMT_get( prob%A%type ) )
-      IF ( SMT_get( prob%A%type ) == 'COORDINATE' )                            &
-         map%a_ne_original = prob%A%ne
+      map%a_ne_original = prob%A%ne
 
       IF ( prob%Hessian_kind < 0 ) THEN
 
@@ -3762,14 +3760,17 @@
 !          PRESENT( get_A ) ) prob%A%ne = map%a_ne_original
 !     IF ( PRESENT( get_all ) .OR. PRESENT( get_all_parametric ) .OR.          &
 !          PRESENT( get_H ) ) prob%H%ne = map%h_ne_original
+
+!  restore the numbers of entries in H and A, whatever their original storage
+!  schemes; the reordered matrices are stored by rows, and for example an
+!  identity H then has n entries, while the caller may hold none
+
       IF ( prob%Hessian_kind < 0 ) THEN
         CALL QPT_put_H( prob%H%type, SMT_get( map%h_type_original ) )
-        IF ( SMT_get( prob%H%type ) == 'COORDINATE' )                          &
-           prob%H%ne = map%h_ne_original
+        prob%H%ne = map%h_ne_original
       END IF
       CALL QPT_put_A( prob%A%type, SMT_get( map%a_type_original ) )
-      IF ( SMT_get( prob%A%type ) == 'COORDINATE' )                            &
-         prob%A%ne = map%a_ne_original
+      prob%A%ne = map%a_ne_original
 
       inform%status = GALAHAD_ok
       RETURN
