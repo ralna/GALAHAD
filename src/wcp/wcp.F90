@@ -1380,6 +1380,10 @@
           END IF
         END IF
         data%trans = data%trans + 1
+
+!  record the number of entries in A, which is now stored by rows
+
+        a_ne = prob%A%ptr( prob%m + 1 ) - 1
       END IF
 
 !  Special case: no free variables
@@ -2347,7 +2351,9 @@
                             get_x = .TRUE., get_y = .TRUE.,                    &
                             get_z = .TRUE., get_c = .TRUE. )
         END IF
-        CALL QPP_terminate( data%QPP_map, data%QPP_control, data%QPP_inform )
+
+!  the map is retained for a subsequent solve with the same structure;
+!  it is discarded by WCP_terminate
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
         inform%time%preprocess =                                               &

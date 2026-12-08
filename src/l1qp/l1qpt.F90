@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 08:59 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1480,22 +1480,31 @@
 !    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
 
 !  with H = ( 4 1 0 / 1 3 1 / 0 1 2 ) and A = ( 2 1 0 / 0 1 1 ), is solved
-!  for each format, first directly (rho = 0, pass 1) and then as an
-!  l_1 penalty problem (rho = 10, pass 2). The solutions must agree with
-!  those found with the matrices in upper-case co-ordinate form. (Solving
-!  again with the structure reused, new_problem_structure = .FALSE., is
-!  not tested, as it does not yet give the right solutions)
+!  for each format, directly (rho = 0) and as an l_1 penalty problem
+!  (rho = 10), both with a new structure and again with the structure
+!  reused (new_problem_structure = .FALSE.) and the values of H and A
+!  doubled. The last two passes reuse the structure while rho switches
+!  between zero and positive, when L1QP must set up a new structure
+!  itself. The solutions must agree with those found with the matrices in
+!  upper-case co-ordinate form, and new_problem_structure must be returned
+!  unchanged. Only the first n components of x are compared, as the arrays
+!  in pf may be enlarged when rho is positive
 
 !  Local variables
 
-     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6, np = 6
      REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
      INTEGER ( KIND = ip_ ) :: ih, ia, pass, failures
      INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
      INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_f
      REAL ( KIND = rp_ ) :: tol, err
-     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: obj_ref
-     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     REAL ( KIND = rp_ ), DIMENSION( np ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n, np ) :: X_ref
+     REAL ( KIND = rp_ ), DIMENSION( np ), PARAMETER ::                        &
+       rho = (/ 0.0_rp_, 0.0_rp_, 10.0_rp_, 10.0_rp_, 0.0_rp_, 10.0_rp_ /),    &
+       scale = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 2.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     LOGICAL, DIMENSION( np ), PARAMETER :: new_structure =                    &
+       (/ .TRUE., .FALSE., .TRUE., .FALSE., .FALSE., .FALSE. /)
      INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
        fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
      CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
@@ -1530,28 +1539,30 @@
        CALL L1QP_initialize( dataf, controlf, informf )
        CALL WHICH_sls( controlf )
        controlf%infinity = infty_f
-       DO pass = 1, 2
-         IF ( pass == 1 ) THEN
-           controlf%rho = 0.0_rp_
-         ELSE
-           controlf%rho = 10.0_rp_
-         END IF
-         pf%new_problem_structure = .TRUE.
+       DO pass = 1, np
+         controlf%rho = rho( pass )
+         pf%new_problem_structure = new_structure( pass )
          CALL FORMAT_SET_MATRICES( pf, .TRUE., types( ih ), types( ia ),       &
-                                   fmt_id( ih ), fmt_id( ia ), 1.0_rp_ )
+                                   fmt_id( ih ), fmt_id( ia ), scale( pass ) )
          pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
          CALL L1QP_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
+         IF ( pf%new_problem_structure .NEQV. new_structure( pass ) ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0,                      &
+          &             ': new_problem_structure changed FAILED' )" )          &
+             types( ih ), types( ia ), pass
+           failures = failures + 1
+         END IF
          IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
           &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
              informf%status
            failures = failures + 1
          ELSE IF ( ih == 0 ) THEN
-           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X
+           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X( : n )
          ELSE
            err = MAX( ABS( informf%obj - obj_ref( pass ) )                     &
                         / MAX( 1.0_rp_, ABS( obj_ref( pass ) ) ),              &
-                      MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                &
+                      MAXVAL( ABS( pf%X( : n ) - X_ref( : , pass ) ) )         &
                         / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) ) )
            IF ( err > tol ) THEN
              WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': error ',        &
