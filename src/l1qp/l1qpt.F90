@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:20 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1286,6 +1286,7 @@
    CALL FORMAT_TESTS( )
    CALL COUNT_TESTS( )
    CALL REFINE_TESTS( )
+   CALL CONSTRAINT_VALUE_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -2002,5 +2003,107 @@
 !  End of subroutine REFINE_TESTS
 
      END SUBROUTINE REFINE_TESTS
+
+!-  C O N S T R A I N T _ V A L U E _ T E S T S   S U B R O U T I N E  -
+
+     SUBROUTINE CONSTRAINT_VALUE_TESTS( )
+
+!  Check that the constraint values C returned when the problem is solved as
+!  an l_1 penalty problem (rho > 0) are A x, whether A is stored by
+!  co-ordinates (k = 1), by rows (k = 2) or as a dense matrix (k = 3). The
+!  problem is
+
+!    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with H = ( 1 0 0 / 0 2 1 / 0 1 3 ) and A = ( 2 1 0 / 0 1 1 ). Formerly, the
+!  contributions from the penalty slacks were removed from C only for
+!  co-ordinate storage
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_v = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: k, stat, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_v
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_v
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: AX
+     CHARACTER ( LEN = 14 ), DIMENSION( 3 ), PARAMETER ::                      &
+       types = (/ 'COORDINATE    ', 'SPARSE_BY_ROWS', 'DENSE         ' /)
+     TYPE ( QPT_problem_type ) :: pv
+     TYPE ( L1QP_data_type ), SAVE :: datav
+     TYPE ( L1QP_control_type ) :: controlv
+     TYPE ( L1QP_inform_type ) :: informv
+
+     WRITE( 6, "( /, ' constraint value tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     failures = 0
+     DO k = 1, 3
+       pv%n = n ; pv%m = m ; pv%f = 1.0_rp_
+       pv%gradient_kind = 2 ; pv%Hessian_kind = - 1
+       ALLOCATE( pv%G( n ), pv%X_l( n ), pv%X_u( n ), pv%C( m ), pv%C_l( m ),  &
+                 pv%C_u( m ), pv%X( n ), pv%Y( m ), pv%Z( n ) )
+       pv%G = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /)
+       pv%X_l = (/ - 1.0_rp_, - infty_v, - infty_v /)
+       pv%X_u = (/ 1.0_rp_, infty_v, 2.0_rp_ /)
+       pv%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pv%C_u = (/ 2.0_rp_, 2.0_rp_ /)
+       CALL QPT_put_H( pv%H%type, 'COORDINATE', inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       pv%H%ne = 4
+       ALLOCATE( pv%H%val( 4 ), pv%H%row( 4 ), pv%H%col( 4 ) )
+       pv%H%val = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+       pv%H%row = (/ 1, 2, 3, 3 /) ; pv%H%col = (/ 1, 2, 2, 3 /)
+       CALL QPT_put_A( pv%A%type, TRIM( types( k ) ), inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       SELECT CASE ( k )
+       CASE ( 1 )
+         pv%A%ne = 4
+         ALLOCATE( pv%A%val( 4 ), pv%A%row( 4 ), pv%A%col( 4 ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pv%A%row = (/ 1, 1, 2, 2 /) ; pv%A%col = (/ 1, 2, 2, 3 /)
+       CASE ( 2 )
+         ALLOCATE( pv%A%val( 4 ), pv%A%col( 4 ), pv%A%ptr( m + 1 ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pv%A%col = (/ 1, 2, 2, 3 /) ; pv%A%ptr = (/ 1, 3, 5 /)
+       CASE ( 3 )
+         ALLOCATE( pv%A%val( m * n ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+       END SELECT
+
+       CALL L1QP_initialize( datav, controlv, informv )
+       CALL WHICH_sls( controlv )
+       controlv%infinity = infty_v
+       controlv%rho = 10.0_rp_
+       pv%X = 0.0_rp_ ; pv%Y = 0.0_rp_ ; pv%Z = 0.0_rp_
+       CALL L1QP_solve( pv, datav, controlv, informv, C_stat_v, B_stat_v )
+       IF ( informv%status /= 0 ) THEN
+         WRITE( 6, "( 1X, A, ': L1QP_solve exit status = ', I0, ' FAILED' )" ) &
+           TRIM( types( k ) ), informv%status
+         failures = failures + 1
+       ELSE
+         AX( 1 ) = 2.0_rp_ * pv%X( 1 ) + pv%X( 2 )
+         AX( 2 ) = pv%X( 2 ) + pv%X( 3 )
+         err = MAXVAL( ABS( pv%C( : m ) - AX ) )
+         IF ( err <= tol * MAX( 1.0_rp_, MAXVAL( ABS( AX ) ) ) ) THEN
+           WRITE( 6, "( 1X, A, ': ok' )" ) TRIM( types( k ) )
+         ELSE
+           WRITE( 6, "( 1X, A, ': C differs from A x by ', ES8.1,              &
+          &             ' FAILED' )" ) TRIM( types( k ) ), err
+           failures = failures + 1
+         END IF
+       END IF
+       CALL L1QP_terminate( datav, controlv, informv )
+       DEALLOCATE( pv%G, pv%X_l, pv%X_u, pv%C, pv%C_l, pv%C_u, pv%X, pv%Y,     &
+                   pv%Z, pv%H%val, pv%H%row, pv%H%col, pv%A%val, pv%H%type,    &
+                   pv%A%type )
+       IF ( ALLOCATED( pv%A%row ) ) DEALLOCATE( pv%A%row )
+       IF ( ALLOCATED( pv%A%col ) ) DEALLOCATE( pv%A%col )
+       IF ( ALLOCATED( pv%A%ptr ) ) DEALLOCATE( pv%A%ptr )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine CONSTRAINT_VALUE_TESTS
+
+     END SUBROUTINE CONSTRAINT_VALUE_TESTS
 
    END PROGRAM GALAHAD_L1QP_EXAMPLE
