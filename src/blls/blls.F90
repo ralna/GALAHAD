@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -6676,7 +6676,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  record that the Jacobian is not explicitly available
 
@@ -6864,7 +6864,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  record that the Jacobian is explicitly available
 
@@ -7237,7 +7237,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  recover the dimensions
 
@@ -7535,7 +7535,7 @@
 
        error = data%blls_control%error
        space_critical = data%blls_control%space_critical
-       deallocate_error_fatal = data%blls_control%space_critical
+       deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  save the weights if they are present
 

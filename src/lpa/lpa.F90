@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -4290,7 +4290,7 @@
 
      error = data%lpa_control%error
      space_critical = data%lpa_control%space_critical
-     deallocate_error_fatal = data%lpa_control%space_critical
+     deallocate_error_fatal = data%lpa_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

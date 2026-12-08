@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -3656,7 +3656,7 @@
 
      error = data%nrek_control%error
      space_critical = data%nrek_control%space_critical
-     deallocate_error_fatal = data%nrek_control%space_critical
+     deallocate_error_fatal = data%nrek_control%deallocate_error_fatal
 
 !  flag that S and A are not currently used
 
@@ -3901,7 +3901,7 @@
      WRITE( data%nrek_control%out, "('')", ADVANCE = 'no' ) ! prevents ifort bug
      error = data%nrek_control%error
      space_critical = data%nrek_control%space_critical
-     deallocate_error_fatal = data%nrek_control%space_critical
+     deallocate_error_fatal = data%nrek_control%deallocate_error_fatal
 
 !  recover the dimension
 

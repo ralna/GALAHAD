@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -8507,7 +8507,7 @@ endif
 
      error = data%slls_control%error
      space_critical = data%slls_control%space_critical
-     deallocate_error_fatal = data%slls_control%space_critical
+     deallocate_error_fatal = data%slls_control%deallocate_error_fatal
 
 !  if there are multiple cohorts, record them
 
@@ -8719,7 +8719,7 @@ endif
 
      error = data%slls_control%error
      space_critical = data%slls_control%space_critical
-     deallocate_error_fatal = data%slls_control%space_critical
+     deallocate_error_fatal = data%slls_control%deallocate_error_fatal
 
 !  record that the Jacobian is explicitly available
 
@@ -9083,7 +9083,7 @@ endif
 
      error = data%slls_control%error
      space_critical = data%slls_control%space_critical
-     deallocate_error_fatal = data%slls_control%space_critical
+     deallocate_error_fatal = data%slls_control%deallocate_error_fatal
 
 !  recover the dimensions
 
@@ -9358,7 +9358,7 @@ endif
 
        error = data%slls_control%error
        space_critical = data%slls_control%space_critical
-       deallocate_error_fatal = data%slls_control%space_critical
+       deallocate_error_fatal = data%slls_control%deallocate_error_fatal
 
 !  save the weights if they are present
 
@@ -9392,7 +9392,7 @@ endif
 
        error = data%slls_control%error
        space_critical = data%slls_control%space_critical
-       deallocate_error_fatal = data%slls_control%space_critical
+       deallocate_error_fatal = data%slls_control%deallocate_error_fatal
 
        array_name = 'slls: data%reverse%IP'
        CALL SPACE_resize_array( n, data%reverse%IP,                            &

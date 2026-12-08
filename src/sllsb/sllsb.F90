@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -1418,7 +1418,7 @@
 
      error = data%sllsb_control%error
      space_critical = data%sllsb_control%space_critical
-     deallocate_error_fatal = data%sllsb_control%space_critical
+     deallocate_error_fatal = data%sllsb_control%deallocate_error_fatal
 
 !  if there are multiple cohorts, record them
 
@@ -1828,7 +1828,7 @@
 
      error = data%sllsb_control%error
      space_critical = data%sllsb_control%space_critical
-     deallocate_error_fatal = data%sllsb_control%space_critical
+     deallocate_error_fatal = data%sllsb_control%deallocate_error_fatal
 
 !  record whether W and X_s are present
 

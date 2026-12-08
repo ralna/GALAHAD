@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -1041,7 +1041,7 @@
 
      error = data%hash_control%error
      space_critical = data%hash_control%space_critical
-     deallocate_error_fatal = data%hash_control%space_critical
+     deallocate_error_fatal = data%hash_control%deallocate_error_fatal
 
      status = GALAHAD_ok
      RETURN

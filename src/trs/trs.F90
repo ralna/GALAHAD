@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -5383,7 +5383,7 @@
 
      error = data%trs_control%error
      space_critical = data%trs_control%space_critical
-     deallocate_error_fatal = data%trs_control%space_critical
+     deallocate_error_fatal = data%trs_control%deallocate_error_fatal
 
 !  flag that M and A are not currently used
 
@@ -5625,7 +5625,7 @@
      WRITE( data%trs_control%out, "( '' )", ADVANCE = 'no') ! prevents ifort bug
      error = data%trs_control%error
      space_critical = data%trs_control%space_critical
-     deallocate_error_fatal = data%trs_control%space_critical
+     deallocate_error_fatal = data%trs_control%deallocate_error_fatal
 
 !  recover the dimension
 
@@ -5855,7 +5855,7 @@
      WRITE( data%trs_control%out, "( '' )", ADVANCE = 'no') ! prevents ifort bug
      error = data%trs_control%error
      space_critical = data%trs_control%space_critical
-     deallocate_error_fatal = data%trs_control%space_critical
+     deallocate_error_fatal = data%trs_control%deallocate_error_fatal
 
 !  recover the dimension
 
