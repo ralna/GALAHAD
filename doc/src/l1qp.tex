@@ -898,6 +898,12 @@ For other return values of {\tt status}, see Section~\ref{galerrors}.
 %%%%%%%%%%%%%%%%%%%%%% Warning and error messages %%%%%%%%%%%%%%%%%%%%%%%%
 
 \galerrors
+The value 2 of {\tt inform\%status} on exit from
+{\tt \packagename\_solve} is a warning: the refinement of the solution of
+a linear program requested by {\tt control\%refine} failed, and so the
+less accurate solution of the perturbed problem found before it has been
+returned.
+
 A negative value of {\tt inform\%status} on exit from
 {\tt \packagename\_solve}
 or
