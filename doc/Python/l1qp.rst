@@ -353,6 +353,13 @@ functions
 
               The run was successful.
 
+            * **2**
+
+              The refinement of the solution of a linear program
+              requested by options['refine'] failed, and so the less
+              accurate solution of the perturbed problem found before
+              it has been returned.
+
             * **-1**
 
               An allocation error occurred. A message indicating the

@@ -164,14 +164,9 @@ def test_l1qp_solution(solutions):
 
 
 def test_l1qp_constraint_values(solutions):
-    # the constraint values returned must be c = A x. When rho > 0 and A is
-    # stored by rows or as a dense matrix, L1QP currently returns c_0 = 0
-    # rather than A_0 x = 1 unless the solution is refined
+    # the constraint values returned must be c = A x
     (rho, H_type, A_type), results = solutions
     for x, c, y, z, x_stat, c_stat, inform in results:
-        if rho > 0.0 and A_type in ('sparse_by_rows', 'dense') \
-          and c != pytest.approx(A @ x, abs=1e-8):
-            pytest.xfail('wrong c for rho > 0 with A stored by rows or dense')
         assert c == pytest.approx(A @ x, abs=1e-8)
 
 
