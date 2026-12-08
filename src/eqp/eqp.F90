@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 14:14 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -3069,7 +3069,7 @@
 
      error = data%eqp_control%error
      space_critical = data%eqp_control%space_critical
-     deallocate_error_fatal = data%eqp_control%space_critical
+     deallocate_error_fatal = data%eqp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

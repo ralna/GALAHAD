@@ -1,7 +1,7 @@
 //* \file galahad_l1qp.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:57 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:26 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_L1QP C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -885,6 +885,10 @@ void l1qp_solve_qp( void **data,
     the entry and exit status from the package. \n
     Possible exit are:
   \li  0. The run was succesful.
+
+  \li  2. The refinement of the solution of a linear program requested
+       by control.refine failed, and so the less accurate solution of
+       the perturbed problem found before it has been returned.
 
   \li -1. An allocation error occurred. A message indicating the offending
        array is written on unit control.error, and the returned allocation
