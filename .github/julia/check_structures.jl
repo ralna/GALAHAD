@@ -42,6 +42,7 @@ mapping_types_c2f = Dict(
   "char[401]" => "char[400]",
   "char[501]" => "char[500]",
   "char[3][81]" => "char[80[3]]",
+  "dqp_control_type" => "dlp_control_type",  # L1QP: DLP_control_type is an alias
 ) ∪ lazy_definitions
 
 mapping_field_c2f = Dict(
