@@ -39,6 +39,18 @@ CDEPENDENCIES = make_ciface_common make_ciface_sbls_deps make_ciface_sbls \
 
 CDEPENDS =
 
+#  auxiliary packages that the python interface to the current package depends
+#  on (prepend with make_pyiface_)
+
+PYDEPENDENCIES = make_pyiface_sbls_deps make_pyiface_sbls make_pyiface_gltr \
+                 make_pyiface_fdc make_pyiface_scu make_pyiface_fit \
+                 make_pyiface_ir make_pyiface_cro make_pyiface_rpd \
+                 make_pyiface_lpqp make_pyiface_cqp make_pyiface_dqp
+
+#  other python interface packages that depend on current interface package
+
+PYDEPENDS =
+
 #  auxiliary packages that are needed for tests (prepend with make_)
 
 TESTDEPS =

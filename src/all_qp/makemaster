@@ -56,7 +56,8 @@ PYDEPENDENCIES = make_pyiface_sils make_pyiface_gls \
                  make_pyiface_clls make_pyiface_bllsb \
                  make_pyiface_lpa make_pyiface_lpb \
                  make_pyiface_slls make_pyiface_sllsb \
-                 make_pyiface_presolve
+                 make_pyiface_presolve make_pyiface_lpqp \
+                 make_pyiface_l1qp
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
@@ -157,7 +158,7 @@ TEST_PYIFACE = make_pyiface_lpa_test make_pyiface_lpb_test \
                make_pyiface_dqp_test make_pyiface_rpd_test \
                make_pyiface_cro_test make_pyiface_presolve_test \
                make_pyiface_slls_test make_pyiface_sllsb_test \
-               make_pyiface_clls_test
+               make_pyiface_clls_test make_pyiface_l1qp_test
 
 #  all packages in the QP section
 
@@ -1339,6 +1340,11 @@ make_pyiface_eqp_test:
 	( cd $(GALAHAD)/src/eqp ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_pyiface \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/eqp )
+
+make_pyiface_l1qp_test:
+	( cd $(GALAHAD)/src/l1qp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_pyiface \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/l1qp )
 
 make_pyiface_lpa_test:
 	( cd $(GALAHAD)/src/lpa ; \

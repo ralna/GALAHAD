@@ -41,7 +41,7 @@ PYDEPENDENCIES = make_pyiface_lms
 
 #  other python interface packages that depend on current interface package
 
-PYDEPENDS = cqp_pyiface dqp_pyiface lpa_pyiface lpb_pyiface
+PYDEPENDS = cqp_pyiface dqp_pyiface l1qp_pyiface lpa_pyiface lpb_pyiface
 
 #  auxiliary packages that the C interface to the current package depends
 #  on (prepend with make_ciface_)
