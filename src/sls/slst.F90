@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 11:04 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:32 GMT.
 
 #include "galahad_modules.h"
 
@@ -1215,6 +1215,24 @@
      END IF
      CALL SLS_terminate( fdata, fcontrol, finform )
    END DO
+
+!  SLS_factorize must report an error, rather than fail, if SLS_analyse
+!  was unsuccessful (here because the matrix dimension is invalid)
+
+   fcontrol = default_control
+   CALL SLS_initialize( 'sytr ', fdata, fcontrol, finform )
+   matrix%n = 0
+   CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+   matrix%n = n
+   CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_error_call_order ) THEN
+     WRITE( 6, "( ' factorize after failed analyse: correct' )" )
+   ELSE
+     errors = errors + 1
+     WRITE( 6, "( ' factorize after failed analyse: status = ', I0,          &
+    &  ' FAILED' )" ) finform%status
+   END IF
+   CALL SLS_terminate( fdata, fcontrol, finform )
    DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
    IF ( errors > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' solver change tests failed' )" ) errors

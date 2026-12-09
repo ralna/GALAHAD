@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:17 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SSLS_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -191,7 +191,8 @@
        A%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_ /)
      END IF
      CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+     IF ( inform%status == 0 )                                                 &
+       CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
 !  a failed factorization (e.g. a definite-only solver on this indefinite system)
 !  must not CYCLE: that would skip both SSLS_terminate (leak) and the end-of-loop
 !  DEALLOCATE of H/A/C%val, so the next storage type would re-ALLOCATE an already
@@ -312,7 +313,8 @@
      A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_ /)
      C%val = (/ 4.0_rp_, 1.0_rp_, 2.0_rp_ /)
      CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+     IF ( inform%status == 0 )                                                 &
+       CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
      IF ( inform%status < 0 ) THEN
        WRITE( 6, "( A10, I9 )" )                                               &
          ADJUSTR( control%symmetric_linear_solver( 1 : 10 ) ),                 &
@@ -381,7 +383,8 @@
      control%symmetric_linear_solver = 'pastix'
      control%sls_control%pastix_ordering = pord_list( iord )
      CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+     IF ( inform%status == 0 )                                                 &
+       CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
      IF ( inform%status < 0 ) THEN
        WRITE( 6, "( I9, I9 )" ) pord_list( iord ), inform%status
      ELSE
@@ -439,7 +442,8 @@
 
 !    control%print_level = 4
      CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+     IF ( inform%status == 0 )                                                 &
+       CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
      IF ( inform%status == 0 ) THEN
        SOL( : n ) = (/ 0.0_rp_, 0.0_rp_ /)
        SOL( n + 1 : ) = (/ 1.0_rp_ /)
@@ -511,7 +515,8 @@
 !  control%symmetric_linear_solver = 'ma57'
    OPEN( UNIT = scratch_out, STATUS = 'SCRATCH' )
    CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-   CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+   IF ( inform%status == 0 )                                                   &
+     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
    IF ( inform%status == 0 )                                                   &
      CALL SSLS_solve( n, m, SOL, data, control, inform )
    CLOSE( UNIT = scratch_out )
@@ -565,7 +570,8 @@
 !  control%print_level = 1 ; control%out = 6 ; control%error = 6
 !  control%sls_control%ordering = 7
    CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-   CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+   IF ( inform%status == 0 )                                                   &
+     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
    IF ( inform%status == 0 )                                                   &
      CALL SSLS_solve( n, m, SOL, data, control, inform )
    IF ( inform%status == 0 ) THEN
@@ -632,7 +638,8 @@
    CALL SSLS_initialize( data, control, inform )
    CALL WHICH_sls( control )
    CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-   CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+   IF ( inform%status == 0 )                                                   &
+     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
    IF ( inform%status == 0 )                                                   &
      CALL SSLS_solve( n, m, SOL, data, control, inform )
 !  ALLOCATE( SOL1( n + m ) )
@@ -689,7 +696,8 @@
    CALL WHICH_sls( control )
 !  control%print_level = 2 ; control%out = 6 ; control%error = 6
    CALL SSLS_analyse( n, m, H, A, C, data, control, inform )
-   CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
+   IF ( inform%status == 0 )                                                   &
+     CALL SSLS_factorize( n, m, H, A, C, data, control, inform )
    IF ( inform%status == 0 )                                                   &
      CALL SSLS_solve( n, m, SOL, data, control, inform )
 !  WRITE( 6, "( ' solution ', /, ( 3ES24.16 ) )" ) SOL

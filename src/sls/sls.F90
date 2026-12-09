@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 11:04 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:17 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -787,6 +787,7 @@
        LOGICAL :: no_sils = .FALSE.
        LOGICAL :: no_ma57 = .FALSE.
        LOGICAL :: trivial_matrix_type = .FALSE.
+       LOGICAL :: analysed = .FALSE.
 
 !  the default scaling for the solver set by SLS_initialize_solver, and
 !  whether SLS_initialize replaced control%scaling = 0 by the default
@@ -3223,6 +3224,10 @@
 
      CALL CPU_time( time_start ) ; CALL CLOCK_time( clock_start )
 
+!  record that the analysis has not (yet) been successful
+
+     data%analysed = .FALSE.
+
 !  trivial cases, no analysis
 
      SELECT CASE ( SMT_get( matrix%type ) )
@@ -4826,9 +4831,10 @@
      inform%time%analyse_external = time_now - time
      inform%time%clock_analyse_external = clock_now - clock
 
-!  record total time
+!  record total time, and whether the analysis succeeded
 
  900 CONTINUE
+     data%analysed = inform%status >= GALAHAD_ok
      CALL CPU_time( time_now ) ; CALL CLOCK_time( clock_now )
      inform%time%analyse =inform%time%analyse + time_now - time_start
      inform%time%clock_analyse =                                               &
@@ -4932,6 +4938,15 @@
        inform%status = GALAHAD_ok
        GO TO 900
      END SELECT
+
+!  check that the matrix has been analysed successfully
+
+     IF ( .NOT. data%analysed ) THEN
+       IF ( control%error > 0 .AND. control%print_level > 0 )                  &
+         WRITE( control%error, "( A, ' SLS_analyse must be called',           &
+        &  ' successfully before SLS_factorize' )" ) prefix
+       inform%status = GALAHAD_error_call_order ; GO TO 900
+     END IF
 
 !  if the input matrix is not in co-ordinate form and sils/ma27/ma57 are
 !  to be used, make a copy
