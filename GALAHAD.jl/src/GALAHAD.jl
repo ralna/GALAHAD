@@ -52,6 +52,7 @@ include("wrappers/ir.jl")
 include("wrappers/l2rt.jl")
 include("wrappers/lhs.jl")
 include("wrappers/lms.jl")
+include("wrappers/lpqp.jl")
 include("wrappers/lsrt.jl")
 include("wrappers/lstr.jl")
 include("wrappers/nodend.jl")
@@ -71,10 +72,8 @@ include("wrappers/demo.jl")
 include("wrappers/dlp.jl")
 include("wrappers/fdh.jl")
 include("wrappers/filtrane.jl")
-include("wrappers/l1qp.jl")
 include("wrappers/lancelot.jl")
 include("wrappers/lls.jl")
-include("wrappers/lpqp.jl")
 include("wrappers/lqr.jl")
 include("wrappers/lqt.jl")
 include("wrappers/miqr.jl")
@@ -141,6 +140,9 @@ include("wrappers/dgo.jl")
 
 # dqp requires fdc, sls, sils, uls, gls, sbls, gltr, scu, rpd, nodend.
 include("wrappers/dqp.jl")
+
+# l1qp requires lpqp, cqp, dqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, roots, cro, ir, scu, rpd, nodend.
+include("wrappers/l1qp.jl")
 
 # eqp requires fdc, sls, sils, uls, gls, sbls, gltr, nodend.
 include("wrappers/eqp.jl")
