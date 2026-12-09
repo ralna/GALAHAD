@@ -58,7 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ['macos-latest']
+        # Apple silicon macOS 26 for pull requests and pushes to master
+        os: ['macos-26']
         arch: ['arm64']
         compiler: ['gcc']
         version: ['13']
