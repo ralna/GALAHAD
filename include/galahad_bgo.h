@@ -1,7 +1,7 @@
 /** \file galahad_bgo.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_BGO C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -527,9 +527,8 @@ void bgo_import( struct bgo_control_type *control,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       'diagonal' or 'absent' has been violated.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal' or 'absent'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.

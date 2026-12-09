@@ -1,7 +1,7 @@
 //* \file galahad_ugo.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_UGO C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -371,14 +371,6 @@ void ugo_import( struct ugo_control_type *control,
  @param[in,out] status is a scalar variable of type ipc_, that gives
     the exit status from the package. Possible values are:
   \li  1. The import was succesful, and the package is ready for the solve phase
-  \li -1. An allocation error occurred. A message indicating the offending
-       array is written on unit control.error, and the returned allocation
-       status and a string containing the name of the offending array
-       are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -2. A deallocation error occurred.  A message indicating the offending
-       array is written on unit control.error and the returned allocation
-       status and a string containing the name of the offending array
-       are held in inform.alloc_status and inform.bad_alloc respectively.
 
  @param[in] x_l is a scalar variable of type rpc_,
     that holds the value \f$x^l\f$ of the lower bound on the optimization

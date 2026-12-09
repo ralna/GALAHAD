@@ -323,10 +323,6 @@ struct gls_finfo_type_q_64 {
 
 void gls_initialize_q(void **data, struct gls_control_type_q *control);
 void gls_initialize_q_64(void **data, struct gls_control_type_q_64 *control);
-void gls_read_specfile_q(struct gls_control_type_q *control, char *specfile);
-void gls_read_specfile_q_64(struct gls_control_type_q_64 *control, char *specfile);
-void gls_import_q(struct gls_control_type_q *control, void **data, int32_t *status);
-void gls_import_q_64(struct gls_control_type_q_64 *control, void **data, int64_t *status);
 void gls_reset_control_q(struct gls_control_type_q *control, void **data, int32_t *status);
 void gls_reset_control_q_64(struct gls_control_type_q_64 *control, void **data, int64_t *status);
 void gls_information_q(void **data, struct gls_ainfo_type_q *ainfo, struct gls_finfo_type_q *finfo, struct gls_sinfo_type *sinfo, int32_t *status);
@@ -2110,10 +2106,6 @@ struct sils_sinfo_type_q_64 {
 
 void sils_initialize_q(void **data, struct sils_control_type_q *control, int32_t *status);
 void sils_initialize_q_64(void **data, struct sils_control_type_q_64 *control, int64_t *status);
-void sils_read_specfile_q(struct sils_control_type_q *control, char *specfile);
-void sils_read_specfile_q_64(struct sils_control_type_q_64 *control, char *specfile);
-void sils_import_q(struct sils_control_type_q *control, void **data, int32_t *status);
-void sils_import_q_64(struct sils_control_type_q_64 *control, void **data, int64_t *status);
 void sils_reset_control_q(struct sils_control_type_q *control, void **data, int32_t *status);
 void sils_reset_control_q_64(struct sils_control_type_q_64 *control, void **data, int64_t *status);
 void sils_information_q(void **data, struct sils_ainfo_type_q *ainfo, struct sils_finfo_type_q *finfo, struct sils_sinfo_type_q *sinfo, int32_t *status);

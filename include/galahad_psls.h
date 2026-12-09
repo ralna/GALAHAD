@@ -1,7 +1,7 @@
 //* \file galahad_psls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 07:21 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_PSLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -619,7 +619,7 @@ void psls_import( struct psls_control_type *control,
 
  @param[in,out] status is a scalar variable of type ipc_, that gives
     the exit status from the package. Possible values are:
-  \li  1. The import was succesful, and the package is ready for the solve phase
+  \li  0. The import was succesful, and the package is ready for the solve phase
   \li -1. An allocation error occurred. A message indicating the
        offending array is written on unit control.error, and the
        returned allocation status and a string containing the name
@@ -630,9 +630,10 @@ void psls_import( struct psls_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows' or
-       'diagonal' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example A_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate' or 'sparse_by_rows'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     rows in the symmetric matrix \f$A\f$.

@@ -1,7 +1,7 @@
 /** \file galahad_expo.h */
 
 /*
- * THIS VERSION: GALAHAD 5.3 - 2025-07-25 AT 08:20 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_EXPO C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -789,10 +789,10 @@ void expo_import( struct expo_control_type *control,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0, m > 0 or requirement that J/H/P_type
-       contains its relevant string 'dense', 'dense_by_columns',
-       'coordinate', 'sparse_by_rows', 'sparse_by_columns',
-       'diagonal' or 'absent' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example J_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows' or 'diagonal'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.
