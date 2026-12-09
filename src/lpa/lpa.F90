@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -353,6 +353,7 @@
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X, Z, CS, WS
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: BND
         REAL ( KIND = rp_ ), DIMENSION( 15 ) :: CNTL
+        TYPE ( SMT_type ) :: A_copy
         TYPE ( LPA_control_type ) :: control
       END TYPE LPA_data_type
 
@@ -787,7 +788,7 @@
 !    been changed to reflect variables which have been fixed.
 !
 !   %A is a structure of type SMT_type used to hold the matrix A.
-!    Three storage formats are permitted:
+!    Six storage formats are permitted:
 !
 !    i) sparse, co-ordinate
 !
@@ -817,6 +818,31 @@
 !       A%val( : )   the values of the components of A, stored row by row,
 !                    with each the entries in each row in order of
 !                    increasing column indicies.
+!
+!       ('DENSE_BY_ROWS' may be used in place of 'DENSE')
+!
+!    iv) sparse, by columns
+!
+!       In this case, the following must be set:
+!
+!       A%type( 1 : 17 ) = TRANSFER( 'SPARSE_BY_COLUMNS', A%type )
+!       A%val( : )   the values of the components of A, stored column by
+!                    column
+!       A%row( : )   the row indices of the components of A
+!       A%ptr( : )   pointers to the start of each column, and past the end
+!                    of the last column
+!
+!    v) dense, by columns
+!
+!       In this case, the following must be set:
+!
+!       A%type( 1 : 16 ) = TRANSFER( 'DENSE_BY_COLUMNS', A%type )
+!       A%val( : )   the values of the components of A, stored column by
+!                    column, with the entries in each column in order of
+!                    increasing row indices.
+!
+!    Schemes (iv) and (v), and 'DENSE_BY_ROWS', are converted internally
+!    to schemes (i) or (iii) at the cost of a copy of A.
 !
 !    On exit, the components will most likely have been reordered.
 !    The output  matrix will be stored by rows, according to scheme (ii) above.
@@ -888,7 +914,9 @@
 !   - 3 one of the restrictions
 !        prob%n     >=  1
 !        prob%m     >=  0
-!        prob%A%type in { 'DENSE', 'SPARSE_BY_ROWS', 'COORDINATE' }
+!        prob%A%type in { 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
+!                         'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS',
+!                         'COORDINATE' }
 !       has been violated.
 !
 !    -4 The constraints are inconsistent.
@@ -979,7 +1007,7 @@
       REAL ( KIND = rp_ ) :: av_bnd, x_l, x_u, g, sigma
 !     REAL ( KIND = rp_ ) :: fixed_sum, xi
       LOGICAL :: printi, printa, reset_bnd, stat_required
-      LOGICAL :: restart, warm_start
+      LOGICAL :: restart, warm_start, a_copied
       CHARACTER ( LEN = 80 ) :: array_name
 
 !  functions
@@ -993,6 +1021,7 @@
 
       IF ( control%out > 0 .AND. control%print_level >= 5 )                    &
         WRITE( control%out, "( A, ' entering LPA_solve ' )" ) prefix
+      a_copied = .FALSE.
 
 ! -------------------------------------------------------------------
 !  If desired, generate a SIF file for problem passed
@@ -1043,6 +1072,16 @@
         inform%status = GALAHAD_error_restrictions
         GO TO 900
       END IF
+
+!  if A is stored by columns (dense or sparse) or as 'DENSE_BY_ROWS', copy
+!  it into one of the formats used internally ('DENSE' or 'COORDINATE'),
+!  and swap the copy with A for the remainder of the solve. The original
+!  is swapped back on exit
+
+      CALL LPA_copy_A( prob%m, prob%n, prob%A, data%A_copy, a_copied,         &
+                       control, inform )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+      IF ( a_copied ) CALL LPA_swap_A( prob%A, data%A_copy )
 
 !  if required, write out problem
 
@@ -1095,18 +1134,16 @@
         data%save_structure = .FALSE.
       END IF
 
-!  store the problem dimensions
+!  record the number of entries in A (whether or not the structure is new)
 
-      IF ( prob%new_problem_structure ) THEN
-        SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
-          a_ne = prob%m * prob%n
-        CASE ( 'SPARSE_BY_ROWS' )
-          a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        CASE ( 'COORDINATE' )
-          a_ne = prob%A%ne
-        END SELECT
-      END IF
+      SELECT CASE ( SMT_get( prob%A%type ) )
+      CASE ( 'DENSE' )
+        a_ne = prob%m * prob%n
+      CASE ( 'SPARSE_BY_ROWS' )
+        a_ne = prob%A%ptr( prob%m + 1 ) - 1
+      CASE ( 'COORDINATE' )
+        a_ne = prob%A%ne
+      END SELECT
 
 !  if the problem has no general constraints, solve it explicitly
 !  --------------------------------------------------------------
@@ -1666,6 +1703,10 @@
 !  prepare to exit
 
   990 CONTINUE
+
+!  restore A if it was swapped with an internal copy
+
+      IF ( a_copied ) CALL LPA_swap_A( prob%A, data%A_copy )
       IF ( control%out > 0 .AND. control%print_level >= 5 )                    &
         WRITE( control%out, "( A, ' leaving LPA_solve ' )" ) prefix
       RETURN
@@ -1820,6 +1861,13 @@
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
+      array_name = 'lpa: data%A_copy'
+      CALL SPACE_dealloc_smt_type( data%A_copy,                                &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
       RETURN
 
 !  End of subroutine LPA_terminate
@@ -1945,6 +1993,168 @@
 !  End of subroutine LPA_full_terminate
 
      END SUBROUTINE LPA_full_terminate
+
+!-*-*-*-*-*-*-*-*-   L P A _ C O P Y _ A   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+      SUBROUTINE LPA_copy_A( m, n, A, A_copy, copied, control, inform )
+
+!  If the m by n matrix A is stored by columns (dense or sparse), or as
+!  'DENSE_BY_ROWS', copy it into A_copy in one of the formats that are used
+!  internally ('DENSE' for the dense formats, 'COORDINATE' for
+!  'SPARSE_BY_COLUMNS'), and set copied to .TRUE.; otherwise set copied to
+!  .FALSE. and leave A_copy alone
+
+!  Dummy arguments
+
+!   m, n     the numbers of rows and columns of A
+!   A        the matrix A
+!   A_copy   the copy of A, if one is needed
+!   copied   .TRUE. if A has been copied into A_copy, .FALSE. otherwise
+!   control  see LPA_control_type
+!   inform   see LPA_inform_type. Only status, alloc_status and bad_alloc
+!            are set
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: m, n
+      TYPE ( SMT_type ), INTENT( IN ) :: A
+      TYPE ( SMT_type ), INTENT( INOUT ) :: A_copy
+      LOGICAL, INTENT( OUT ) :: copied
+      TYPE ( LPA_control_type ), INTENT( IN ) :: control
+      TYPE ( LPA_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, l, ne
+      CHARACTER ( LEN = 80 ) :: array_name
+      CHARACTER ( LEN = 17 ) :: a_type
+
+      copied = .FALSE.
+      a_type = SMT_get( A%type )
+      SELECT CASE ( TRIM( a_type ) )
+      CASE ( 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+        ne = m * n
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        ne = A%ptr( n + 1 ) - 1
+      CASE DEFAULT
+        RETURN
+      END SELECT
+
+!  record the dimensions and type of the copy
+
+      A_copy%m = m ; A_copy%n = n ; A_copy%ne = ne
+      array_name = 'lpa: data%A_copy%type'
+      CALL SPACE_dealloc_array( A_copy%type, inform%status,                    &
+             inform%alloc_status, array_name = array_name,                     &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+      IF ( TRIM( a_type ) == 'SPARSE_BY_COLUMNS' ) THEN
+        CALL SMT_put( A_copy%type, 'COORDINATE', inform%alloc_status )
+      ELSE
+        CALL SMT_put( A_copy%type, 'DENSE', inform%alloc_status )
+      END IF
+      IF ( inform%alloc_status /= 0 ) THEN
+        inform%status = GALAHAD_error_allocate
+        inform%bad_alloc = array_name ; RETURN
+      END IF
+
+      array_name = 'lpa: data%A_copy%val'
+      CALL SPACE_resize_array( ne, A_copy%val,                                 &
+             inform%status, inform%alloc_status, array_name = array_name,      &
+             deallocate_error_fatal = control%deallocate_error_fatal,          &
+             exact_size = control%space_critical,                              &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) RETURN
+
+      SELECT CASE ( TRIM( a_type ) )
+
+!  dense by rows: copy the values
+
+      CASE ( 'DENSE_BY_ROWS' )
+        A_copy%val( : ne ) = A%val( : ne )
+
+!  dense by columns: reorder the values by rows
+
+      CASE ( 'DENSE_BY_COLUMNS' )
+        l = 0
+        DO j = 1, n
+          DO i = 1, m
+            l = l + 1
+            A_copy%val( n * ( i - 1 ) + j ) = A%val( l )
+          END DO
+        END DO
+
+!  sparse by columns: record the row and column indices
+
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        array_name = 'lpa: data%A_copy%row'
+        CALL SPACE_resize_array( ne, A_copy%row,                               &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) RETURN
+
+        array_name = 'lpa: data%A_copy%col'
+        CALL SPACE_resize_array( ne, A_copy%col,                               &
+               inform%status, inform%alloc_status, array_name = array_name,    &
+               deallocate_error_fatal = control%deallocate_error_fatal,        &
+               exact_size = control%space_critical,                            &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) RETURN
+
+        DO j = 1, n
+          DO l = A%ptr( j ), A%ptr( j + 1 ) - 1
+            A_copy%row( l ) = A%row( l ) ; A_copy%col( l ) = j
+            A_copy%val( l ) = A%val( l )
+          END DO
+        END DO
+      END SELECT
+      copied = .TRUE.
+      RETURN
+
+!  End of subroutine LPA_copy_A
+
+      END SUBROUTINE LPA_copy_A
+
+!-*-*-*-*-*-*-*-*-   L P A _ S W A P _ A   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+      SUBROUTINE LPA_swap_A( A, B )
+
+!  Exchange the matrices A and B, by moving rather than copying their
+!  allocatable components
+
+!  Dummy arguments
+
+!   A, B  the matrices to be exchanged
+
+      TYPE ( SMT_type ), INTENT( INOUT ) :: A, B
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i
+      CHARACTER, ALLOCATABLE, DIMENSION( : ) :: C_temp
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: I_temp
+      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: R_temp
+
+      i = A%m ; A%m = B%m ; B%m = i
+      i = A%n ; A%n = B%n ; B%n = i
+      i = A%ne ; A%ne = B%ne ; B%ne = i
+      CALL MOVE_ALLOC( A%id, C_temp ) ; CALL MOVE_ALLOC( B%id, A%id )
+      CALL MOVE_ALLOC( C_temp, B%id )
+      CALL MOVE_ALLOC( A%type, C_temp ) ; CALL MOVE_ALLOC( B%type, A%type )
+      CALL MOVE_ALLOC( C_temp, B%type )
+      CALL MOVE_ALLOC( A%row, I_temp ) ; CALL MOVE_ALLOC( B%row, A%row )
+      CALL MOVE_ALLOC( I_temp, B%row )
+      CALL MOVE_ALLOC( A%col, I_temp ) ; CALL MOVE_ALLOC( B%col, A%col )
+      CALL MOVE_ALLOC( I_temp, B%col )
+      CALL MOVE_ALLOC( A%ptr, I_temp ) ; CALL MOVE_ALLOC( B%ptr, A%ptr )
+      CALL MOVE_ALLOC( I_temp, B%ptr )
+      CALL MOVE_ALLOC( A%val, R_temp ) ; CALL MOVE_ALLOC( B%val, A%val )
+      CALL MOVE_ALLOC( R_temp, B%val )
+      RETURN
+
+!  End of subroutine LPA_swap_A
+
+      END SUBROUTINE LPA_swap_A
 
 !-*-*-*-*-*-*-*-   L P A _ r e o r d e r    S U B R O U T I N E  -*-*-*-*-*-*-
 
