@@ -1,0 +1,293 @@
+\begin{description}
+
+\itt{error} is a scalar variable of type \integer, that holds the
+stream number for error messages. Printing of error messages in
+{\tt \packagename\_solve} and {\tt \packagename\_terminate} is suppressed if
+{\tt error} $\leq 0$.
+The default is {\tt error = 6}.
+
+\ittf{out} is a scalar variable of type \integer, that holds the
+stream number for informational messages. Printing of informational messages in
+{\tt \packagename\_solve} is suppressed if {\tt out} $< 0$.
+The default is {\tt out = 6}.
+
+\itt{print\_level} is a scalar variable of type \integer, that is used
+to control the amount of informational output which is required. No
+informational output will occur if {\tt print\_level} $\leq 0$. If
+{\tt print\_level} $\geq 1$, a summary of the progress of the
+solution process will be produced (see Section~\ref{galinfo}), and
+larger values give increasing detail.
+The default is {\tt print\_level = 0}.
+
+\itt{restore\_problem} is a scalar variable of type \integer, that
+specifies how much of the input problem is to be restored on output.
+Possible values are:
+\begin{description}
+\itt{0} nothing is restored.
+\itt{1} the scalar and vector data $f$, $\bmg$,
+   $\bmc^{l}$, $\bmc^{u}$, $\bmx^{l}$, and $\bmx^{u}$
+   will be restored to their input values.
+\itt{2} the entire problem, that is the above data along with
+the matrices $\bmH$ and $\bmA$, will be restored.
+\end{description}
+The default is {\tt restore\_problem = 2}.
+
+\sloppy
+\itt{sif\_file\_device} is a scalar variable of type \integer, that
+specifies the unit number on which a SIF file describing the input
+problem will be written if {\tt generate\_sif\_file} is \true.
+The default is {\tt sif\_file\_device = 52}.
+
+\itt{qplib\_file\_device} is a scalar variable of type \integer, that
+specifies the unit number on which a QPLIB file describing the input
+problem will be written if {\tt gen\-er\-ate\_qplib\_file} is \true.
+The default is {\tt qplib\_file\_device = 53}.
+
+\itt{converted\_sif\_file\_device} is a scalar variable of type \integer,
+that specifies the unit number on which a SIF file describing the
+$\ell_1$ penalty reformulation of the problem (see Section~\ref{galmethod})
+will be written if {\tt gen\-er\-ate\_con\-vert\-ed\_sif\_file} is \true.
+The default is {\tt converted\_sif\_file\_device = 54}.
+
+\itt{converted\_qplib\_file\_device} is a scalar variable of type
+\integer, that specifies the unit number on which a QPLIB file describing
+the $\ell_1$ penalty reformulation of the problem
+will be written if {\tt gen\-er\-ate\_con\-vert\-ed\_qplib\_file}
+is \true.
+The default is {\tt converted\_qplib\_file\_device = 55}.
+
+\itt{infinity} is a scalar variable of type \realdp, that is used to
+specify which constraint bounds are infinite.
+Any bound larger than {\tt infinity} in modulus will be regarded as infinite.
+The default is {\tt infinity =} $10^{19}$.
+
+\itt{stop\_abs\_p} and {\tt stop\_rel\_p}
+are scalar variables of type \realdp, that hold the
+required absolute and relative accuracy for the primal infeasibility
+(see the specification sheet for the package {\tt \libraryname\_CQP}).
+These values are passed to {\tt \libraryname\_CQP} unless the corresponding
+components {\tt stop\_abs\_p} and {\tt stop\_rel\_p} of
+{\tt CQP\_control} (see below) are non-negative,
+while {\tt stop\_rel\_p} is passed to {\tt \libraryname\_DQP} or
+{\tt \libraryname\_DLP} unless
+the corresponding component of {\tt DQP\_control} or {\tt DLP\_control}
+is non-negative.
+The defaults are {\tt stop\_abs\_p =} $10^{-5}$
+($10^{-3}$ in {\tt \fullpackagename\_single}) and
+{\tt stop\_rel\_p =} $u$,
+where $u$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
+{\tt \fullpackagename\_double}).
+
+\itt{stop\_abs\_d} and {\tt stop\_rel\_d}
+are scalar variables of type \realdp, that hold the
+required absolute and relative accuracy for the dual infeasibility.
+They are passed to the packages called in the same way as
+{\tt stop\_abs\_p} and {\tt stop\_rel\_p}.
+The defaults are {\tt stop\_abs\_d =} $10^{-5}$
+($10^{-3}$ in {\tt \fullpackagename\_single}) and
+{\tt stop\_rel\_d =} $u$,
+where $u$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
+{\tt \fullpackagename\_double}).
+
+\itt{stop\_abs\_c} and {\tt stop\_rel\_c}
+are scalar variables of type \realdp, that hold the
+required absolute and relative accuracy
+for the violation of complementary slackness.
+They are passed to the packages called in the same way as
+{\tt stop\_abs\_p} and {\tt stop\_rel\_p}.
+The defaults are {\tt stop\_abs\_c =} $10^{-5}$
+($10^{-3}$ in {\tt \fullpackagename\_single}) and
+{\tt stop\_rel\_c =} $u$,
+where $u$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
+{\tt \fullpackagename\_double}).
+
+\itt{identical\_bounds\_tol}
+is a scalar variable of type \realdp.
+Every pair of constraint bounds
+$(c_{i}^{l}, c_{i}^{u})$ or $(x_{j}^{l}, x_{j}^{u})$
+that is closer than {\tt identical\_bounds\_tol}
+will be reset to the average of their values,
+$\half (c_{i}^{l} + c_{i}^{u})$ or $\half (x_{j}^{l} + x_{j}^{u})$
+respectively.
+The default is {\tt identical\_bounds\_tol =} $u$,
+where $u$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
+{\tt \fullpackagename\_double}).
+
+\ittf{rho} is a scalar variable of type \realdp, that holds the
+penalty weight $\rho$. If {\tt rho} $> 0$, the general constraints are not
+enforced explicitly, but instead included in the objective as the
+$\ell_1$ penalty term in \req{l1qp} or \req{l1lsqp}, weighted by {\tt rho}.
+If {\tt rho} $\leq 0$, the general constraints are explicit (that is,
+there is no penalty term in the objective function).
+The default is {\tt rho = 0.0}.
+
+\itt{cpu\_time\_limit} is a scalar variable of type \realdp,
+that is used to specify the maximum permitted CPU time. Any negative
+value indicates no limit will be imposed. The default is
+{\tt cpu\_time\_limit = - 1.0}.
+
+\itt{clock\_time\_limit} is a scalar variable of type \realdp,
+that is used to specify the maximum permitted elapsed system clock time.
+Any negative value indicates no limit will be imposed. The default is
+{\tt clock\_time\_limit = - 1.0}.
+
+\itt{treat\_zero\_bounds\_as\_general} is a scalar variable of type
+default \logical.
+If it is set to \false, variables which
+are only bounded on one side, and whose bound is zero,
+will be recognised as non-negativities/non-positivities rather than simply as
+lower- or upper-bounded variables.
+If it is set to \true, any variable bound
+$x_{j}^{l}$ or $x_{j}^{u}$ which has the value 0.0 will be
+treated as if it had a general value.
+Setting {\tt treat\_zero\_bounds\_as\_general} to \true\ has the advantage
+that if a sequence of problems are reordered, then bounds which are
+``accidentally'' zero will be considered to have the same structure as
+those which are nonzero. However, {\tt \fullpackagename} is
+able to take special advantage of non-negativities/non-positivities, so
+if a single problem, or if a sequence of problems whose
+bound structure is known not to change, is/are to be solved,
+it will pay to set the variable to \false.
+The default is {\tt treat\_zero\_bounds\_as\_general = .FALSE.}.
+
+\itt{crossover} is a scalar variable of type default \logical,
+that must be set \true\ if the solution is to be crossed over to one
+defined in terms of linearly-independent constraints if possible
+(see Section~\ref{galmethod}), and  \false\ otherwise.
+The default is {\tt crossover = .TRUE.}.
+
+\itt{refine} is a scalar variable of type default \logical,
+that must be set \true\ if the dual gradient-projection method is to be
+applied to refine the solution (see Section~\ref{galmethod}),
+and  \false\ otherwise.
+The default is {\tt refine = .FALSE.}.
+
+\itt{space\_critical} is a scalar variable of type default \logical,
+that must be set \true\ if space is critical when allocating arrays
+and  \false\ otherwise. The package may run faster if
+{\tt space\_critical} is \false\ but at the possible expense of a larger
+storage requirement. The default is {\tt space\_critical = .FALSE.}.
+
+\itt{deallocate\_error\_fatal} is a scalar variable of type default \logical,
+that must be set \true\ if the user wishes to terminate execution if
+a deallocation  fails, and \false\ if an attempt to continue
+will be made. The default is {\tt deallocate\_error\_fatal = .FALSE.}.
+
+\itt{generate\_sif\_file} is a scalar variable of type default \logical,
+that must be set \true\ if a SIF file describing the input problem
+is to be generated, and \false\ otherwise.
+The default is {\tt generate\_sif\_file = .FALSE.}.
+
+\itt{generate\_qplib\_file} is a scalar variable of type default \logical,
+that must be set \true\ if a QPLIB file describing the input problem
+is to be generated, and \false\ otherwise.
+The default is {\tt generate\_qplib\_file = .FALSE.}.
+
+\itt{generate\_converted\_sif\_file} is a scalar variable of type default
+\logical, that must be set \true\ if a SIF file describing the
+$\ell_1$ penalty reformulation of the problem
+is to be generated when {\tt rho} $> 0$, and \false\ otherwise.
+The default is {\tt generate\_converted\_sif\_file = .FALSE.}.
+
+\itt{generate\_converted\_qplib\_file} is a scalar variable of type default
+\logical, that must be set \true\ if a QPLIB file describing the
+$\ell_1$ penalty reformulation of the problem
+is to be generated when {\tt rho} $> 0$, and \false\ otherwise.
+The default is {\tt generate\_converted\_qplib\_file = .FALSE.}.
+
+\itt{sif\_file\_name} is a scalar variable of type default \character\
+and length 30, that specifies the name of the SIF file containing
+the input problem.
+The default is {\tt sif\_file\_name = "L1QPPROB.SIF"}.
+
+\itt{qplib\_file\_name} is a scalar variable of type default \character\
+and length 30, that specifies the name of the QPLIB file containing
+the input problem.
+The default is {\tt qplib\_file\_name = "L1QPPROB.qplib"}.
+
+\itt{converted\_sif\_file\_name} is a scalar variable of type default
+\character\ and length 30, that specifies the name of the SIF file
+containing the converted problem.
+The default is
+{\tt con\-vert\-ed\_sif\_file\_name = "L1QPCPROB.SIF"}.
+
+\itt{converted\_qplib\_file\_name} is a scalar variable of type default
+\character\ and length 30, that specifies the name of the QPLIB file
+containing the converted problem.
+The default is
+{\tt con\-vert\-ed\_qplib\_file\_name = "L1QPCPROB.qplib"}.
+
+\itt{prefix} is a scalar variable of type default \character\
+and length 30, that may be used to provide a user-selected
+character string to preface every line of printed output.
+Specifically, each line of output will be prefaced by the string
+{\tt prefix(2:LEN(TRIM(prefix))-1)},
+thus ignoring the first and last non-null components of the
+supplied string. If the user does not want to preface lines by such
+a string, they may use the default {\tt prefix = ""}.
+
+\itt{LPQP\_control} is a scalar variable of type
+{\tt LPQP\_control\_type}
+whose components are used to control the $\ell_1$ penalty
+reformulation of the problem performed by the package
+{\tt \libraryname\_LPQP}.
+See the specification sheet for the package
+{\tt \libraryname\_LPQP}
+for details, and appropriate default values.
+
+\itt{CQP\_control} is a scalar variable of type
+{\tt CQP\_control\_type}
+whose components are used to control the interior-point solution
+performed by the package
+{\tt \libraryname\_CQP}.
+See the specification sheet for the package
+{\tt \libraryname\_CQP}
+for details, and appropriate default values, except that
+{\tt \packagename\_initialize} sets the components
+{\tt stop\_abs\_p}, {\tt stop\_rel\_p}, {\tt stop\_abs\_d},
+{\tt stop\_rel\_d}, {\tt stop\_abs\_c} and {\tt stop\_rel\_c} to $-1.0$,
+so that the corresponding components of {\tt \packagename\_control\_type}
+are used instead.
+
+\itt{CRO\_control} is a scalar variable of type
+{\tt CRO\_control\_type}
+whose components are used to control crossover
+performed by the package
+{\tt \libraryname\_CRO}.
+See the specification sheet for the package
+{\tt \libraryname\_CRO}
+for details, and appropriate default values.
+
+\itt{DLP\_control} is a scalar variable of type
+{\tt DLP\_control\_type} (which is identical to {\tt DQP\_control\_type})
+whose components are used to control the refinement of the solution
+of a linear program (that is, when $\bmH = 0$)
+performed by the packages
+{\tt \libraryname\_DQP} and {\tt \libraryname\_DLP},
+including the initial perturbation used.
+See the specification sheets for the packages
+{\tt \libraryname\_DLP} and {\tt \libraryname\_DQP}
+for details. The default values are those of the components of
+{\tt DQP\_control\_type}, except that
+{\tt stop\_abs\_p}, {\tt stop\_rel\_p}, {\tt stop\_abs\_d},
+{\tt stop\_rel\_d}, {\tt stop\_abs\_c} and {\tt stop\_rel\_c} are set
+to $-1.0$, in which case each absolute tolerance is replaced by half the
+corresponding measure achieved by {\tt \libraryname\_CQP},
+and each relative tolerance by the corresponding component of
+{\tt \packagename\_control\_type}.
+
+\itt{DQP\_control} is a scalar variable of type
+{\tt DQP\_control\_type}
+whose components are used to control the refinement of the solution
+of a problem with $\bmH \neq 0$
+performed by the package
+{\tt \libraryname\_DQP}.
+See the specification sheet for the package
+{\tt \libraryname\_DQP}
+for details, and appropriate default values, except that
+{\tt \packagename\_initialize} sets the components
+{\tt stop\_abs\_p}, {\tt stop\_rel\_p}, {\tt stop\_abs\_d},
+{\tt stop\_rel\_d}, {\tt stop\_abs\_c} and {\tt stop\_rel\_c} to $-1.0$,
+with the same meaning as for {\tt DLP\_control}.
+
+\end{description}
