@@ -44,11 +44,12 @@
     USE GALAHAD_NODEND_precision, ONLY: NODEND_half_order,                     &
                                         NODEND_control_type,                   &
                                         NODEND_inform_type
-    USE GALAHAD_SLBLT_numeric_subtree_precision, ONLY:                         &
-                                       construct_symbolic_subtree,             &
-                                       numeric_subtree, free_contrib
+    USE GALAHAD_SLBLT_factor_precision, ONLY : dmf_node,                       &
+         subtree_contrib_t, factor_subtree_delay, extract_contrib,             &
+         subtree_solve_fwd_delay, subtree_solve_diag_delay,                    &
+         subtree_solve_bwd_delay
 
-    IMPLICIT NONE
+    IMPLICIT NONE ( TYPE, EXTERNAL )
 
     PRIVATE
     PUBLIC :: SLBLT_initialize, SLBLT_read_specfile, SLBLT_terminate,          &
@@ -203,7 +204,6 @@
 !  ------------------------------------------------------------------
 
     ABSTRACT INTERFACE
-
       FUNCTION factor_iface( this, posdef, aval, child_contrib, control,       &
                              inform, scaling )
 
@@ -296,9 +296,9 @@
       INTEGER( KIND = ip_ ) :: max_active_levels
     END TYPE omp_settings
 
-!  ---------------------------------
-!  extracted from SLBLT_types module
-!  ---------------------------------
+!  ------------------------------------------------------------
+!  extracted from SLBLT_types and SLBLT_numeric_subtree modules
+!  ------------------------------------------------------------
 
 !  -----------------------------------------
 !  abstract base class for symbolic subtrees
@@ -325,6 +325,14 @@
 
       PROCEDURE( symbolic_cleanup_iface ), DEFERRED :: cleanup
     END TYPE symbolic_subtree_base
+
+    TYPE, EXTENDS( symbolic_subtree_base ) :: symbolic_subtree
+      INTEGER( ip_ ) :: n = 0, nnodes = 0
+      TYPE( node_symb_type ), ALLOCATABLE :: nodes( : )
+    CONTAINS
+      PROCEDURE :: factor
+      PROCEDURE :: cleanup => symbolic_cleanup
+    END TYPE symbolic_subtree
 
 !  ----------------------------------------
 !  abstract base class for numeric subtrees
