@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 11:11 GMT.
 
 #include "galahad_modules.h"
 
@@ -9841,8 +9841,7 @@
       REAL ( KIND = rp_ ) :: alpha_max_b, alpha_max_f, alpha, infeas_gamma_f
 !     LOGICAL :: old = .TRUE.
       LOGICAL :: old = .FALSE.
-!     LOGICAL :: parallel = .FALSE.
-      LOGICAL :: parallel = .TRUE.
+      LOGICAL :: parallel
       REAL ( KIND = rp_ ), DIMENSION( MAX( m, n ) ) :: ALPHA_m
 
       TYPE ( ROOTS_control_type ) :: local_ROOTS_control
@@ -9854,7 +9853,12 @@
 !  Functions
 
 
-      IF ( threads == 1 ) parallel = .FALSE.
+!  use the parallel code if more than one thread is available. Note that
+!  parallel must be set on every call (rather than initialized when it is
+!  declared, which would give it the SAVE attribute, so that a single-thread
+!  call would turn the parallel code off for all subsequent calls)
+
+      parallel = threads > 1
       status = GALAHAD_ok
 
       thread = 1
@@ -10075,9 +10079,16 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+
+!  the shared bound must be updated by a single thread; the barrier at the
+!  end of the SINGLE construct ensures that every thread uses the updated
+!  bound in the next loop
+
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%x_free + 1 : dims%x_l_end ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%x_u_start <= n ) THEN
@@ -10107,9 +10118,11 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%x_u_start : n ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%c_l_start <= dims%c_l_end ) THEN
@@ -10139,9 +10152,11 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%c_l_start : dims%c_l_end ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%c_u_start <= dims%c_u_end ) THEN
@@ -10171,8 +10186,10 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                             MINVAL( ALPHA_m( dims%c_u_start : dims%c_u_end ) ) )
+!$OMP     END SINGLE
         END IF
 !$OMP   END PARALLEL
 
