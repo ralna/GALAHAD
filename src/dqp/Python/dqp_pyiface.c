@@ -1,7 +1,7 @@
 //* \file dqp_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.5 - 2026-03-06 AT 12:50 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:21 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_DQP PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -607,6 +607,10 @@ PyObject* dqp_make_inform_dict(const struct dqp_inform_type *inform){
                          PyFloat_FromDouble(inform->non_negligible_pivot));
     PyDict_SetItemString(py_inform, "feasible",
                          PyBool_FromLong(inform->feasible));
+
+    // for NumPy arrays (needed when called from other Python interfaces,
+    // as the NumPy C API is initialized separately for each source file)
+    import_array();
 
     // include checkpoint arrays
     npy_intp cdim[] = {16};

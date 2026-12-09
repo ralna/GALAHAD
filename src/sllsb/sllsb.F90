@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -1336,7 +1336,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -1346,10 +1346,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, o >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
-!       'COORDINATE', 'SPARSE_BY_ROWS' or 'SPARSE_BY_COLUMNS',
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       Ao_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -1417,7 +1418,7 @@
 
      error = data%sllsb_control%error
      space_critical = data%sllsb_control%space_critical
-     deallocate_error_fatal = data%sllsb_control%space_critical
+     deallocate_error_fatal = data%sllsb_control%deallocate_error_fatal
 
 !  if there are multiple cohorts, record them
 
@@ -1827,7 +1828,7 @@
 
      error = data%sllsb_control%error
      space_critical = data%sllsb_control%space_critical
-     deallocate_error_fatal = data%sllsb_control%space_critical
+     deallocate_error_fatal = data%sllsb_control%deallocate_error_fatal
 
 !  record whether W and X_s are present
 

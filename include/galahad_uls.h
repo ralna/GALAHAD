@@ -1,7 +1,7 @@
 //* \file galahad_uls.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_ULS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -498,9 +498,8 @@ void uls_factorize_matrix( struct uls_control_type *control,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0 and m> 0 or requirement that the matrix type
-       must contain the relevant string 'dense', 'coordinate' or 'sparse_by_rows
-       has been violated.
+  \li -3. The restrictions m > 0 and n > 0 (and ne >= 0 if type is
+       'coordinate') have been violated.
   \li -26. The requested solver is not available.
   \li -29. This option is not available with this solver.
   \li -32. More than control.max integer factor size words of internal
@@ -508,6 +507,8 @@ void uls_factorize_matrix( struct uls_control_type *control,
   \li -50. A solver-specific error occurred; check the solver-specific
        information component of inform along with the solver’s
        documentation for more details.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate' or 'sparse_by_rows'.
 
  @param[in] m is a scalar variable of type ipc_, that holds the number of
     rows in the unsymmetric matrix \f$A\f$.

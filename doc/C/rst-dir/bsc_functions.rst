@@ -283,9 +283,20 @@ Import data into internal storage prior to solution and set up structure of $S$,
                     respectively.
 		  
 		  * **-3**
-                    The restrictions n > 0 or m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate' or 'sparse_by_rows' has been violated.
+                    The restriction m > 0 has been violated.
+
+		  * **-46**
+                    A column of A has more than control.max_col entries,
+                    so the Schur complement has been abandoned.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example A_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate' or 'sparse_by_rows'.
 		  
 	*
 		- m

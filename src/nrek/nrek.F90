@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -3584,7 +3584,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -3594,9 +3594,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 or requirement that the types contain
-!       a relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'IDENTITY' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO' or 'NONE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -3654,7 +3656,7 @@
 
      error = data%nrek_control%error
      space_critical = data%nrek_control%space_critical
-     deallocate_error_fatal = data%nrek_control%space_critical
+     deallocate_error_fatal = data%nrek_control%deallocate_error_fatal
 
 !  flag that S and A are not currently used
 
@@ -3833,7 +3835,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -3843,9 +3845,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The requirement that the types contain a relevant string 'DENSE', 
-!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL' or 'IDENTITY' 
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       S_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY' or
+!       'IDENTITY'.
 !
 !  S_type is a character string that specifies the scaling matrix storage scheme
 !   used. It should be one of 'coordinate', 'sparse_by_rows', 'dense',
@@ -3897,7 +3901,7 @@
      WRITE( data%nrek_control%out, "('')", ADVANCE = 'no' ) ! prevents ifort bug
      error = data%nrek_control%error
      space_critical = data%nrek_control%space_critical
-     deallocate_error_fatal = data%nrek_control%space_critical
+     deallocate_error_fatal = data%nrek_control%deallocate_error_fatal
 
 !  recover the dimension
 

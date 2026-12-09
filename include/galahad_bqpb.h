@@ -1,7 +1,7 @@
 //* \file galahad_bqpb.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-11-19 AT 08:36 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_BQPB C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -878,12 +878,11 @@ void bqpb_import( struct bqpb_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that a H_type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       'diagonal', 'scaled_identity', 'identity', 'zero' or 'none'
-        has been violated.
-  \li -23. An entry from the strict upper triangle of \f$H\f$ has been
-       specified.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example H_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal', 'scaled_identity',
+       'identity', 'zero', 'none' or 'shifted_least_distance'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.

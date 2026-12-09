@@ -37,7 +37,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ['ubuntu-latest', 'macos-15-intel']
+        # Intel macOS (macos-15-intel) is no longer tested here; the release
+        # scripts and the Python wheels still build and test it for releases
+        os: ['ubuntu-latest']
         arch: ['x64']
         compiler: ['gcc']
         version: ['13']

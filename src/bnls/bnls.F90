@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
 
 #include "galahad_modules.h"
 
@@ -3854,7 +3854,6 @@ end if
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 has been violated.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables (columns of Jr)
@@ -3884,7 +3883,7 @@ end if
 
      error = data%bnls_control%error
      space_critical = data%bnls_control%space_critical
-     deallocate_error_fatal = data%bnls_control%space_critical
+     deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
 !  allocate vector space if required
 
@@ -3994,10 +3993,11 @@ end if
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m_r >= 0 or requirement that Jr_type contains
-!       its relevant string 'dense', 'dense_by_rows', 'dense_by_columns',
-!       'sparse_by_rows', 'sparse_by_columns' or 'coordinate'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       Jr_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables (columns of Jr)
@@ -4059,7 +4059,7 @@ end if
 
      error = data%bnls_control%error
      space_critical = data%bnls_control%space_critical
-     deallocate_error_fatal = data%bnls_control%space_critical
+     deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
 !  set Jr appropriately in the nlp storage type
 
@@ -4328,7 +4328,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4416,7 +4417,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4504,7 +4506,8 @@ end if
          CALL SPACE_resize_array( data%nlp%m_r, data%nlp%W,                    &
                 status, data%bnls_inform%alloc_status,                         &
                 array_name = array_name,                                       &
-                deallocate_error_fatal = data%bnls_control%space_critical,     &
+                deallocate_error_fatal =                                       &
+                  data%bnls_control%deallocate_error_fatal,                    &
                 exact_size = data%bnls_control%space_critical,                 &
                 bad_alloc = data%bnls_inform%bad_alloc,                        &
                 out = data%bnls_control%error )
@@ -4604,7 +4607,7 @@ end if
 
        error = data%bnls_control%error
        space_critical = data%bnls_control%space_critical
-       deallocate_error_fatal = data%bnls_control%space_critical
+       deallocate_error_fatal = data%bnls_control%deallocate_error_fatal
 
        IF ( PRESENT( W ) ) THEN
          array_name = 'bnls: data%nlp%W'
