@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 14:12 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1922,6 +1922,10 @@
        ELSE IF ( informr%status /= 0 ) THEN
          WRITE( 6, "( ' LP refine ', I0, ': status ', I0, ' FAILED' )" )       &
            i, informr%status
+         failures = failures + 1
+       ELSE IF ( .NOT. informr%feasible ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': inform%feasible = .FALSE.',        &
+        &             ' FAILED' )" ) i
          failures = failures + 1
        ELSE IF ( i == 2 ) THEN
 

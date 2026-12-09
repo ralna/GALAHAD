@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 13:45 GMT.
 
 #include "galahad_modules.h"
 
@@ -3284,6 +3284,7 @@
       REAL ( KIND = rp_ ) :: stop_d, step_max, feas_tol, q0, qt, qc, val
       REAL ( KIND = rp_ ) :: norm_pv, alpha_subspace, sigma, c_solve, t_solve
       REAL ( KIND = rp_ ) :: f_all, root_hd, growth, rho, primal_infeasibility
+      REAL ( KIND = rp_ ) :: c_bound_max
       REAL ( KIND = rp_ ) :: stop_reasonable, h_scale( 1 )
 !     REAL ( KIND = rp_ ) :: stop_p, stop_c
       LOGICAL :: set_printt, set_printi, set_printw, set_printd, set_printe
@@ -7140,6 +7141,21 @@
       ELSE
         inform%primal_infeasibility = zero
       END IF
+
+!  the simple bounds are satisfied by construction. Record whether the
+!  general constraints are satisfied to within a tolerance relative to
+!  the largest finite constraint bound
+
+      IF ( m > 0 ) THEN
+        c_bound_max = MAX( one,                                                &
+                           MAXVAL( ABS( C_l( : dims%c_l_end ) ) ),             &
+                           MAXVAL( ABS( C_u( dims%c_u_start :                  &
+                                             dims%c_u_end ) ) ) )
+      ELSE
+        c_bound_max = one
+      END IF
+      inform%feasible = inform%primal_infeasibility <=                         &
+        MAX( control%stop_abs_p, control%stop_rel_p * c_bound_max )
 
       IF ( printi ) THEN
         WRITE( out, "( /, A, '  Final objective function value is', ES22.14,   &
