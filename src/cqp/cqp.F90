@@ -6505,6 +6505,38 @@
 !  define an interval [alhpa_l,alpha_u] containing the required stepsize
 
           alpha_max = MIN( alpha_max, one )
+
+!  in floating-point arithmetic (and particularly if the arc coefficients are
+!  very large), the point at the computed step may lie on (or beyond) a
+!  bound, or have a multiplier of the wrong sign; if so, shorten the step
+!  until the point is strictly interior, as is done for the Puiseux arcs
+
+          DO
+            IF ( .NOT. (                                                       &
+                 ANY( X( dims%x_free + 1 : dims%x_l_end ) + alpha_max *        &
+                      DX_zh( dims%x_free + 1 : dims%x_l_end ) <=               &
+                      X_l( dims%x_free + 1 : dims%x_l_end ) ) .OR.             &
+                 ANY( Z_l( dims%x_free + 1 : dims%x_l_end ) + alpha_max *      &
+                      DZ_l_zh( dims%x_free + 1 : dims%x_l_end ) <= zero ) .OR. &
+                 ANY( X( dims%x_u_start : n ) + alpha_max *                    &
+                      DX_zh( dims%x_u_start : n ) >=                           &
+                      X_u( dims%x_u_start : n ) ) .OR.                         &
+                 ANY( Z_u( dims%x_u_start : n ) + alpha_max *                  &
+                      DZ_u_zh( dims%x_u_start : n ) >= zero ) .OR.             &
+                 ANY( C( dims%c_l_start : dims%c_l_end ) + alpha_max *         &
+                      DC_zh( dims%c_l_start : dims%c_l_end ) <=                &
+                      C_l( dims%c_l_start : dims%c_l_end ) ) .OR.              &
+                 ANY( Y_l( dims%c_l_start : dims%c_l_end ) + alpha_max *       &
+                      DY_l_zh( dims%c_l_start : dims%c_l_end ) <= zero ) .OR.  &
+                 ANY( C( dims%c_u_start : dims%c_u_end ) + alpha_max *         &
+                      DC_zh( dims%c_u_start : dims%c_u_end ) >=                &
+                      C_u( dims%c_u_start : dims%c_u_end ) ) .OR.              &
+                 ANY( Y_u( dims%c_u_start : dims%c_u_end ) + alpha_max *       &
+                      DY_u_zh( dims%c_u_start : dims%c_u_end ) >= zero ) ) )   &
+              EXIT
+            alpha_max = interior_step_reduction * alpha_max
+            IF ( alpha_max <= epsmch ) EXIT
+          END DO
           alpha_l = zero ; alpha_u = alpha_max ; alpha = alpha_u
 
           IF ( printw ) WRITE( out, "( /, A, ' ***  Linesearch       ',        &
@@ -6565,9 +6597,12 @@
             IF ( printw ) WRITE( out, "( A, 16X, 3ES16.8 )" )                  &
               prefix, alpha, merit_trial, merit_model
 
-!  check to see if the Amijo criterion is satisfied.
+!  check to see if the Amijo criterion is satisfied (a merit value that is
+!  not finite, which may arise if the arc coefficients overflow, is never
+!  acceptable)
 
-            IF ( merit_trial <= merit_model ) THEN
+            IF ( merit_trial <= merit_model .AND.                              &
+                 ABS( merit_trial ) <= HUGE( one ) ) THEN
 
 !  if the current arc length is alpha_max, accept this as the required step
 
@@ -6753,9 +6788,12 @@
             IF ( printw ) WRITE( out, "( A, 16X, 3ES16.8 )" )                  &
               prefix, alpha, merit_trial, merit_model
 
-!  check to see if the Amijo criterion is satisfied.
+!  check to see if the Amijo criterion is satisfied (a merit value that is
+!  not finite, which may arise if the arc coefficients overflow, is never
+!  acceptable)
 
-            IF ( merit_trial <= merit_model ) THEN
+            IF ( merit_trial <= merit_model .AND.                              &
+                 ABS( merit_trial ) <= HUGE( one ) ) THEN
 
 !  if the current arc length is alpha_max, accept this as the required step
 

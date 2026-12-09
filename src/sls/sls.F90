@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:17 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -787,6 +787,17 @@
        LOGICAL :: no_sils = .FALSE.
        LOGICAL :: no_ma57 = .FALSE.
        LOGICAL :: trivial_matrix_type = .FALSE.
+       LOGICAL :: analysed = .FALSE.
+
+!  the default scaling for the solver set by SLS_initialize_solver, and
+!  whether SLS_initialize replaced control%scaling = 0 by the default
+!  (scaling_default) for the solver (scaling_solver) it initialized
+
+       INTEGER ( KIND = ip_ ) :: solver_default_scaling = 0
+       LOGICAL :: scaling_defaulted = .FALSE.
+       INTEGER ( KIND = ip_ ) :: scaling_default = 0
+       CHARACTER ( LEN = len_solver ) :: scaling_solver                        &
+         = REPEAT( ' ', len_solver )
        INTEGER ( KIND = long_ ), DIMENSION( 64 ) :: pardiso_PT
        TYPE ( MKL_PARDISO_HANDLE ), DIMENSION( 64 ) :: mkl_pardiso_PT
        INTEGER ( KIND = ip_ ), DIMENSION( 1 ) :: idum
@@ -1381,17 +1392,7 @@
 
 !  local variables
 
-     INTEGER ( KIND = ip_ ), PARAMETER :: n_dummy = 2
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy + 1 )  :: PTR = (/ 1, 2, 3 /)
-!    INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROW = (/ 2, 1 /)
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROWL = (/ 1, 2 /)
-!    INTEGER ( KIND = ip_ ), DIMENSION( 8 ) :: ICNTL_metis
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: PERM
-!    INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: INVP
-     TYPE ( mc68_control ) :: control_mc68
-     TYPE ( mc68_info ) :: info_mc68
-
-     LOGICAL :: check_available, hsl_available, metis_available
+     LOGICAL :: check_available, metis_available
 
 !    write(6,*) ' omp cancellation = ', omp_get_cancellation()
 !  initialize the solver-specific data
@@ -1400,19 +1401,12 @@
      IF ( inform%status == GALAHAD_error_unknown_solver .OR.                   &
           inform%status == GALAHAD_error_omp_env ) RETURN
 
-!  check to see if HSL ordering packages are available
-
-     control_mc68%lp = - 1
-     CALL MC68_order( 1_ip_, n_dummy, PTR, ROWL, PERM, control_mc68, info_mc68 )
-     hsl_available = info_mc68%flag >= 0
-
 !  check to see if the MeTiS ordering packages is available
 
 !    CALL galahad_metis_setopt( ICNTL_metis )
 !    CALL galahad_metis( n_dummy, PTR, ROW, 1_ip_, ICNTL_metis, INVP, PERM )
 !    metis_available = PERM( 1 ) > 0
      metis_available = .TRUE.
-! write(6,*) ' hsl_available, metis_available ', hsl_available, metis_available
 ! write(6,*) ' solver ', TRIM( inform%solver )
 ! stop
 
@@ -1439,26 +1433,21 @@
 !      END IF
 !    END IF
 
-!  initialize solver-specific controls
+!  initialize solver-specific controls. Note that control%ordering = 0 is
+!  left unchanged, and replaced by the default ordering for the solver that
+!  is actually used when SLS_analyse is called, as the solver may be changed
+!  by SLS_initialize_solver after the controls have been set here
 
      SELECT CASE( data%solver( 1 : data%len_solver ) )
 
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       IF ( control%ordering == 0 )                                            &
-         control%ordering = - data%sils_control%ordering
-       IF ( control%scaling == 0 )                                             &
-         control%scaling = - data%sils_control%scaling
        control%relative_pivot_tolerance = data%sils_control%u
 
 !  = MA57 =
 
      CASE ( 'ma57' )
-       IF ( control%ordering == 0 )                                            &
-         control%ordering = - data%ma57_control%ordering
-       IF ( control%scaling == 0 )                                             &
-         control%scaling = - data%ma57_control%scaling
        control%relative_pivot_tolerance = data%ma57_control%u
 
 !  = MA77 =
@@ -1472,73 +1461,21 @@
        control%absolute_pivot_tolerance = data%ma86_control%small
 !86V2  IF ( control%scaling == 0 )                                             &
 !86V2    control%scaling = - data%ma86_control%scaling
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = MA87 =
 
      CASE ( 'ma87' )
        control%zero_pivot_tolerance = SQRT( EPSILON( 1.0_rp_ ) )
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = MA97 =
 
      CASE ( 'ma97' )
-       IF ( control%scaling == 0 )                                             &
-         control%scaling = - data%ma97_control%scaling
 !      control%node_amalgamation = 8
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( check_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = - 3
-!          ELSE
-!            control%ordering = - 5
-!          END IF
-!        ELSE
-!          control%ordering = - 5
-!        END IF
-       END IF
 
 !  = SLBLT =
 
      CASE ( 'slblt' )
-       IF ( control%scaling == 0 )                                             &
-         control%scaling = - data%slblt_control%scaling
 !      control%node_amalgamation = 8
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = PARDISO =
 
@@ -1568,20 +1505,94 @@
 !  = PBTR =
 
      CASE ( 'pbtr' )
-       IF ( control%ordering == 0 ) THEN
-         IF ( hsl_available ) THEN
-           control%ordering = 6
-         ELSE
-           control%ordering = 7
-         END IF
-       END IF
      END SELECT
+
+!  similarly, if the scaling is the default (0), replace it by the default
+!  for the solver, but record that this has been done. Should the solver
+!  later be changed by SLS_initialize_solver, the default for the new solver
+!  will be used instead so long as control%scaling is unchanged (see
+!  SLS_scaling)
+
+     data%scaling_defaulted = control%scaling == 0
+     IF ( data%scaling_defaulted ) THEN
+       control%scaling = - data%solver_default_scaling
+       data%scaling_default = control%scaling
+       data%scaling_solver = data%solver
+     END IF
 
      RETURN
 
 !  End of SLS_initialize
 
      END SUBROUTINE SLS_initialize
+
+!-*-*-*-  S L S _ H S L _ O R D E R I N G S _ A V A I L A B L E  -*-*-*-
+
+     FUNCTION SLS_hsl_orderings_available( )
+     LOGICAL :: SLS_hsl_orderings_available
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  determine whether the HSL ordering packages (as opposed to the dummy
+!  versions provided when HSL is unavailable) are present, by ordering a
+!  trivial matrix with MC68
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n_dummy = 2
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy + 1 ) :: PTR = (/ 1, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROWL = (/ 1, 2 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: PERM
+     TYPE ( mc68_control ) :: control_mc68
+     TYPE ( mc68_info ) :: info_mc68
+
+     control_mc68%lp = - 1
+     CALL MC68_order( 1_ip_, n_dummy, PTR, ROWL, PERM, control_mc68, info_mc68 )
+     SLS_hsl_orderings_available = info_mc68%flag >= 0
+     RETURN
+
+!  End of function SLS_hsl_orderings_available
+
+     END FUNCTION SLS_hsl_orderings_available
+
+!-*-*-*-*-*-*-*-*-   S L S _ S C A L I N G   F U N C T I O N   -*-*-*-*-*-*-*-
+
+     FUNCTION SLS_scaling( control, data )
+     INTEGER ( KIND = ip_ ) :: SLS_scaling
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  return the scaling to be used by the current solver. This is
+!  control%scaling, unless the latter is still the default that
+!  SLS_initialize set for a different solver, in which case the default for
+!  the current solver is used
+
+!  Arguments:
+
+!   control  a structure containing control information. See preamble
+!   data     private internal data
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  Dummy arguments
+
+     TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     TYPE ( SLS_data_type ), INTENT( IN ) :: data
+
+     IF ( data%scaling_defaulted .AND.                                         &
+          control%scaling == data%scaling_default .AND.                        &
+          data%solver /= data%scaling_solver ) THEN
+       SLS_scaling = - data%solver_default_scaling
+     ELSE
+       SLS_scaling = control%scaling
+     END IF
+     RETURN
+
+!  End of function SLS_scaling
+
+     END FUNCTION SLS_scaling
 
 !- G A L A H A D -  S L S _ F U L L _ I N I T I A L I Z E  S U B R O U T I N E -
 
@@ -1646,6 +1657,8 @@
      INTEGER ( KIND = ip_ ), DIMENSION( 30 ) :: ICNTL_ma27
      REAL ( KIND = rp_ ), DIMENSION( 5 ) :: CNTL_ma27
      TYPE ( MA57_control ) :: control_ma57
+     TYPE ( MA97_control ) :: control_ma97
+     TYPE ( SLBLT_control_type ) :: control_slblt
 !$   INTEGER ( KIND = i4_ ) :: omp_status
 
 !  record the solver
@@ -1660,6 +1673,7 @@
      data%solver = REPEAT( ' ', len_solver )
      data%solver( 1 : data%len_solver ) = solver( 1 : data%len_solver )
      CALL STRING_lower_word( data%solver( 1 : data%len_solver ) )
+     data%solver_default_scaling = 0
 
 !  ensure that OpenMP has been correctly initialized
 
@@ -1891,6 +1905,21 @@
        RETURN
      END SELECT
 
+!  record the default scaling for the solver actually used
+
+     SELECT CASE( data%solver( 1 : data%len_solver ) )
+     CASE ( 'sils', 'ma27' )
+       data%solver_default_scaling = data%sils_control%scaling
+     CASE ( 'ma57' )
+       data%solver_default_scaling = data%ma57_control%scaling
+     CASE ( 'ma97' )
+       data%solver_default_scaling = control_ma97%scaling
+     CASE ( 'slblt' )
+       data%solver_default_scaling = control_slblt%scaling
+     CASE DEFAULT
+       data%solver_default_scaling = 0
+     END SELECT
+
 !  record the name of the solver actually used
 
      inform%solver = REPEAT( ' ', len_solver )
@@ -1908,13 +1937,15 @@
 
 !-*-   S L S _ C O P Y _ C O N T R O L _ T O _ S I L S  S U B R O U T I N E  -*-
 
-     SUBROUTINE SLS_copy_control_to_sils( control, control_sils )
+     SUBROUTINE SLS_copy_control_to_sils( control, control_sils, scaling )
 
 !  copy control parameters to their SILS equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      TYPE ( SILS_control ), INTENT( INOUT ) :: control_sils
 
      IF ( control%print_level_solver > 0 ) THEN
@@ -1949,7 +1980,7 @@
           control_sils%thresh > 100 )                                          &
        control_sils%thresh = full_row_threshold_default
      IF ( control%ordering < 0 ) control_sils%ordering = - control%ordering
-     IF ( control%scaling <= 0 ) control_sils%scaling = - control%scaling
+     IF ( scaling <= 0 ) control_sils%scaling = - scaling
      control_sils%u= control%relative_pivot_tolerance
      control_sils%multiplier = control%array_increase_factor
      control_sils%reduce = control%array_decrease_factor
@@ -1965,13 +1996,15 @@
 
 !-*-   S L S _ C O P Y _ C O N T R O L _ T O _ M A 5 7  S U B R O U T I N E  -*-
 
-     SUBROUTINE SLS_copy_control_to_ma57( control, control_ma57 )
+     SUBROUTINE SLS_copy_control_to_ma57( control, control_ma57, scaling )
 
 !  copy control parameters to their MA57 equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      TYPE ( MA57_control ), INTENT( INOUT ) :: control_ma57
 
 
@@ -2007,7 +2040,7 @@
           control_ma57%thresh > 100 )                                          &
        control_ma57%thresh = full_row_threshold_default
      IF ( control%ordering < 0 ) control_ma57%ordering = - control%ordering
-     IF ( control%scaling <= 0 ) control_ma57%scaling = - control%scaling
+     IF ( scaling <= 0 ) control_ma57%scaling = - scaling
      control_ma57%u= control%relative_pivot_tolerance
      control_ma57%multiplier = control%array_increase_factor
      control_ma57%reduce = control%array_decrease_factor
@@ -2174,13 +2207,15 @@
 
 !-*-   S L S _ C O P Y _ C O N T R O L _ T O _ M A 9 7  S U B R O U T I N E  -*-
 
-     SUBROUTINE SLS_copy_control_to_ma97( control, control_ma97 )
+     SUBROUTINE SLS_copy_control_to_ma97( control, control_ma97, scaling )
 
 !  copy control parameters to their MA97 equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      TYPE ( MA97_control ), INTENT( INOUT ) :: control_ma97
 
      IF ( control%print_level_solver > 0 ) THEN
@@ -2194,11 +2229,11 @@
      END IF
      control_ma97%print_level = control%print_level_solver
      control_ma97%nemin = control%node_amalgamation
-     IF ( control%scaling == - 1 ) THEN
+     IF ( scaling == - 1 ) THEN
        control_ma97%scaling = 1
-     ELSE IF ( control%scaling == - 2 ) THEN
+     ELSE IF ( scaling == - 2 ) THEN
        control_ma97%scaling = 2
-     ELSE IF ( control%scaling == - 3 ) THEN
+     ELSE IF ( scaling == - 3 ) THEN
        control_ma97%scaling = 3
      ELSE
        control_ma97%scaling = 0
@@ -2227,13 +2262,15 @@
 
 !-   S L S _ C O P Y _ C O N T R O L _ T O _ S L B L T  S U B R O U T I N E  -
 
-     SUBROUTINE SLS_copy_control_to_slblt( control, control_slblt )
+     SUBROUTINE SLS_copy_control_to_slblt( control, control_slblt, scaling )
 
 !  copy control parameters to their SLBLT equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      TYPE ( SLBLT_control_type ), INTENT( INOUT ) :: control_slblt
 
      IF ( control%print_level_solver > 0 ) THEN
@@ -2247,11 +2284,11 @@
      END IF
      control_slblt%print_level = control%print_level_solver
      control_slblt%nemin = control%node_amalgamation
-     IF ( control%scaling == - 1 ) THEN
+     IF ( scaling == - 1 ) THEN
        control_slblt%scaling = 1
-     ELSE IF ( control%scaling == - 2 ) THEN
+     ELSE IF ( scaling == - 2 ) THEN
        control_slblt%scaling = 2
-     ELSE IF ( control%scaling == - 3 ) THEN
+     ELSE IF ( scaling == - 3 ) THEN
        control_slblt%scaling = 3
      ELSE
        control_slblt%scaling = 0
@@ -2397,13 +2434,15 @@
 
 !-*-  S L S _ C O P Y _ C O N T R O L _ T O _ W S M P  S U B R O U T I N E -*-
 
-     SUBROUTINE SLS_copy_control_to_wsmp( control, iparm, dparm )
+     SUBROUTINE SLS_copy_control_to_wsmp( control, iparm, dparm, scaling )
 
 !  copy control parameters to their WSMP equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( 64 ) :: iparm
      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( 64 ) :: dparm
 
@@ -2447,9 +2486,9 @@
        iparm( 11 ) = 2
        iparm( 13 ) = - 1
      END IF
-     IF ( control%scaling < 0 ) THEN
-       iparm( 10 ) = - control%scaling
-     ELSE IF ( control%scaling == 0 ) THEN
+     IF ( scaling < 0 ) THEN
+       iparm( 10 ) = - scaling
+     ELSE IF ( scaling == 0 ) THEN
        IF ( iparm( 31 ) == 2 .OR. iparm( 31 ) == 4 ) THEN
          iparm( 10 ) = 2
        ELSE
@@ -2477,13 +2516,15 @@
 
 !-*-  S L S _ C O P Y _ C O N T R O L _ T O _ M U M P S  S U B R O U T I N E -*-
 
-     SUBROUTINE SLS_copy_control_to_mumps( control, ICNTL, CNTL )
+     SUBROUTINE SLS_copy_control_to_mumps( control, ICNTL, CNTL, scaling )
 
 !  copy control parameters to their MUMPS equivalents
+!  (scaling is the value to be used in place of scaling)
 
 !  Dummy arguments
 
      TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( 60 ) :: ICNTL
      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( 15 ) :: CNTL
 
@@ -2544,9 +2585,9 @@
      ELSE
        ICNTL( 1 ) = 0 ; ICNTL( 2 ) = 0 ; ICNTL( 3 ) = 0 ; ICNTL( 4 ) = 0
      END IF
-     IF ( control%scaling < 0 ) THEN
-       ICNTL( 8 ) = - control%scaling
-     ELSE IF ( control%scaling == 4 ) THEN
+     IF ( scaling < 0 ) THEN
+       ICNTL( 8 ) = - scaling
+     ELSE IF ( scaling == 4 ) THEN
      ELSE
        ICNTL( 8 ) = 0
      END IF
@@ -3183,6 +3224,10 @@
 
      CALL CPU_time( time_start ) ; CALL CLOCK_time( clock_start )
 
+!  record that the analysis has not (yet) been successful
+
+     data%analysed = .FALSE.
+
 !  trivial cases, no analysis
 
      SELECT CASE ( SMT_get( matrix%type ) )
@@ -3287,7 +3332,7 @@
 !  decide if the ordering should be chosen by one of mc61, mc68 or amd
 
      SELECT CASE( data%solver( 1 : data%len_solver ) )
-     CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt' )
+     CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt', 'pbtr' )
        mc6168_ordering = control%ordering >= 0 .AND. .NOT. PRESENT( PERM )
      CASE DEFAULT
        mc6168_ordering = control%ordering > 0 .AND. .NOT. PRESENT( PERM )
@@ -3422,16 +3467,22 @@
        IF ( inform%status /= GALAHAD_ok ) THEN
          inform%bad_alloc = 'sls: data%ORDER' ; GO TO 900 ; END IF
 
-!  if the ordering has not been set (for example, when control was not
-!  initialized by SLS_initialize), use the default that SLS_initialize would
-!  have chosen for the solver. In particular, this avoids requiring the HSL
-!  package MC68 for solvers whose default is the freely-available METIS
+!  if the ordering is the default (0) or has not been set sensibly, use the
+!  default for the solver actually used, namely the band-reducing ordering
+!  from MC61 for pbtr (or AMD if the HSL ordering packages are unavailable)
+!  and METIS nested dissection for the HSL multifrontal solvers and slblt.
+!  In particular, this avoids requiring the HSL package MC68 for solvers
+!  whose default is the freely-available METIS
 
        IF ( control%ordering > 7 .OR.control%ordering < 1 ) THEN
          SELECT CASE( data%solver( 1 : data%len_solver ) )
          CASE ( 'pbtr' )
-           ordering = 6
-         CASE ( 'ma86', 'ma87', 'ma97', 'slblt' )
+           IF ( SLS_hsl_orderings_available( ) ) THEN
+             ordering = 6
+           ELSE
+             ordering = 7
+           END IF
+         CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt' )
            ordering = 3
          CASE DEFAULT
            ordering = 1
@@ -3637,7 +3688,8 @@
 !  = SILS =
 
        CASE ( 'sils', 'ma27' )
-         CALL SLS_copy_control_to_sils( control, data%sils_control )
+         CALL SLS_copy_control_to_sils( control, data%sils_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          IF ( mc6168_ordering ) THEN
            SELECT CASE ( SMT_get( MATRIX%type ) )
@@ -3693,7 +3745,8 @@
 !  = MA57 =
 
        CASE ( 'ma57' )
-         CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+         CALL SLS_copy_control_to_ma57( control, data%ma57_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          IF ( mc6168_ordering ) THEN
            data%ma57_control%ordering = 1
@@ -4172,7 +4225,8 @@
 !  = MA97 =
 
        CASE ( 'ma97' )
-         CALL SLS_copy_control_to_ma97( control, data%ma97_control )
+         CALL SLS_copy_control_to_ma97( control, data%ma97_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          IF ( mc6168_ordering ) THEN
            data%ma97_control%ordering = 0
@@ -4211,7 +4265,8 @@
 !  = SLBLT =
 
        CASE ( 'slblt' )
-         CALL SLS_copy_control_to_slblt( control, data%slblt_control )
+         CALL SLS_copy_control_to_slblt( control, data%slblt_control,          &
+                                         SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          IF ( mc6168_ordering ) THEN
            data%slblt_control%ordering = 0
@@ -4435,7 +4490,8 @@
          END IF
 
          CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,              &
-                                        data%wsmp_DPARM )
+                                        data%wsmp_DPARM,                       &
+                                        SLS_scaling( control, data ) )
 !$       CALL WSETMAXTHRDS( INT( OMP_GET_NUM_THREADS( ), KIND = ip_ ) )
 
          data%wsmp_iparm( 2 ) = 1
@@ -4596,7 +4652,8 @@
 
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL SLS_copy_control_to_mumps( control, data%mumps_par%ICNTL,          &
-                                       data%mumps_par%CNTL )
+                                       data%mumps_par%CNTL,                    &
+                                       SLS_scaling( control, data ) )
 
        data%mumps_par%JOB = 1
        CALL MUMPS_precision( data%mumps_par )
@@ -4774,9 +4831,10 @@
      inform%time%analyse_external = time_now - time
      inform%time%clock_analyse_external = clock_now - clock
 
-!  record total time
+!  record total time, and whether the analysis succeeded
 
  900 CONTINUE
+     data%analysed = inform%status >= GALAHAD_ok
      CALL CPU_time( time_now ) ; CALL CLOCK_time( clock_now )
      inform%time%analyse =inform%time%analyse + time_now - time_start
      inform%time%clock_analyse =                                               &
@@ -4880,6 +4938,15 @@
        inform%status = GALAHAD_ok
        GO TO 900
      END SELECT
+
+!  check that the matrix has been analysed successfully
+
+     IF ( .NOT. data%analysed ) THEN
+       IF ( control%error > 0 .AND. control%print_level > 0 )                  &
+         WRITE( control%error, "( A, ' SLS_analyse must be called',           &
+        &  ' successfully before SLS_factorize' )" ) prefix
+       inform%status = GALAHAD_error_call_order ; GO TO 900
+     END IF
 
 !  if the input matrix is not in co-ordinate form and sils/ma27/ma57 are
 !  to be used, make a copy
@@ -5231,7 +5298,8 @@
 
        SELECT CASE( data%solver( 1 : data%len_solver ) )
        CASE ( 'sils', 'ma27' )
-         CALL SLS_copy_control_to_sils( control, data%sils_control )
+         CALL SLS_copy_control_to_sils( control, data%sils_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          SELECT CASE ( SMT_get( matrix%type ) )
          CASE ( 'COORDINATE' )
@@ -5294,7 +5362,8 @@
 !  = MA57 =
 
        CASE ( 'ma57' )
-         CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+         CALL SLS_copy_control_to_ma57( control, data%ma57_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          SELECT CASE ( SMT_get( MATRIX%type ) )
          CASE ( 'COORDINATE' )
@@ -5394,7 +5463,8 @@
          CALL SLS_copy_inform_from_ma77( inform, data%ma77_info )
          IF ( inform%status /= GALAHAD_ok ) GO TO 800
        END DO
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          CALL SPACE_resize_array( data%n, data%SCALE,                          &
                                   inform%status, inform%alloc_status )
          IF ( inform%status /= GALAHAD_ok ) THEN
@@ -5569,7 +5639,8 @@
 !  = MA97 =
 
        CASE ( 'ma97' )
-         CALL SLS_copy_control_to_ma97( control, data%ma97_control )
+         CALL SLS_copy_control_to_ma97( control, data%ma97_control,            &
+                                        SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          IF ( data%must_be_definite ) THEN
            matrix_type = 3
@@ -5602,7 +5673,8 @@
 !  = SLBLT =
 
        CASE ( 'slblt' )
-         CALL SLS_copy_control_to_slblt( control, data%slblt_control )
+         CALL SLS_copy_control_to_slblt( control, data%slblt_control,          &
+                                         SLS_scaling( control, data ) )
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
 
 !  the slblt symbolic factorization (akeep) must have been set up by a matching
@@ -5727,7 +5799,8 @@
 !         write( 71, * ) data%matrix%COL( l ), data%matrix%VAL( l )
 !       end do
          CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,              &
-                                        data%wsmp_DPARM )
+                                        data%wsmp_DPARM,                       &
+                                        SLS_scaling( control, data ) )
          data%wsmp_IPARM( 2 ) = 3
          data%wsmp_IPARM( 3 ) = 3
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
@@ -5816,7 +5889,8 @@
 
      CASE ( 'mumps' )
        CALL SLS_copy_control_to_mumps( control, data%mumps_par%ICNTL,          &
-                                       data%mumps_par%CNTL )
+                                       data%mumps_par%CNTL,                    &
+                                       SLS_scaling( control, data ) )
 
        IF ( data%mumps_par%MYID == 0 ) THEN
          IF ( data%explicit_scaling ) THEN
@@ -6904,7 +6978,8 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        SELECT CASE ( SMT_get( matrix%type ) )
        CASE ( 'COORDINATE' )
@@ -6926,7 +7001,8 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        SELECT CASE ( SMT_get( matrix%type ) )
        CASE ( 'COORDINATE' )
@@ -6951,7 +7027,8 @@
        data%X2( : data%n, 1 ) = X( : data%n )
        CALL SLS_copy_control_to_ma77( control, data%ma77_control )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          CALL MA77_solve( 1_ip_, data%n, data%X2, data%ma77_keep,              &
                           data%ma77_control, data%ma77_info,                   &
                           scale = data%SCALE )
@@ -6986,7 +7063,8 @@
 !  = MA97 =
 
      CASE ( 'ma97' )
-       CALL SLS_copy_control_to_ma97( control, data%ma97_control )
+       CALL SLS_copy_control_to_ma97( control, data%ma97_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL MA97_solve( X( : data%n ), data%ma97_akeep, data%ma97_fkeep,       &
                         data%ma97_control, data%ma97_info )
@@ -6995,7 +7073,8 @@
 !  = SLBLT =
 
      CASE ( 'slblt' )
-       CALL SLS_copy_control_to_slblt( control, data%slblt_control )
+       CALL SLS_copy_control_to_slblt( control, data%slblt_control,            &
+                                       SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL SLBLT_solve( X( : data%n ), data%slblt_akeep, data%slblt_fkeep,    &
                         data%slblt_control, data%slblt_inform )
@@ -7089,7 +7168,8 @@
        data%B2( : data%n, 1 ) = X( : data%n )
 
        CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,                &
-                                      data%wsmp_DPARM )
+                                      data%wsmp_DPARM,                         &
+                                      SLS_scaling( control, data ) )
        data%wsmp_iparm( 2 ) = 4
        data%wsmp_iparm( 3 ) = 5
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
@@ -7324,7 +7404,8 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        SELECT CASE ( SMT_get( matrix%type ) )
        CASE ( 'COORDINATE' )
@@ -7346,7 +7427,8 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        SELECT CASE ( SMT_get( matrix%type ) )
        CASE ( 'COORDINATE' )
@@ -7367,7 +7449,8 @@
        lx = SIZE( X, 1 ) ; nrhs = SIZE( X, 2 )
        CALL SLS_copy_control_to_ma77( control, data%ma77_control )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          CALL MA77_solve( nrhs, lx, X, data%ma77_keep,                         &
                           data%ma77_control, data%ma77_info,                   &
                           scale = data%SCALE )
@@ -7403,7 +7486,8 @@
 
      CASE ( 'ma97' )
        lx = SIZE( X, 1 ) ; nrhs = SIZE( X, 2 )
-       CALL SLS_copy_control_to_ma97( control, data%ma97_control )
+       CALL SLS_copy_control_to_ma97( control, data%ma97_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL MA97_solve( nrhs, X, lx, data%ma97_akeep, data%ma97_fkeep,         &
                         data%ma97_control, data%ma97_info )
@@ -7414,7 +7498,8 @@
      CASE ( 'slblt' )
        inform%status = GALAHAD_unavailable_option
        lx = SIZE( X, 1 ) ; nrhs = SIZE( X, 2 )
-       CALL SLS_copy_control_to_slblt( control, data%slblt_control )
+       CALL SLS_copy_control_to_slblt( control, data%slblt_control,            &
+                                       SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL SLBLT_solve( nrhs, X, lx, data%slblt_akeep, data%slblt_fkeep,      &
                         data%slblt_control, data%slblt_inform )
@@ -7496,7 +7581,8 @@
      CASE ( 'wsmp' )
        nrhs = SIZE( X, 2 )
        CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,                &
-                                      data%wsmp_DPARM )
+                                      data%wsmp_DPARM,                         &
+                                      SLS_scaling( control, data ) )
        data%wsmp_IPARM( 2 ) = 4
        data%wsmp_IPARM( 3 ) = 5
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
@@ -7778,14 +7864,16 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL SILS_finalize( data%sils_factors, data%sils_control, info )
        inform%status = info
 
 !  = MA57 =
 
      CASE ( 'ma57' )
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL MA57_finalize( data%ma57_factors, data%ma57_control, info )
        inform%status = info
 
@@ -8657,7 +8745,8 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        IF ( part == 'S' ) THEN
          CALL SILS_part_solve( data%sils_factors, data%sils_control, 'L',      &
@@ -8697,7 +8786,8 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        IF ( part == 'S' ) THEN
          CALL MA57_part_solve( data%ma57_factors, data%ma57_control, 'L',      &
@@ -8746,7 +8836,8 @@
        IF ( inform%status /= GALAHAD_ok ) GO TO 900
        data%X2( : data%n, 1 ) = X( : data%n )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          IF ( part == 'L' .OR.                                                 &
               ( part == 'S' .AND. data%must_be_definite ) ) THEN
            CALL MA77_solve( 1_ip_, data%n, data%X2, data%ma77_keep,            &
@@ -9103,7 +9194,8 @@
 
      CASE ( 'wsmp' )
        CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,                &
-                                      data%wsmp_DPARM )
+                                      data%wsmp_DPARM,                         &
+                                      SLS_scaling( control, data ) )
        IF ( data%wsmp_IPARM( 31 ) == 0 .OR. data%wsmp_IPARM( 31 ) == 5 ) THEN
          IF ( part == 'D' ) THEN
            inform%status = 0
@@ -9349,7 +9441,8 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL SILS_part_solve( data%sils_factors, data%sils_control, 'L',        &
                              X, info )
@@ -9384,7 +9477,8 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
 !      CALL MA57_part_solve( data%ma57_factors, data%ma57_control, 'L',        &
 !                            X, info )
@@ -9433,7 +9527,8 @@
        IF ( inform%status /= GALAHAD_ok ) GO TO 900
        data%X2( : data%n, 1 ) = X( : data%n )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          IF ( data%must_be_definite ) THEN
            CALL MA77_solve( 1_ip_, data%n, data%X2, data%ma77_keep,            &
                             data%ma77_control, data%ma77_info,                 &
@@ -9712,7 +9807,8 @@
 
      CASE ( 'wsmp' )
        CALL SLS_copy_control_to_wsmp( control, data%wsmp_IPARM,                &
-                                      data%wsmp_DPARM )
+                                      data%wsmp_DPARM,                         &
+                                      SLS_scaling( control, data ) )
        IF ( data%wsmp_IPARM( 31 ) == 0 .OR. data%wsmp_IPARM( 31 ) == 5 ) THEN
          data%wsmp_IPARM( 30 ) = 1
        ELSE
@@ -9945,7 +10041,8 @@
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       CALL SLS_copy_control_to_sils( control, data%sils_control )
+       CALL SLS_copy_control_to_sils( control, data%sils_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        inform%status = GALAHAD_unavailable_option
        GO TO 900
@@ -9957,7 +10054,8 @@
                inform%alloc_status )
        IF ( inform%status /= GALAHAD_ok ) THEN
          inform%bad_alloc = 'sls: data%WORK' ; GO TO 900 ; END IF
-       CALL SLS_copy_control_to_ma57( control, data%ma57_control )
+       CALL SLS_copy_control_to_ma57( control, data%ma57_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        SELECT CASE ( SMT_get( matrix%type ) )
        CASE ( 'COORDINATE' )
@@ -9992,7 +10090,8 @@
        data%X2( : data%n, 1 ) = X( : data%n )
        CALL SLS_copy_control_to_ma77( control, data%ma77_control )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
-       IF ( control%scaling == - 2 .OR. control%scaling == - 3 ) THEN
+       IF ( SLS_scaling( control, data ) == - 2 .OR.                           &
+            SLS_scaling( control, data ) == - 3 ) THEN
          CALL MA77_solve_fredholm( 1_ip_, flag_out, data%n, data%X2,           &
                                    data%ma77_keep, data%ma77_control,          &
                                    data%ma77_info, scale = data%SCALE )
@@ -10032,7 +10131,8 @@
        IF ( inform%status /= GALAHAD_ok ) THEN
          inform%bad_alloc = 'sls: data%X2' ; GO TO 900 ; END IF
        data%X2( : data%n, 1 ) = X( : data%n )
-       CALL SLS_copy_control_to_ma97( control, data%ma97_control )
+       CALL SLS_copy_control_to_ma97( control, data%ma97_control,              &
+                                      SLS_scaling( control, data ) )
        CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL MA97_solve_fredholm( 1_ip_, flag_out, data%X2, data%n,             &
                                  data%ma97_akeep, data%ma97_fkeep,             &
