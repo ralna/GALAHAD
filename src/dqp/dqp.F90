@@ -1256,7 +1256,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !    vi) identity
