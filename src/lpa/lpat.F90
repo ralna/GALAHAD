@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:59 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -492,6 +492,19 @@
              C_ref = dataf%C( : nr ) ; BND_ref = dataf%BND
              X_ref = pf%X ; obj_ref = informf%obj
              status_ref = informf%status
+
+!  solve the problem again, now saying that its structure is unchanged,
+!  and check that the outcome is the same
+
+             checks = checks + 1
+             pf%new_problem_structure = .FALSE.
+             CALL LPA_solve( pf, dataf, controlf, informf )
+             IF ( informf%status /= status_ref ) THEN
+               WRITE( 6, "( ' format tests: re-solve with dual = ', L1,      &
+              &             ' gives status ', I0, ' rather than ', I0 )" )   &
+                 dual == 1, informf%status, status_ref
+               failures = failures + 1
+             END IF
            END IF
 
 !  ... and compare the other formats with it

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:55 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -1134,18 +1134,16 @@
         data%save_structure = .FALSE.
       END IF
 
-!  store the problem dimensions
+!  record the number of entries in A (whether or not the structure is new)
 
-      IF ( prob%new_problem_structure ) THEN
-        SELECT CASE ( SMT_get( prob%A%type ) )
-        CASE ( 'DENSE' )
-          a_ne = prob%m * prob%n
-        CASE ( 'SPARSE_BY_ROWS' )
-          a_ne = prob%A%ptr( prob%m + 1 ) - 1
-        CASE ( 'COORDINATE' )
-          a_ne = prob%A%ne
-        END SELECT
-      END IF
+      SELECT CASE ( SMT_get( prob%A%type ) )
+      CASE ( 'DENSE' )
+        a_ne = prob%m * prob%n
+      CASE ( 'SPARSE_BY_ROWS' )
+        a_ne = prob%A%ptr( prob%m + 1 ) - 1
+      CASE ( 'COORDINATE' )
+        a_ne = prob%A%ne
+      END SELECT
 
 !  if the problem has no general constraints, solve it explicitly
 !  --------------------------------------------------------------
