@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 13:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:20 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -23,7 +23,7 @@
    INTEGER ( KIND = i8_ ) :: lp_seed
    REAL ( KIND = rp_ ) :: lp_f, lp_f_sol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
-   INTEGER ( KIND = ip_ ) :: l, a_ne_save
+   INTEGER ( KIND = ip_ ) :: l, a_ne_save, n_wrong
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_row, A_col
    REAL ( KIND = rp_ ) :: viol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: A_val, C_l, C_u, X_l, X_u
@@ -1097,7 +1097,8 @@
 !  random LPs below (with its inactive constraints bounded on one side
 !  only) is solved as an l_1 penalty problem, and DQP is only allowed a
 !  single iteration for each perturbed problem, so the solution found
-!  before the refinement must be returned
+!  before the refinement must be returned, with a warning, and with
+!  statuses that match it
 !  ======================================================================
 
    WRITE( 6, "( /, ' failed refinement test ', / )" )
@@ -1135,13 +1136,40 @@
    viol = MAX( 0.0_rp_, MAXVAL( C_l - p%C( : m ) ),                           &
                MAXVAL( p%C( : m ) - C_u ), MAXVAL( X_l - p%X( : n ) ),        &
                MAXVAL( p%X( : n ) - X_u ) )
-   IF ( info%status /= GALAHAD_ok ) THEN
+
+!  count the variables and constraints whose returned status does not match
+!  the returned solution, i.e., that are said to be on a bound but are not
+
+   n_wrong = 0
+   DO i = 1, n
+     IF ( X_stat( i ) < 0 ) THEN
+       IF ( ABS( p%X( i ) - X_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( X_stat( i ) > 0 ) THEN
+       IF ( ABS( p%X( i ) - X_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
+   DO i = 1, m
+     IF ( C_stat( i ) < 0 ) THEN
+       IF ( ABS( p%C( i ) - C_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( C_stat( i ) > 0 ) THEN
+       IF ( ABS( p%C( i ) - C_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
+   IF ( info%status /= GALAHAD_warning_inaccurate_solution ) THEN
      WRITE( 6, "( ' failed refinement test: L1QP_solve exit status = ', I0,   &
     &             ' FAILED' )" ) info%status
      STOP 1
    ELSE IF ( viol > control%stop_abs_p ) THEN
      WRITE( 6, "( ' failed refinement test: infeasible solution,',            &
     &             ' violation = ', ES8.1, ' FAILED' )" ) viol
+     STOP 1
+   ELSE IF ( n_wrong > 0 ) THEN
+     WRITE( 6, "( ' failed refinement test: ', I0, ' statuses do not',       &
+    &             ' match the solution FAILED' )" ) n_wrong
      STOP 1
    ELSE
      WRITE( 6, "( ' failed refinement test: feasible solution' )" )
@@ -1257,6 +1285,7 @@
    CALL RESOLVE_TESTS( )
    CALL FORMAT_TESTS( )
    CALL COUNT_TESTS( )
+   CALL REFINE_TESTS( )
    CALL CONSTRAINT_VALUE_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
@@ -1824,6 +1853,156 @@
 !  End of subroutine COUNT_TESTS
 
      END SUBROUTINE COUNT_TESTS
+
+!-*-*-*-*-*-*-   R E F I N E _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+     SUBROUTINE REFINE_TESTS( )
+
+!  Check the refinement of the solution of an LP, and the information
+!  returned. The LP
+
+!    minimize g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), is solved with control%refine = .TRUE.,
+!  first without the optional status arrays (which must not be needed),
+!  and then with them, filled with nonsense on entry. The returned
+!  statuses must be consistent with the solution. The QP with H = I is
+!  then solved without refinement, and must be reported as feasible.
+!  Finally, the controls for the LP refinement must have been initialized
+!  as those for DQP
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, stat, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_r
+     REAL ( KIND = rp_ ) :: tol, x_l_dist, x_u_dist, c_l_dist, c_u_dist
+     TYPE ( QPT_problem_type ) :: pr
+     TYPE ( L1QP_data_type ), SAVE :: datar
+     TYPE ( L1QP_control_type ) :: controlr
+     TYPE ( L1QP_inform_type ) :: informr
+
+     WRITE( 6, "( /, ' refinement tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pr%n = n ; pr%m = m ; pr%f = 0.0_rp_ ; pr%new_problem_structure = .TRUE.
+     ALLOCATE( pr%G( n ), pr%X_l( n ), pr%X_u( n ), pr%C( m ), pr%C_l( m ),    &
+               pr%C_u( m ), pr%X( n ), pr%Y( m ), pr%Z( n ) )
+     pr%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pr%X_l = (/ - 1.0_rp_, - 10.0_rp_, - 10.0_rp_ /)
+     pr%X_u = (/ 1.0_rp_, 10.0_rp_, 2.0_rp_ /)
+     pr%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pr%C_u = (/ 4.0_rp_, infty_r /)
+     CALL QPT_put_A( pr%A%type, 'COORDINATE', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+     ALLOCATE( pr%A%row( 4 ), pr%A%col( 4 ), pr%A%val( 4 ) )
+     pr%A%ne = 4
+     pr%A%row = (/ 1, 1, 2, 2 /) ; pr%A%col = (/ 1, 2, 2, 3 /)
+     pr%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     CALL QPT_put_H( pr%H%type, 'ZERO', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+
+!  refine the LP solution, without and then with the status arrays
+
+     DO i = 1, 2
+       CALL L1QP_initialize( datar, controlr, informr )
+       CALL WHICH_sls( controlr )
+       controlr%infinity = infty_r ; controlr%refine = .TRUE.
+       pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+       IF ( i == 1 ) THEN
+         CALL L1QP_solve( pr, datar, controlr, informr )
+       ELSE
+         C_stat_r = 99 ; X_stat_r = 99
+         CALL L1QP_solve( pr, datar, controlr, informr, C_stat_r, X_stat_r )
+       END IF
+       IF ( informr%status == GALAHAD_error_unknown_solver .OR.                &
+            informr%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': status ', I0, ' skipped' )" )      &
+           i, informr%status
+       ELSE IF ( informr%status /= 0 ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': status ', I0, ' FAILED' )" )       &
+           i, informr%status
+         failures = failures + 1
+       ELSE IF ( i == 2 ) THEN
+
+!  a variable or constraint is active if and only if it is on a bound
+
+         DO stat = 1, n
+           x_l_dist = ABS( pr%X( stat ) - pr%X_l( stat ) )
+           x_u_dist = ABS( pr%X( stat ) - pr%X_u( stat ) )
+           IF ( ( X_stat_r( stat ) < 0 .AND. x_l_dist > tol ) .OR.             &
+                ( X_stat_r( stat ) > 0 .AND. x_u_dist > tol ) .OR.             &
+                ( X_stat_r( stat ) == 0 .AND.                                  &
+                  MIN( x_l_dist, x_u_dist ) <= tol ) .OR.                      &
+                ABS( X_stat_r( stat ) ) > 2 ) THEN
+             WRITE( 6, "( ' LP refine: x(', I0, ') = ', ES10.2,                &
+            &  ', X_stat = ', I0, ' FAILED' )" )                               &
+               stat, pr%X( stat ), X_stat_r( stat )
+             failures = failures + 1
+           END IF
+         END DO
+         DO stat = 1, m
+           c_l_dist = ABS( pr%C( stat ) - pr%C_l( stat ) )
+           c_u_dist = ABS( pr%C( stat ) - pr%C_u( stat ) )
+           IF ( ( C_stat_r( stat ) < 0 .AND. c_l_dist > tol ) .OR.             &
+                ( C_stat_r( stat ) > 0 .AND. c_u_dist > tol ) .OR.             &
+                ( C_stat_r( stat ) == 0 .AND.                                  &
+                  MIN( c_l_dist, c_u_dist ) <= tol ) .OR.                      &
+                ABS( C_stat_r( stat ) ) > 2 ) THEN
+             WRITE( 6, "( ' LP refine: c(', I0, ') = ', ES10.2,                &
+            &  ', C_stat = ', I0, ' FAILED' )" )                               &
+               stat, pr%C( stat ), C_stat_r( stat )
+             failures = failures + 1
+           END IF
+         END DO
+       END IF
+       CALL L1QP_terminate( datar, controlr, informr )
+     END DO
+
+!  solve the QP with H = I without refinement, and check feasibility
+
+     DEALLOCATE( pr%H%type )
+     CALL QPT_put_H( pr%H%type, 'IDENTITY', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+     CALL L1QP_initialize( datar, controlr, informr )
+     CALL WHICH_sls( controlr )
+     controlr%infinity = infty_r
+     pr%new_problem_structure = .TRUE.
+     pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+     CALL L1QP_solve( pr, datar, controlr, informr, C_stat_r, X_stat_r )
+     IF ( informr%status == GALAHAD_error_unknown_solver .OR.                  &
+          informr%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' QP feasible: status ', I0, ' skipped' )" ) informr%status
+     ELSE IF ( informr%status /= 0 ) THEN
+       WRITE( 6, "( ' QP feasible: status ', I0, ' FAILED' )" ) informr%status
+       failures = failures + 1
+     ELSE IF ( .NOT. informr%feasible ) THEN
+       WRITE( 6, "( ' QP feasible: inform%feasible = .FALSE. FAILED' )" )
+       failures = failures + 1
+     END IF
+
+!  the controls for the LP refinement must be initialized as those for DQP
+
+     IF ( controlr%DLP_control%SBLS_control%factorization /=                   &
+          controlr%DQP_control%SBLS_control%factorization .OR.                 &
+          ( controlr%DLP_control%GLTR_control%steihaug_toint .NEQV.            &
+            controlr%DQP_control%GLTR_control%steihaug_toint ) ) THEN
+       WRITE( 6, "( ' DLP_control not initialized FAILED' )" )
+       failures = failures + 1
+     END IF
+     CALL L1QP_terminate( datar, controlr, informr )
+
+     DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,       &
+                 pr%Z, pr%A%row, pr%A%col, pr%A%val, pr%A%type, pr%H%type )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' refinement tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' refinement tests: all passed' )" )
+
+!  End of subroutine REFINE_TESTS
+
+     END SUBROUTINE REFINE_TESTS
 
 !-  C O N S T R A I N T _ V A L U E _ T E S T S   S U B R O U T I N E  -
 

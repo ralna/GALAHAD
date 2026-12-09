@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 09:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
 
 #include "galahad_modules.h"
 
@@ -49,13 +49,15 @@
                                  L1QP_abs_AX => QPD_abs_AX,                    &
                                  L1QP_abs_HX => QPD_abs_HX
       USE GALAHAD_QPP_precision
-      USE GALAHAD_SORT_precision, ONLY: SORT_inverse_permute
+      USE GALAHAD_SORT_precision, ONLY: SORT_inverse_permute,                  &
+                                        SORT_inplace_permute
       USE GALAHAD_CRO_precision
       USE GALAHAD_LPQP_precision
       USE GALAHAD_CQP_precision
       USE GALAHAD_DQP_precision
       USE GALAHAD_DLP_precision, ONLY: DLP_control_type, DLP_read_specfile,    &
-                                       DLP_next_perturbation, DLP_pounce
+                                       DLP_next_perturbation, DLP_pounce,      &
+                                       DLP_initialize
       USE GALAHAD_RPD_precision, ONLY: RPD_inform_type,                        &
                                        RPD_write_qp_problem_data
       USE GALAHAD_ROOTS_precision, ONLY: ROOTS_terminate
@@ -450,10 +452,13 @@
       control%CQP_control%stop_rel_c = - one
       control%CQP_control%stop_abs_d = - one
       control%CQP_control%stop_rel_d = - one
-!     CALL DLP_initialize( data, control%DLP_control, inform%DQP_inform )
+      CALL DLP_initialize( data, control%DLP_control, inform%DQP_inform )
       control%DLP_control%prefix = '" - DLP:"                     '
-      control%DLP_control%stop_abs_p = - one
-      control%DLP_control%stop_rel_p = - one
+
+!  the primal accuracies set by DLP_initialize are kept: they are the only
+!  ones used by DQP's stopping rule, and asking for more (for example the
+!  accuracy achieved by CQP) may not be achievable when refining the solution
+
       control%DLP_control%stop_abs_c = - one
       control%DLP_control%stop_rel_c = - one
       control%DLP_control%stop_abs_d = - one
@@ -1077,6 +1082,10 @@
 !    has possible values:
 !
 !     0 Normal termination with a locally optimal solution.
+!
+!     2 The refinement of the solution of a linear program (control%refine)
+!       failed, so the less accurate solution of the perturbed problem that
+!       was found before it has been returned.
 !
 !    -1 An allocation error occured; the status is given in the component
 !       alloc_status.
@@ -2367,6 +2376,7 @@
       inform%primal_infeasibility = inform%CQP_inform%primal_infeasibility
       inform%dual_infeasibility = inform%CQP_inform%dual_infeasibility
       inform%complementary_slackness = inform%CQP_inform%complementary_slackness
+      inform%feasible = inform%CQP_inform%feasible
       inform%time%analyse = inform%time%analyse +                              &
         inform%CQP_inform%time%analyse - time_analyse
       inform%time%factorize = inform%time%factorize +                          &
@@ -2699,6 +2709,18 @@
         data%trans = data%trans + 1
       END IF
 
+!  the statuses found by CQP refer to the original order of the variables
+!  and constraints, but DQP uses the order of the problem just preprocessed.
+!  Permute them to match; they are permuted back when the problem is
+!  restored to its original form on exit
+
+      IF ( data%trans == 1 ) THEN
+        CALL SORT_inplace_permute( data%QPP_map_dqp%m, data%QPP_map_dqp%c_map, &
+                                   IX = data%C_stat( : data%QPP_map_dqp%m ) )
+        CALL SORT_inplace_permute( data%QPP_map_dqp%n, data%QPP_map_dqp%x_map, &
+                                   IX = data%X_stat( : data%QPP_map_dqp%n ) )
+      END IF
+
 !write(6,*) ' n_active, m_active ',  &
 !  COUNT( data%X_stat( : prob%n ) /= 0 ), COUNT( data%C_stat( : prob%m ) /= 0 )
 
@@ -2907,7 +2929,7 @@ H_loop: DO i = 1, prob%n
                                  data%Y_last, data%HPV, data%Z_last,           &
                                  data%V_bnd, data%H_sbls, data%A_sbls,         &
                                  data%C_sbls, data%SCU_mat, H_val = H_val,     &
-                                 C_stat = C_stat, X_stat = X_stat,             &
+                                 C_stat = data%C_stat, X_stat = data%X_stat,   &
                                  initial = initial )
           ELSE
             CALL DQP_solve_main( prob%n, prob%m, data%dims_dqp, prob%A%val,    &
@@ -2939,7 +2961,7 @@ H_loop: DO i = 1, prob%n
                                  data%V_bnd, data%H_sbls, data%A_sbls,         &
                                  data%C_sbls, data%SCU_mat,                    &
                                  H_val = H_val, G = prob%G,                    &
-                                 C_stat = C_stat, X_stat = X_stat,             &
+                                 C_stat = data%C_stat, X_stat = data%X_stat,   &
                                  initial = initial )
           END IF
 !write(6,"( A, ( 5ES12.4 ) )" ) ' X ', prob%X
@@ -2958,7 +2980,8 @@ H_loop: DO i = 1, prob%n
             CALL DLP_pounce( prob%n, prob%m, data%dims_dqp, prob%A%val,        &
                              prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
                              prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
-                             prob%C, prob%gradient_kind, C_stat, X_stat,       &
+                             prob%C, prob%gradient_kind,                       &
+                             data%C_stat( : prob%m ), data%X_stat( : prob%n ), &
                              dqp_control, inform%DQP_inform, pounced,          &
                              G = prob%G )
             IF ( inform%DQP_inform%status /= GALAHAD_ok ) EXIT
@@ -3000,7 +3023,8 @@ H_loop: DO i = 1, prob%n
                                       data%SCALE_C, data%A_s, data%Y_last,     &
                                       data%Z_last, data%A_sbls, data%C_sbls,   &
                                       data%SCU_mat, G = prob%G,                &
-                                      C_stat = C_stat, X_stat = X_stat )
+                                      C_stat = data%C_stat,                    &
+                                      X_stat = data%X_stat )
 
 !  stop if the extrapolation failed (the refinement is then abandoned)
 
@@ -3428,8 +3452,15 @@ H_loop: DO i = 1, prob%n
           inform%dual_infeasibility = dinf_save
           inform%complementary_slackness = comp_save
           inform%feasible = feasible_save
+
+!  the retained solution is that of the perturbed problem solved by CQP,
+!  and so is less accurate than the refined one would have been
+
+          IF ( inform%status == GALAHAD_ok )                                   &
+            inform%status = GALAHAD_warning_inaccurate_solution
           IF ( printi ) WRITE( control%out, "( A, ' refinement failed, so',    &
-         &  ' the solution found before it is retained' )" ) prefix
+         &  ' the less accurate solution found before it is retained' )" )     &
+            prefix
         END IF
         DEALLOCATE( X_save, Z_save, X_stat_save, Y_save, C_save, C_stat_save, &
                     STAT = save_status )
@@ -3444,7 +3475,8 @@ H_loop: DO i = 1, prob%n
          &   '          X_u            Z        st' )" ) prefix
           DO i = 1, prob%n
             WRITE( control%out, "( A, I7, 4ES15.7, I3 )" ) prefix, i,          &
-            prob%X_l( i ), prob%X( i ), prob%X_u( i ), prob%Z( i ), X_stat( i )
+            prob%X_l( i ), prob%X( i ), prob%X_u( i ), prob%Z( i ),            &
+            data%X_stat( i )
           END DO
 
           IF ( prob%m > 0 ) THEN
@@ -3453,7 +3485,7 @@ H_loop: DO i = 1, prob%n
             DO i = 1, prob%m
               WRITE( control%out, "( A, I7, 4ES15.7, I3 )" ) prefix, i,        &
                 prob%C_l( i ), prob%C( i ), prob%C_u( i ), prob%Y( i ),        &
-                C_stat( i )
+                data%C_stat( i )
             END DO
           END IF
         END IF
