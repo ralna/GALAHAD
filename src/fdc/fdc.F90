@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:38 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:17 GMT.
 
 #include "galahad_modules.h"
 
@@ -636,6 +636,7 @@
       REAL :: time_start, time_now
       REAL ( KIND = rp_ ) :: clock_start, clock_now
       LOGICAL :: print_now
+      TYPE ( FDC_control_type ) :: control_retry
       CHARACTER ( LEN = LEN( TRIM( control%prefix ) ) - 2 ) :: prefix
       IF ( LEN( TRIM( control%prefix ) ) > 2 )                                 &
         prefix = control%prefix( 2 : LEN( TRIM( control%prefix ) ) - 1 )
@@ -647,6 +648,26 @@
       IF ( control%use_sls ) THEN
         CALL FDC_find_dependent_sls( n, m, A_val, A_col, A_ptr, C,             &
                                      n_depen, DEPEN, data, control, inform )
+
+!  the LBL^T factorization is not rank revealing, and rounding errors may
+!  produce more tiny pivots than there are dependent constraints; removing
+!  them all then leaves constraints that appear to be inconsistent. If this
+!  happens with the solver's default ordering, try again with a nested-
+!  dissection ordering, which leads to a different pivot sequence. This is
+!  a heuristic; a test of whether each tiny pivot really corresponds to a
+!  dependent constraint would be preferable
+
+        IF ( inform%status == GALAHAD_error_primal_infeasible .AND.            &
+             control%SLS_control%ordering <= 0 ) THEN
+          IF ( control%out > 0 .AND. control%print_level >= 1 )                &
+            WRITE( control%out, "( A, ' constraints appear inconsistent,',     &
+           &  ' trying again with a nested-dissection ordering' )" ) prefix
+          control_retry = control
+          control_retry%SLS_control%ordering = 3
+          CALL FDC_find_dependent_sls( n, m, A_val, A_col, A_ptr, C,           &
+                                       n_depen, DEPEN, data, control_retry,    &
+                                       inform )
+        END IF
       ELSE
         CALL FDC_find_dependent_uls( n, m, A_val, A_col, A_ptr, C,             &
                                      n_depen, DEPEN, data, control, inform )
