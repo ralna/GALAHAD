@@ -53,10 +53,11 @@ jobs:
     strategy:
       fail-fast: ${{ github.ref_type == 'tag' }}
       matrix:
-        # Note: builds on these are backward compatible. The Intel macOS
-        # wheels (macos-15-intel) are only built and tested for releases
-        # (version tags), not for pull requests and pushes to master
-        os: ${{ github.ref_type == 'tag' && fromJSON('["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-15", "windows-latest"]') }}
+        # Note: builds on these are backward compatible. Release wheels
+        # (version tags) are built on macos-15 (and the Intel macos-15-intel)
+        # so that they run on older versions of macOS; pull requests and
+        # pushes to master build and test on macos-26
+        os: ${{ github.ref_type == 'tag' && fromJSON('["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-26", "windows-latest"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -68,10 +69,9 @@ jobs:
       - name: Set macOS OpenBLAS paths
         if: runner.os == 'macOS'
         run: |
-          if [[ "${{matrix.os}}" == "macos-15" ]]; then
+          if [[ "${{ runner.arch }}" == "ARM64" ]]; then
             echo PKG_CONFIG_PATH="/opt/homebrew/opt/openblas/lib/pkgconfig" >> $GITHUB_ENV
-          fi
-          if [[ "${{matrix.os}}" == "macos-15-intel" ]]; then
+          else
             echo PKG_CONFIG_PATH="/usr/local/opt/openblas/lib/pkgconfig" >> $GITHUB_ENV
           fi
 
