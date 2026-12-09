@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 11:04 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -1381,17 +1381,7 @@
 
 !  local variables
 
-     INTEGER ( KIND = ip_ ), PARAMETER :: n_dummy = 2
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy + 1 )  :: PTR = (/ 1, 2, 3 /)
-!    INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROW = (/ 2, 1 /)
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROWL = (/ 1, 2 /)
-!    INTEGER ( KIND = ip_ ), DIMENSION( 8 ) :: ICNTL_metis
-     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: PERM
-!    INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: INVP
-     TYPE ( mc68_control ) :: control_mc68
-     TYPE ( mc68_info ) :: info_mc68
-
-     LOGICAL :: check_available, hsl_available, metis_available
+     LOGICAL :: check_available, metis_available
 
 !    write(6,*) ' omp cancellation = ', omp_get_cancellation()
 !  initialize the solver-specific data
@@ -1400,19 +1390,12 @@
      IF ( inform%status == GALAHAD_error_unknown_solver .OR.                   &
           inform%status == GALAHAD_error_omp_env ) RETURN
 
-!  check to see if HSL ordering packages are available
-
-     control_mc68%lp = - 1
-     CALL MC68_order( 1_ip_, n_dummy, PTR, ROWL, PERM, control_mc68, info_mc68 )
-     hsl_available = info_mc68%flag >= 0
-
 !  check to see if the MeTiS ordering packages is available
 
 !    CALL galahad_metis_setopt( ICNTL_metis )
 !    CALL galahad_metis( n_dummy, PTR, ROW, 1_ip_, ICNTL_metis, INVP, PERM )
 !    metis_available = PERM( 1 ) > 0
      metis_available = .TRUE.
-! write(6,*) ' hsl_available, metis_available ', hsl_available, metis_available
 ! write(6,*) ' solver ', TRIM( inform%solver )
 ! stop
 
@@ -1439,15 +1422,16 @@
 !      END IF
 !    END IF
 
-!  initialize solver-specific controls
+!  initialize solver-specific controls. Note that control%ordering = 0 is
+!  left unchanged, and replaced by the default ordering for the solver that
+!  is actually used when SLS_analyse is called, as the solver may be changed
+!  by SLS_initialize_solver after the controls have been set here
 
      SELECT CASE( data%solver( 1 : data%len_solver ) )
 
 !  = SILS =
 
      CASE ( 'sils', 'ma27' )
-       IF ( control%ordering == 0 )                                            &
-         control%ordering = - data%sils_control%ordering
        IF ( control%scaling == 0 )                                             &
          control%scaling = - data%sils_control%scaling
        control%relative_pivot_tolerance = data%sils_control%u
@@ -1455,8 +1439,6 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       IF ( control%ordering == 0 )                                            &
-         control%ordering = - data%ma57_control%ordering
        IF ( control%scaling == 0 )                                             &
          control%scaling = - data%ma57_control%scaling
        control%relative_pivot_tolerance = data%ma57_control%u
@@ -1472,35 +1454,11 @@
        control%absolute_pivot_tolerance = data%ma86_control%small
 !86V2  IF ( control%scaling == 0 )                                             &
 !86V2    control%scaling = - data%ma86_control%scaling
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = MA87 =
 
      CASE ( 'ma87' )
        control%zero_pivot_tolerance = SQRT( EPSILON( 1.0_rp_ ) )
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = MA97 =
 
@@ -1508,18 +1466,6 @@
        IF ( control%scaling == 0 )                                             &
          control%scaling = - data%ma97_control%scaling
 !      control%node_amalgamation = 8
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( check_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = - 3
-!          ELSE
-!            control%ordering = - 5
-!          END IF
-!        ELSE
-!          control%ordering = - 5
-!        END IF
-       END IF
 
 !  = SLBLT =
 
@@ -1527,18 +1473,6 @@
        IF ( control%scaling == 0 )                                             &
          control%scaling = - data%slblt_control%scaling
 !      control%node_amalgamation = 8
-       IF ( control%ordering == 0 ) THEN
-         control%ordering = 3
-!        IF ( hsl_available ) THEN
-!          IF ( metis_available ) THEN
-!            control%ordering = 3
-!          ELSE
-!            control%ordering = 1
-!          END IF
-!        ELSE
-!          control%ordering = 7
-!        END IF
-       END IF
 
 !  = PARDISO =
 
@@ -1568,13 +1502,6 @@
 !  = PBTR =
 
      CASE ( 'pbtr' )
-       IF ( control%ordering == 0 ) THEN
-         IF ( hsl_available ) THEN
-           control%ordering = 6
-         ELSE
-           control%ordering = 7
-         END IF
-       END IF
      END SELECT
 
      RETURN
@@ -1582,6 +1509,37 @@
 !  End of SLS_initialize
 
      END SUBROUTINE SLS_initialize
+
+!-*-*-*-  S L S _ H S L _ O R D E R I N G S _ A V A I L A B L E  -*-*-*-
+
+     FUNCTION SLS_hsl_orderings_available( )
+     LOGICAL :: SLS_hsl_orderings_available
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  determine whether the HSL ordering packages (as opposed to the dummy
+!  versions provided when HSL is unavailable) are present, by ordering a
+!  trivial matrix with MC68
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n_dummy = 2
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy + 1 ) :: PTR = (/ 1, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: ROWL = (/ 1, 2 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( n_dummy ) :: PERM
+     TYPE ( mc68_control ) :: control_mc68
+     TYPE ( mc68_info ) :: info_mc68
+
+     control_mc68%lp = - 1
+     CALL MC68_order( 1_ip_, n_dummy, PTR, ROWL, PERM, control_mc68, info_mc68 )
+     SLS_hsl_orderings_available = info_mc68%flag >= 0
+     RETURN
+
+!  End of function SLS_hsl_orderings_available
+
+     END FUNCTION SLS_hsl_orderings_available
 
 !- G A L A H A D -  S L S _ F U L L _ I N I T I A L I Z E  S U B R O U T I N E -
 
@@ -3287,7 +3245,7 @@
 !  decide if the ordering should be chosen by one of mc61, mc68 or amd
 
      SELECT CASE( data%solver( 1 : data%len_solver ) )
-     CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt' )
+     CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt', 'pbtr' )
        mc6168_ordering = control%ordering >= 0 .AND. .NOT. PRESENT( PERM )
      CASE DEFAULT
        mc6168_ordering = control%ordering > 0 .AND. .NOT. PRESENT( PERM )
@@ -3422,16 +3380,22 @@
        IF ( inform%status /= GALAHAD_ok ) THEN
          inform%bad_alloc = 'sls: data%ORDER' ; GO TO 900 ; END IF
 
-!  if the ordering has not been set (for example, when control was not
-!  initialized by SLS_initialize), use the default that SLS_initialize would
-!  have chosen for the solver. In particular, this avoids requiring the HSL
-!  package MC68 for solvers whose default is the freely-available METIS
+!  if the ordering is the default (0) or has not been set sensibly, use the
+!  default for the solver actually used, namely the band-reducing ordering
+!  from MC61 for pbtr (or AMD if the HSL ordering packages are unavailable)
+!  and METIS nested dissection for the HSL multifrontal solvers and slblt.
+!  In particular, this avoids requiring the HSL package MC68 for solvers
+!  whose default is the freely-available METIS
 
        IF ( control%ordering > 7 .OR.control%ordering < 1 ) THEN
          SELECT CASE( data%solver( 1 : data%len_solver ) )
          CASE ( 'pbtr' )
-           ordering = 6
-         CASE ( 'ma86', 'ma87', 'ma97', 'slblt' )
+           IF ( SLS_hsl_orderings_available( ) ) THEN
+             ordering = 6
+           ELSE
+             ordering = 7
+           END IF
+         CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt' )
            ordering = 3
          CASE DEFAULT
            ordering = 1

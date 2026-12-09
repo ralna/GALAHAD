@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 14:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 11:04 GMT.
 
 #include "galahad_modules.h"
 
@@ -48,6 +48,9 @@
    REAL ( KIND = rp_ ), DIMENSION( 4 ), PARAMETER ::                          &
      B4 = (/ 1.0_rp_, 2.0_rp_, 4.0_rp_, 3.0_rp_ /)
    REAL ( KIND = rp_ ) :: X4( 4 ), W4( 4 ), Y4( 4 ), Z4( 4 ), D4( 2, 4 ), temp
+   INTEGER ( KIND = ip_ ) :: PIV5( n ), PIV5_ref( n )
+   CHARACTER ( LEN = 5 ), DIMENSION( 2 ) :: initial_solver =                  &
+     (/ 'pbtr ', 'slblt' /)
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: row = (/ 1, 2, 2, 3, 3, 4, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: col = (/ 1, 1, 5, 2, 3, 3, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ) :: ptr = (/ 1, 2, 4, 6, 7, 8 /)
@@ -1081,6 +1084,84 @@
    END DO
    IF ( errors > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' partial solve tests failed' )" ) errors
+     STOP 1
+   END IF
+
+!  test that changing the solver after SLS_initialize does not retain the
+!  ordering chosen by default for the solver that was initialized. Packages
+!  call SLS_initialize for their default solver when they are initialized,
+!  and SLS_initialize_solver for the solver that is actually required when
+!  they factorize; the pivot order used by sytr should then be the same as
+!  if sytr had been initialized from the outset
+
+   WRITE( 6, "( /, ' solver change tests ', / )" )
+   errors = 0
+
+!  an arrow matrix, for which the default orderings of pbtr and slblt are
+!  not the natural order
+
+   matrix%n = n ; matrix%ne = 2 * n - 1
+   CALL SMT_put( matrix%type, 'COORDINATE', s )
+   ALLOCATE( matrix%val( matrix%ne ), matrix%row( matrix%ne ),                &
+             matrix%col( matrix%ne ) )
+   DO i = 1, n
+     matrix%row( i ) = i ; matrix%col( i ) = i ; matrix%val( i ) = 4.0_rp_
+   END DO
+   DO i = 2, n
+     matrix%row( n + i - 1 ) = i ; matrix%col( n + i - 1 ) = 1
+     matrix%val( n + i - 1 ) = 1.0_rp_
+   END DO
+
+!  the pivot order when sytr is initialized from the outset
+
+   fcontrol = default_control
+   CALL SLS_initialize( 'sytr ', fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_enquire( fdata, finform, PIVOTS = PIV5_ref )
+   CALL SLS_terminate( fdata, fcontrol, finform )
+
+!  the pivot order when another solver is initialized first
+
+   DO k = 1, 2
+     fcontrol = default_control
+     CALL SLS_initialize( initial_solver( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_error_unknown_solver .OR.                 &
+          finform%status == GALAHAD_unavailable_option .OR.                   &
+          finform%status == GALAHAD_error_omp_env ) THEN
+       WRITE( 6, "( 1X, A5, ' then sytr: unavailable, skipped' )" )          &
+         initial_solver( k )
+       CALL SLS_terminate( fdata, fcontrol, finform )
+       CYCLE
+     END IF
+     CALL SLS_initialize_solver( 'sytr ', fdata, fcontrol%error, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_enquire( fdata, finform, PIVOTS = PIV5 )
+     IF ( finform%status /= GALAHAD_ok ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ' then sytr: status = ', I0, ' FAILED' )" )      &
+         initial_solver( k ), finform%status
+     ELSE IF ( ANY( PIV5 /= PIV5_ref ) ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ' then sytr: pivot order ', 5I3, /, 18X,         &
+      &  ' differs from ', 5I3, ' FAILED' )" ) initial_solver( k ), PIV5,     &
+         PIV5_ref
+     ELSE
+       WRITE( 6, "( 1X, A5, ' then sytr: correct' )" ) initial_solver( k )
+     END IF
+     CALL SLS_terminate( fdata, fcontrol, finform )
+   END DO
+
+   DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+   IF ( errors > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' solver change tests failed' )" ) errors
      STOP 1
    END IF
 
