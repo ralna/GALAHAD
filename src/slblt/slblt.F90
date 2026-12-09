@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.1 - 2026-08-13 AT 14:10 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 15:30 GMT
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -25,8 +25,8 @@
 !$  USE omp_lib
     USE GALAHAD_KINDS_precision
     USE GALAHAD_TOPOLOGY, ONLY: TOPOLOGY_guess_topology, TOPOLOGY_numa_region
-    USE GALAHAD_MU_precision, ONLY: SLBLT_MATRIX_REAL_SYM_INDEF,               &
-                                    SLBLT_MATRIX_REAL_SYM_PSDEF,               &
+    USE GALAHAD_MU_precision, ONLY: MU_MATRIX_REAL_SYM_INDEF,                  &
+                                    MU_MATRIX_REAL_SYM_PSDEF,                  &
                                     MU_convert_coord_to_cscl,                  &
                                     MU_clean_cscl_oop,                         &
                                     MU_apply_conversion_map
@@ -475,13 +475,13 @@
       IF ( st /= 0 ) GO TO 490
 
       IF ( PRESENT( val ) ) THEN
-        CALL MU_clean_cscl_oop( SLBLT_MATRIX_REAL_SYM_INDEF, n, n, ptr, row,   &
+        CALL MU_clean_cscl_oop( MU_MATRIX_REAL_SYM_INDEF, n, n, ptr, row,      &
                              akeep%ptr, akeep%row, mu_flag, val_in = val,      &
                              val_out = val_clean, lmap = akeep%lmap,           &
                              map = akeep%map, noor = inform%matrix_outrange,   &
                              ndup = inform%matrix_dup )
       ELSE
-        CALL MU_clean_cscl_oop( SLBLT_MATRIX_REAL_SYM_INDEF, n, n, ptr, row,   &
+        CALL MU_clean_cscl_oop( MU_MATRIX_REAL_SYM_INDEF, n, n, ptr, row,      &
                              akeep%ptr, akeep%row, mu_flag, lmap = akeep%lmap, &
                              map = akeep%map, noor = inform%matrix_outrange,   &
                              ndup = inform%matrix_dup )
@@ -845,14 +845,14 @@
     IF ( st /= 0 ) GO TO 490
 
     IF ( PRESENT( val ) ) THEN
-      CALL MU_convert_coord_to_cscl( SLBLT_MATRIX_REAL_SYM_INDEF, n, n, ne,    &
+      CALL MU_convert_coord_to_cscl( MU_MATRIX_REAL_SYM_INDEF, n, n, ne,       &
                                      row, col, akeep%ptr, akeep%row, mu_flag,  &
                                      val_in = val, val_out = val_clean,        &
                                      lmap = akeep%lmap, map = akeep%map,       &
                                      noor = inform%matrix_outrange,            &
                                      ndup = inform%matrix_dup )
     ELSE
-      CALL MU_convert_coord_to_cscl( SLBLT_MATRIX_REAL_SYM_INDEF, n, n, ne,    &
+      CALL MU_convert_coord_to_cscl( MU_MATRIX_REAL_SYM_INDEF, n, n, ne,       &
                                      row, col, akeep%ptr, akeep%row, mu_flag,  &
                                      lmap = akeep%lmap, map = akeep%map,       &
                                      noor = inform%matrix_outrange,            &
@@ -1137,9 +1137,9 @@
 
     fkeep%pos_def = posdef
     IF ( posdef ) THEN
-      matrix_type = SLBLT_MATRIX_REAL_SYM_PSDEF
+      matrix_type = MU_MATRIX_REAL_SYM_PSDEF
     ELSE
-      matrix_type = SLBLT_MATRIX_REAL_SYM_INDEF
+      matrix_type = MU_MATRIX_REAL_SYM_INDEF
     END IF
 
 !  if matrix has been checked, produce a clean version of val in val2
@@ -1169,10 +1169,10 @@
       WRITE( control%unit_warning, * )                                         &
         "Dumping matrix to '", control%rb_dump, "'"
       IF ( akeep%check ) THEN
-        CALL RB_write( control%rb_dump, SLBLT_MATRIX_REAL_SYM_INDEF, n, n,     &
+        CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
                        akeep%ptr, akeep%row, rb_control, flag, val = val2 )
       ELSE
-        CALL RB_write( control%rb_dump, SLBLT_MATRIX_REAL_SYM_INDEF, n, n,     &
+        CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
                        ptr, row, rb_control, flag, val = val )
       END IF
       IF ( flag /= 0 ) THEN

@@ -22,17 +22,17 @@
                                             SLBLT_inform_type,                 &
                                             SLBLT_SUCCESS,                     &
                                             SLBLT_ERROR_ALLOCATION,            &
-                                            SLBLT_ERROR_SINGULAR,             &
-                                            SLBLT_ERROR_NOT_POS_DEF,          &
+                                            SLBLT_ERROR_SINGULAR,              &
+                                            SLBLT_ERROR_NOT_POS_DEF,           &
                                             PIVOT_METHOD_TPP,                  &
                                             PIVOT_METHOD_APP_AGGRESIVE,        &
                                             FAILED_PIVOT_METHOD_TPP,           &
                                             contrib_type
    USE GALAHAD_SLBLT_subtree_precision, ONLY : symbolic_subtree_base,          &
                                                numeric_subtree_base
-   USE GALAHAD_SLBLT_factor_precision, ONLY : dmf_node,                &
-        subtree_contrib_t, factor_subtree_delay, extract_contrib,             &
-        subtree_solve_fwd_delay, subtree_solve_diag_delay,                    &
+   USE GALAHAD_SLBLT_factor_precision, ONLY : dmf_node,                        &
+        subtree_contrib_t, factor_subtree_delay, extract_contrib,              &
+        subtree_solve_fwd_delay, subtree_solve_diag_delay,                     &
         subtree_solve_bwd_delay
    IMPLICIT none
 

@@ -509,24 +509,26 @@ are as follows:
 
 \begin{description}
 
-\itt{cpu\_flops}
-is a scalar variable of type \longinteger,
-that gives the number of flops performed on the CPUs.
+%\itt{cpu\_flops}
+%is a scalar variable of type \longinteger,
+%that gives the number of flops performed.
 
-\itt{cublas\_error}
-is a scalar variable of type \integer,
-that gives the CUBLAS error code in the event of a CUBLAS error
-(0 otherwise) (not used at present).
+%\itt{cublas\_error}
+%is a scalar variable of type \integer,
+%that gives the CUBLAS error code in the event of a CUBLAS error
+%(0 otherwise) (not used at present).
 
-\itt{cuda\_error}
-is a scalar variable of type \integer,
-that gives the CUDA error code in the event of a CUDA error
-(0 otherwise). Note that due to asynchronous execution, CUDA errors may
-not be reported by the call that caused them  (not used at present).
+%\itt{cuda\_error}
+%is a scalar variable of type \integer,
+%that gives the CUDA error code in the event of a CUDA error
+%(0 otherwise). Note that due to asynchronous execution, CUDA errors may
+%not be reported by the call that caused them  (not used at present).
 
 \itt{flag}
 is a scalar variable of type \integer,
-that gives the exit status of the algorithm (see table below).
+that gives the exit status of the algorithm.
+A successful call is indicated by {\tt flag = 0}.
+See \S\ref{galerrors} for details of other values.
 
 %\itt{gpu\_flops}
 %is a scalar variable of type \longinteger,
@@ -607,11 +609,11 @@ is a scalar variable of type \integer,
 that gives the Fortran allocation status parameter in event of allocation
 error (0 otherwise).
 
-\itt{status}
-is a scalar variable of type \integer,
-that gives the exit status of the algorithm.
-A successful call is indicated by {\tt status = 0}.
-See \S\ref{galerrors} for details of other values.
+%\itt{status}
+%is a scalar variable of type \integer,
+%that gives the exit status of the algorithm.
+%A successful call is indicated by {\tt status = 0}.
+%See \S\ref{galerrors} for details of other values.
 
 \end{description}
 
@@ -679,8 +681,8 @@ These values should only be changed after calling
 \itt{inform} is a scalar \intentout argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{check} is an \optional\ scalar \logical\ \intentin\ argument 
 that if \present\ and set \true\ will check to see if the requested solver 
@@ -707,7 +709,7 @@ that is used to specify $\bmA$.
 The user must set all of the relevant components of {\tt matrix} according
 to the storage scheme desired (see \S\ref{typeprob}) except
 {\tt matrix\%val}. Incorrectly-set components will result in errors
-flagged in {\tt inform\%status}, see \S\ref{galerrors}.
+flagged in {\tt inform\%flag}, see \S\ref{galerrors}.
 
 \itt{data} is a scalar \intentinout\ argument of type
 {\tt \packagename\_data\_type}
@@ -724,8 +726,8 @@ of the analysis phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{PERM} is an \optional\ \intentin\ rank-one \integer\ argument of
 length {\tt matrix\%n} that may be used to provide a permutation/pivot
@@ -766,8 +768,8 @@ of the factorization phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -815,8 +817,8 @@ of the solve phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -847,15 +849,15 @@ of the termination phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
 %%%%%%%%%%%%%%%%%%%%%% Warning and error messages %%%%%%%%%%%%%%%%%%%%%%%%
 
 \galerrors
-A negative value of {\tt inform\%status} on exit from the subroutines
+A negative value of {\tt inform\%flag} on exit from the subroutines
 indicates that an error has occurred. No further calls should be made
 until the error has been corrected. Possible values are:
 
@@ -1017,8 +1019,8 @@ It must have been initialized by a call to
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{PERM} is an \optional\ rank-one \integer\ array argument
 of \intentout\ and length $n$.
@@ -1070,8 +1072,8 @@ $i = 1, \ldots n-1$.
 \itt{inform} is a scalar \intentinout argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1123,8 +1125,8 @@ of the solve phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1224,8 +1226,8 @@ of the analysis phase, as described in \S\ref{typecontrol}.
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{order} is an \optional\ rank-one array \intentinout\ variable of type 
 \integer\ and length at least {\tt n} that gives the values of 
@@ -1327,8 +1329,8 @@ of the factorization phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{SCALE} is an \optional\ rank-one array \intentinout\ variable of type 
 \realdp\ and length at least {\tt n} that gives the values of 
@@ -1402,8 +1404,8 @@ of the solve phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1457,8 +1459,8 @@ of the solve phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1531,8 +1533,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{D} is a rank-one array \intentout\ variable of type \realdp\ and 
 length at least {\tt n} that returns the diagonal of $L$; {\tt d(i)} 
@@ -1567,8 +1569,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \itt{PIV\_ORDER} is an \optional\ rank-one array \intentout\ variable of type 
 \integer\ and length at least {\tt n} that returns the pivot order.
@@ -1616,8 +1618,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt status} has the value 0.
-For other return values of {\tt status}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt flag} has the value 0.
+For other return values of {\tt flag}, see \S\ref{galerrors}.
 
 \end{description}
 
