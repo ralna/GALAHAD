@@ -35,7 +35,7 @@
    INTEGER ( KIND = ip_ ) :: ORDER( n )
    REAL ( KIND = rp_ ) :: B( n ), X( n ), B2( n, 2 ), X2( n, 2 ), D( 2, n )
    REAL ( KIND = rp_ ) :: B_diag( n )
-   INTEGER ( KIND = ip_ ) :: k, nnz_b, nnz_x, errors
+   INTEGER ( KIND = ip_ ) :: k, nnz_b, nnz_x, errors, ref_status
    TYPE ( SLS_data_type ) :: fdata
    TYPE ( SLS_control_type ) :: fcontrol, default_control
    TYPE ( SLS_inform_type ) :: finform
@@ -51,6 +51,11 @@
    INTEGER ( KIND = ip_ ) :: PIV5( n ), PIV5_ref( n )
    CHARACTER ( LEN = 5 ), DIMENSION( 2 ) :: initial_solver =                  &
      (/ 'pbtr ', 'slblt' /)
+   CHARACTER ( LEN = 4 ), DIMENSION( 2 ) :: scale_first =                     &
+     (/ 'sytr', 'ma57' /)
+   CHARACTER ( LEN = 4 ), DIMENSION( 2 ) :: scale_then =                      &
+     (/ 'ma57', 'sils' /)
+   REAL ( KIND = rp_ ) :: smin_ref, smax_ref
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: row = (/ 1, 2, 2, 3, 3, 4, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: col = (/ 1, 1, 5, 2, 3, 3, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ) :: ptr = (/ 1, 2, 4, 6, 7, 8 /)
@@ -1159,6 +1164,57 @@
      CALL SLS_terminate( fdata, fcontrol, finform )
    END DO
 
+!  similarly, the scaling used after a change of solver should be the default
+!  for the new solver, as reflected by the scaling factors it reports. Give
+!  the arrow matrix badly-scaled diagonal entries so that MC64 scaling is
+!  not trivial
+
+   DO i = 1, n
+     matrix%val( i ) = 10.0_rp_ ** ( i - 1 )
+   END DO
+   DO k = 1, 2
+     fcontrol = default_control
+     CALL SLS_initialize( scale_then( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     smin_ref = finform%minimum_scaling_factor
+     smax_ref = finform%maximum_scaling_factor
+     ref_status = finform%status
+     CALL SLS_terminate( fdata, fcontrol, finform )
+     IF ( ref_status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': unavailable, skipped' )" )      &
+         scale_first( k ), scale_then( k )
+       CYCLE
+     END IF
+     fcontrol = default_control
+     CALL SLS_initialize( scale_first( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_initialize_solver( scale_then( k ), fdata, fcontrol%error,    &
+                                   finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     IF ( finform%status /= GALAHAD_ok ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': status = ', I0, ' FAILED' )" )  &
+         scale_first( k ), scale_then( k ), finform%status
+     ELSE IF ( finform%minimum_scaling_factor /= smin_ref .OR.                &
+               finform%maximum_scaling_factor /= smax_ref ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': scaling factors in ',           &
+      &  2ES10.2, /, 16X, ' differ from ', 2ES10.2, ' FAILED' )" )             &
+         scale_first( k ), scale_then( k ),                                    &
+         finform%minimum_scaling_factor, finform%maximum_scaling_factor,       &
+         smin_ref, smax_ref
+     ELSE
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': correct' )" )                   &
+         scale_first( k ), scale_then( k )
+     END IF
+     CALL SLS_terminate( fdata, fcontrol, finform )
+   END DO
    DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
    IF ( errors > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' solver change tests failed' )" ) errors

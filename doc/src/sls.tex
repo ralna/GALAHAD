@@ -559,6 +559,12 @@ only available for {\tt HSL\_MA57}, {\tt -2} for {\tt HSL\_MA77}
 and {\tt -3} to {\tt -1} for {\tt HSL\_MA97}.
 The default is {\tt scaling = 0},
 and any value larger than {\tt 4} will be reset to the default.
+On exit from {\tt \packagename\_initialize}, a value {\tt 0} is
+replaced by the negative of the default scaling for the requested solver,
+if it has one. Should another solver subsequently be used (for example,
+by a \galahad\ package that sets the solver after initializing its
+controls), and this value has not been changed, the default scaling for
+the solver actually used will be applied instead.
 
 \itt{scale\_maxit} is a scalar variable of type \integer,
 that controls the maximum number of iterations performed
