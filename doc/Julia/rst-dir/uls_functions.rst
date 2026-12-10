@@ -21,7 +21,7 @@ Select solver, set default control values and initialize private data
 	*
 		- solver
 
-		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`solver package <details-uls__solvers>` that should be used to factorize the matrix $A$. It should be one of 'gls', 'ma28', 'ma48 or 'getr'; lower or upper case variants are allowed.
+		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`solver package <details-uls__solvers>` that should be used to factorize the matrix $A$. It should be one of 'gls', 'ma28', 'ma48', 'lusol' or 'getr'; lower or upper case variants are allowed.
 
 	*
 		- data

@@ -18,7 +18,7 @@ functions
 
       solver : str
         the name of the solver required to solve $Ax=b$. 
-        It should be one of 'gls', 'ma28', 'ma48' or 'getr';
+        It should be one of 'gls', 'ma28', 'ma48', 'lusol' or 'getr';
         lower or upper case variants are allowed.
 
       **Returns:**

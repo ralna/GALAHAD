@@ -684,7 +684,8 @@ make_ugo:
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/ugo )
 
 make_uls_deps: make_dummy make_specfile make_sort make_zd11 \
-               make_smt make_space make_ma33 make_gls make_ma48
+               make_smt make_space make_ma33 make_gls make_ma48 \
+               make_lusol
 
 make_uls:
 	( cd $(GALAHAD)/src/uls ; \
