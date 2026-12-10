@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.4 - 2025-10-08 AT 11:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #ifdef LANCELOT_USE_MA57
 #define SILS_initialize MA57_initialize
@@ -167,26 +167,26 @@
 ! BEGIN LANCELOT SPECIFICATIONS (DEFAULT)
 !  error-printout-device                          6
 !  printout-device                                6
-!  alive-device                                   60
+!  alive-device                                   6
 !  print-level                                    0
 !  maximum-number-of-iterations                   1000
 !  start-print                                    -1
 !  stop-print                                     -1
 !  iterations-between-printing                    1
-!  linear-solver-used                             BAND_CG
+!  linear-solver-used                             8
 !  number-of-lin-more-vectors-used                5
 !  semi-bandwidth-for-band-preconditioner         5
 !  maximum-dimension-of-schur-complement          100
 !  unit-number-for-temporary-io                   75
 !  more-toraldo-search-length                     0
-!  history-length-for-non-monotone-descent        0
-!  penalty-parameter-decreased-limit              1000000
-!  penalty-parameter-decreased-limit-per-iter     1000000
-!  first-derivative-approximations                EXACT
-!  second-derivative-approximations               SR1
+!  history-length-for-non-monotone-descent        1
+!  penalty-parameter-decreased-limit              2147483647
+!  penalty-parameter-decreased-limit-per-iter     2147483647
+!  first-derivative-approximations                0
+!  second-derivative-approximations               0
 !  primal-accuracy-required                       1.0D-5
 !  dual-accuracy-required                         1.0D-5
-!  minimum-merit-value                            -1.0D+300
+!  minimum-merit-value                            -2.2D+307
 !  inner-iteration-relative-accuracy-required     0.01
 !  initial-trust-region-radius                    -1.0
 !  maximum-radius                                 1.0D+20
@@ -219,8 +219,6 @@
 !  subproblem-solved-accurately                   NO
 !  structured-trust-region-used                   NO
 !  print-for-maximization                         NO
-!  space-critical                                 NO
-!  deallocate-error-fatal                         NO
 !  print-full-solution                            YES
 !  alive-filename                                 ALIVE.d
 ! END LANCELOT SPECIFICATIONS

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -574,11 +574,11 @@
 ! BEGIN DGO SPECIFICATIONS (DEFAULT)
 !  error-printout-device                           6
 !  printout-device                                 6
-!  print-level                                     1
+!  print-level                                     0
 !  start-print                                     -1
 !  stop-print                                      -1
-!  iterations-between-printing                     1
-!  maximum-number-of-iterations                    10000
+!  iterations-between-printing                     10000
+!  maximum-number-of-iterations                    1000
 !  maximum-number-of-evaluations                   10000
 !  initial-dictionary-size                         100000
 !  alive-device                                    40
@@ -588,7 +588,7 @@
 !  lipschitz-control-parameter                     50.0
 !  maximum-box-length-required                     0.0001
 !  maximum-objective-gap-required                  0.0001
-!  minimum-objective-before-unbounded              -1.0D+32
+!  minimum-objective-before-unbounded              -2.0D+31
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
 !  hessian-available                               yes
@@ -597,6 +597,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END DGO SPECIFICATIONS
 
 !-----------------------------------------------

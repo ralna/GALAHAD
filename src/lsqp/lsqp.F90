@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -644,24 +644,28 @@
 !  initial-real-workspace                            1000
 !  maximum-refinements                               1
 !  maximum-poor-iterations-before-infeasible         200
-!  barrier-fixed-until-iteration                     1
 !  indicator-type-used                               3
-!  restore-problem-on-output                         0
+!  extrapolate-solution                              0
+!  path-history-length                               1
+!  path-derivatives-used                             5
+!  path-fit-order                                    -1
+!  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
-!  mininum-initial-primal-feasibility                1000.0
-!  mininum-initial-dual-feasibility                  1000.0
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
+!  mininum-initial-primal-feasibility                1.0
+!  mininum-initial-dual-feasibility                  1.0
 !  initial-barrier-parameter                         -1.0
 !  poor-iteration-tolerance                          0.98
 !  minimum-potential-before-unbounded                -10.0
-!  pivot-tolerance-used                              1.0D-12
+!  pivot-tolerance-used                              1.8D-12
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  identical-bounds-tolerance                        1.0D-15
-!  primal-indicator-tolerance                        1.0D-5
+!  zero-pivot-tolerance                              1.8D-12
+!  identical-bounds-tolerance                        2.2D-16
+!  minimum-barrier-before-final-extrapolation        1.0D-5
+!  primal-indicator-tolerance                        6.8D-6
 !  primal-dual-indicator-tolerance                   1.0
 !  tapia-indicator-tolerance                         0.9
 !  maximum-cpu-time-limit                            -1.0
@@ -669,15 +673,16 @@
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  just-find-feasible-point                          F
-!  fix-barrier-parameter-throughout                  F
 !  use-corrector-step                                F
 !  balance-initial-complentarity                     F
 !  get-advanced-dual-variables                       F
+!  puiseux-extrapolation                             T
 !  move-final-solution-onto-bound                    F
 !  array-syntax-worse-than-do-loop                   F
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  sif-file-name                                     LSQPPROB.SIF
-
 ! END LSQP SPECIFICATIONS (DEFAULT)
 
 !  Dummy arguments

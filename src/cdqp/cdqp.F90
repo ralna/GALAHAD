@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 09:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -461,12 +461,10 @@ MODULE GALAHAD_CDQP_precision
 !  error-printout-device                             6
 !  printout-device                                   6
 !  print-level                                       0
-!  start-print                                       -1
-!  stop-print                                        -1
 !  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  qplib-file-device                                 53
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  perturb-hessian-by                                0.0
 !  infinity-value                                    1.0D+19
 !  maximum-cpu-time-limit                            -1.0
@@ -474,7 +472,6 @@ MODULE GALAHAD_CDQP_precision
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  cross-over-solution                               T
-!  array-syntax-worse-than-do-loop                   F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F

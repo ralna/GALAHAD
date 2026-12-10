@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -179,6 +179,7 @@
 !  print-level                                     0
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
+!  output-line-prefix                              ""
 ! END HASH SPECIFICATIONS
 
 !-----------------------------------------------

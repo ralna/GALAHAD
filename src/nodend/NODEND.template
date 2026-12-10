@@ -1,7 +1,4 @@
 !  version                                           5.2
-!  error-printout-device                             6
-!  printout-device                                   6
-!  print-level                                       0
 !  metis4-ptype                                      0
 !  metis4-ctype                                      3
 !  metis4-itype                                      1
@@ -22,7 +19,7 @@
 !  metis5-seed                                       -1
 !  metis5-ondisk                                     0
 !  metis5-minconn                                    -1  
-!  metis5-contig                                     1
+!  metis5-contig                                     -1
 !  metis5-compress                                   1   
 !  metis5-ccorder                                    0  
 !  metis5-pfactor                                    0  

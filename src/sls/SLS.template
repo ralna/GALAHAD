@@ -9,7 +9,7 @@
 ! block-size-for--elimination                       256
 ! blas-block-for-size-factorize                     16
 ! blas-block-size-for-solve                         16
-! node-amalgamation-tolerance                       256
+! node-amalgamation-tolerance                       32
 ! initial-pool-size                                 100000
 ! minimum-real-factor-size                          10000
 ! minimum-integer-factor-size                       10000
@@ -18,10 +18,11 @@
 ! maximum-in-core-store                             268435455
 ! pivot-control                                     1
 ! ordering                                          0
+! pastix-ordering                                   -1
 ! full-row-threshold                                100
 ! pivot-row-search-when-indefinite                  10
 ! scaling                                           0
-! scale-maxit                                       0
+! scale_maxit                                       0
 ! scale-thresh                                      0.1
 ! max-iterative-refinements                         0
 ! array-increase-factor                             2.0
@@ -30,6 +31,8 @@
 ! minimum-pivot-tolerance                           0.01
 ! absolute-pivot-tolerance                          2.0D-16
 ! zero-tolerance                                    0.0
+! zero-pivot-tolerance                              2.2D-16
+! negative-pivot-tolerance                          -9.0D+307
 ! static-pivot-tolerance                            0.0
 ! static-level-switch                               0.0
 ! consistency-tolerance                             2.0D-16

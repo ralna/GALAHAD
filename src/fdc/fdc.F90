@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 16:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -352,14 +352,17 @@
 !  error-printout-device                             6
 !  printout-device                                   6
 !  print-level                                       0
+!  initial-integer-workspace                         1000
+!  initial-real-workspace                            1000
 !  pivot-tolerance-used-for-dependencies             0.5
-!  maximum-permitted-infeasibility                   1.0D-5
+!  zero-pivot-tolerance                              1.8D-12
+!  maximum-permitted-infeasibility                   6.8D-6
 !  use-sls                                           T
 !  scale-A                                           F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  symmetric-linear-equation-solver                  slblt
-!  unsymmetric-linear-equation-solver                gls
+!  unsymmetric-linear-equation-solver                getr
 !  output-line-prefix                                ""
 ! END FDC SPECIFICATIONS (DEFAULT)
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-14 AT 09:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -423,10 +423,10 @@
 !   maximum-number-of-Lanczos-iterations            -1
 !   number-extra-n-vectors-used                     0
 !   ritz-printout-device                            34
-!   relative-accuracy-required                      1.0E-8
+!   relative-accuracy-required                      1.5D-8
 !   absolute-accuracy-required                      0.0
 !   fraction-optimality-required                    1.0
-!   small-f-stop                                    - 1.0D+100
+!   small-f-stop                                    -9.0D+307
 !   zero-gradient-tolerance                         2.0E-15
 !   constant-term-in-objective                      0.0
 !   two-norm-trust-region                           T

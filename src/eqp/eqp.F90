@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -489,24 +489,23 @@
 !   maximum-refinements                             1
 !   maximum-number-of-cg-iterations                 200
 !   sif-file-device                                 49
-!   truat-region-radius                             1.0D+19
+!   trust-region-radius                             -1.0
 !   minimum-diagonal                                1.0D-5
-!   pivot-tolerance-used                            1.0D-12
+!   pivot-tolerance-used                            0.01
 !   pivot-tolerance-used-for-basis                  0.5
-!   zero-pivot-tolerance                            1.0D-12
+!   zero-pivot-tolerance                            1.8D-12
 !   inner-iteration-fraction-optimality-required    0.1
 !   inner-iteration-relative-accuracy-required      0.01
-!   inner-iteration-absolute-accuracy-required      1.0E-8
+!   inner-iteration-absolute-accuracy-required      1.5D-8
 !   inner-iteration-intermediate-accuracy-required  1.0D-2
-!   max-relative-infeasibility-allowed              1.0E-12
-!   max-absolute-infeasibility-allowed              1.0E-12
+!   max-relative-infeasibility-allowed              1.8D-12
+!   max-absolute-infeasibility-allowed              1.8D-12
 !   find-basis-by-transpose                         T
 !   remove-linear-dependencies                      T
 !   space-critical                                  F
 !   deallocate-error-fatal                          F
 !   generate-sif-file                               F
 !   sif-file-name                                   EQPPROB.SIF
-!   output-line-prefix                              ""
 !  END EQP SPECIFICATIONS
 
 !  Dummy arguments

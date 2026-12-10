@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -667,11 +667,11 @@
 ! BEGIN WCP SPECIFICATIONS (DEFAULT)
 !  error-printout-device                             6
 !  printout-device                                   6
-!  print-level                                       1
+!  print-level                                       0
 !  maximum-number-of-iterations                      1000
 !  start-print                                       -1
 !  stop-print                                        -1
-!  initial-point-used                                1
+!  initial-point-used                                0
 !  factorization-used                                0
 !  maximum-column-nonzeros-in-schur-complement       35
 !  initial-integer-workspace                         10000
@@ -680,32 +680,35 @@
 !  maximum-poor-iterations-before-infeasible         200
 !  perturbation-strategy                             2
 !  restore-problem-on-output                         2
-!  infinity-value                                    1.0D+10
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
+!  infinity-value                                    1.0D+19
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
 !  initial-bound-perturbation                        -1.0
 !  perturbation-small                                -1.0
 !  reduce-perturbation-factor                        0.25
 !  reduce-perturbation-multiplier                    0.01
-!  insufficiently-feasible-tolerance                 0.01
-!  implicit-variable-tolerance                       1.0D-5
+!  insufficiently-feasible-tolerance                 2.2D-16
+!  implicit-variable-tolerance                       6.8D-6
 !  mininum-initial-primal-feasibility                1.0
 !  mininum-initial-dual-feasibility                  1.0
 !  target-barrier-parameter                          -1.0
+!  poor-iteration-tolerance                          0.99
 !  target-barrier-accept-fraction                    1.0
 !  increase-barrier-parameter-by                     2.0
-!  required-infeasibility-reduction                  0.99
-!  pivot-tolerance-used                              1.0D-12
+!  pivot-tolerance-used                              2.2D-16
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
+!  zero-pivot-tolerance                              2.2D-16
 !  alpha-scaling-tolerance                           1.0D-2
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  maximum-cpu-time-limit                            -1.0
+!  maximum-clock-time-limit                          -1.0
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  just-find-feasible-point                          F
 !  use-corrector-step                                F
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
 !  balance-initial-complementarity                   F
 !  record-x-status                                   T
 !  record-c-status                                   T

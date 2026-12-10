@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -414,15 +414,15 @@
 !   print-level                                    0
 !   has-h-changed                                  2
 !   max-degree-taylor-approximant                  3
-!   smallest-eigenvalue-allowed                    1.0D-8
-!   lower-bound-on-multiplier                      0.0
-!   upper-bound-on-multiplier                      1.0D+300
-!   stop-normal-case                               1.0D-12
-!   stop-hard-case                                 1.0D-12
+!   smallest-eigenvalue-allowed                    1.5D-8
+!   lower-bound-on-multiplier                      -9.0D+307
+!   upper-bound-on-multiplier                      1.8D+308
+!   stop-normal-case                               1.8D-12
+!   stop-absolute-normal-case                      1.8D-12
 !   build-goldfarb-preconditioner                  F
 !   space-critical                                 F
 !   deallocate-error-fatal                         F
-!   symmetric-linear-equation-solver               sils
+!   symmetric-linear-equation-solver               slblt
 !   problem-file                                   dps_problem.data
 !   output-line-prefix                             ""
 !  END DPS SPECIFICATIONS

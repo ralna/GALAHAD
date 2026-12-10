@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -464,18 +464,18 @@
 !  maximum-number-of-iterations                      1000
 !  max-iterative-refinements                         0
 !  minimum-real-factor-size                          10000
-!  minimum-integer-factor-size                       10000
+!  minimum-integer-factor-size                       20000
 !  random-number-seed                                0
 !  sif-file-device                                   52
 !  qplib-file-device                                 53
 !  infinity-value                                    1.0D+19
-!  tolerable-relative-data-perturbation              1.0D-12
-!  feasibility-tolerance                             0.0
+!  tolerable-relative-data-perturbation              3.7D-11
+!  feasibility-tolerance                             3.7D-11
 !  relative-pivot-tolerance                          0.1
-!  growth-limit-tolerance                            1.0D+16
-!  zero-basis-entry-tolerance                        1.0D-16
-!  change-tolerance                                  1.0D-12
-!  identical-bounds-tolerance                        1.0D-15
+!  growth-limit-tolerance                            6.7D+7
+!  zero-basis-entry-tolerance                        2.2D-16
+!  change-tolerance                                  3.7D-11
+!  identical-bounds-tolerance                        2.2D-16
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  scale-problem-data                                no

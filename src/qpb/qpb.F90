@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -775,16 +775,16 @@
 !  preconditioner-used                               0
 !  semi-bandwidth-for-band-preconditioner            5
 !  indicator-type-used                               3
-!  extrapolate-solution                              1
+!  extrapolate-solution                              2
 !  path-history-length                               1
 !  path-derivatives-used                             5
 !  path-fit-order                                    -1
-!  restore-problem-on-output                         0
+!  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
 !  inner-dual-stop-tolerance                         1.0
 !  inner-complementarity-stop-tolerance              1.0
 !  inner-stop-power                                  1.01
@@ -792,17 +792,17 @@
 !  mininum-initial-dual-feasibility                  1.0
 !  initial-barrier-parameter                         -1.0
 !  poor-iteration-tolerance                          0.98
-!  minimum-objective-before-unbounded                -1.0D+32
-!  pivot-tolerance-used                              1.0D-12
+!  minimum-objective-before-unbounded                -2.0D+31
+!  pivot-tolerance-used                              1.8D-12
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  identical-bounds-tolerance                        1.0D-15
+!  zero-pivot-tolerance                              1.8D-12
+!  identical-bounds-tolerance                        2.2D-16
 !  initial-trust-region-radius                       -1.0
 !  inner-iteration-fraction-optimality-required      0.1
 !  inner-iteration-relative-accuracy-required        0.01
-!  inner-iteration-absolute-accuracy-required        1.0E-8
+!  inner-iteration-absolute-accuracy-required        1.5D-8
 !  minimum-barrier-before-final-extrapolation        1.0D-5
-!  primal-indicator-tolerance                        1.0D-5
+!  primal-indicator-tolerance                        6.8D-6
 !  primal-dual-indicator-tolerance                   1.0
 !  tapia-indicator-tolerance                         0.9
 !  maximum-cpu-time-limit                            -1.0
@@ -818,7 +818,6 @@
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  sif-file-name                                     QPBPROB.SIF
-!  output-line-prefix                                ""
 ! END QPB SPECIFICATIONS
 
 !  Dummy arguments

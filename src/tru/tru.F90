@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -781,28 +781,28 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  advanced-start                                  5
-!  history-length-for-non-monotone-descent         0
+!  advanced-start                                  0
+!  history-length-for-non-monotone-descent         1
 !  model-used                                      2
 !  norm-used                                       1
-!  semi-bandwidth-for-band-norm                    5
-!  number-of-lbfgs-vectors                         5
-!  number-of-lin-more-vectors                      5
+!  semi-bandwidth-for-band-norm                    10
+!  number-of-lbfgs-vectors                         10
+!  number-of-lin-more-vectors                      10
 !  max-number-of-secant-vectors                    100
 !  mi28-l-fill-size                                10
 !  mi28-r-entry-size                               10
 !  absolute-gradient-accuracy-required             1.0D-5
-!  relative-gradient-reduction-required            1.0D-5
+!  relative-gradient-reduction-required            1.0D-8
 !  minimum-step-allowed                            2.0D-16
-!  initial-trust-region-radius                     1.0D+0
-!  maximum-trust-region-radius                     1.0D+19
-!  successful-iteration-tolerance                  0.01
+!  initial-trust-region-radius                     100.0
+!  maximum-trust-region-radius                     1.0D+8
+!  successful-iteration-tolerance                  1.0D-8
 !  very-successful-iteration-tolerance             0.9
 !  too-successful-iteration-tolerance              2.0
 !  trust-region-increase-factor                    2.0
 !  trust-region-decrease-factor                    0.5
 !  trust-region-maximum-decrease-factor            0.0625
-!  minimum-objective-before-unbounded              -1.0D+32
+!  minimum-objective-before-unbounded              -2.0D+31
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
 !  hessian-available                               yes

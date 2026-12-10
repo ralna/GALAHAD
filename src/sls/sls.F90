@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:17 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -2778,10 +2778,10 @@
 !  print-level-solver                                0
 !  architecture-bits                                 32
 !  block-size-for-kernel                             40
-!  block-size-for--elimination                       32
+!  block-size-for--elimination                       256
 !  blas-block-for-size-factorize                     16
 !  blas-block-size-for-solve                         16
-!  node-amalgamation-toleranace                      256
+!  node-amalgamation-tolerance                       32
 !  initial-pool-size                                 100000
 !  minimum-real-factor-size                          10000
 !  minimum-integer-factor-size                       10000
@@ -2790,10 +2790,11 @@
 !  maximum-in-core-store                             268435455
 !  pivot-control                                     1
 !  ordering                                          0
+!  pastix-ordering                                   -1
 !  full-row-threshold                                100
 !  pivot-row-search-when-indefinite                  10
 !  scaling                                           0
-!  scale-maxit                                       0
+!  scale_maxit                                       0
 !  scale-thresh                                      0.1
 !  max-iterative-refinements                         0
 !  array-increase-factor                             2.0
@@ -2802,8 +2803,8 @@
 !  minimum-pivot-tolerance                           0.01
 !  absolute-pivot-tolerance                          2.0D-16
 !  zero-tolerance                                    0.0
-!  zero-pivot-tolerance                              1.0D-10
-!  negative-pivot-tolerance                          -1.0D+50
+!  zero-pivot-tolerance                              2.2D-16
+!  negative-pivot-tolerance                          -9.0D+307
 !  static-pivot-tolerance                            0.0
 !  static-level-switch                               0.0
 !  consistency-tolerance                             2.0D-16
@@ -2813,7 +2814,7 @@
 !  generate-matrix-file                              NO
 !  matrix-file-device                                74
 !  matrix-file-name                                  MATRIX.out
-!  out-of-core-directory
+!  out-of-core-directory                             ""
 !  out-of-core-integer-factor-file                   factor_integer_ooc
 !  out-of-core-real-factor-file                      factor_real_ooc
 !  out-of-core-real-work-file                        work_real_ooc
