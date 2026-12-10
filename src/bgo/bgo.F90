@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -460,14 +460,14 @@
 ! BEGIN BGO SPECIFICATIONS (DEFAULT)
 !  error-printout-device                           6
 !  printout-device                                 6
-!  print-level                                     1
+!  print-level                                     0
 !  maximum-current-random-searches                 10
 !  maximum-number-of-evaluations                   10000
 !  sampling-strategy                               1
 !  hypercube-discretization                        2
 !  alive-device                                    40
 !  infinity-value                                  1.0D+19
-!  minimum-objective-before-unbounded              -1.0D+32
+!  minimum-objective-before-unbounded              -2.0D+31
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
 !  random-multistart                               no
@@ -475,6 +475,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END BGO SPECIFICATIONS
 
 !-----------------------------------------------

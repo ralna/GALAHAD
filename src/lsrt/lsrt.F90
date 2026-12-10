@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-12-18 AT 11:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -366,11 +366,10 @@
 !   bi-diagonal-solve-frequency                     1
 !   stopping-rule                                   1
 !   number-extra-n-vectors-used                     0
-!   relative-accuracy-required                      1.0E-8
+!   relative-accuracy-required                      1.5D-8
 !   absolute-accuracy-required                      0.0
 !   fraction-optimality-required                    1.0
 !   maximum-time-limit                              -1.0
-!   stop-as-soon-as-boundary-encountered            T
 !   space-critical                                  F
 !   deallocate-error-fatal                          F
 !   output-line-prefix                              ""

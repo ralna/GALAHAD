@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -686,19 +686,19 @@
 !  cold-start-strategy                               3
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  feasibility-tolerance                             1.0D-12
-!  minimum-objective-before-unbounded                -1.0D+32
+!  feasibility-tolerance                             1.8D-12
+!  minimum-objective-before-unbounded                -2.0D+31
 !  increase-rho-g-factor                             2.0
 !  increase-rho-b-factor                             2.0
 !  infeasible-g-required-improvement-factor          0.75
 !  infeasible-b-required-improvement-factor          0.75
 !  relative-decrease-in-infeasibility-required       0.99
-!  pivot-tolerance-used                              1.0D-8
+!  pivot-tolerance-used                              1.5D-9
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  multiplier-tolerance                              1.0D-8
-!  inner-iteration-relative-accuracy-required        0.0
-!  inner-iteration-absolute-accuracy-required        1.0E-8
+!  zero-pivot-tolerance                              1.8D-12
+!  multiplier-tolerance                              1.5D-8
+!  inner-iteration-relative-accuracy-required        0.01
+!  inner-iteration-absolute-accuracy-required        1.5D-8
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  treat-zero-bounds-as-general                      F
@@ -707,7 +707,7 @@
 !  temporarily-perturb-constraint-bounds             T
 !  array-syntax-worse-than-do-loop                   F
 !  generate-sif-file                                 F
-!  symmetric-linear-equation-solver                  sils
+!  symmetric-linear-equation-solver                  slblt
 !  sif-file-name                                     QPAPROB.SIF
 ! END QPA SPECIFICATIONS
 

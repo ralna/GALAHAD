@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -415,19 +415,19 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  maximum-number-of-iterations                    1000
+!  maximum-number-of-iterations                    100
 !  number-of-initial-points                        2
 !  block-of-storage-allocated                      1000
 !  out-of-core-buffer                              70
 !  lipschitz-estimate-used                         3
-!  next-interval-selection-method                  2
+!  next-interval-selection-method                  1
 !  refine-with-newton-iterations                   5
 !  maximum-interval-length-required                1.0D-5
 !  try-newton-tolerance                            1.0D-3
 !  sufficient-gradient-tolerance                   1.0D-6
-!  sufficient-objective-value                      -1.0D+32
+!  sufficient-objective-value                      -2.0D+31
 !  global-lipschitz-constant                       -1.0
-!  lipschitz-reliability-parameter                 1.2
+!  lipschitz-reliability-parameter                 -1.0
 !  lipschitz-lower-bound                           1.0D-8
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
@@ -435,6 +435,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END UGO SPECIFICATIONS
 
 !-----------------------------------------------

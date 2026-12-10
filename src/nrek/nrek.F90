@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -485,7 +485,7 @@
 !  maximum-number-of-iterations                      -1
 !  constant-term-in-objective                        0.0E+0
 !  weight-increase-factor                            2.0E+0
-!  residual-accuracy                                 1.0E-8
+!  residual-accuracy                                 1.5D-7
 !  reorthogonalize-vectors                           F
 !  s-version-52                                      T
 !  perturb-c                                         F

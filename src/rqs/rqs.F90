@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -553,21 +553,21 @@
 !   has-m-changed                                  2
 !   has-a-changed                                  2
 !   factorization-limit                            -1
-!   inverse-iteration-limit                        1
+!   inverse-iteration-limit                        2
 !   max-degree-taylor-approximant                  3
 !   initial-multiplier                             0.0
-!   lower-bound-on-multiplier                      0.0
-!   upper-bound-on-multiplier                      1.0D+300
-!   stop-normal-case                               1.0D-12
+!   lower-bound-on-multiplier                      -9.0D+307
+!   upper-bound-on-multiplier                      1.8D+308
+!   stop-normal-case                               1.8D-12
 !   stop-hard-case                                 1.0D-12
 !   start-inverse-iteration-tolerance              0.5
-!   start-max-inverse-iteration-tolerance          0.01
+!   start-max-inverse-iteration-tolerance          0.1
 !   use-initial-multiplier                         F
 !   initialize-approximate-eigenvector             T
 !   space-critical                                 F
 !   deallocate-error-fatal                         F
-!   symmetric-linear-equation-solver               sils
-!   definite-linear-equation-solver                sils
+!   symmetric-linear-equation-solver               slblt
+!   definite-linear-equation-solver                slblt
 !   problem-file                                   rqs_problem.data
 !   output-line-prefix                             ""
 !  END RQS SPECIFICATIONS

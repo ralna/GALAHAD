@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -560,7 +560,7 @@
 !  The defauly values as given by L1QP_initialize could (roughly)
 !  have been set as:
 
-! BEGIN QP SPECIFICATIONS (DEFAULT)
+! BEGIN L1QP SPECIFICATIONS (DEFAULT)
 !  error-printout-device                             6
 !  printout-device                                   6
 !  print-level                                       0
@@ -570,17 +570,18 @@
 !  converted-sif-file-device                         54
 !  converted-qplib-file-device                       55
 !  infinity-value                                    1.0D+19
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-15
+!  relative-primal-accuracy                          2.2D-16
 !  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-15
+!  relative-dual-accuracy                            2.2D-16
 !  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-15
+!  relative-complementary-slackness-accuracy         2.2D-16
 !  penalty-weight                                    0.0D+0
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  cross-over-solution                               T
+!  refine-solution                                   F
 !  treat-zero-bounds-as-general                      F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
@@ -590,10 +591,10 @@
 !  generate-converted-qplib-file                     F
 !  sif-file-name                                     L1QPPROB.SIF
 !  qplib-file-name                                   L1QPPROB.qplib
-!  converted-sif-file-name                           L1QPCPROB.SIF
-!  converted-qplib-file-name                         L1QPCPROB.qplib
+!  converted_sif-file-name                           L1QPCPROB.SIF
+!  converted_qplib-file-name                         L1QPCPROB.qplib
 !  output-line-prefix                                ""
-! END QP SPECIFICATIONS (DEFAULT)
+! END L1QP SPECIFICATIONS
 
 !  Dummy arguments
 

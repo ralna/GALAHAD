@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-12-10 AT 11:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -920,7 +920,7 @@
 !         maximum-number-of-iterations                 1000
 !         inequality-penalty-type                      2
 !         model-type                                   AUTOMATIC
-!         automatic-model-inertia                      3
+!         automatic-model-inertia                      5
 !         automatic-model-criterion                    BEST_FIT
 !         maximum-number-of-cg-iterations              15
 !         subproblem-accuracy                          ADAPTIVE
@@ -934,13 +934,13 @@
 !         balance-initial-group-values                 NO
 !         use-filter                                   ALWAYS
 !         filter-sign-restriction                      NO
-!         maximum-filter-size                          1000
+!         maximum-filter-size                          -1
 !         filter-size-increment                        50
 !         filter-margin-type                           FIXED
 !         filter-margin-factor                         0.001
 !         remove-dominated-filter-entries              YES
 !         minimum-weak-acceptance-factor               0.1
-!         weak-acceptance-power                        2.0
+!         weak-acceptance-power                        -1.0
 !         initial-radius                               1.0
 !         minimum-rho-for-successful-iteration         0.01
 !         minimum-rho-for-very-successful-iteration    0.9
@@ -952,7 +952,7 @@
 !         save-best-point                              NO
 !         checkpointing-frequency                      0
 !         checkpointing-device                         55
-!         checkpointing-file                           FILTRANE.chk
+!         checkpointing-file                           FILTRANE.sav
 !         restart-from-checkpoint                      NO
 !      END FILTRANE SPECIFICATIONS
 

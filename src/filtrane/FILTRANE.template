@@ -1,6 +1,6 @@
 ! printout-device                                   6
 ! error-printout-device                             6
-! print-level                                       TRACE
+! print-level                                       SILENT
 ! start-printing-at-iteration                       0
 ! stop-printing-at-iteration                        -1
 ! residual-accuracy                                 1.0D-6
@@ -10,7 +10,7 @@
 ! maximum-number-of-iterations                      1000
 ! inequality-penalty-type                           2
 ! model-type                                        AUTOMATIC
-! automatic-model-inertia                           3
+! automatic-model-inertia                           5
 ! automatic-model-criterion                         BEST_FIT
 ! maximum-number-of-cg-iterations                   15
 ! subproblem-accuracy                               ADAPTIVE
@@ -24,13 +24,13 @@
 ! balance-initial-group-values                      no
 ! use-filter                                        ALWAYS
 ! filter-sign-restriction                           no
-! maximum-filter-size                               1000
+! maximum-filter-size                               -1
 ! filter-size-increment                             50
 ! filter-margin-type                                FIXED
 ! filter-margin-factor                              0.001
 ! remove-dominated-filter-entries                   yes
 ! minimum-weak-acceptance-factor                    0.1
-! weak-acceptance-power                             2.0
+! weak-acceptance-power                             -1.0
 ! initial-radius                                    1.0
 ! minimum-rho-for-successful-iteration              0.01
 ! minimum-rho-for-very-successful-iteration         0.9
@@ -42,5 +42,5 @@
 ! save-best-point                                   no
 ! checkpointing-frequency                           0
 ! checkpointing-device                              55
-! checkpointing-file                                FILTRANE.chk
+! checkpointing-file                                FILTRANE.sav
 ! restart-from-checkpoint                           no

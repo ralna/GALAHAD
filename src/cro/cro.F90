@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 08:56 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -432,12 +432,12 @@
 !   print-level                                     0
 !   maximum-dimension-of-schur-complement           100
 !   infinity-value                                  1.0D+19
-!   feasibility-tolerance                           1.0D-8
-!   check-input-output                              yes
+!   feasibility-tolerance                           1.5D-8
+!   check-input-output                              no
 !   refine-solution                                 no
 !   space-critical                                  no
 !   deallocate-error-fatal                          no
-!   symmetric-linear-equation-solver                sils
+!   symmetric-linear-equation-solver                slblt
 !   unsymmetric-linear-equation-solver              gls
 !   output-line-prefix                              ""
 !  END CRO SPECIFICATIONS

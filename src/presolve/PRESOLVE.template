@@ -1,6 +1,6 @@
 ! printout-device                                   6
 ! error-printout-device                             6
-! print-level                                       TRACE
+! print-level                                       SILENT
 ! presolve-termination-strategy                     REDUCED_SIZE
 ! maximum-number-of-transformations                 1000000
 ! maximum-number-of-passes                          25
@@ -17,7 +17,7 @@
 ! row-sparsification-frequency                      1
 ! maximum-percentage-row-fill                       -1
 ! transformations-buffer-size                       50000
-! transformations-file-device                       52
+! transformations-file-device                       57
 ! transformations-file-status                       KEEP
 ! transformations-file-name                         transf.sav
 ! primal-feasibility-check                          NONE

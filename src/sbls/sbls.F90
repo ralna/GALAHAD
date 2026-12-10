@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -665,27 +665,27 @@
 !  printout-device                                   6
 !  print-level                                       0
 !  initial-workspace-for-unsymmetric-solver          1000
-!  initial-integer-workspace                         1000       (obsolete)
-!  initial-real-workspace                            1000       (obsolete)
+!  initial-integer-workspace                         1000
+!  initial-real-workspace                            1000
 !  maximum-refinements                               1
 !  maximum-pcg-iterations                            1000
 !  preconditioner-used                               0
 !  semi-bandwidth-for-band-preconditioner            5
 !  factorization-used                                0
 !  maximum-column-nonzeros-in-schur-complement       35
-!  ordering-used                                     3          (obsolete)
-!  scaling-used                                      0          (obsolete)
+!  ordering-used                                     0
+!  scaling-used                                      0
 !  has-a-changed                                     2
 !  has-h-changed                                     2
 !  has-c-changed                                     2
 !  minimum-diagonal                                  1.0D-5
-!  pivot-tolerance-used                              1.0D-12    (obsolete)
+!  pivot-tolerance-used                              0.01
 !  pivot-tolerance-used-for-basis                    0.5
-!  zero-pivot-tolerance                              1.0D-12    (obsolete)
-!  static-pivoting-diagonal-perturbation             0.0D+0     (obsolete)
-!  level-at-which-to-switch-to-static                0.0D+0     (obsolete)
-!  absolute-accuracy                                 1.0D-6
-!  relative-accuracy                                 1.0D-6
+!  zero-pivot-tolerance                              2.2D-16
+!  static-pivoting-diagonal-perturbation             0.0
+!  level-at-which-to-switch-to-static                0.0
+!  absolute-accuracy                                 6.8D-6
+!  relative-accuracy                                 6.8D-6
 !  find-basis-by-transpose                           T
 !  check-for-reliable-basis                          T
 !  affine-constraints                                F
@@ -697,7 +697,7 @@
 !  deallocate-error-fatal                            F
 !  symmetric-linear-equation-solver                  slblt
 !  definite-linear-equation-solver                   slblt
-!  unsymmetric-linear-equation-solver                gls
+!  unsymmetric-linear-equation-solver                getr
 !  output-line-prefix                                ""
 ! END SBLS SPECIFICATIONS
 

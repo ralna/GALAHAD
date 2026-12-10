@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -1093,19 +1093,19 @@
 
 !      BEGIN PRESOLVE SPECIFICATIONS (DEFAULT)
 !         printout-device                              6
-!         error-printout device                        6
+!         error-printout-device                        6
 !         print-level                                  SILENT
 !         presolve-termination-strategy                REDUCED_SIZE
 !         maximum-number-of-transformations            1000000
 !         maximum-number-of-passes                     25
 !         constraints-accuracy                         1.0D-6
-!         allow-dual-transformations
-!         remove-redundant-variables-constraints
+!         allow-dual-transformations                   YES
+!         remove-redundant-variables-constraints       YES
 !         dual-variables-accuracy                      1.0D-6
 !         primal-constraints-analysis-frequency        1
 !         dual-constraints-analysis-frequency          1
-!         singleton_columns-analysis-frequency         1
-!         doubleton_columns-analysis-frequency         1
+!         singleton-columns-analysis-frequency         1
+!         doubleton-columns-analysis-frequency         1
 !         unconstrained-variables-analysis-frequency   1
 !         dependent-variables-analysis-frequency       1
 !         row-sparsification-frequency                 1
@@ -1128,19 +1128,19 @@
 !         pivoting-threshold                           1.10D-10
 !         minimum-relative-bound-improvement           1.0D-10
 !         maximum-growth-factor                        1.0D+8
-!         compute-quadratic-value
-!         compute-objective-constant
-!         compute-gradient
-!         compute-Hessian
-!         compute-constraints-matrix
-!         compute-primal-variables-values
-!         compute-primal-variables-bounds
-!         compute-dual-variables-values
-!         compute-dual-variables-bounds
-!         compute-constraints-values
-!         compute-constraints-bounds
-!         compute-multipliers-values
-!         compute-multipliers-bounds
+!         compute-quadratic-value                      YES
+!         compute-objective-constant                   YES
+!         compute-gradient                             YES
+!         compute-Hessian                              YES
+!         compute-constraints-matrix                   YES
+!         compute-primal-variables-values              YES
+!         compute-primal-variables-bounds              YES
+!         compute-dual-variables-values                YES
+!         compute-dual-variables-bounds                YES
+!         compute-constraints-values                   YES
+!         compute-constraints-bounds                   YES
+!         compute-multipliers-values                   YES
+!         compute-multipliers-bounds                   YES
 !      END PRESOLVE SPECIFICATIONS
 
 !-------------------------------------------------------------------------------

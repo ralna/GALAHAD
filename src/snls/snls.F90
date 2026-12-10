@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -595,24 +595,24 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  jacobian-available                              2
+!  jacobian-available                              1
 !  subproblem-solver                               1
-!  history-length-for-non-monotone-descent         0
-!  weight-update-strategy                          0
-!  absolute-residual-accuracy-required             1.0D-8
-!  relative-residual-reduction-required            2.0D-16
-!  absolute-gradient-accuracy-required             1.0D-5
-!  relative-gradient-reduction-required            1.0D-8
+!  history-length-for-non-monotone-descent         1
+!  weight-update-strategy                          1
+!  absolute-residual-accuracy-required             1.0D-6
+!  relative-residual-reduction-required            -1.0
+!  absolute-gradient-accuracy-required             1.0D-6
+!  relative-gradient-reduction-required            -1.0
 !  minimum-step-allowed                            2.0D-16
 !  relative-gradient-switch-tolerance              1.0D-3
-!  initial-regularization-weight                   1.0D+0
-!  minimum-regularization-weight                   1.0D-9
-!  successful-iteration-tolerance                  0.01
+!  initial-regularization-weight                   100.0
+!  minimum-regularization-weight                   1.0D-8
+!  successful-iteration-tolerance                  1.0D-8
 !  very-successful-iteration-tolerance             0.9
 !  too-successful-iteration-tolerance              2.0
 !  regularization-weight-minimum-decrease-factor   0.1
-!  regularization-weight-decrease-factor           0.5
-!  regularization-weight-increase-factor           2.0
+!  regularization-weight-decrease-factor           0.1
+!  regularization-weight-increase-factor           10.0
 !  regularization-weight-maximum-increase-factor   100.0
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
@@ -622,6 +622,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END SNLS SPECIFICATIONS
 
 !-----------------------------------------------

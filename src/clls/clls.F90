@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -740,30 +740,29 @@
 !  start-print                                       -1
 !  stop-print                                        -1
 !  maximum-number-of-iterations                      1000
-!  maximum-number-of-pcg-iterations                  1000
-!  maximum-poor-iterations-before-infeasible         200
-!  barrier-fixed-until-iteration                     1
-!  indicator-type-used                               3
+!  maximum-poor-iterations-before-infeasible         10
+!  barrier-fixed-until-iteration                     0
+!  indicator-type-used                               2
 !  arc-used                                          1
-!  series-order                                      5
+!  series-order                                      2
 !  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  qplib-file-device                                 53
 !  infinity-value                                    1.0D+19
-!  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-5
-!  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-5
-!  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-5
-!  mininum-initial-primal-feasibility                1000.0
-!  mininum-initial-dual-feasibility                  1000.0
+!  absolute-primal-accuracy                          6.8D-6
+!  relative-primal-accuracy                          2.2D-16
+!  absolute-dual-accuracy                            6.8D-6
+!  relative-dual-accuracy                            2.2D-16
+!  absolute-complementary-slackness-accuracy         6.8D-6
+!  relative-complementary-slackness-accuracy         2.2D-16
+!  mininum-initial-primal-feasibility                10000.0
+!  mininum-initial-dual-feasibility                  10000.0
 !  initial-barrier-parameter                         -1.0
 !  feasibility-vs-complementarity-weight             1.0
 !  balance-complentarity-factor                      1.0D-5
 !  balance-feasibility-factor                        1.0D-5
 !  poor-iteration-tolerance                          0.98
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  required-barrier-value-before-pounce              1.0D-5
 !  primal-indicator-tolerance                        2.6D-3
 !  primal-dual-indicator-tolerance                   1.0
@@ -780,8 +779,6 @@
 !  try-every-order-of-series                         T
 !  move-final-solution-onto-bound                    F
 !  cross-over-solution                               T
-!  solve-reduced-pounce-system                       T
-!  array-syntax-worse-than-do-loop                   F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F

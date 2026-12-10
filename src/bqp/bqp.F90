@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -461,13 +461,13 @@
 !  maximum-number-of-cg-iterations-per-iteration     1000
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
-!  identical-bounds-tolerance                        1.0D-15
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
+!  identical-bounds-tolerance                        2.2D-16
 !  cg-relative-accuracy-required                     0.01
-!  cg-absolute-accuracy-required                     1.0D-8
-!  zero-curvature-threshold                          1.0D-15
+!  cg-absolute-accuracy-required                     1.5D-8
+!  zero-curvature-threshold                          2.2D-15
 !  maximum-cpu-time-limit                            -1.0
 !  exact-arcsearch-used                              T
 !  space-critical                                    F

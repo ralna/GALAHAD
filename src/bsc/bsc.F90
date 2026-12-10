@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 14:07 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -260,6 +260,7 @@
 !   maximum-column-nonzeros-in-schur-complement     -1
 !   extra-space-in-s                                0
 !   also-store-s-by-column                          no
+!   space-critical                                  no
 !   deallocate-error-fatal                          no
 !   output-line-prefix                              ""
 !  END BSC SPECIFICATIONS
