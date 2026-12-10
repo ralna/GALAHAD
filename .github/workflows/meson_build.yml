@@ -163,11 +163,30 @@ jobs:
           echo "JULIA_GALAHAD_LIBRARY_PATH=/scratch/github-actions/actions_runner_galahad/_work/GALAHAD/GALAHAD/galahad/lib" >> $GITHUB_ENV
 
       - name: Install compilers
-        if: inputs.os != 'self-hosted'
+        if: inputs.os != 'self-hosted' && !(inputs.os == 'windows-latest' && inputs.compiler == 'gcc')
         uses: fortran-lang/setup-fortran@main
         with:
           compiler: ${{ inputs.compiler }}
           version: ${{ inputs.version }}
+
+      # On Windows, use the msvcrt MinGW-Builds GCC: with the UCRT builds (those
+      # of setup-fortran and the runner image), formatted I/O in libgfortran can
+      # crash (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=128183)
+      - name: Install compilers (Windows)
+        if: inputs.os == 'windows-latest' && inputs.compiler == 'gcc'
+        shell: bash
+        run: |
+          case "${{ inputs.version }}" in
+            15) GCC=15.2.0; RT=rt_v13; REV=rev1 ;;
+            *) echo "No msvcrt MinGW-Builds GCC set for version ${{ inputs.version }}"; exit 1 ;;
+          esac
+          curl -sSfL -o "$RUNNER_TEMP/mingw.7z" \
+            https://github.com/niXman/mingw-builds-binaries/releases/download/$GCC-$RT-$REV/x86_64-$GCC-release-posix-seh-msvcrt-$RT-$REV.7z
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/mingw.7z" > /dev/null
+          echo "$(cygpath -w "$RUNNER_TEMP/mingw64/bin")" >> $GITHUB_PATH
+          echo "FC=gfortran" >> $GITHUB_ENV
+          echo "CC=gcc" >> $GITHUB_ENV
+          echo "CXX=g++" >> $GITHUB_ENV
 
       - name: Install CUTEst
         if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
