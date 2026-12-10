@@ -620,6 +620,12 @@ jobs:
       - name: Test GALAHAD
         shell: bash
         run: |
+          # on Windows, load the GCC runtime DLLs of the compiler used for the build,
+          # not the ones in Git's ucrt64/bin (first in the PATH of the bash shell)
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            export PATH="$(dirname "$(which gfortran)"):$PATH"
+            ldd builddir/slbltt_single.exe | grep -viE "/c/windows/" || true
+          fi
           meson test -C builddir --timeout-multiplier 8
 
       - uses: actions/upload-artifact@v4
