@@ -31,7 +31,7 @@ jobs:
             arch: 'arm64'
             version: '1'
             allow_failure: false
-          - os: macos-26
+          - os: macos-latest
             arch: 'arm64'
             version: '1'
             allow_failure: false
