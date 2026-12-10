@@ -13,8 +13,10 @@ whenever $A$ is not of full rank.
 The method provides a common interface to a variety of well-known
 solvers from HSL and elsewhere. Currently supported solvers include
 ``MA28/GLS`` and ``HSL_MA48`` from {HSL},
+``LUSOL`` from the Stanford Systems Optimization Laboratory,
 as well as ``GETR`` from LAPACK.
-Note that, with the exception of he Netlib reference LAPACK code,
+Note that, with the exception of ``LUSOL`` and the Netlib reference
+LAPACK code,
 **the solvers themselves do not form part of this package and
 must be obtained/linked to separately.**
 Dummy instances are provided for solvers that are unavailable.
@@ -57,6 +59,10 @@ given in the following table:
      - sparse
      - no 
      - no
+   * - ``LUSOL`` 
+     - sparse
+     - no 
+     - no
    * - ``GETR`` 
      - dense
      - no 
@@ -78,6 +84,21 @@ The solver ``HSL_MA48`` is part of HSL 2011.
 To obtain HSL 2011 packages, see
 
 - http://hsl.rl.ac.uk .
+
+The solver ``LUSOL``, distributed under the BSD or MIT licence, is
+included in GALAHAD. The original is available from
+
+- https://github.com/nwh/lusol .
+
+Its threshold rook and complete pivoting
+options (``pivot_control`` = 2 or 3) are rank revealing. For ``LUSOL``,
+the default values of ``relative_pivot_tolerance``,
+``absolute_pivot_tolerance`` and ``zero_tolerance`` are 0.25,
+$\epsilon^{0.67}$ and $\epsilon^{0.8}$, where $\epsilon$ is the
+machine precision; threshold diagonal pivoting and the Fredholm
+alternative are not available. If $A$ is singular, the components of
+the solution that correspond to pivots flagged as singular are set to
+zero, and the remaining equations for these pivots are ignored.
 
 The solver ``GETR`` is available as ``S/DGETRF/S``
 as part of LAPACK. Reference versions

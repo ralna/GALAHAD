@@ -1,7 +1,7 @@
 //* \file galahad_uls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 10:42 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_ULS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -34,8 +34,10 @@
 
   The method provides a common interface to a variety of well-known solvers
   from HSL and elsewhere. Currently supported solvers include \c MA28/GLS
-  and \c HSL\_MA48 from HSL, as well as \c GETR from LAPACK.
-  Note that, with the exception of he Netlib reference LAPACK code,
+  and \c HSL\_MA48 from HSL, \c LUSOL from the Stanford Systems
+  Optimization Laboratory, as well as \c GETR from LAPACK.
+  Note that, with the exception of \c LUSOL and the Netlib reference
+  LAPACK code,
   <b> the solvers themselves do not form part of this package
   and must be obtained separately.</b>
   Dummy instances are provided for solvers that are unavailable.
@@ -73,6 +75,13 @@
   The solver \c HSL\_MA48 is part of HSL 2007. To obtain HSL 2007 packages, see
 
     http://hsl.rl.ac.uk/hsl2007/ .
+
+  The solver \c LUSOL, distributed under the BSD or MIT licence, is
+  included in GALAHAD. The original is available from
+
+    https://github.com/nwh/lusol .
+
+  Its threshold rook and complete pivoting options are rank revealing.
 
     \subsection uls_references Reference
 
@@ -430,7 +439,8 @@ void uls_initialize( const char solver[],
  @param[in] solver is a one-dimensional array of type char that specifies
     the \link external solver package \endlink
     that should be used to factorize the matrix \f$A\f$. It should be one of
-   'gls', 'ma28', 'ma48 or 'getr'; lower or upper case variants are allowed.
+   'gls', 'ma28', 'ma48', 'lusol' or 'getr'; lower or upper case variants
+   are allowed.
 
  @param[in,out] data  holds private internal data
 

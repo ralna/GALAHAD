@@ -80,6 +80,7 @@
 #define GALAHAD_LSQP_precision GALAHAD_LSQP_single_64
 #define GALAHAD_LSRT_precision GALAHAD_LSRT_single_64
 #define GALAHAD_LSTR_precision GALAHAD_LSTR_single_64
+#define GALAHAD_LUSOL_precision GALAHAD_LUSOL_single_64
 #define GALAHAD_MAP_precision GALAHAD_MAP_single_64
 #define GALAHAD_NODEND_precision GALAHAD_NODEND_single_64
 #define GALAHAD_MIQR_precision GALAHAD_MIQR_single_64
@@ -520,6 +521,7 @@
 #define GALAHAD_LSQP_precision GALAHAD_LSQP_single
 #define GALAHAD_LSRT_precision GALAHAD_LSRT_single
 #define GALAHAD_LSTR_precision GALAHAD_LSTR_single
+#define GALAHAD_LUSOL_precision GALAHAD_LUSOL_single
 #define GALAHAD_MAP_precision GALAHAD_MAP_single
 #define GALAHAD_NODEND_precision GALAHAD_NODEND_single
 #define GALAHAD_MIQR_precision GALAHAD_MIQR_single

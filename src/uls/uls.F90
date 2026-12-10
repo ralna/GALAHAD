@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 10:42 GMT.
 
 #include "galahad_modules.h"
 
@@ -30,6 +30,7 @@
 !     |          MA28/GLS                   |
 !     |          MA48                       |
 !     |          GETR from LAPACK           |
+!     |          LUSOL                      |
 !     |                                     |
 !     ---------------------------------------
 
@@ -44,6 +45,9 @@
      USE GALAHAD_HSL_inter_precision, ONLY: MA33I
      USE hsl_zd11_precision
      USE hsl_ma48_precision
+     USE GALAHAD_LUSOL_precision, ONLY: LUSOL_control_type,                   &
+           LUSOL_inform_type, LUSOL_data_type, LUSOL_initialize,               &
+           LUSOL_factorize, LUSOL_solve, LUSOL_enquire, LUSOL_terminate
 
      IMPLICIT NONE
 
@@ -72,6 +76,15 @@
 
      INTEGER ( KIND = ip_ ), PARAMETER :: len_solver = 20
      REAL ( KIND = rp_ ), PARAMETER :: epsmch = EPSILON( 1.0_rp_ )
+     REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
+
+!  LUSOL's recommended tolerances
+
+     REAL ( KIND = rp_ ), PARAMETER :: lusol_relative_pivot_tolerance = 0.25_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: lusol_utol_power = 0.67_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: lusol_small_power = 0.8_rp_
+
 
 !  default control values
 
@@ -350,6 +363,12 @@
        TYPE ( MA48_finfo ) :: ma48_finfo
        TYPE ( MA48_sinfo ) :: ma48_sinfo
 
+!  LUSOL data, controls and information
+
+       TYPE ( LUSOL_data_type ) :: lusol_data
+       TYPE ( LUSOL_control_type ) :: lusol_control
+       TYPE ( LUSOL_inform_type ) :: lusol_inform
+
      END TYPE ULS_data_type
 
      TYPE, PUBLIC :: ULS_full_data_type
@@ -431,6 +450,18 @@
 !      control%print_level = data%ma48_control%ldiag
 !       control%relative_pivot_tolerance = data%ma48_control%u
 !     END SELECT
+
+!  = LUSOL =
+
+!  LUSOL's recommended tolerances: Ltol1 = 4 for rook pivoting (ULS's
+!  relative_pivot_tolerance is 1/Ltol1), Utol1 = Utol2 = eps^0.67 and
+!  small = eps^0.8
+
+     IF ( data%solver( 1 : data%len_solver ) == 'lusol' ) THEN
+       control%relative_pivot_tolerance = lusol_relative_pivot_tolerance
+       control%absolute_pivot_tolerance = epsmch ** lusol_utol_power
+       control%zero_tolerance = epsmch ** lusol_small_power
+     END IF
 
      RETURN
 
@@ -545,6 +576,12 @@
 !  = GETR =
 
      CASE ( 'getr' )
+
+!  = LUSOL =
+
+     CASE ( 'lusol' )
+       CALL LUSOL_initialize( data%lusol_data, data%lusol_control,             &
+                              data%lusol_inform )
 
 !  = unavailable solver =
 
@@ -1137,6 +1174,11 @@
        inform%entries_in_factors = INT( data%m * data%n, KIND = long_ )
        inform%status = GALAHAD_ok
 
+!  = LUSOL =
+
+     CASE ( 'lusol' )
+       CALL ULS_lusol_factorize( matrix, data, control, inform )
+
      END SELECT
 
      RETURN
@@ -1478,6 +1520,16 @@
          inform%status = GALAHAD_ok
        END IF
        X( : data%n ) = data%RHS( : data%n, 1 )
+
+!  = LUSOL =
+
+     CASE ( 'lusol' )
+       IF ( PRESENT( trans ) ) THEN
+         trans_true = trans == 1
+       ELSE
+         trans_true = .FALSE.
+       END IF
+       CALL ULS_lusol_solve( RHS, X, data, inform, trans_true )
      CASE DEFAULT
        WRITE( 6, * ) ' solver ', data%solver( 1 : data%len_solver )
        WRITE( 6, * ) ' should not be here'
@@ -1590,7 +1642,7 @@
 !        inform%alloc_status = data%ma48_sinfo%stat
 !      END IF
 
-     CASE ( 'getr' )
+     CASE ( 'getr', 'lusol' )
        inform%status = GALAHAD_unavailable_option
      END SELECT
 
@@ -1660,6 +1712,11 @@
          ri = ROWS( i ) ; ROWS( i ) = ROWS( ip ) ; ROWS( ip ) = ri
        END DO
        COLS = (/ ( i, i = 1, data%n ) /)
+
+!  = LUSOL =
+
+     CASE ( 'lusol' )
+       CALL ULS_lusol_enquire( data, inform, ROWS, COLS )
      END SELECT
 
      RETURN
@@ -1731,6 +1788,17 @@
      CALL SPACE_dealloc_array( data%SCALE, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%matrix_dense, inform%status,               &
                                inform%alloc_status )
+
+!  LUSOL data
+
+     CALL LUSOL_terminate( data%lusol_data, data%lusol_control,                &
+                           data%lusol_inform )
+     IF ( data%lusol_inform%status /= GALAHAD_ok ) THEN
+       inform%status = data%lusol_inform%status
+       inform%alloc_status = data%lusol_inform%alloc_status
+       inform%bad_alloc = data%lusol_inform%bad_alloc
+     END IF
+
      data%len_solver = - 1
 
      RETURN
@@ -1880,6 +1948,181 @@
 !  End of ULS_copy_control_to_ma48
 
      END SUBROUTINE ULS_copy_control_to_ma48
+
+!-*-*-*-   U L S _ L U S O L _ F A C T O R I Z E   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE ULS_lusol_factorize( matrix, data, control, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Factorize the matrix A using the GALAHAD package LUSOL. Duplicate entries
+!  are summed, and out-of-range entries are ignored
+
+!  Arguments:
+
+!   matrix   the matrix A
+!   data     private internal data
+!   control  a structure containing control information. See preamble
+!   inform   a structure containing output information. See preamble
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( SMT_type ), INTENT( IN ) :: matrix
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_control_type ), INTENT( IN ) :: control
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+
+!  set the pivoting strategy (LUSOL does not provide threshold diagonal
+!  pivoting)
+
+     SELECT CASE ( control%pivot_control )
+     CASE ( 2, 3, 4 )
+       inform%pivot_control = control%pivot_control
+     CASE ( 5 )
+       inform%status = GALAHAD_unavailable_option ; RETURN
+     CASE DEFAULT
+       inform%pivot_control = 1
+     END SELECT
+
+!  set LUSOL's controls from those for ULS
+
+     data%lusol_control%error = control%error
+     data%lusol_control%out = control%out
+     data%lusol_control%print_level = control%print_level_solver
+     data%lusol_control%pivot_control = inform%pivot_control
+     IF ( control%pivot_search_limit > 0 )                                     &
+       data%lusol_control%max_col = control%pivot_search_limit
+     data%lusol_control%initial_fill_in_factor                                 &
+       = control%initial_fill_in_factor
+     data%lusol_control%min_factor_size = control%min_real_factor_size
+     data%lusol_control%max_factor_size                                        &
+       = INT( MIN( control%max_factor_size,                                    &
+                   INT( HUGE( 1_ip_ ), long_ ) ), ip_ )
+     data%lusol_control%array_increase_factor = control%array_increase_factor
+
+!  LUSOL's bound l_tol1 on the entries of L is 1 / relative_pivot_tolerance
+
+     IF ( control%relative_pivot_tolerance > zero ) THEN
+       data%lusol_control%l_tol1                                               &
+         = one / MIN( control%relative_pivot_tolerance, one )
+     ELSE
+       data%lusol_control%l_tol1 = HUGE( one )
+     END IF
+     data%lusol_control%l_tol2 = data%lusol_control%l_tol1
+
+!  entries smaller than small are dropped, and pivots smaller than u_tol1,
+!  or than u_tol2 times the largest entry in their column of U, are flagged
+!  as singular
+
+     data%lusol_control%small = MAX( control%zero_tolerance, zero )
+     data%lusol_control%u_tol1 = MAX( control%absolute_pivot_tolerance, zero )
+     data%lusol_control%u_tol2 = data%lusol_control%u_tol1
+     data%lusol_control%dens2 = control%switch_to_full_code_density
+     data%lusol_control%prefix = control%prefix
+
+!  factorize
+
+     CALL LUSOL_factorize( matrix, data%lusol_data, data%lusol_control,        &
+                           data%lusol_inform )
+
+!  record the results
+
+     inform%status = data%lusol_inform%status
+     inform%alloc_status = data%lusol_inform%alloc_status
+     inform%bad_alloc = data%lusol_inform%bad_alloc
+     inform%more_info = data%lusol_inform%lusol_info
+     inform%duplicates = data%lusol_inform%duplicates
+     inform%out_of_range = data%lusol_inform%out_of_range
+     inform%compresses = data%lusol_inform%compressions
+     inform%workspace_factors = INT( data%lusol_inform%factor_size, long_ )
+     IF ( inform%status == GALAHAD_ok ) THEN
+       inform%rank = data%lusol_inform%rank
+       inform%entries_in_factors = INT( data%lusol_inform%lenl, long_ )        &
+                                   + INT( data%lusol_inform%lenu, long_ )
+     END IF
+     RETURN
+
+!  End of subroutine ULS_lusol_factorize
+
+     END SUBROUTINE ULS_lusol_factorize
+
+!-*-*-*-*-*-   U L S _ L U S O L _ S O L V E   S U B R O U T I N E   -*-*-*-*-*-
+
+     SUBROUTINE ULS_lusol_solve( RHS, X, data, inform, trans )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Solve A x = b or A^T x = b using the LUSOL factors of A. If A is
+!  singular, the components of x that correspond to pivots that LUSOL
+!  flags as singular are set to zero, and the remaining equations for
+!  these pivots are ignored; inform%more_info = 1 if the system is then
+!  incompatible
+
+!  Arguments:
+
+!   RHS      the right-hand side b
+!   X        the solution x
+!   data     private internal data
+!   inform   a structure containing output information. See preamble
+!   trans    .TRUE. if A^T x = b is to be solved, .FALSE. for A x = b
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( : ) :: RHS
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: X
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+     LOGICAL, INTENT( IN ) :: trans
+
+     CALL LUSOL_solve( RHS, X, data%lusol_data, data%lusol_control,            &
+                       data%lusol_inform, trans )
+     inform%status = data%lusol_inform%status
+     inform%more_info = data%lusol_inform%lusol_info
+     RETURN
+
+!  End of subroutine ULS_lusol_solve
+
+     END SUBROUTINE ULS_lusol_solve
+
+!-*-*-*-*-   U L S _ L U S O L _ E N Q U I R E   S U B R O U T I N E   -*-*-*-*-
+
+     SUBROUTINE ULS_lusol_enquire( data, inform, ROWS, COLS )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Find the rows and columns of A that LUSOL used for its non-singular pivots.
+!  On exit, ROWS(:rank) and COLS(:rank) contain these rows and columns, in
+!  pivot order, followed by the remaining rows and columns, where rank is
+!  output in inform%rank
+
+!  Arguments:
+
+!   data     private internal data
+!   inform   a structure containing output information. See preamble
+!   ROWS     the rows of A, those with non-singular pivots first
+!   COLS     the columns of A, those with non-singular pivots first
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( : ) :: ROWS
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( : ) :: COLS
+
+     CALL LUSOL_enquire( data%lusol_data, data%lusol_inform, ROWS, COLS )
+     inform%status = data%lusol_inform%status
+     IF ( inform%status == GALAHAD_ok ) inform%rank = data%lusol_inform%rank
+     RETURN
+
+!  End of subroutine ULS_lusol_enquire
+
+     END SUBROUTINE ULS_lusol_enquire
 
 !-*-*-*-*-*-*-*-*-*-   U L S _ K E Y W O R D    F U N C T I O N  -*-*-*-*-*-*-*-
 
