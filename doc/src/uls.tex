@@ -32,7 +32,7 @@ Currently supported solvers include
 {\tt MA28/GLS} and {\tt HSL\_MA48},
 {\tt LUSOL} from the Stanford Systems Optimization Laboratory
 (included in \galahad\ as the package {\tt GALAHAD\_LUSOL}),
-as well as {\tt GETR} from LAPACK.
+as well as {\tt GETR} and {\tt GEQP} from LAPACK.
 %{\tt HSL\_MA77} and {\tt HSL\_MA87}
 %from {HSL} and {\tt PARDISO} from the Pardiso Project.
 Note that
@@ -137,6 +137,7 @@ are provided in the references cited in \S\ref{galmethod}.
 {\tt HSL\_MA48}& sparse & no & no \\
 {\tt LUSOL}& sparse & no & no \\
 {\tt GETR} & dense & no & with parallel LAPACK \\
+{\tt GEQP} & dense & no & with parallel LAPACK \\
 %{\tt HSL\_MA77} & yes & OpenNP core \\
 %{\tt HSL\_MA87} & no & OpenMP fully \\
 %{\tt PARDISO} & no & OpenMP fully \\
@@ -614,7 +615,8 @@ details.
 
 \itt{lapack\_error} is a scalar variable of type \integer,
 that corresponds to the output value {\tt info} returned from
-the LAPACK routine {\tt S/DGETRF/S}.
+the LAPACK routines {\tt S/DGETRF/S} (for {\tt getr}) or
+{\tt S/DGEQP3}, {\tt S/DORMQR} and {\tt S/DTRTRS} (for {\tt geqp}).
 See the documentation for LAPACK for further details.
 
 \end{description}
@@ -662,6 +664,23 @@ advanced version of {\tt GLS/MA28}.
 
 \itt{getr} if the LAPACK dense LU factorization package
 {\tt (S/D)GETR(F/S)} is desired.
+
+\itt{geqp} if the LAPACK dense QR factorization with column pivoting
+{\tt (S/D)GEQP3} is desired. This is rank revealing, and is suitable for
+small rectangular or rank-deficient matrices. A diagonal of the
+triangular factor $\bmR$ is treated as zero if it is no larger than
+{\tt EPSILON(1.0)**0.75} times the largest, and the columns of $\bmA$
+that correspond to the remaining diagonals are independent; independent
+rows (for {\tt \packagename\_enquire}) are found by a second such
+factorization, of the transpose of these columns.
+Duplicate entries of $\bmA$ are summed, and out-of-range entries ignored.
+If $\bmA$ is rank deficient, the components of the solution that
+correspond to the dependent columns of $\bmA$ (or of $\bmA^T$) are set
+to zero when solving, and {\tt inform\%more\_info} is set to {\tt 1}
+if the system is incompatible, that is if what is left of the right-hand
+side $\bmb$ exceeds {\tt EPSILON(1.0)**0.5} times
+$\|\bmb\|_1 + \max_{ij} |a_{ij}| \|\bmx\|_1$.
+{\tt \packagename\_fredholm\_alternative} is not available.
 
 \itt{lusol} if the sparse LU factorization package {\tt LUSOL}
 from the Stanford Systems Optimization Laboratory is desired.
@@ -943,6 +962,7 @@ is summarised in Table~\ref{options}.
 {\tt HSL\_MA48} & $\surd$  \\
 {\tt LUSOL} & $\surd$  \\
 {\tt GETR} & $\surd$  \\
+{\tt GEQP} & $\surd$  \\
 %{\tt HSL\_MA77} & $\surd$  \\
 %{\tt HSL\_MA87} & $\surd$  \\
 %{\tt PARDISO}   & $\times$ \\
