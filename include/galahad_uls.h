@@ -1,7 +1,7 @@
 //* \file galahad_uls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 10:42 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_ULS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -35,7 +35,7 @@
   The method provides a common interface to a variety of well-known solvers
   from HSL and elsewhere. Currently supported solvers include \c MA28/GLS
   and \c HSL\_MA48 from HSL, \c LUSOL from the Stanford Systems
-  Optimization Laboratory, as well as \c GETR from LAPACK.
+  Optimization Laboratory, as well as \c GETR and \c GEQP from LAPACK.
   Note that, with the exception of \c LUSOL and the Netlib reference
   LAPACK code,
   <b> the solvers themselves do not form part of this package
@@ -94,6 +94,10 @@
   The solver \c GETR is available as \c S/DGETRF/S as part of LAPACK.
   Reference versions are provided by GALAHAD, but for good performance
   machined-tuned versions should be used.
+
+  The solver \c GEQP uses the LAPACK QR factorization with column
+  pivoting \c S/DGEQP3, which is rank revealing, and is suitable for
+  small rectangular or rank-deficient matrices.
 
   \subsection uls_call_order Call order
 
@@ -439,8 +443,8 @@ void uls_initialize( const char solver[],
  @param[in] solver is a one-dimensional array of type char that specifies
     the \link external solver package \endlink
     that should be used to factorize the matrix \f$A\f$. It should be one of
-   'gls', 'ma28', 'ma48', 'lusol' or 'getr'; lower or upper case variants
-   are allowed.
+   'gls', 'ma28', 'ma48', 'lusol', 'getr' or 'geqp'; lower or upper case
+   variants are allowed.
 
  @param[in,out] data  holds private internal data
 

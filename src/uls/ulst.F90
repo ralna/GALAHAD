@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 10:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ULS_TEST_PROGRAM
    USE GALAHAD_KINDS_precision
@@ -82,8 +82,7 @@
        END IF
        WRITE( 6,"( '   solver  1 RHS 1 refine 1 RHST 1 refine')")
 !      DO solver = 1, 1
-       DO solver = 1, 4
-!      DO solver = 1, 5
+       DO solver = 1, 5
 ! assign the matrix and right-hand side
          SELECT CASE( type )
          CASE ( 1 )
@@ -112,6 +111,9 @@
          ELSE IF ( solver == 4 ) THEN
            WRITE( 6, "( '     lusol' )", advance = 'no' )
            CALL ULS_initialize( 'lusol', data, control, inform )
+         ELSE IF ( solver == 5 ) THEN
+           WRITE( 6, "( '     geqp ' )", advance = 'no' )
+           CALL ULS_initialize( 'geqp', data, control, inform )
          END IF
 ! Factorize
          CALL ULS_factorize( matrix, data, control, inform )
@@ -260,11 +262,13 @@
    DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
    CALL ULS_terminate( data, control, inform )
 
-!  LUSOL tests: a rectangular, rank-deficient matrix in each storage scheme
-!  and with partial, rook and complete pivoting. The coordinate version
-!  has a duplicate and an out-of-range entry
+!  LUSOL and GEQP tests: a rectangular, rank-deficient matrix in each
+!  storage scheme, using LUSOL with partial, rook and complete pivoting
+!  (pc = 1, 2, 3) and GEQP (pc = 4). The coordinate version has a duplicate
+!  and an out-of-range entry. The solves follow ULS_enquire, to check that
+!  enquire leaves the factors intact
 
-   WRITE( 6, "( /, ' lusol tests' )" )
+   WRITE( 6, "( /, ' lusol and geqp tests' )" )
    tol = EPSILON( 1.0_rp_ ) ** 0.5
 
    DO type = 1, 3
@@ -309,13 +313,18 @@
        matrix%val = RESHAPE( TRANSPOSE( AR ), (/ mr * nr /) )
      END SELECT
 
-     DO pc = 1, 3
-       WRITE( 6, "( ' storage ', I0, ' pivot_control ', I0 )",                 &
-              advance = 'no' ) type, pc
-       CALL ULS_initialize( 'lusol', data, control, inform )
+     DO pc = 1, 4
+       IF ( pc <= 3 ) THEN
+         WRITE( 6, "( ' storage ', I0, ' lusol pivot_control ', I0 )",         &
+                advance = 'no' ) type, pc
+         CALL ULS_initialize( 'lusol', data, control, inform )
+         control%pivot_control = pc
+       ELSE
+         WRITE( 6, "( ' storage ', I0, ' geqp' )", advance = 'no' ) type
+         CALL ULS_initialize( 'geqp', data, control, inform )
+       END IF
        control%error = - 1 ; control%warning = - 1
        control%out = - 1 ; control%print_level = - 1
-       control%pivot_control = pc
 
 !  factorize, and check the rank, duplicates and out-of-range entries
 
@@ -458,6 +467,91 @@
      WRITE( 6, "( /, ' small arrays status = ', I0, ', rank = ', I0,           &
     &             ', workspace = ', I0, ' FAILED' )" )                         &
        inform%status, inform%rank, inform%workspace_factors
+     STOP 1
+   END IF
+   CALL ULS_terminate( data, control, inform )
+   DEALLOCATE( matrix%val )
+   WRITE( 6, "( ' ok' )" )
+
+!  GEQP: incompatible systems A x = b and A^T y = c are reported by
+!  more_info = 1, and the Fredholm alternative is unavailable
+
+   WRITE( 6, "( ' other geqp tests' )", advance = 'no' )
+   matrix%m = mr ; matrix%n = nr
+   ALLOCATE( matrix%val( mr * nr ) )
+   matrix%val = RESHAPE( TRANSPOSE( AR ), (/ mr * nr /) )
+   CALL ULS_initialize( 'geqp', data, control, inform )
+   control%error = - 1 ; control%warning = - 1
+   control%out = - 1 ; control%print_level = - 1
+   CALL ULS_factorize( matrix, data, control, inform )
+   BR = (/ 1.0_rp_, 0.0_rp_, 0.0_rp_, 0.0_rp_ /)
+   CALL ULS_solve( matrix, BR, XR, data, control, inform, .FALSE. )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%more_info /= 1 ) THEN
+     WRITE( 6, "( /, ' incompatible solve status = ', I0, ', more_info = ',    &
+    &             I0, ' FAILED' )" ) inform%status, inform%more_info
+     STOP 1
+   END IF
+
+!  the columns of A are (1,0,1,2), (2,1,3,4) and (0,1,1,0), and the third
+!  is the second less twice the first, so c = (0,0,1) is incompatible
+
+   CR = (/ 0.0_rp_, 0.0_rp_, 1.0_rp_ /)
+   CALL ULS_solve( matrix, CR, YR, data, control, inform, .TRUE. )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%more_info /= 1 ) THEN
+     WRITE( 6, "( /, ' incompatible transpose solve status = ', I0,            &
+    &             ', more_info = ', I0, ' FAILED' )" )                         &
+       inform%status, inform%more_info
+     STOP 1
+   END IF
+   CALL ULS_fredholm_alternative( matrix, BR, XR, data, control, inform,       &
+                                  alternative )
+   IF ( inform%status /= GALAHAD_unavailable_option ) THEN
+     WRITE( 6, "( /, ' fredholm status = ', I0, ' FAILED' )" ) inform%status
+     STOP 1
+   END IF
+   CALL ULS_terminate( data, control, inform )
+
+!  GEQP with the wide 3 by 4 matrix A^T: consistent systems A^T y = c and
+!  A x = b, with c = A^T (1,0,0,1) and b = A (1,1,1), are solved, and two
+!  independent rows and columns are found
+
+   matrix%m = nr ; matrix%n = mr
+   matrix%val = RESHAPE( AR, (/ mr * nr /) )
+   CALL ULS_initialize( 'geqp', data, control, inform )
+   control%error = - 1 ; control%warning = - 1
+   control%out = - 1 ; control%print_level = - 1
+   CALL ULS_factorize( matrix, data, control, inform )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%rank /= 2 ) THEN
+     WRITE( 6, "( /, ' wide factorize status = ', I0, ', rank = ', I0,         &
+    &             ' FAILED' )" ) inform%status, inform%rank
+     STOP 1
+   END IF
+   CR = MATMUL( (/ 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_ /), AR )
+   CALL ULS_solve( matrix, CR, YR, data, control, inform, .FALSE. )
+   res = MAXVAL( ABS( MATMUL( YR, AR ) - CR ) )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%more_info /= 0 .OR.            &
+        res > tol ) THEN
+     WRITE( 6, "( /, ' wide solve status = ', I0, ', residual = ', ES9.2,      &
+    &             ' FAILED' )" ) inform%status, res
+     STOP 1
+   END IF
+   BR = MATMUL( AR, (/ 1.0_rp_, 1.0_rp_, 1.0_rp_ /) )
+   CALL ULS_solve( matrix, BR, XR, data, control, inform, .TRUE. )
+   res = MAXVAL( ABS( MATMUL( AR, XR ) - BR ) )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%more_info /= 0 .OR.            &
+        res > tol ) THEN
+     WRITE( 6, "( /, ' wide transpose solve status = ', I0, ', residual = ',   &
+    &             ES9.2, ' FAILED' )" ) inform%status, res
+     STOP 1
+   END IF
+   CALL ULS_enquire( data, inform, COLSR, ROWSR )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%rank /= 2 .OR.                 &
+        ABS( AR( ROWSR( 1 ), COLSR( 1 ) ) * AR( ROWSR( 2 ), COLSR( 2 ) )       &
+             - AR( ROWSR( 1 ), COLSR( 2 ) ) * AR( ROWSR( 2 ), COLSR( 1 ) )     &
+           ) <= tol ) THEN
+     WRITE( 6, "( /, ' wide enquire status = ', I0, ', rows ', 3( 1X, I0 ),    &
+    &             ', cols ', 4( 1X, I0 ), ' FAILED' )" )                       &
+       inform%status, COLSR, ROWSR
      STOP 1
    END IF
    CALL ULS_terminate( data, control, inform )

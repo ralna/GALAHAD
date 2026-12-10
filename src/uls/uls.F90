@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 10:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
 
 #include "galahad_modules.h"
 
@@ -41,7 +41,8 @@
      USE GALAHAD_SMT_precision
      USE GALAHAD_STRING, ONLY: STRING_put, STRING_get, STRING_lower_word
      USE GALAHAD_GLS_precision
-     USE GALAHAD_LAPACK_inter_precision, ONLY: GETRF, GETRS
+     USE GALAHAD_LAPACK_inter_precision, ONLY: GETRF, GETRS, GEQP3, ORMQR,     &
+                                               TRTRS
      USE GALAHAD_HSL_inter_precision, ONLY: MA33I
      USE hsl_zd11_precision
      USE hsl_ma48_precision
@@ -84,6 +85,16 @@
      REAL ( KIND = rp_ ), PARAMETER :: lusol_relative_pivot_tolerance = 0.25_rp_
      REAL ( KIND = rp_ ), PARAMETER :: lusol_utol_power = 0.67_rp_
      REAL ( KIND = rp_ ), PARAMETER :: lusol_small_power = 0.8_rp_
+
+!  tolerances for the LAPACK QR factorization with column pivoting (geqp):
+!  a diagonal of R is treated as zero if it is at most geqp_rank_tolerance
+!  times the largest, and a system is judged to be incompatible if what is
+!  left of the right-hand side exceeds geqp_incompatibility_tolerance times
+!  ( ||b||_1 + max|a_ij| ||x||_1 )
+
+     REAL ( KIND = rp_ ), PARAMETER :: geqp_rank_tolerance = epsmch ** 0.75_rp_
+     REAL ( KIND = rp_ ), PARAMETER ::                                         &
+       geqp_incompatibility_tolerance = epsmch ** 0.5_rp_
 
 
 !  default control values
@@ -334,6 +345,20 @@
        LOGICAL :: set_res = .FALSE.
        INTEGER ( KIND = ip_ ) :: getr_rank = - 1
 
+!  data for geqp: the rank, the largest entry of A in absolute value,
+!  whether the independent rows have been found, the column and row
+!  pivots, the Householder scalars, workspace and a dense copy of A
+
+       INTEGER ( KIND = ip_ ) :: geqp_rank = - 1
+       REAL ( KIND = rp_ ) :: geqp_amax = 0.0_rp_
+       LOGICAL :: geqp_rows_found = .FALSE.
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: geqp_cols
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: geqp_rows
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: geqp_tau
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: geqp_w
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: geqp_work
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: geqp_a
+
        INTEGER ( KIND = ip_ ), DIMENSION( 64 ) :: PARDISO_PT
        INTEGER ( KIND = ip_ ), DIMENSION( 64 ) :: pardiso_iparm = - 1
        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: ROWS, MAPS, PIVOTS
@@ -576,6 +601,10 @@
 !  = GETR =
 
      CASE ( 'getr' )
+
+!  = GEQP =
+
+     CASE ( 'geqp' )
 
 !  = LUSOL =
 
@@ -1174,6 +1203,11 @@
        inform%entries_in_factors = INT( data%m * data%n, KIND = long_ )
        inform%status = GALAHAD_ok
 
+!  = GEQP =
+
+     CASE ( 'geqp' )
+       CALL ULS_geqp_factorize( matrix, data, inform )
+
 !  = LUSOL =
 
      CASE ( 'lusol' )
@@ -1521,6 +1555,16 @@
        END IF
        X( : data%n ) = data%RHS( : data%n, 1 )
 
+!  = GEQP =
+
+     CASE ( 'geqp' )
+       IF ( PRESENT( trans ) ) THEN
+         trans_true = trans == 1
+       ELSE
+         trans_true = .FALSE.
+       END IF
+       CALL ULS_geqp_solve( RHS, X, data, inform, trans_true )
+
 !  = LUSOL =
 
      CASE ( 'lusol' )
@@ -1642,7 +1686,7 @@
 !        inform%alloc_status = data%ma48_sinfo%stat
 !      END IF
 
-     CASE ( 'getr', 'lusol' )
+     CASE ( 'getr', 'geqp', 'lusol' )
        inform%status = GALAHAD_unavailable_option
      END SELECT
 
@@ -1712,6 +1756,11 @@
          ri = ROWS( i ) ; ROWS( i ) = ROWS( ip ) ; ROWS( ip ) = ri
        END DO
        COLS = (/ ( i, i = 1, data%n ) /)
+
+!  = GEQP =
+
+     CASE ( 'geqp' )
+       CALL ULS_geqp_enquire( data, inform, ROWS, COLS )
 
 !  = LUSOL =
 
@@ -1788,6 +1837,22 @@
      CALL SPACE_dealloc_array( data%SCALE, inform%status, inform%alloc_status )
      CALL SPACE_dealloc_array( data%matrix_dense, inform%status,               &
                                inform%alloc_status )
+
+!  geqp data
+
+     CALL SPACE_dealloc_array( data%geqp_cols, inform%status,                  &
+                               inform%alloc_status )
+     CALL SPACE_dealloc_array( data%geqp_rows, inform%status,                  &
+                               inform%alloc_status )
+     CALL SPACE_dealloc_array( data%geqp_tau, inform%status,                   &
+                               inform%alloc_status )
+     CALL SPACE_dealloc_array( data%geqp_w, inform%status,                     &
+                               inform%alloc_status )
+     CALL SPACE_dealloc_array( data%geqp_work, inform%status,                  &
+                               inform%alloc_status )
+     CALL SPACE_dealloc_array( data%geqp_a, inform%status,                     &
+                               inform%alloc_status )
+     data%geqp_rank = - 1 ; data%geqp_rows_found = .FALSE.
 
 !  LUSOL data
 
@@ -2123,6 +2188,381 @@
 !  End of subroutine ULS_lusol_enquire
 
      END SUBROUTINE ULS_lusol_enquire
+
+!-*-*-*-*-   U L S _ G E Q P _ F A C T O R I Z E   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE ULS_geqp_factorize( matrix, data, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Factorize A P = Q R using the LAPACK QR factorization with column
+!  pivoting (GEQP3). The rank r is the number of diagonals of R that exceed
+!  geqp_rank_tolerance times the largest, |R(1,1)|, and columns P(:,1:r)
+!  of A are taken to be independent. A dense copy of A is kept so that
+!  independent rows can be found by ULS_geqp_enquire
+
+!  Arguments:
+
+!   matrix   the matrix A, in coordinate, sparse-by-rows or dense format
+!   data     private internal data
+!   inform   a structure containing output information. See preamble
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( SMT_type ), INTENT( IN ) :: matrix
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, k, l, m, n, lwork, info
+     REAL ( KIND = rp_ ) :: rmax
+     REAL ( KIND = rp_ ), DIMENSION( 1 ) :: WORK_query
+     LOGICAL, ALLOCATABLE, DIMENSION( : , : ) :: SET
+
+     m = data%m ; n = data%n
+     data%geqp_rank = - 1 ; data%geqp_rows_found = .FALSE.
+     inform%duplicates = 0 ; inform%out_of_range = 0
+
+!  allocate space for the dense copy of A, its factors and the pivots
+
+     CALL SPACE_resize_array( m, n, data%geqp_a, inform%status,                &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_a' ; RETURN ; END IF
+     CALL SPACE_resize_array( m, n, data%matrix_dense, inform%status,          &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%matrix_dense' ; RETURN ; END IF
+     CALL SPACE_resize_array( n, data%geqp_cols, inform%status,                &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_cols' ; RETURN ; END IF
+     CALL SPACE_resize_array( m, data%geqp_rows, inform%status,                &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_rows' ; RETURN ; END IF
+     CALL SPACE_resize_array( MAX( m, n ), data%geqp_tau, inform%status,       &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_tau' ; RETURN ; END IF
+     CALL SPACE_resize_array( MAX( m, n ), 1_ip_, data%geqp_w, inform%status,  &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_w' ; RETURN ; END IF
+
+!  copy A into the dense array, summing duplicates and ignoring entries that
+!  are out of range
+
+     data%geqp_a = zero
+     SELECT CASE ( STRING_get( matrix%type ) )
+     CASE ( 'COORDINATE', 'SPARSE_BY_ROWS' )
+       ALLOCATE( SET( m, n ), STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_allocate
+         inform%bad_alloc = 'uls: SET' ; RETURN
+       END IF
+       SET = .FALSE.
+       IF ( STRING_get( matrix%type ) == 'COORDINATE' ) THEN
+         DO l = 1, matrix%ne
+           i = matrix%ROW( l ) ; j = matrix%COL( l )
+           CALL ULS_geqp_add_entry( i, j, matrix%VAL( l ) )
+         END DO
+       ELSE
+         DO i = 1, m
+           DO l = matrix%PTR( i ), matrix%PTR( i + 1 ) - 1
+             j = matrix%COL( l )
+             CALL ULS_geqp_add_entry( i, j, matrix%VAL( l ) )
+           END DO
+         END DO
+       END IF
+       DEALLOCATE( SET, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         inform%bad_alloc = 'uls: SET' ; RETURN
+       END IF
+     CASE ( 'DENSE' )
+       l = 0
+       DO i = 1, m
+         DO j = 1, n
+           l = l + 1
+           data%geqp_a( i, j ) = matrix%VAL( l )
+         END DO
+       END DO
+     END SELECT
+     data%geqp_amax = MAXVAL( ABS( data%geqp_a ) )
+     data%matrix_dense = data%geqp_a
+
+!  find the workspace needed by GEQP3 (for A and for the r by m matrix used
+!  by ULS_geqp_enquire) and ORMQR, and allocate it
+
+     CALL GEQP3( m, n, data%matrix_dense, m, data%geqp_cols, data%geqp_tau,    &
+                 WORK_query, - 1_ip_, info )
+     lwork = MAX( 1_ip_, n, INT( WORK_query( 1 ), KIND = ip_ ) )
+     CALL GEQP3( MIN( m, n ), m, data%matrix_dense, MIN( m, n ),               &
+                 data%geqp_rows, data%geqp_tau, WORK_query, - 1_ip_, info )
+     lwork = MAX( lwork, m, INT( WORK_query( 1 ), KIND = ip_ ) )
+     CALL SPACE_resize_array( lwork, data%geqp_work, inform%status,            &
+                              inform%alloc_status )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       inform%bad_alloc = 'uls: data%geqp_work' ; RETURN ; END IF
+
+!  factorize A P = Q R, with all columns free to be pivoted
+
+     data%geqp_cols = 0
+     CALL GEQP3( m, n, data%matrix_dense, m, data%geqp_cols, data%geqp_tau,    &
+                 data%geqp_work, lwork, inform%lapack_error )
+     IF ( inform%lapack_error /= 0 ) THEN
+       inform%status = GALAHAD_error_factorization ; RETURN
+     END IF
+
+!  the rank is the number of diagonals of R that are large relative to the
+!  largest
+
+     rmax = ABS( data%matrix_dense( 1, 1 ) )
+     data%geqp_rank = 0
+     IF ( rmax > zero ) THEN
+       DO k = 1, MIN( m, n )
+         IF ( ABS( data%matrix_dense( k, k ) ) <= geqp_rank_tolerance * rmax ) &
+           EXIT
+         data%geqp_rank = k
+       END DO
+     END IF
+     inform%rank = data%geqp_rank
+     inform%entries_in_factors = INT( m, KIND = long_ ) * INT( n, KIND = long_ )
+     inform%workspace_factors = 2_long_ * inform%entries_in_factors
+     inform%status = GALAHAD_ok
+     RETURN
+
+     CONTAINS
+
+!  add the entry val in position (i,j), recording duplicates and entries out
+!  of range
+
+       SUBROUTINE ULS_geqp_add_entry( i, j, val )
+       INTEGER ( KIND = ip_ ), INTENT( IN ) :: i, j
+       REAL ( KIND = rp_ ), INTENT( IN ) :: val
+       IF ( i < 1 .OR. i > m .OR. j < 1 .OR. j > n ) THEN
+         inform%out_of_range = inform%out_of_range + 1
+       ELSE
+         IF ( SET( i, j ) ) THEN
+           inform%duplicates = inform%duplicates + 1
+         ELSE
+           SET( i, j ) = .TRUE.
+         END IF
+         data%geqp_a( i, j ) = data%geqp_a( i, j ) + val
+       END IF
+       END SUBROUTINE ULS_geqp_add_entry
+
+!  End of ULS_geqp_factorize
+
+     END SUBROUTINE ULS_geqp_factorize
+
+!-*-*-*-*-*-*-*-   U L S _ G E Q P _ S O L V E   S U B R O U T I N E   -*-*-*-*-
+
+     SUBROUTINE ULS_geqp_solve( RHS, X, data, inform, trans )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Solve A x = b or A^T x = b using the factors A P = Q R found by
+!  ULS_geqp_factorize. Let r be the rank and R11 the leading r by r block
+!  of R. For A x = b, x(P(1:r)) solves R11 x(P(1:r)) = (Q^T b)(1:r), and
+!  the remaining components are zero. For A^T x = b, x = Q w, where w(1:r)
+!  solves R11^T w(1:r) = b(P(1:r)), and w(r+1:m) = 0. The equations that
+!  are ignored are those of (Q^T b)(r+1:m), or b(P(r+1:n)) - R12^T w(1:r),
+!  and the system is judged to be incompatible, with inform%more_info = 1,
+!  if the sum of their absolute values exceeds geqp_incompatibility_tolerance
+!  times ( ||b||_1 + amax ||x||_1 ), where amax is the largest entry of A
+!  in absolute value
+
+!  Arguments:
+
+!   RHS      the right-hand side b
+!   X        the solution x
+!   data     private internal data
+!   inform   a structure containing output information. See preamble
+!   trans    .TRUE. if A^T x = b is to be solved, .FALSE. for A x = b
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( : ) :: RHS
+     REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: X
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+     LOGICAL, INTENT( IN ) :: trans
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: k, m, n, r, kq, lwork
+     REAL ( KIND = rp_ ) :: resid, scale
+
+     m = data%m ; n = data%n ; r = data%geqp_rank ; kq = MIN( m, n )
+     lwork = SIZE( data%geqp_work )
+     IF ( r < 0 ) THEN
+       inform%status = GALAHAD_error_call_order ; RETURN
+     END IF
+
+!  solve A^T x = b: w(1:r) = R11^-T b(P(1:r)), and x = Q w
+
+     IF ( trans ) THEN
+       data%geqp_w( : m, 1 ) = zero
+       DO k = 1, r
+         data%geqp_w( k, 1 ) = RHS( data%geqp_cols( k ) )
+       END DO
+       IF ( r > 0 ) THEN
+         CALL TRTRS( 'U', 'T', 'N', r, 1_ip_, data%matrix_dense, m,            &
+                     data%geqp_w, MAX( m, n ), inform%lapack_error )
+         IF ( inform%lapack_error /= 0 ) THEN
+           inform%status = GALAHAD_error_solve ; RETURN
+         END IF
+       END IF
+
+!  the ignored equations are b(P(r+1:n)) - R12^T w(1:r)
+
+       resid = zero
+       DO k = r + 1, n
+         resid = resid + ABS( RHS( data%geqp_cols( k ) )                       &
+                   - DOT_PRODUCT( data%matrix_dense( 1 : r, k ),               &
+                                  data%geqp_w( 1 : r, 1 ) ) )
+       END DO
+       CALL ORMQR( 'L', 'N', m, 1_ip_, kq, data%matrix_dense, m,               &
+                   data%geqp_tau, data%geqp_w, MAX( m, n ), data%geqp_work,    &
+                   lwork, inform%lapack_error )
+       IF ( inform%lapack_error /= 0 ) THEN
+         inform%status = GALAHAD_error_solve ; RETURN
+       END IF
+       X( : m ) = data%geqp_w( : m, 1 )
+       scale = SUM( ABS( RHS( : n ) ) )                                        &
+                 + data%geqp_amax * SUM( ABS( X( : m ) ) )
+
+!  solve A x = b: c = Q^T b, x(P(1:r)) = R11^-1 c(1:r), x(P(r+1:n)) = 0
+
+     ELSE
+       data%geqp_w( : m, 1 ) = RHS( : m )
+       CALL ORMQR( 'L', 'T', m, 1_ip_, kq, data%matrix_dense, m,               &
+                   data%geqp_tau, data%geqp_w, MAX( m, n ), data%geqp_work,    &
+                   lwork, inform%lapack_error )
+       IF ( inform%lapack_error /= 0 ) THEN
+         inform%status = GALAHAD_error_solve ; RETURN
+       END IF
+
+!  the ignored equations are c(r+1:m)
+
+       resid = SUM( ABS( data%geqp_w( r + 1 : m, 1 ) ) )
+       IF ( r > 0 ) THEN
+         CALL TRTRS( 'U', 'N', 'N', r, 1_ip_, data%matrix_dense, m,            &
+                     data%geqp_w, MAX( m, n ), inform%lapack_error )
+         IF ( inform%lapack_error /= 0 ) THEN
+           inform%status = GALAHAD_error_solve ; RETURN
+         END IF
+       END IF
+       X( : n ) = zero
+       DO k = 1, r
+         X( data%geqp_cols( k ) ) = data%geqp_w( k, 1 )
+       END DO
+       scale = SUM( ABS( RHS( : m ) ) )                                        &
+                 + data%geqp_amax * SUM( ABS( X( : n ) ) )
+     END IF
+
+!  record whether the system appears to be incompatible
+
+     IF ( resid > geqp_incompatibility_tolerance * scale ) THEN
+       inform%more_info = 1
+     ELSE
+       inform%more_info = 0
+     END IF
+     inform%status = GALAHAD_ok
+     RETURN
+
+!  End of ULS_geqp_solve
+
+     END SUBROUTINE ULS_geqp_solve
+
+!-*-*-*-*-*-   U L S _ G E Q P _ E N Q U I R E   S U B R O U T I N E   -*-*-*-
+
+     SUBROUTINE ULS_geqp_enquire( data, inform, ROWS, COLS )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Find r = rank(A) rows and columns of A that form a nonsingular submatrix.
+!  The columns are P(1:r) from the factorization A P = Q R. The rows are
+!  found by a second QR factorization with column pivoting, of the r by m
+!  matrix A(:,P(1:r))^T; this is done once, when first needed. On exit,
+!  ROWS(:r) and COLS(:r) contain these rows and columns, and ROWS(r+1:m)
+!  and COLS(r+1:n) the remaining rows and columns
+
+!  Arguments:
+
+!   data     private internal data
+!   inform   a structure containing output information. See preamble
+!   ROWS     the rows of A, the r independent ones first
+!   COLS     the columns of A, the r independent ones first
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( ULS_data_type ), INTENT( INOUT ) :: data
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( : ) :: ROWS
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), DIMENSION( : ) :: COLS
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, k, m, n, r, lwork
+     REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : , : ) :: AT
+
+     m = data%m ; n = data%n ; r = data%geqp_rank
+     IF ( r < 0 ) THEN
+       inform%status = GALAHAD_error_call_order ; RETURN
+     END IF
+
+!  find the independent rows from the r by m matrix A(:,P(1:r))^T
+
+     IF ( .NOT. data%geqp_rows_found ) THEN
+       data%geqp_rows( : m ) = 0
+       IF ( r > 0 ) THEN
+         ALLOCATE( AT( r, m ), STAT = inform%alloc_status )
+         IF ( inform%alloc_status /= 0 ) THEN
+           inform%status = GALAHAD_error_allocate
+           inform%bad_alloc = 'uls: AT' ; RETURN
+         END IF
+         DO k = 1, r
+           AT( k, : m ) = data%geqp_a( : m, data%geqp_cols( k ) )
+         END DO
+         lwork = SIZE( data%geqp_work )
+
+!  use geqp_w for the Householder scalars, so as not to overwrite those
+!  from the factorization of A that are needed by ULS_geqp_solve
+
+         CALL GEQP3( r, m, AT, r, data%geqp_rows, data%geqp_w( : , 1 ),        &
+                     data%geqp_work, lwork, inform%lapack_error )
+         DEALLOCATE( AT, STAT = inform%alloc_status )
+         IF ( inform%lapack_error /= 0 ) THEN
+           inform%status = GALAHAD_error_factorization ; RETURN
+         END IF
+         IF ( inform%alloc_status /= 0 ) THEN
+           inform%status = GALAHAD_error_deallocate
+           inform%bad_alloc = 'uls: AT' ; RETURN
+         END IF
+       ELSE
+         data%geqp_rows( : m ) = (/ ( i, i = 1, m ) /)
+       END IF
+       data%geqp_rows_found = .TRUE.
+     END IF
+     ROWS( : m ) = data%geqp_rows( : m )
+     COLS( : n ) = data%geqp_cols( : n )
+     inform%rank = r
+     inform%status = GALAHAD_ok
+     RETURN
+
+!  End of ULS_geqp_enquire
+
+     END SUBROUTINE ULS_geqp_enquire
 
 !-*-*-*-*-*-*-*-*-*-   U L S _ K E Y W O R D    F U N C T I O N  -*-*-*-*-*-*-*-
 

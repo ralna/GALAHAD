@@ -14,7 +14,7 @@ The method provides a common interface to a variety of well-known
 solvers from HSL and elsewhere. Currently supported solvers include
 ``MA28/GLS`` and ``HSL_MA48`` from {HSL},
 ``LUSOL`` from the Stanford Systems Optimization Laboratory,
-as well as ``GETR`` from LAPACK.
+as well as ``GETR`` and ``GEQP`` from LAPACK.
 Note that, with the exception of ``LUSOL`` and the Netlib reference
 LAPACK code,
 **the solvers themselves do not form part of this package and
@@ -67,6 +67,10 @@ given in the following table:
      - dense
      - no 
      - with parallel LAPACK
+   * - ``GEQP`` 
+     - dense
+     - no 
+     - with parallel LAPACK
 
 method
 ------
@@ -104,6 +108,16 @@ The solver ``GETR`` is available as ``S/DGETRF/S``
 as part of LAPACK. Reference versions
 are provided by GALAHAD, but for good performance
 machined-tuned versions should be used.
+
+The solver ``GEQP`` uses the LAPACK QR factorization with column
+pivoting ``S/DGEQP3``, which is rank revealing, and is suitable for
+small rectangular or rank-deficient matrices. A diagonal of the
+triangular factor is treated as zero if it is at most $\epsilon^{0.75}$
+times the largest; the solution components that correspond to such
+columns are set to zero, and a system is judged to be incompatible if
+what is left of the right-hand side exceeds $\epsilon^{0.5}$ times
+$\|b\|_1 + \max_{ij} |a_{ij}| \|x\|_1$. The Fredholm alternative
+is not available.
 
 The methods used are described in the user-documentation for
 
