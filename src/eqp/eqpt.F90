@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_EQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -672,9 +672,9 @@
 !  check that the specification file sets output-line-prefix
 
    BLOCK
-     TYPE ( EQP_data_type ) :: sdata
-     TYPE ( EQP_control_type ) :: control
-     TYPE ( EQP_inform_type ) :: inform
+     TYPE ( EQP_data_type ), SAVE :: sdata
+     TYPE ( EQP_control_type ), SAVE :: control
+     TYPE ( EQP_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL EQP_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

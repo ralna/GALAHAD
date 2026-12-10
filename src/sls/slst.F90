@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1246,9 +1246,9 @@
 !  check that the specification file sets scale-maxit
 
    BLOCK
-     TYPE ( SLS_data_type ) :: sdata
-     TYPE ( SLS_control_type ) :: control
-     TYPE ( SLS_inform_type ) :: inform
+     TYPE ( SLS_data_type ), SAVE :: sdata
+     TYPE ( SLS_control_type ), SAVE :: control
+     TYPE ( SLS_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL SLS_initialize( 'sytr', sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

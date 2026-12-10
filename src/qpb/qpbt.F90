@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -645,9 +645,9 @@
 !  sif-file-name)
 
    BLOCK
-     TYPE ( QPB_data_type ) :: sdata
-     TYPE ( QPB_control_type ) :: control
-     TYPE ( QPB_inform_type ) :: inform
+     TYPE ( QPB_data_type ), SAVE :: sdata
+     TYPE ( QPB_control_type ), SAVE :: control
+     TYPE ( QPB_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL QPB_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -122,8 +122,8 @@
 !  check that the specification file sets print-level
 
    BLOCK
-     TYPE ( NODEND_control_type ) :: control
-     TYPE ( NODEND_inform_type ) :: inform
+     TYPE ( NODEND_control_type ), SAVE :: control
+     TYPE ( NODEND_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL NODEND_initialize( control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

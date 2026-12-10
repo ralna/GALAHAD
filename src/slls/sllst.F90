@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_SLLS_TEST_PROGRAM
    USE GALAHAD_KINDS_precision
@@ -696,9 +696,9 @@
 !  check that the specification file sets cg-absolute-accuracy-required
 
    BLOCK
-     TYPE ( SLLS_data_type ) :: sdata
-     TYPE ( SLLS_control_type ) :: control
-     TYPE ( SLLS_inform_type ) :: inform
+     TYPE ( SLLS_data_type ), SAVE :: sdata
+     TYPE ( SLLS_control_type ), SAVE :: control
+     TYPE ( SLLS_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL SLLS_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

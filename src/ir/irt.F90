@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_IR_TEST  !  further work needed!!
    USE GALAHAD_KINDS_precision
@@ -20,9 +20,9 @@
 !  check that the specification file sets required-residual-relative
 
    BLOCK
-     TYPE ( IR_data_type ) :: sdata
-     TYPE ( IR_control_type ) :: control
-     TYPE ( IR_inform_type ) :: inform
+     TYPE ( IR_data_type ), SAVE :: sdata
+     TYPE ( IR_control_type ), SAVE :: control
+     TYPE ( IR_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL IR_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

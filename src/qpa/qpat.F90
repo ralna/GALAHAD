@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -776,9 +776,9 @@
 !  and output-line-prefix
 
    BLOCK
-     TYPE ( QPA_data_type ) :: sdata
-     TYPE ( QPA_control_type ) :: control
-     TYPE ( QPA_inform_type ) :: inform
+     TYPE ( QPA_data_type ), SAVE :: sdata
+     TYPE ( QPA_control_type ), SAVE :: control
+     TYPE ( QPA_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL QPA_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

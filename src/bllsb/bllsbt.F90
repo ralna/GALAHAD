@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BLLSB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -624,9 +624,9 @@
 !  check that the specification file sets the default file names
 
    BLOCK
-     TYPE ( BLLSB_data_type ) :: sdata
-     TYPE ( BLLSB_control_type ) :: control
-     TYPE ( BLLSB_inform_type ) :: inform
+     TYPE ( BLLSB_data_type ), SAVE :: sdata
+     TYPE ( BLLSB_control_type ), SAVE :: control
+     TYPE ( BLLSB_inform_type ), SAVE :: inform
      CALL BLLSB_initialize( sdata, control, inform )
      IF ( control%sif_file_name /= 'BLLSBPROB.SIF' .OR.                        &
           control%qplib_file_name /= 'BLLSBPROB.qplib' ) THEN

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BQPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -560,9 +560,9 @@
 !  check that the specification file sets the default file names
 
    BLOCK
-     TYPE ( BQPB_data_type ) :: sdata
-     TYPE ( BQPB_control_type ) :: control
-     TYPE ( BQPB_inform_type ) :: inform
+     TYPE ( BQPB_data_type ), SAVE :: sdata
+     TYPE ( BQPB_control_type ), SAVE :: control
+     TYPE ( BQPB_inform_type ), SAVE :: inform
      CALL BQPB_initialize( sdata, control, inform )
      IF ( control%sif_file_name /= 'BQPBPROB.SIF' .OR.                         &
           control%qplib_file_name /= 'BQPBPROB.qplib' ) THEN

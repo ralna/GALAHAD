@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -633,9 +633,9 @@
 !  barrier-fixed-until-iteration
 
    BLOCK
-     TYPE ( LSQP_data_type ) :: sdata
-     TYPE ( LSQP_control_type ) :: control
-     TYPE ( LSQP_inform_type ) :: inform
+     TYPE ( LSQP_data_type ), SAVE :: sdata
+     TYPE ( LSQP_control_type ), SAVE :: control
+     TYPE ( LSQP_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL LSQP_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

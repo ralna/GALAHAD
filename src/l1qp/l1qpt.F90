@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1293,9 +1293,9 @@
 !  converted-qplib-file-name
 
    BLOCK
-     TYPE ( L1QP_data_type ) :: sdata
-     TYPE ( L1QP_control_type ) :: control
-     TYPE ( L1QP_inform_type ) :: inform
+     TYPE ( L1QP_data_type ), SAVE :: sdata
+     TYPE ( L1QP_control_type ), SAVE :: control
+     TYPE ( L1QP_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL L1QP_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )

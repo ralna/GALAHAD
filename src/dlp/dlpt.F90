@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DLP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1153,9 +1153,9 @@
 !  check that the specification file sets the default file names
 
    BLOCK
-     TYPE ( DLP_data_type ) :: sdata
-     TYPE ( DLP_control_type ) :: control
-     TYPE ( DLP_inform_type ) :: inform
+     TYPE ( DLP_data_type ), SAVE :: sdata
+     TYPE ( DLP_control_type ), SAVE :: control
+     TYPE ( DLP_inform_type ), SAVE :: inform
      CALL DLP_initialize( sdata, control, inform )
      IF ( control%sif_file_name /= 'DLPPROB.SIF' .OR.                          &
           control%qplib_file_name /= 'DLPPROB.qplib' ) THEN

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CLLS_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1014,9 +1014,9 @@
 !  check that the specification file sets solve-reduced-pounce-system
 
    BLOCK
-     TYPE ( CLLS_data_type ) :: sdata
-     TYPE ( CLLS_control_type ) :: control
-     TYPE ( CLLS_inform_type ) :: inform
+     TYPE ( CLLS_data_type ), SAVE :: sdata
+     TYPE ( CLLS_control_type ), SAVE :: control
+     TYPE ( CLLS_inform_type ), SAVE :: inform
      INTEGER ( KIND = ip_ ) :: spec_unit
      CALL CLLS_initialize( sdata, control, inform )
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
