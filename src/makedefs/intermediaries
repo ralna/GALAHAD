@@ -1,7 +1,7 @@
 #  GALAHAD makefile intermediaries
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2025-11-16
+#  This version: 2026-12-10
 
 ########################
 #  basic packages alone
@@ -351,6 +351,11 @@ make_lstr:
 	( cd $(GALAHAD)/src/lstr ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lstr.o \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lstr )
+
+make_lusol:
+	( cd $(GALAHAD)/src/lusol ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lusol.o \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lusol )
 
 make_map:
 	( cd $(GALAHAD)/src/map ; \
