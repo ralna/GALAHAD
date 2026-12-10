@@ -21,7 +21,7 @@ jobs:
         os: ['windows-latest']
         arch: ['x64']
         compiler: ['gcc']
-        version: ['11']
+        version: ['15']
         int: ['32', '64']
         sanitizers: ['false']
     uses: ./.github/workflows/meson_build.yml
@@ -42,7 +42,7 @@ jobs:
         os: ['ubuntu-latest']
         arch: ['x64']
         compiler: ['gcc']
-        version: ['13']
+        version: ['15']
         int: ['32', '64']
         sanitizers: ['false']
     uses: ./.github/workflows/meson_build.yml
@@ -58,11 +58,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon macOS 26 for pull requests and pushes to master
-        os: ['macos-26']
+        # Apple silicon macOS (latest) for pull requests and pushes to master
+        os: ['macos-latest']
         arch: ['arm64']
         compiler: ['gcc']
-        version: ['13']
+        version: ['15']
         int: ['32', '64']
         sanitizers: ['false']
     uses: ./.github/workflows/meson_build.yml
@@ -81,7 +81,7 @@ jobs:
         os: ['ubuntu-24.04-arm']
         arch: ['arm64']
         compiler: ['gcc']
-        version: ['14']
+        version: ['15']
         int: ['32', '64']
         sanitizers: ['false']
     uses: ./.github/workflows/meson_build.yml

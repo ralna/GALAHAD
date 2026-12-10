@@ -56,8 +56,8 @@ jobs:
         # Note: builds on these are backward compatible. Release wheels
         # (version tags) are built on macos-15 (and the Intel macos-15-intel)
         # so that they run on older versions of macOS; pull requests and
-        # pushes to master build and test on macos-26
-        os: ${{ github.ref_type == 'tag' && fromJSON('["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-26", "windows-latest"]') }}
+        # pushes to master build and test on macos-latest
+        os: ${{ github.ref_type == 'tag' && fromJSON('["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest"]') || fromJSON('["ubuntu-latest", "macos-latest", "windows-latest"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -98,11 +98,11 @@ jobs:
           CIBW_ENVIRONMENT: OMP_CANCELLATION=true OMP_PROC_BIND=true
 
           # build with gcc/gfortran on macOS and set OpenMP variables on macOS
-          CIBW_ENVIRONMENT_MACOS: CC="gcc-14" CXX="g++-14" FC="gfortran-14" OMP_CANCELLATION=true OMP_PROC_BIND=true
+          CIBW_ENVIRONMENT_MACOS: CC="gcc-15" CXX="g++-15" FC="gfortran-15" OMP_CANCELLATION=true OMP_PROC_BIND=true
 
           # build with OpenBLAS
           CIBW_BEFORE_ALL_LINUX: yum install -y openblas-devel
-          CIBW_BEFORE_ALL_MACOS: brew install openblas
+          CIBW_BEFORE_ALL_MACOS: brew install gcc@15 openblas
 
           # cibuildwheel doesn't yet ship a default repair command for Windows
           CIBW_BEFORE_BUILD_WINDOWS: pip install delvewheel
