@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LSQP_test_deck
    USE GALAHAD_KINDS_precision
@@ -628,6 +628,33 @@
    CALL TARGET_TEST( )
 
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets output-line-prefix and
+!  barrier-fixed-until-iteration
+
+   BLOCK
+     TYPE ( LSQP_data_type ) :: sdata
+     TYPE ( LSQP_control_type ) :: control
+     TYPE ( LSQP_inform_type ) :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL LSQP_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN LSQP SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""LSQP""' )" )
+     WRITE( spec_unit, "( '  maximum-poor-iterations-before-infeasible  9' )" )
+     WRITE( spec_unit, "( '  barrier-fixed-until-iteration  7' )" )
+     WRITE( spec_unit, "( 'END LSQP SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL LSQP_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( TRIM( control%prefix ) /= '"LSQP"' .OR. control%infeas_max /= 9 .OR. &
+          control%muzero_fixed /= 7 ) THEN
+       WRITE( 6, "( ' LSQP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL LSQP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' LSQP specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

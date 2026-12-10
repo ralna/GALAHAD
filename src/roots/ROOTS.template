@@ -6,3 +6,4 @@
 ! zero-polynomial-tolerance                         2.2D-15
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
+! output-line-prefix                                ""

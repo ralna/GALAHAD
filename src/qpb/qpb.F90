@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -818,6 +818,7 @@
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  sif-file-name                                     QPBPROB.SIF
+!  output-line-prefix                                ""
 ! END QPB SPECIFICATIONS
 
 !  Dummy arguments
@@ -992,7 +993,7 @@
 !  Character key-words
 
       spec( sif_file_name )%keyword = 'sif-file-name'
-      spec( prefix )%keyword = 'sif-file-name'
+      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 

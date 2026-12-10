@@ -22,7 +22,7 @@
 ! full-row-threshold                                100
 ! pivot-row-search-when-indefinite                  10
 ! scaling                                           0
-! scale_maxit                                       0
+! scale-maxit                                       0
 ! scale-thresh                                      0.1
 ! max-iterative-refinements                         0
 ! array-increase-factor                             2.0

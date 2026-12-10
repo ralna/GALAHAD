@@ -43,5 +43,8 @@
 ! temporarily-perturb-constraint-bounds             yes
 ! array-syntax-worse-than-do-loop                   no
 ! generate-sif-file                                 no
+! space-critical                                    no
+! deallocate-error-fatal                            no
 ! symmetric-linear-equation-solver                  slblt
+! output-line-prefix                                ""
 ! sif-file-name                                     QPAPROB.SIF

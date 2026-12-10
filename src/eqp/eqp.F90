@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -506,6 +506,7 @@
 !   deallocate-error-fatal                          F
 !   generate-sif-file                               F
 !   sif-file-name                                   EQPPROB.SIF
+!   output-line-prefix                              ""
 !  END EQP SPECIFICATIONS
 
 !  Dummy arguments
@@ -567,7 +568,7 @@
 !  Character key-words
 
       spec( 36 )%keyword = 'sif-file-name'
-!     spec( 37 )%keyword = 'output-line-prefix'
+      spec( 37 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -656,8 +657,8 @@
 
       CALL SPECFILE_assign_string( spec( 36 ), control%sif_file_name,          &
                                   control%error )
-!     CALL SPECFILE_assign_string( spec( 37 ), control%prefix,                 &
-!                                  control%error )
+      CALL SPECFILE_assign_string( spec( 37 ), control%prefix,                 &
+                                   control%error )
 
 !  Reset GLTR and SBLS data for this package
 

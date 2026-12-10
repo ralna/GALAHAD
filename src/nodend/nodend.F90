@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -518,6 +518,9 @@
 !  have been set as:
 
 ! BEGIN NODEND SPECIFICATIONS (DEFAULT)
+!  error-printout-device                             6
+!  printout-device                                   6
+!  print-level                                       0
 !  version                                           5.2
 !  metis4-ptype                                      0
 !  metis4-ctype                                      3
@@ -663,6 +666,12 @@
 
 !  Set integer values
 
+      CALL SPECFILE_assign_value( spec( error ), control%error,                &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( out ), control%out,                    &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( print_level ), control%print_level,    &
+                                  control%error )
       CALL SPECFILE_assign_value( spec( metis4_ptype ),                        &
                                   control%metis4_ptype,                        &
                                   control%error )

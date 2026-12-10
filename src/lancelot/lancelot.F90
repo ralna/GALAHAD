@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #ifdef LANCELOT_USE_MA57
 #define SILS_initialize MA57_initialize
@@ -220,6 +220,8 @@
 !  structured-trust-region-used                   NO
 !  print-for-maximization                         NO
 !  print-full-solution                            YES
+!  space-critical                                 NO
+!  deallocate-error-fatal                         NO
 !  alive-filename                                 ALIVE.d
 ! END LANCELOT SPECIFICATIONS
 
@@ -374,6 +376,8 @@
      spec( structured_tr )%keyword = 'structured-trust-region-used'
      spec( print_max )%keyword = 'print-for-maximization'
      spec( full_solution )%keyword = 'print-full-solution'
+     spec( space_critical )%keyword = 'space-critical'
+     spec( deallocate_error_fatal )%keyword = 'deallocate-error-fatal'
 
 !  Character key-words
 

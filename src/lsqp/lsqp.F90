@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -644,6 +644,7 @@
 !  initial-real-workspace                            1000
 !  maximum-refinements                               1
 !  maximum-poor-iterations-before-infeasible         200
+!  barrier-fixed-until-iteration                     1
 !  indicator-type-used                               3
 !  extrapolate-solution                              0
 !  path-history-length                               1
@@ -683,6 +684,7 @@
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  sif-file-name                                     LSQPPROB.SIF
+!  output-line-prefix                                ""
 ! END LSQP SPECIFICATIONS (DEFAULT)
 
 !  Dummy arguments
@@ -784,7 +786,7 @@
       spec( valmin )%keyword = 'initial-real-workspace'
       spec( itref_max )%keyword = 'maximum-refinements'
       spec( infeas_max )%keyword = 'maximum-poor-iterations-before-infeasible'
-      spec( muzero_fixed )%keyword = 'maximum-poor-iterations-before-infeasible'
+      spec( muzero_fixed )%keyword = 'barrier-fixed-until-iteration'
       spec( restore_problem )%keyword = 'restore-problem-on-output'
       spec( indicator_type )%keyword = 'indicator-type-used'
       spec( extrapolate )%keyword = 'extrapolate-solution'
@@ -837,7 +839,7 @@
 !  Character key-words
 
       spec( sif_file_name )%keyword = 'sif-file-name'
-      spec( prefix )%keyword = 'sif-file-name'
+      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 

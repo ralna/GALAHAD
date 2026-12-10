@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 09:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BQPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -556,6 +556,22 @@
    CALL SLDQP_RESOLVE_TESTS( )
 
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets the default file names
+
+   BLOCK
+     TYPE ( BQPB_data_type ) :: sdata
+     TYPE ( BQPB_control_type ) :: control
+     TYPE ( BQPB_inform_type ) :: inform
+     CALL BQPB_initialize( sdata, control, inform )
+     IF ( control%sif_file_name /= 'BQPBPROB.SIF' .OR.                         &
+          control%qplib_file_name /= 'BQPBPROB.qplib' ) THEN
+       WRITE( 6, "( ' BQPB specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL BQPB_terminate( sdata, control, inform )
+     WRITE( 6, "( ' BQPB specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

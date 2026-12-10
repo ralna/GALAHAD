@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 15:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BLLSB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -620,5 +620,21 @@
    DEALLOCATE( p%Ao%val, p%Ao%row, p%Ao%col, p%Ao%ptr, p%Ao%type )
    DEALLOCATE( p%B, p%X_l, p%X_u, p%X, p%Z, p%R, p%X_status )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets the default file names
+
+   BLOCK
+     TYPE ( BLLSB_data_type ) :: sdata
+     TYPE ( BLLSB_control_type ) :: control
+     TYPE ( BLLSB_inform_type ) :: inform
+     CALL BLLSB_initialize( sdata, control, inform )
+     IF ( control%sif_file_name /= 'BLLSBPROB.SIF' .OR.                        &
+          control%qplib_file_name /= 'BLLSBPROB.qplib' ) THEN
+       WRITE( 6, "( ' BLLSB specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL BLLSB_terminate( sdata, control, inform )
+     WRITE( 6, "( ' BLLSB specification file test passed' )" )
+   END BLOCK
 
    END PROGRAM GALAHAD_BLLSB_EXAMPLE

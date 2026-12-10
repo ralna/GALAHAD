@@ -53,4 +53,6 @@
 ! structured-trust-region-used                      no
 ! print-for-maximization                            no
 ! print-full-solution                               yes
+! space-critical                                    no
+! deallocate-error-fatal                            no
 ! alive-filename                                    ALIVE.d

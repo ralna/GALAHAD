@@ -4,6 +4,7 @@
 ! maximum-refinements                               1
 ! acceptable-residual-relative                      2.0D-15
 ! acceptable-residual-absolute                      2.0D-15
+! required-residual-relative                        7.4D-4
 ! record-residuals                                  no
 ! space-critical                                    no
 ! deallocate-error-fatal                            no

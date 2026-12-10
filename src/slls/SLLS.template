@@ -14,6 +14,7 @@
 !  sif-file-device                                   52
 !  dual-accuracy-required                            6.8D-6
 !  cg-relative-accuracy-required                     0.01
+!  cg-absolute-accuracy-required                     1.5D-8
 !  maximum-arcsearch-stepsize                        1.0D+20
 !  initial-arcsearch-stepsize                        1.0
 !  arcsearch-reduction-factor                        0.5

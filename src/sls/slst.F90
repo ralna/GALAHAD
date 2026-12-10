@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 12:32 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -1242,5 +1242,29 @@
    CALL MPI_INITIALIZED( mpi_flag, i )
    IF ( mpi_flag ) CALL MPI_FINALIZE( i )
    WRITE( 6, "( /, ' sls tests completed' )" )
+
+!  check that the specification file sets scale-maxit
+
+   BLOCK
+     TYPE ( SLS_data_type ) :: sdata
+     TYPE ( SLS_control_type ) :: control
+     TYPE ( SLS_inform_type ) :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL SLS_initialize( 'sytr', sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN SLS SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  scale-maxit  3' )" )
+     WRITE( spec_unit, "( 'END SLS SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL SLS_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%scale_maxit /= 3 ) THEN
+       WRITE( 6, "( ' SLS specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL SLS_terminate( sdata, control, inform )
+     WRITE( 6, "( ' SLS specification file test passed' )" )
+   END BLOCK
+
    STOP
    END PROGRAM GALAHAD_SLS_test_program

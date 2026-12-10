@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DLP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1149,6 +1149,22 @@
 
    CALL LP_FORMAT_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets the default file names
+
+   BLOCK
+     TYPE ( DLP_data_type ) :: sdata
+     TYPE ( DLP_control_type ) :: control
+     TYPE ( DLP_inform_type ) :: inform
+     CALL DLP_initialize( sdata, control, inform )
+     IF ( control%sif_file_name /= 'DLPPROB.SIF' .OR.                          &
+          control%qplib_file_name /= 'DLPPROB.qplib' ) THEN
+       WRITE( 6, "( ' DLP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL DLP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' DLP specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.5 - 2026-04-08 AT 13:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_BLLS_TEST_PROGRAM
    USE GALAHAD_KINDS_precision
@@ -466,6 +466,29 @@
    DEALLOCATE( p%B, p%X, p%X_l, p%X_u, p%Z, p%R, p%G, p%X_status )
    DEALLOCATE( Ao_val, Ao_row, Ao_col, Ao_ptr, Ao_ptr_row, DIAG )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets cg-absolute-accuracy-required
+
+   BLOCK
+     TYPE ( BLLS_data_type ) :: sdata
+     TYPE ( BLLS_control_type ) :: control
+     TYPE ( BLLS_inform_type ) :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL BLLS_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN BLLS SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  cg-absolute-accuracy-required  0.001' )" )
+     WRITE( spec_unit, "( 'END BLLS SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL BLLS_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%stop_cg_absolute /= 0.001_rp_ ) THEN
+       WRITE( 6, "( ' BLLS specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL BLLS_terminate( sdata, control, inform )
+     WRITE( 6, "( ' BLLS specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

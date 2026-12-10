@@ -28,6 +28,6 @@
 ! generate-converted-qplib-file                     no
 ! sif-file-name                                     L1QPPROB.SIF
 ! qplib-file-name                                   L1QPPROB.qplib
-! converted_sif-file-name                           L1QPCPROB.SIF
-! converted_qplib-file-name                         L1QPCPROB.qplib
+! converted-sif-file-name                           L1QPCPROB.SIF
+! converted-qplib-file-name                         L1QPCPROB.qplib
 ! output-line-prefix                                ""

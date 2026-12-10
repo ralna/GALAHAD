@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -163,6 +163,11 @@
 
       control%stop_abs_p = epsmch ** 0.5_rp_
       control%stop_rel_p = epsmch ** 0.5_rp_
+
+!  use names for the SIF and QPLIB files that identify DLP
+
+      control%sif_file_name = 'DLPPROB.SIF'
+      control%qplib_file_name = 'DLPPROB.qplib'
       RETURN
 
 !  End of DLP_initialize
@@ -227,8 +232,8 @@
 !  unsymmetric-linear-equation-solver                gls
 !  generate-sif-file                                 F
 !  generate-qplib-file                               F
-!  sif-file-name                                     DQPPROB.SIF
-!  qplib-file-name                                   DQPPROB.qplib
+!  sif-file-name                                     DLPPROB.SIF
+!  qplib-file-name                                   DLPPROB.qplib
 !  output-line-prefix                                ""
 ! END DLP SPECIFICATIONS (DEFAULT)
 

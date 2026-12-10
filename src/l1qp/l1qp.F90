@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -591,8 +591,8 @@
 !  generate-converted-qplib-file                     F
 !  sif-file-name                                     L1QPPROB.SIF
 !  qplib-file-name                                   L1QPPROB.qplib
-!  converted_sif-file-name                           L1QPCPROB.SIF
-!  converted_qplib-file-name                         L1QPCPROB.qplib
+!  converted-sif-file-name                           L1QPCPROB.SIF
+!  converted-qplib-file-name                         L1QPCPROB.qplib
 !  output-line-prefix                                ""
 ! END L1QP SPECIFICATIONS
 
@@ -707,8 +707,8 @@
 
       spec( sif_file_name )%keyword = 'sif-file-name'
       spec( qplib_file_name )%keyword = 'qplib-file-name'
-      spec( converted_sif_file_name )%keyword = 'converted_sif-file-name'
-      spec( converted_qplib_file_name )%keyword = 'converted_qplib-file-name'
+      spec( converted_sif_file_name )%keyword = 'converted-sif-file-name'
+      spec( converted_qplib_file_name )%keyword = 'converted-qplib-file-name'
       spec( prefix )%keyword = 'output-line-prefix'
 
 !     IF ( PRESENT( alt_specname ) ) WRITE(6,*) ' liqp: ', alt_specname

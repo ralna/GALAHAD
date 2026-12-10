@@ -45,6 +45,6 @@
 ! unsymmetric-linear-equation-solver                gls
 ! generate-sif-file                                 no
 ! generate-qplib-file                               no
-! sif-file-name                                     DQPPROB.SIF
-! qplib-file-name                                   DQPPROB.qplib
+! sif-file-name                                     DLPPROB.SIF
+! qplib-file-name                                   DLPPROB.qplib
 ! output-line-prefix                                ""
