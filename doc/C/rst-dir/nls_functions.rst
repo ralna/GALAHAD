@@ -372,13 +372,17 @@ Import problem data into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0, m > 0 or requirement that
-                    J/H/P_type contains its relevant string 'dense',
-                    'dense_by_columns', 'coordinate', 'sparse_by_rows',
-                    'sparse_by_columns', 'diagonal' or 'absent' has been
-                    violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example J_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'dense_by_columns', 'coordinate',
+                    'sparse_by_rows', 'sparse_by_columns', 'diagonal' or
+                    'absent'.
 
 	*
 		- n

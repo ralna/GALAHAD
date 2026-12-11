@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -775,16 +775,16 @@
 !  preconditioner-used                               0
 !  semi-bandwidth-for-band-preconditioner            5
 !  indicator-type-used                               3
-!  extrapolate-solution                              1
+!  extrapolate-solution                              2
 !  path-history-length                               1
 !  path-derivatives-used                             5
 !  path-fit-order                                    -1
-!  restore-problem-on-output                         0
+!  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
 !  inner-dual-stop-tolerance                         1.0
 !  inner-complementarity-stop-tolerance              1.0
 !  inner-stop-power                                  1.01
@@ -792,17 +792,17 @@
 !  mininum-initial-dual-feasibility                  1.0
 !  initial-barrier-parameter                         -1.0
 !  poor-iteration-tolerance                          0.98
-!  minimum-objective-before-unbounded                -1.0D+32
-!  pivot-tolerance-used                              1.0D-12
+!  minimum-objective-before-unbounded                -2.0D+31
+!  pivot-tolerance-used                              1.8D-12
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  identical-bounds-tolerance                        1.0D-15
+!  zero-pivot-tolerance                              1.8D-12
+!  identical-bounds-tolerance                        2.2D-16
 !  initial-trust-region-radius                       -1.0
 !  inner-iteration-fraction-optimality-required      0.1
 !  inner-iteration-relative-accuracy-required        0.01
-!  inner-iteration-absolute-accuracy-required        1.0E-8
+!  inner-iteration-absolute-accuracy-required        1.5D-8
 !  minimum-barrier-before-final-extrapolation        1.0D-5
-!  primal-indicator-tolerance                        1.0D-5
+!  primal-indicator-tolerance                        6.8D-6
 !  primal-dual-indicator-tolerance                   1.0
 !  tapia-indicator-tolerance                         0.9
 !  maximum-cpu-time-limit                            -1.0
@@ -993,7 +993,7 @@
 !  Character key-words
 
       spec( sif_file_name )%keyword = 'sif-file-name'
-      spec( prefix )%keyword = 'sif-file-name'
+      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -9490,7 +9490,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -9500,10 +9500,12 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS',
+!       'SPARSE_BY_COLUMNS', 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO',
+!       'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -9592,7 +9594,7 @@
 
      error = data%qpb_control%error
      space_critical = data%qpb_control%space_critical
-     deallocate_error_fatal = data%qpb_control%space_critical
+     deallocate_error_fatal = data%qpb_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

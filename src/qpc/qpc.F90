@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -472,14 +472,14 @@
 !  initial-integer-workspace                         1000
 !  initial-real-workspace                            1000
 !  restore-problem-on-output                         2
-!  sif-file-device                                   52
+!  sif-file-device                                   54
 !  infinity-value                                    1.0D+19
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  initial-rho-g                                     -1.0
 !  initial-rho-b                                     -1.0
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  on-bound-tolerance                                1.0D-15
+!  zero-pivot-tolerance                              1.8D-12
+!  on-bound-tolerance                                2.2D-16
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  convex-problem                                    F

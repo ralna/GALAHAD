@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 13:52 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_DQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -973,6 +973,11 @@
       &             ' FAILED' )" ) err
        STOP 1
      END IF
+     IF ( .NOT. info%feasible ) THEN
+       WRITE( 6, "( ' default solver test: feasible solution reported',      &
+      &             ' infeasible FAILED' )" )
+       STOP 1
+     END IF
      WRITE( 6, "( ' default solver test: solution correct' )" )
    ELSE
      WRITE( 6, "( ' default solver test: DQP_solve exit status = ', I0,      &
@@ -1037,6 +1042,10 @@
    ELSE IF ( MAXVAL( ABS( p%X - 1.0_rp_ ) ) > EPSILON( 1.0_rp_ ) ** 0.75 ) THEN
      WRITE( 6, "( ' optimal start test: solution error = ', ES8.1,           &
     &             ' FAILED' )" ) MAXVAL( ABS( p%X - 1.0_rp_ ) )
+     STOP 1
+   ELSE IF ( .NOT. info%feasible ) THEN
+     WRITE( 6, "( ' optimal start test: feasible solution reported',         &
+    &             ' infeasible FAILED' )" )
      STOP 1
    ELSE
      WRITE( 6, "( ' optimal start test: active set correct' )" )

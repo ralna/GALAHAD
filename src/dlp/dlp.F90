@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 13:03 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -163,6 +163,11 @@
 
       control%stop_abs_p = epsmch ** 0.5_rp_
       control%stop_rel_p = epsmch ** 0.5_rp_
+
+!  use names for the SIF and QPLIB files that identify DLP
+
+      control%sif_file_name = 'DLPPROB.SIF'
+      control%qplib_file_name = 'DLPPROB.qplib'
       RETURN
 
 !  End of DLP_initialize
@@ -187,42 +192,48 @@
 !  stop-print                                        -1
 !  iterations-between-printing                       1
 !  maximum-number-of-iterations                      1000
-!  maximum-dimension-of-schur-complement             75
+!  maximum-dimension-of-schur-complement             100
 !  cauchy-only-until-change-level                    -1
 !  maximum-number-of-steps-per-arc-search            -1
 !  maximum-number-of-cg-iterations-per-iteration     1000
+!  explore-optimal-subspace                          0
 !  restore-problem-on-output                         2
 !  dual-starting-point                               0
 !  sif-file-device                                   52
+!  qplib-file-device                                 53
 !  penalty-weight                                    0.0D+0
 !  infinity-value                                    1.0D+19
-!  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-5
-!  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-5
-!  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-5
+!  absolute-primal-accuracy                          1.5D-8
+!  relative-primal-accuracy                          1.5D-8
+!  absolute-dual-accuracy                            6.8D-6
+!  relative-dual-accuracy                            6.8D-6
+!  absolute-complementary-slackness-accuracy         6.8D-6
+!  relative-complementary-slackness-accuracy         6.8D-6
 !  initial-perturbation                              0.1
 !  perturbation-reduction-factor                     0.1
 !  final-perturbation                                1.0D-6
 !  cg-relative-accuracy-required                     0.01
-!  cg-absolute-accuracy-required                     1.0D-8
-!  cg-zero-curvature-threshold                       1.0D-15
-!  identical-bounds-tolerance                        1.0D-15
+!  cg-absolute-accuracy-required                     2.2D-16
+!  cg-zero-curvature-threshold                       2.2D-15
+!  maximum-growth-before-refactorization             1.0D+7
+!  identical-bounds-tolerance                        2.2D-16
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  direct-solution-of-subspace-problem               F
-!  perform-exact-arc-search                          F
+!  alternate-solution-of-subspace-problem            F
+!  perform-exact-arc-search                          T
 !  perform-subspace-arc-search                       T
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
-!  symmetric-linear-equation-solver                  sils
-!  definite-linear-equation-solver                   sils
+!  symmetric-linear-equation-solver                  slblt
+!  definite-linear-equation-solver                   slblt
 !  unsymmetric-linear-equation-solver                gls
 !  generate-sif-file                                 F
+!  generate-qplib-file                               F
 !  sif-file-name                                     DLPPROB.SIF
+!  qplib-file-name                                   DLPPROB.qplib
 !  output-line-prefix                                ""
 ! END DLP SPECIFICATIONS (DEFAULT)
 

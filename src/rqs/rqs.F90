@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -553,21 +553,21 @@
 !   has-m-changed                                  2
 !   has-a-changed                                  2
 !   factorization-limit                            -1
-!   inverse-iteration-limit                        1
+!   inverse-iteration-limit                        2
 !   max-degree-taylor-approximant                  3
 !   initial-multiplier                             0.0
-!   lower-bound-on-multiplier                      0.0
-!   upper-bound-on-multiplier                      1.0D+300
-!   stop-normal-case                               1.0D-12
+!   lower-bound-on-multiplier                      -9.0D+307
+!   upper-bound-on-multiplier                      1.8D+308
+!   stop-normal-case                               1.8D-12
 !   stop-hard-case                                 1.0D-12
 !   start-inverse-iteration-tolerance              0.5
-!   start-max-inverse-iteration-tolerance          0.01
+!   start-max-inverse-iteration-tolerance          0.1
 !   use-initial-multiplier                         F
 !   initialize-approximate-eigenvector             T
 !   space-critical                                 F
 !   deallocate-error-fatal                         F
-!   symmetric-linear-equation-solver               sils
-!   definite-linear-equation-solver                sils
+!   symmetric-linear-equation-solver               slblt
+!   definite-linear-equation-solver                slblt
 !   problem-file                                   rqs_problem.data
 !   output-line-prefix                             ""
 !  END RQS SPECIFICATIONS
@@ -5516,7 +5516,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -5526,9 +5526,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that the types contain
-!       a relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'IDENTITY' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO' or 'NONE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -5586,7 +5588,7 @@
 
      error = data%rqs_control%error
      space_critical = data%rqs_control%space_critical
-     deallocate_error_fatal = data%rqs_control%space_critical
+     deallocate_error_fatal = data%rqs_control%deallocate_error_fatal
 
 !  flag that M and A are not currently used
 
@@ -5765,7 +5767,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -5775,9 +5777,10 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that the types contain
-!       a relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'IDENTITY' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       M_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL' or 'IDENTITY'.
 !
 !  M_type is a character string that specifies the scaling matrix storage scheme
 !   used. It should be one of 'coordinate', 'sparse_by_rows', 'dense',
@@ -5827,7 +5830,7 @@
      WRITE( data%rqs_control%out, "( '' )", ADVANCE = 'no') ! prevents ifort bug
      error = data%rqs_control%error
      space_critical = data%rqs_control%space_critical
-     deallocate_error_fatal = data%rqs_control%space_critical
+     deallocate_error_fatal = data%rqs_control%deallocate_error_fatal
 
 !  recover the dimension
 
@@ -5994,7 +5997,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -6004,9 +6007,10 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that the types contain
-!       a relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'IDENTITY' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE' or 'SPARSE_BY_ROWS'.
 !
 !  m is a scalar variable of type default integer, that holds the number of
 !   constraints
@@ -6056,7 +6060,7 @@
      WRITE( data%rqs_control%out, "( '' )", ADVANCE = 'no') ! prevents ifort bug
      error = data%rqs_control%error
      space_critical = data%rqs_control%space_critical
-     deallocate_error_fatal = data%rqs_control%space_critical
+     deallocate_error_fatal = data%rqs_control%deallocate_error_fatal
 
 !  recover the dimension
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -502,25 +502,24 @@
 !  iterations-between-printing                       1
 !  maximum-number-of-iterations                      1000
 !  cold-start                                        1
-!  preconditioner                                    0
+!  preconditioner                                    1
 !  ratio-of-cg-iterations-to-steepest-descent        1
 !  max-change-to-working-set-for-subspace-solution   2
 !  maximum-number-of-cg-iterations-per-iteration     1000
 !  maximum-number-of-arcsearch-steps                -1
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
-!  identical-bounds-tolerance                        1.0D-15
+!  dual-accuracy-required                            6.8D-6
+!  identical-bounds-tolerance                        2.2D-16
 !  cg-relative-accuracy-required                     0.01
-!  cg-absolute-accuracy-required                     1.0D-8
+!  cg-absolute-accuracy-required                     1.5D-8
 !  maximum-arcsearch-stepsize                        1.0D+20
 !  initial-arcsearch-stepsize                        1.0
 !  arcsearch-reduction-factor                        5.0D-1
 !  arcsearch-acceptance-tolerance                    1.0D-2
-!  stabilisation-weight                              0.0
+!  stabilisation-weight                              1.0D-12
 !  maximum-cpu-time-limit                            -1.0
-!  direct-subproblem-solve                           F
+!  direct-subproblem-solve                           T
 !  exact-arc-search-used                             T
 !  inexact-arc-search-can-advance                    T
 !  space-critical                                    F
@@ -615,6 +614,7 @@
      spec( stop_d )%keyword = 'dual-accuracy-required'
      spec( identical_bounds_tol )%keyword = 'identical-bounds-tolerance'
      spec( stop_cg_relative )%keyword = 'cg-relative-accuracy-required'
+     spec( stop_cg_absolute )%keyword = 'cg-absolute-accuracy-required'
      spec( alpha_max )%keyword = 'maximum-arcsearch-stepsize'
      spec( alpha_initial )%keyword = 'initial-arcsearch-stepsize'
      spec( alpha_reduction )%keyword = 'arcsearch-reduction-factor'
@@ -6648,7 +6648,6 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 has been violated.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables (columns of A)
@@ -6677,7 +6676,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  record that the Jacobian is not explicitly available
 
@@ -6800,10 +6799,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, o >= 0 or requirement that Ao_type contains
-!       its relevant string 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',
-!       'COORDINATE', 'SPARSE_BY_ROWS', or 'SPARSE_BY_COLUMNS'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       Ao_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables (columns of A)
@@ -6864,7 +6864,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  record that the Jacobian is explicitly available
 
@@ -7237,7 +7237,7 @@
 
      error = data%blls_control%error
      space_critical = data%blls_control%space_critical
-     deallocate_error_fatal = data%blls_control%space_critical
+     deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  recover the dimensions
 
@@ -7535,7 +7535,7 @@
 
        error = data%blls_control%error
        space_critical = data%blls_control%space_critical
-       deallocate_error_fatal = data%blls_control%space_critical
+       deallocate_error_fatal = data%blls_control%deallocate_error_fatal
 
 !  save the weights if they are present
 

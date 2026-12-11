@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -415,19 +415,19 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  maximum-number-of-iterations                    1000
+!  maximum-number-of-iterations                    100
 !  number-of-initial-points                        2
 !  block-of-storage-allocated                      1000
 !  out-of-core-buffer                              70
 !  lipschitz-estimate-used                         3
-!  next-interval-selection-method                  2
+!  next-interval-selection-method                  1
 !  refine-with-newton-iterations                   5
 !  maximum-interval-length-required                1.0D-5
 !  try-newton-tolerance                            1.0D-3
 !  sufficient-gradient-tolerance                   1.0D-6
-!  sufficient-objective-value                      -1.0D+32
+!  sufficient-objective-value                      -2.0D+31
 !  global-lipschitz-constant                       -1.0
-!  lipschitz-reliability-parameter                 1.2
+!  lipschitz-reliability-parameter                 -1.0
 !  lipschitz-lower-bound                           1.0D-8
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
@@ -435,6 +435,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END UGO SPECIFICATIONS
 
 !-----------------------------------------------
@@ -2098,18 +2099,6 @@ TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
 !   success or otherwise of the import. Possible values are:
 !
 !    1. The import was succesful, and the package is ready for the solve phase
-!
-!   -1. An allocation error occurred. A message indicating the offending
-!       array is written on unit control.error, and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -2. A deallocation error occurred.  A message indicating the offending
-!       array is written on unit control.error and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'ABSENT' has been violated.
 !
 !  x_l is a scalar variable of type default real that holds the value x_l
 !   of the lower bound on the optimization variable x.

@@ -3,3 +3,4 @@
 ! print-level                                       0
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
+! output-line-prefix                                ""

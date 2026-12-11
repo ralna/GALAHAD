@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -804,33 +804,32 @@
 !  start-print                                       -1
 !  stop-print                                        -1
 !  maximum-number-of-iterations                      1000
-!  maximum-number-of-pcg-iterations                  1000
-!  maximum-poor-iterations-before-infeasible         200
-!  barrier-fixed-until-iteration                     1
-!  indicator-type-used                               3
+!  maximum-poor-iterations-before-infeasible         10
+!  barrier-fixed-until-iteration                     0
+!  indicator-type-used                               2
 !  arc-used                                          1
-!  series-order                                      5
+!  series-order                                      2
 !  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  qplib-file-device                                 53
 !  infinity-value                                    1.0D+19
-!  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-5
-!  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-5
-!  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-5
+!  absolute-primal-accuracy                          6.8D-6
+!  relative-primal-accuracy                          2.2D-16
+!  absolute-dual-accuracy                            6.8D-6
+!  relative-dual-accuracy                            2.2D-16
+!  absolute-complementary-slackness-accuracy         6.8D-6
+!  relative-complementary-slackness-accuracy         2.2D-16
 !  perturb-hessian-by                                0.0
-!  mininum-initial-primal-feasibility                1000.0
-!  mininum-initial-dual-feasibility                  1000.0
+!  mininum-initial-primal-feasibility                10000.0
+!  mininum-initial-dual-feasibility                  10000.0
 !  initial-barrier-parameter                         -1.0
 !  feasibility-vs-complementarity-weight             1.0
 !  balance-complentarity-factor                      1.0D-5
 !  balance-feasibility-factor                        1.0D-5
 !  poor-iteration-tolerance                          0.98
-!  minimum-objective-before-unbounded                -1.0D+32
+!  minimum-objective-before-unbounded                -2.0D+31
 !  minimum-potential-before-unbounded                -10.0
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  required-barrier-value-before-pounce              1.0D-5
 !  primal-indicator-tolerance                        2.6D-3
 !  primal-dual-indicator-tolerance                   1.0
@@ -849,7 +848,6 @@
 !  cross-over-solution                               T
 !  attempt-to-pounce                                 T
 !  reduced-pounce-system                             T
-!  array-syntax-worse-than-do-loop                   F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
@@ -1382,7 +1380,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !   vi) identity
@@ -6505,6 +6503,38 @@
 !  define an interval [alhpa_l,alpha_u] containing the required stepsize
 
           alpha_max = MIN( alpha_max, one )
+
+!  in floating-point arithmetic (and particularly if the arc coefficients are
+!  very large), the point at the computed step may lie on (or beyond) a
+!  bound, or have a multiplier of the wrong sign; if so, shorten the step
+!  until the point is strictly interior, as is done for the Puiseux arcs
+
+          DO
+            IF ( .NOT. (                                                       &
+                 ANY( X( dims%x_free + 1 : dims%x_l_end ) + alpha_max *        &
+                      DX_zh( dims%x_free + 1 : dims%x_l_end ) <=               &
+                      X_l( dims%x_free + 1 : dims%x_l_end ) ) .OR.             &
+                 ANY( Z_l( dims%x_free + 1 : dims%x_l_end ) + alpha_max *      &
+                      DZ_l_zh( dims%x_free + 1 : dims%x_l_end ) <= zero ) .OR. &
+                 ANY( X( dims%x_u_start : n ) + alpha_max *                    &
+                      DX_zh( dims%x_u_start : n ) >=                           &
+                      X_u( dims%x_u_start : n ) ) .OR.                         &
+                 ANY( Z_u( dims%x_u_start : n ) + alpha_max *                  &
+                      DZ_u_zh( dims%x_u_start : n ) >= zero ) .OR.             &
+                 ANY( C( dims%c_l_start : dims%c_l_end ) + alpha_max *         &
+                      DC_zh( dims%c_l_start : dims%c_l_end ) <=                &
+                      C_l( dims%c_l_start : dims%c_l_end ) ) .OR.              &
+                 ANY( Y_l( dims%c_l_start : dims%c_l_end ) + alpha_max *       &
+                      DY_l_zh( dims%c_l_start : dims%c_l_end ) <= zero ) .OR.  &
+                 ANY( C( dims%c_u_start : dims%c_u_end ) + alpha_max *         &
+                      DC_zh( dims%c_u_start : dims%c_u_end ) >=                &
+                      C_u( dims%c_u_start : dims%c_u_end ) ) .OR.              &
+                 ANY( Y_u( dims%c_u_start : dims%c_u_end ) + alpha_max *       &
+                      DY_u_zh( dims%c_u_start : dims%c_u_end ) >= zero ) ) )   &
+              EXIT
+            alpha_max = interior_step_reduction * alpha_max
+            IF ( alpha_max <= epsmch ) EXIT
+          END DO
           alpha_l = zero ; alpha_u = alpha_max ; alpha = alpha_u
 
           IF ( printw ) WRITE( out, "( /, A, ' ***  Linesearch       ',        &
@@ -6565,9 +6595,12 @@
             IF ( printw ) WRITE( out, "( A, 16X, 3ES16.8 )" )                  &
               prefix, alpha, merit_trial, merit_model
 
-!  check to see if the Amijo criterion is satisfied.
+!  check to see if the Amijo criterion is satisfied (a merit value that is
+!  not finite, which may arise if the arc coefficients overflow, is never
+!  acceptable)
 
-            IF ( merit_trial <= merit_model ) THEN
+            IF ( merit_trial <= merit_model .AND.                              &
+                 ABS( merit_trial ) <= HUGE( one ) ) THEN
 
 !  if the current arc length is alpha_max, accept this as the required step
 
@@ -6753,9 +6786,12 @@
             IF ( printw ) WRITE( out, "( A, 16X, 3ES16.8 )" )                  &
               prefix, alpha, merit_trial, merit_model
 
-!  check to see if the Amijo criterion is satisfied.
+!  check to see if the Amijo criterion is satisfied (a merit value that is
+!  not finite, which may arise if the arc coefficients overflow, is never
+!  acceptable)
 
-            IF ( merit_trial <= merit_model ) THEN
+            IF ( merit_trial <= merit_model .AND.                              &
+                 ABS( merit_trial ) <= HUGE( one ) ) THEN
 
 !  if the current arc length is alpha_max, accept this as the required step
 
@@ -9841,8 +9877,7 @@
       REAL ( KIND = rp_ ) :: alpha_max_b, alpha_max_f, alpha, infeas_gamma_f
 !     LOGICAL :: old = .TRUE.
       LOGICAL :: old = .FALSE.
-!     LOGICAL :: parallel = .FALSE.
-      LOGICAL :: parallel = .TRUE.
+      LOGICAL :: parallel
       REAL ( KIND = rp_ ), DIMENSION( MAX( m, n ) ) :: ALPHA_m
 
       TYPE ( ROOTS_control_type ) :: local_ROOTS_control
@@ -9854,7 +9889,12 @@
 !  Functions
 
 
-      IF ( threads == 1 ) parallel = .FALSE.
+!  use the parallel code if more than one thread is available. Note that
+!  parallel must be set on every call (rather than initialized when it is
+!  declared, which would give it the SAVE attribute, so that a single-thread
+!  call would turn the parallel code off for all subsequent calls)
+
+      parallel = threads > 1
       status = GALAHAD_ok
 
       thread = 1
@@ -10075,9 +10115,16 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+
+!  the shared bound must be updated by a single thread; the barrier at the
+!  end of the SINGLE construct ensures that every thread uses the updated
+!  bound in the next loop
+
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%x_free + 1 : dims%x_l_end ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%x_u_start <= n ) THEN
@@ -10107,9 +10154,11 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%x_u_start : n ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%c_l_start <= dims%c_l_end ) THEN
@@ -10139,9 +10188,11 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                            MINVAL( ALPHA_m( dims%c_l_start : dims%c_l_end ) ) )
           upper = alpha_max
+!$OMP     END SINGLE
         END IF
 
         IF ( dims%c_u_start <= dims%c_u_end ) THEN
@@ -10171,8 +10222,10 @@
                           local_ROOTS_inform( thread ) )
             END DO
 !$OMP     END DO
+!$OMP     SINGLE
           alpha_max = MIN( alpha_max,                                          &
                             MINVAL( ALPHA_m( dims%c_u_start : dims%c_u_end ) ) )
+!$OMP     END SINGLE
         END IF
 !$OMP   END PARALLEL
 
@@ -12529,7 +12582,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -12539,10 +12592,12 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS',
+!       'SPARSE_BY_COLUMNS', 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO',
+!       'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -12631,7 +12686,7 @@
 
      error = data%cqp_control%error
      space_critical = data%cqp_control%space_critical
-     deallocate_error_fatal = data%cqp_control%space_critical
+     deallocate_error_fatal = data%cqp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

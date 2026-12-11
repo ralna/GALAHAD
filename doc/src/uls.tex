@@ -30,11 +30,14 @@ solvers from HSL and elsewhere.
 % and elsewhere.
 Currently supported solvers include
 {\tt MA28/GLS} and {\tt HSL\_MA48},
-as well as {\tt GETR} from LAPACK.
+{\tt LUSOL} from the Stanford Systems Optimization Laboratory
+(included in \galahad\ as the package {\tt GALAHAD\_LUSOL}),
+as well as {\tt GETR} and {\tt GEQP} from LAPACK.
 %{\tt HSL\_MA77} and {\tt HSL\_MA87}
 %from {HSL} and {\tt PARDISO} from the Pardiso Project.
 Note that
-{\bf the solvers themselves do not form part of this package and must be obtained
+{\bf with the exception of {\tt LUSOL}, the solvers themselves do not
+form part of this package and must be obtained
 separately.} Dummy instances are provided for solvers that are unavailable.
 Also note that additional flexibility may be obtained by calling the
 solvers directly rather that via this package.
@@ -49,7 +52,8 @@ solvers directly rather that via this package.
 {\tt GALAHAD\_SPECFILE},
 {\tt GALAHAD\_STRING},
 {\tt GALAHAD\_SMT},
-{\tt GALAHAD\_GLS}
+{\tt GALAHAD\_GLS},
+{\tt GALAHAD\_\-LUSOL}
 %{\tt HSL\_ZD11}
 and optionally
 {\tt HSL\_\-MA48}.
@@ -131,7 +135,9 @@ are provided in the references cited in \S\ref{galmethod}.
 \hline
 {\tt GLS/MA28} & sparse & no & no \\
 {\tt HSL\_MA48}& sparse & no & no \\
+{\tt LUSOL}& sparse & no & no \\
 {\tt GETR} & dense & no & with parallel LAPACK \\
+{\tt GEQP} & dense & no & with parallel LAPACK \\
 %{\tt HSL\_MA77} & yes & OpenNP core \\
 %{\tt HSL\_MA87} & no & OpenMP fully \\
 %{\tt PARDISO} & no & OpenMP fully \\
@@ -381,7 +387,8 @@ Possible values are:
 \end{description}
 The default is {\tt pivot\_control = 1}, and any value outside of
 $[${\tt1,5}$]$ will be reset to the default. If a desired value
-is not available, the default will be substituted.
+is not available, the default will be substituted, except that
+{\tt LUSOL} reports that {\tt pivot\_control = 5} is unavailable.
 
 \itt{pivot\_search\_limit} is a scalar variable of type \integer,
 that controls the maximum number of row and columns searched for a pivot.
@@ -428,6 +435,11 @@ For problems requiring greater
 than average numerical care a higher value than the default would be
 advisable. Values greater than {\tt 0}.{\tt 5} are treated as {\tt 0}.{\tt 5}
 and less than {\tt 0}.{\tt 0} as {\tt 0}.{\tt 0}.
+For {\tt LUSOL}, the entries of the factor $\bmL$ are bounded by
+the reciprocal of {\tt relative\_pivot\_tolerance} (the {\tt LUSOL}
+parameter {\tt Ltol1}), values greater than {\tt 1}.{\tt 0} are treated
+as {\tt 1}.{\tt 0}, and the default is
+{\tt relative\_pivot\-\_tolerance = 0.25}.
 
 \itt{absolute\_pivot\_tolerance} is a scalar variable of type \realdp, that
 holds the absolute pivot tolerance which is used to control the
@@ -436,6 +448,12 @@ No pivot smaller than {\tt absolute\_pivot\_tolerance} in
 absolute value will be accepted.
 The default is {\tt absolute\_pivot\_\-tolerance = EPSILON(1.0)}
 ({\tt EPSILON(1.0D0)} in {\tt \fullpackagename\_double}).
+For {\tt LUSOL}, a pivot is flagged as singular if it is no larger than
+{\tt absolute\_pivot\_tolerance}, or than
+{\tt absolute\_pivot\_tolerance} times the largest entry in its column
+of $\bmU$ (the {\tt LUSOL} parameters {\tt Utol1} and {\tt Utol2}),
+and the default is
+{\tt absolute\_pivot\_\-tolerance = EPSILON(1.0)**0.67}.
 
 \itt{zero\_tolerance} is a scalar variable of type \realdp, that
 controls which small entries are to be ignored during the factorization
@@ -443,7 +461,8 @@ of $\bmA$. Any entry smaller in absolute value than
 {\tt zero\_\-tolerance} will be treated as zero; as a consequence when
 {\tt zero\_tolerance > 0}, the factors produced will be of a perturbation
 of order {\tt zero\_tolerance} of $\bmA$.
-The default is {\tt zero\_tolerance = 0.0}.
+The default is {\tt zero\_tolerance = 0.0}, except for {\tt LUSOL},
+for which it is {\tt zero\_tolerance = EPSILON(1.0)**0.8}.
 
 \itt{acceptable\_residual\_relative}  and {\tt acceptable\_residual\_absolute}
 are scalar variables of type \realdp, that
@@ -596,7 +615,8 @@ details.
 
 \itt{lapack\_error} is a scalar variable of type \integer,
 that corresponds to the output value {\tt info} returned from
-the LAPACK routine {\tt S/DGETRF/S}.
+the LAPACK routines {\tt S/DGETRF/S} (for {\tt getr}) or
+{\tt S/DGEQP3}, {\tt S/DORMQR} and {\tt S/DTRTRS} (for {\tt geqp}).
 See the documentation for LAPACK for further details.
 
 \end{description}
@@ -644,6 +664,44 @@ advanced version of {\tt GLS/MA28}.
 
 \itt{getr} if the LAPACK dense LU factorization package
 {\tt (S/D)GETR(F/S)} is desired.
+
+\itt{geqp} if the LAPACK dense QR factorization with column pivoting
+{\tt (S/D)GEQP3} is desired. This is rank revealing, and is suitable for
+small rectangular or rank-deficient matrices. A diagonal of the
+triangular factor $\bmR$ is treated as zero if it is no larger than
+{\tt EPSILON(1.0)**0.75} times the largest, and the columns of $\bmA$
+that correspond to the remaining diagonals are independent; independent
+rows (for {\tt \packagename\_enquire}) are found by a second such
+factorization, of the transpose of these columns.
+Duplicate entries of $\bmA$ are summed, and out-of-range entries ignored.
+If $\bmA$ is rank deficient, the components of the solution that
+correspond to the dependent columns of $\bmA$ (or of $\bmA^T$) are set
+to zero when solving, and {\tt inform\%more\_info} is set to {\tt 1}
+if the system is incompatible, that is if what is left of the right-hand
+side $\bmb$ exceeds {\tt EPSILON(1.0)**0.5} times
+$\|\bmb\|_1 + \max_{ij} |a_{ij}| \|\bmx\|_1$.
+{\tt \packagename\_fredholm\_alternative} is not available.
+
+\itt{lusol} if the sparse LU factorization package {\tt LUSOL}
+from the Stanford Systems Optimization Laboratory is desired.
+{\tt LUSOL} is particularly suitable for rectangular and rank-deficient
+matrices, as its threshold rook and complete pivoting options
+({\tt control\%pivot\_control = 2} or {\tt 3}) are rank revealing.
+For this solver, {\tt \packagename\_initialize} sets the
+{\tt LUSOL} defaults
+{\tt control\%relative\_pivot\_tolerance = 0.25},
+{\tt control\%absolute\_pivot\_tolerance = EPSILON(1.0)**0.67} and
+{\tt control\%zero\_tolerance = EPSILON(1.0)**0.8}.
+Duplicate entries of $\bmA$ are summed, and out-of-range entries
+ignored. Threshold diagonal pivoting
+({\tt control\%pivot\_control = 5}) and
+{\tt \packagename\_fredholm\_alternative} are not available.
+If $\bmA$ is singular, the components of the solution that correspond
+to pivots flagged as singular are set to zero, and the remaining
+equations for these pivots are ignored, when solving;
+{\tt inform\%more\_info} is set to {\tt 1} if the
+resulting system is incompatible. See the documentation for
+{\tt GALAHAD\_LUSOL} for further details.
 
 %\itt{ma77} if the HSL solver {\tt HSL\_MA77} is desired. This is particularly
 %appropriate when the matrix factors are too large to fit in main memory,
@@ -902,7 +960,9 @@ is summarised in Table~\ref{options}.
 \hline
 {\tt GLS/MA28}  & $\surd$  \\
 {\tt HSL\_MA48} & $\surd$  \\
+{\tt LUSOL} & $\surd$  \\
 {\tt GETR} & $\surd$  \\
+{\tt GEQP} & $\surd$  \\
 %{\tt HSL\_MA77} & $\surd$  \\
 %{\tt HSL\_MA87} & $\surd$  \\
 %{\tt PARDISO}   & $\times$ \\
@@ -1101,7 +1161,8 @@ will be printed on unit {\tt control\%error}.
 {\tt GALAHAD\_SPECFILE\_single/double},
 {\tt GALAHAD\_STRING\_single/double},
 {\tt GALAHAD\_SMT\_single/double}, \\
-{\tt GALAHAD\_GLS\_single/double}
+{\tt GALAHAD\_GLS\_single/double},
+{\tt GALAHAD\_LUSOL\_single/double}
 and optionally
 {\tt HSL\_MA48\_single/double}.
 %{\tt HSL\_MA77\_single/double}, \\
@@ -1149,6 +1210,13 @@ To obtain HSL 2007 packages, see
 
 {\tt http://hsl.rl.ac.uk/hsl2007/ }.
 
+\noindent
+The solver {\tt LUSOL}, distributed under the BSD or MIT licence, is
+included in \galahad\ as the package {\tt GALAHAD\_LUSOL}. The original
+is available from
+
+{\tt https://github.com/nwh/lusol }.
+
 %\noindent
 %The solver {\tt PARDISO} is available from the Pardiso Project;
 %version 4.0.0 or above is required.
@@ -1169,6 +1237,14 @@ The methods used are described in the user-documentation for
 HSL 2007, A collection of {F}ortran codes for large-scale scientific
  computation (2007). \\
  {\tt http://www.cse.clrc.ac.uk/nag/hsl}
+
+\noindent
+and, for {\tt LUSOL}, in
+
+\noindent
+P. E. Gill, W. Murray, M. A. Saunders and M. H. Wright (1987).
+``Maintaining LU factors of a general sparse matrix''.
+Linear Algebra and its Applications {\bf 88/89} 239--270.
 
 %\noindent
 %and papers

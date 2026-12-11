@@ -1,7 +1,7 @@
 /** \file galahad_tru.h */
 
 /*
- * THIS VERSION: GALAHAD 4.3 - 2024-02-10 AT 14:45 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-  G A L A H A D _ T R U  C  I N T E R F A C E  -*-*-*-*-*-*-*-
  *
@@ -709,7 +709,7 @@ void tru_import( struct tru_control_type *control,
 
  @param[in,out] status is a scalar variable of type ipc_, that gives
     the exit status from the package. Possible values are:
-  \li  0. The import was succesful
+  \li  1. The import was succesful
   \li -1. An allocation error occurred. A message indicating the offending
        array is written on unit control.error, and the returned allocation
        status and a string containing the name of the offending array
@@ -718,9 +718,10 @@ void tru_import( struct tru_control_type *control,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that type contains
-       its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       'diagonal' or 'absent' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example H_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal' or 'absent'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables

@@ -1,0 +1,221 @@
+.. index:: pair: struct; l1qp_inform_type
+.. _doxid-structl1qp__inform__type:
+
+l1qp_inform_type structure
+--------------------------
+
+.. toctree::
+	:hidden:
+
+.. ref-code-block:: julia
+	:class: doxyrest-overview-code-block
+
+        struct l1qp_inform_type{T,INT}
+          status::INT
+          alloc_status::INT
+          bad_alloc::NTuple{81,Cchar}
+          factorization_status::INT
+          factorization_integer::Int64
+          factorization_real::Int64
+          threads::INT
+          obj::T
+          primal_infeasibility::T
+          dual_infeasibility::T
+          complementary_slackness::T
+          feasible::Bool
+          time::l1qp_time_type{T}
+          lpqp_inform::lpqp_inform_type{T,INT}
+          cqp_inform::cqp_inform_type{T,INT}
+          dqp_inform::dqp_inform_type{T,INT}
+          cro_inform::cro_inform_type{T,INT}
+          rpd_inform::rpd_inform_type{INT}
+
+.. _details-structl1qp__inform__type:
+
+detailed documentation
+----------------------
+
+inform derived type as a Julia structure
+
+components
+~~~~~~~~~~
+
+.. index:: pair: variable; status
+.. _doxid-structl1qp__inform__type_status:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT status
+
+return status. See :ref:`l1qp_solve_qp <doxid-galahad__l1qp_8h_l1qp_solve_qp>` for details.
+
+.. index:: pair: variable; alloc_status
+.. _doxid-structl1qp__inform__type_alloc_status:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT alloc_status
+
+the status of the last attempted allocation/deallocation.
+
+.. index:: pair: variable; bad_alloc
+.. _doxid-structl1qp__inform__type_bad_alloc:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	NTuple{81,Cchar} bad_alloc
+
+the name of the array for which an allocation/deallocation error occurred.
+
+.. index:: pair: variable; factorization_status
+.. _doxid-structl1qp__inform__type_factorization_status:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT factorization_status
+
+the return status from the factorization
+
+.. index:: pair: variable; factorization_integer
+.. _doxid-structl1qp__inform__type_factorization_integer:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	Int64 factorization_integer
+
+the total integer workspace required for the factorization
+
+.. index:: pair: variable; factorization_real
+.. _doxid-structl1qp__inform__type_factorization_real:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	Int64 factorization_real
+
+the total real workspace required for the factorization
+
+.. index:: pair: variable; threads
+.. _doxid-structl1qp__inform__type_threads:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT threads
+
+the number of threads used
+
+.. index:: pair: variable; obj
+.. _doxid-structl1qp__inform__type_obj:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	T obj
+
+the value of the objective function (including the penalty term when control.rho > 0) at the best estimate of the solution determined by L1QP_solve
+
+.. index:: pair: variable; primal_infeasibility
+.. _doxid-structl1qp__inform__type_primal_infeasibility:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	T primal_infeasibility
+
+the value of the primal infeasibility
+
+.. index:: pair: variable; dual_infeasibility
+.. _doxid-structl1qp__inform__type_dual_infeasibility:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	T dual_infeasibility
+
+the value of the dual infeasibility
+
+.. index:: pair: variable; complementary_slackness
+.. _doxid-structl1qp__inform__type_complementary_slackness:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	T complementary_slackness
+
+the value of the complementary slackness
+
+.. index:: pair: variable; feasible
+.. _doxid-structl1qp__inform__type_feasible:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	Bool feasible
+
+is the returned "solution" feasible?
+
+.. index:: pair: variable; time
+.. _doxid-structl1qp__inform__type_time:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`l1qp_time_type<doxid-structl1qp__time__type>` time
+
+timings (see above)
+
+.. index:: pair: variable; lpqp_inform
+.. _doxid-structl1qp__inform__type_lpqp_inform:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`lpqp_inform_type<doxid-structlpqp__inform__type>` lpqp_inform
+
+inform parameters for LPQP
+
+.. index:: pair: variable; cqp_inform
+.. _doxid-structl1qp__inform__type_cqp_inform:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`cqp_inform_type<doxid-structcqp__inform__type>` cqp_inform
+
+inform parameters for CQP
+
+.. index:: pair: variable; dqp_inform
+.. _doxid-structl1qp__inform__type_dqp_inform:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`dqp_inform_type<doxid-structdqp__inform__type>` dqp_inform
+
+inform parameters for DLP/DQP
+
+.. index:: pair: variable; cro_inform
+.. _doxid-structl1qp__inform__type_cro_inform:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`cro_inform_type<doxid-structcro__inform__type>` cro_inform
+
+inform parameters for CRO
+
+.. index:: pair: variable; rpd_inform
+.. _doxid-structl1qp__inform__type_rpd_inform:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	struct :ref:`rpd_inform_type<doxid-structrpd__inform__type>` rpd_inform
+
+inform parameters for RPD

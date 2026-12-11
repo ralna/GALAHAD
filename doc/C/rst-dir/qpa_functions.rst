@@ -353,18 +353,19 @@ Import problem data into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0 or m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'dense_by_rows', 'dense_by_columns', 'coordinate',
-                    'sparse_by_rows', 'sparse_by_columns', 'diagonal',
-                    'scaled_identity', 'identity', 'zero' or 'none' has
-                    been violated.
-		  
-		  * **-23**
-                    An entry from the strict upper triangle of $H$
-                    has been specified.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example H_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'dense_by_rows',
+                    'dense_by_columns', 'coordinate', 'sparse_by_rows',
+                    'sparse_by_columns', 'diagonal', 'scaled_identity',
+                    'identity', 'zero', 'none' or
+                    'shifted_least_distance'.
 
 	*
 		- n

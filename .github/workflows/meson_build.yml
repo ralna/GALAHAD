@@ -81,13 +81,13 @@ jobs:
             echo "PLATFORM=x86_64-linux-gnu" >> $GITHUB_ENV
             echo "JULIA_GALAHAD_LIBRARY_PATH=$GITHUB_WORKSPACE/galahad/lib" >> $GITHUB_ENV
           fi
-          if [[ "${{inputs.os}}" == "macos-15-intel" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" && "${{ runner.arch }}" == "X64" ]]; then
             echo "LIBDIR=lib" >> $GITHUB_ENV
             echo "DLEXT=dylib" >> $GITHUB_ENV
             echo "PLATFORM=x86_64-apple-darwin" >> $GITHUB_ENV
             echo "JULIA_GALAHAD_LIBRARY_PATH=$GITHUB_WORKSPACE/galahad/lib" >> $GITHUB_ENV
           fi
-          if [[ "${{inputs.os}}" == "macos-latest" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" && "${{ runner.arch }}" == "ARM64" ]]; then
             echo "LIBDIR=lib" >> $GITHUB_ENV
             echo "DLEXT=dylib" >> $GITHUB_ENV
             echo "PLATFORM=aarch64-apple-darwin" >> $GITHUB_ENV
@@ -112,7 +112,7 @@ jobs:
             echo "LIBRARY_PATH=$LIBRARY_PATH:$GITHUB_WORKSPACE/galahad/lib:$GITHUB_WORKSPACE/../deps/lib:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
             echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$GITHUB_WORKSPACE/galahad/lib:$GITHUB_WORKSPACE/../deps/lib:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
           fi
-          if [[ "${{ inputs.os }}" == "macos-15-intel" || "${{inputs.os}}" == "macos-latest" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             echo "LIBRARY_PATH=$LIBRARY_PATH:$GITHUB_WORKSPACE/galahad/lib:$GITHUB_WORKSPACE/../deps/lib:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
             echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$GITHUB_WORKSPACE/galahad/lib:$GITHUB_WORKSPACE/../deps/lib:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
             echo "DYLD_LIBRARY_PATH=$DYLD_LIBRARY_PATH:$GITHUB_WORKSPACE/galahad/lib:$GITHUB_WORKSPACE/../deps/lib:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
@@ -129,7 +129,7 @@ jobs:
         run: |
           echo "OMP_CANCELLATION=TRUE" >> $GITHUB_ENV
           echo "OMP_PROC_BIND=TRUE" >> $GITHUB_ENV
-          if [[ "${{ inputs.os }}" == "macos-15-intel" || "${{ inputs.os }}" == "macos-latest" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             echo "OMP_NUM_THREADS=1" >> $GITHUB_ENV
             echo "OPENBLAS_NUM_THREADS=1" >> $GITHUB_ENV
           fi
@@ -163,11 +163,30 @@ jobs:
           echo "JULIA_GALAHAD_LIBRARY_PATH=/scratch/github-actions/actions_runner_galahad/_work/GALAHAD/GALAHAD/galahad/lib" >> $GITHUB_ENV
 
       - name: Install compilers
-        if: inputs.os != 'self-hosted'
+        if: inputs.os != 'self-hosted' && !(inputs.os == 'windows-latest' && inputs.compiler == 'gcc')
         uses: fortran-lang/setup-fortran@main
         with:
           compiler: ${{ inputs.compiler }}
           version: ${{ inputs.version }}
+
+      # On Windows, use the msvcrt MinGW-Builds GCC: with the UCRT builds (those
+      # of setup-fortran and the runner image), formatted I/O in libgfortran can
+      # crash (https://gcc.gnu.org/bugzilla/show_bug.cgi?id=128183)
+      - name: Install compilers (Windows)
+        if: inputs.os == 'windows-latest' && inputs.compiler == 'gcc'
+        shell: bash
+        run: |
+          case "${{ inputs.version }}" in
+            15) GCC=15.2.0; RT=rt_v13; REV=rev1 ;;
+            *) echo "No msvcrt MinGW-Builds GCC set for version ${{ inputs.version }}"; exit 1 ;;
+          esac
+          curl -sSfL -o "$RUNNER_TEMP/mingw.7z" \
+            https://github.com/niXman/mingw-builds-binaries/releases/download/$GCC-$RT-$REV/x86_64-$GCC-release-posix-seh-msvcrt-$RT-$REV.7z
+          7z x -y -o"$RUNNER_TEMP" "$RUNNER_TEMP/mingw.7z" > /dev/null
+          echo "$(cygpath -w "$RUNNER_TEMP/mingw64/bin")" >> $GITHUB_PATH
+          echo "FC=gfortran" >> $GITHUB_ENV
+          echo "CC=gcc" >> $GITHUB_ENV
+          echo "CXX=g++" >> $GITHUB_ENV
 
       - name: Install CUTEst
         if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
@@ -278,7 +297,7 @@ jobs:
           fi
           if [[ "${{ inputs.os }}" == "ubuntu-latest" || "${{ inputs.os }}" == "ubuntu-24.04-arm" ]]; then
             sudo apt-get -y install libopenblas-dev liblapacke-dev libhwloc-dev bison flex
-          elif [[ "${{ inputs.os }}" == "macos-15-intel" || "${{ inputs.os }}" == "macos-latest" ]]; then
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
             brew install hwloc openblas bison flex
             # brew's bison/flex are keg-only (SCOTCH needs a recent bison/flex) and
             # OpenBLAS/hwloc are keg-only too; expose them to the later build steps.
@@ -415,7 +434,7 @@ jobs:
           rm -f empty.*
 
           # SONAME flag and the BLAS/LAPACK location differ per OS
-          if [[ "${{ inputs.os }}" == "macos-15-intel" || "${{ inputs.os }}" == "macos-latest" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             SONAME="-install_name"
             BLAS_LAPACK="-L$(brew --prefix openblas)/lib -lopenblas"
           else
@@ -501,7 +520,7 @@ jobs:
           ASL="asl"
           ASL_PATH="$DEPS/deps/$LIBDIR"
           LD_CLASSIC=""
-          if [[ "${{inputs.os}}" == "macos-15-intel" || "${{inputs.os}}" == "macos-latest" ]]; then
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
             LD_CLASSIC="-Wl,-ld_classic"
           fi
           if [[ "${{ inputs.compiler }}" == "nvidia-hpc" ]]; then

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:38 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -352,14 +352,17 @@
 !  error-printout-device                             6
 !  printout-device                                   6
 !  print-level                                       0
+!  initial-integer-workspace                         1000
+!  initial-real-workspace                            1000
 !  pivot-tolerance-used-for-dependencies             0.5
-!  maximum-permitted-infeasibility                   1.0D-5
+!  zero-pivot-tolerance                              1.8D-12
+!  maximum-permitted-infeasibility                   6.8D-6
 !  use-sls                                           T
 !  scale-A                                           F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  symmetric-linear-equation-solver                  slblt
-!  unsymmetric-linear-equation-solver                gls
+!  unsymmetric-linear-equation-solver                getr
 !  output-line-prefix                                ""
 ! END FDC SPECIFICATIONS (DEFAULT)
 
@@ -702,12 +705,13 @@
 !  Local variables
 
       INTEGER ( KIND = ip_ ) :: A_ne, i, ii, l, nroots, out, pmax, pmin
-      INTEGER ( KIND = ip_ ) :: n_found, dstat, dalloc
+      INTEGER ( KIND = ip_ ) :: n_found, dstat, dalloc, k, k_max
       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: FOUND
       REAL :: time_now, time_record
       REAL ( KIND = rp_ ) :: clock_now, clock_record
       REAL ( KIND = rp_ ) :: root1, root2, dmax, dmin, dmax_allowed
       REAL ( KIND = rp_ ) :: big, res, res_max, rmax, rmin
+      REAL ( KIND = rp_ ) :: k_diag, a_norm2, ratio, ratio_max
       LOGICAL ::  twobytwo, available, pivots, d
       CHARACTER ( LEN = 80 ) :: array_name
 
@@ -835,18 +839,17 @@
           data%K%val( l ) = A_val( l ) / data%SCALE( i )
         END DO
       END DO
-!     dmax = MAXVAL( ABS( A_val( : A_ne ) ) )
-!     dmax = MAX( dmax, one )
-!     dmax = one
-      dmax = ten ** ( - 2 )
-!     dmax = ten ** ( - 12 )
+!     k_diag = MAXVAL( ABS( A_val( : A_ne ) ) )
+!     k_diag = MAX( k_diag, one )
+!     k_diag = one
+      k_diag = ten ** ( - 2 )
 
 !  Put the diagonal into K
 
       DO i = 1, n
         data%K%row( A_ne + i ) = i ; data%K%col( A_ne + i ) = i
       END DO
-      data%K%val( A_ne + 1 : A_ne + n ) = dmax
+      data%K%val( A_ne + 1 : A_ne + n ) = k_diag
 
 !      write(78,*) data%K%n, data%K%ne
 !      DO i = 1,  data%K%ne
@@ -1274,12 +1277,94 @@
                 prefix, inform%SLS_inform%status
           inform%status = GALAHAD_error_factorization ; GO TO 800
         END IF
+
         GO TO 100
       END IF
 
-!  No further dependencies were found. If there are any, check to see if the
-!  constraints are consistent by solving the decoupled system with zero
-!  right-hand sides for the dependent constraints
+!  No further dependencies were found. The LBL^T factorization is not rank
+!  revealing, and a tiny pivot may arise from cancellation for a constraint
+!  that is not dependent. So check each decoupled constraint a_i by
+!  computing the component r_i = (I-P) a_i of a_i that is orthogonal to the
+!  span of the rows of A that remain coupled; these are now independent, so
+!  K is nonsingular. The solution of K ( x ; y ) = ( a_i ; 0 ) has
+!  x = r_i / k_diag. The constraint is accepted as dependent if
+!  ||r_i||^2 <= zero_pivot ||a_i||^2. Otherwise, the constraint for which
+!  ||r_i|| / ||a_i|| is largest is coupled once again (and K remains
+!  nonsingular), K is refactorized, and the remaining decoupled constraints
+!  are checked afresh
+
+      IF ( n_found > 0 ) THEN
+  150   CONTINUE
+        ratio_max = zero ; k_max = 0
+        DO k = 1, n_found
+          ii = FOUND( k )
+          data%SOL( : data%K%n ) = zero
+          DO l = A_ptr( ii ), A_ptr( ii + 1 ) - 1
+            data%SOL( A_col( l ) ) = data%SOL( A_col( l ) )                    &
+              + A_val( l ) / data%SCALE( ii )
+          END DO
+          a_norm2 = SUM( data%SOL( : n ) ** 2 )
+
+!  a zero row is dependent
+
+          IF ( a_norm2 <= zero ) CYCLE
+          CALL SLS_solve( data%K, data%SOL, data%SLS_data,                     &
+                          data%control%SLS_control, inform%SLS_inform )
+          IF ( inform%SLS_inform%status < 0 ) THEN
+            IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )  &
+               WRITE( data%control%error,                                      &
+                "( A, '   **  Error return ', I0, ' from SLS_solve' )")        &
+                  prefix, inform%SLS_inform%status
+            inform%status = GALAHAD_error_solve ; GO TO 800
+          END IF
+          ratio = k_diag ** 2 * SUM( data%SOL( : n ) ** 2 ) / a_norm2
+          IF ( out > 0 .AND. data%control%print_level >= 3 ) WRITE( out,       &
+            "( A, ' constraint ', I0, ' ||(I-P)a||^2/||a||^2 = ', ES12.4 )" )  &
+              prefix, ii, ratio
+          IF ( ratio > data%control%zero_pivot .AND. ratio > ratio_max ) THEN
+            ratio_max = ratio ; k_max = k
+          END IF
+        END DO
+
+!  recouple the constraint that is furthest from being dependent
+
+        IF ( k_max > 0 ) THEN
+          ii = FOUND( k_max )
+          IF ( out > 0 .AND. data%control%print_level >= 1 ) WRITE( out,       &
+            "( A, ' constraint ', I0, ' is not dependent after all' )" )       &
+              prefix, ii
+          FOUND( k_max ) = FOUND( n_found )
+          n_found = n_found - 1
+          DO l = A_ptr( ii ), A_ptr( ii + 1 ) - 1
+            data%K%val( l ) = A_val( l ) / data%SCALE( ii )
+          END DO
+          DO l = A_ne + n + 1, data%K%ne
+            IF ( data%K%row( l ) == n + ii ) data%K%val( l ) = zero
+          END DO
+
+          CALL CPU_TIME( time_record ) ; CALL CLOCK_time( clock_record )
+          CALL SLS_factorize( data%K, data%SLS_data,                           &
+                              data%control%SLS_control, inform%SLS_inform )
+          CALL CPU_TIME( time_now ); CALL CLOCK_time( clock_now )
+          inform%time%factorize = inform%time%factorize + time_now - time_record
+          inform%time%clock_factorize =                                        &
+            inform%time%clock_factorize + clock_now - clock_record
+          inform%factorization_status = inform%SLS_inform%status
+          IF ( inform%SLS_inform%status < 0 .AND.                              &
+               inform%SLS_inform%status /= GALAHAD_error_inertia ) THEN
+            IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )  &
+               WRITE( data%control%error,                                      &
+                "( A, '   **  Error return ', I0, ' from SLS_factorize' )")    &
+                  prefix, inform%SLS_inform%status
+            inform%status = GALAHAD_error_factorization ; GO TO 800
+          END IF
+          IF ( n_found > 0 ) GO TO 150
+        END IF
+      END IF
+
+!  If there are any dependencies, check to see if the constraints are
+!  consistent by solving the decoupled system with zero right-hand sides
+!  for the dependent constraints
 
       IF ( n_found > 0 ) THEN
         data%SOL( : n ) = zero

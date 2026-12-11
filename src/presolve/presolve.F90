@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -1093,19 +1093,19 @@
 
 !      BEGIN PRESOLVE SPECIFICATIONS (DEFAULT)
 !         printout-device                              6
-!         error-printout device                        6
+!         error-printout-device                        6
 !         print-level                                  SILENT
 !         presolve-termination-strategy                REDUCED_SIZE
 !         maximum-number-of-transformations            1000000
 !         maximum-number-of-passes                     25
 !         constraints-accuracy                         1.0D-6
-!         allow-dual-transformations
-!         remove-redundant-variables-constraints
+!         allow-dual-transformations                   YES
+!         remove-redundant-variables-constraints       YES
 !         dual-variables-accuracy                      1.0D-6
 !         primal-constraints-analysis-frequency        1
 !         dual-constraints-analysis-frequency          1
-!         singleton_columns-analysis-frequency         1
-!         doubleton_columns-analysis-frequency         1
+!         singleton-columns-analysis-frequency         1
+!         doubleton-columns-analysis-frequency         1
 !         unconstrained-variables-analysis-frequency   1
 !         dependent-variables-analysis-frequency       1
 !         row-sparsification-frequency                 1
@@ -1128,19 +1128,19 @@
 !         pivoting-threshold                           1.10D-10
 !         minimum-relative-bound-improvement           1.0D-10
 !         maximum-growth-factor                        1.0D+8
-!         compute-quadratic-value
-!         compute-objective-constant
-!         compute-gradient
-!         compute-Hessian
-!         compute-constraints-matrix
-!         compute-primal-variables-values
-!         compute-primal-variables-bounds
-!         compute-dual-variables-values
-!         compute-dual-variables-bounds
-!         compute-constraints-values
-!         compute-constraints-bounds
-!         compute-multipliers-values
-!         compute-multipliers-bounds
+!         compute-quadratic-value                      YES
+!         compute-objective-constant                   YES
+!         compute-gradient                             YES
+!         compute-Hessian                              YES
+!         compute-constraints-matrix                   YES
+!         compute-primal-variables-values              YES
+!         compute-primal-variables-bounds              YES
+!         compute-dual-variables-values                YES
+!         compute-dual-variables-bounds                YES
+!         compute-constraints-values                   YES
+!         compute-constraints-bounds                   YES
+!         compute-multipliers-values                   YES
+!         compute-multipliers-bounds                   YES
 !      END PRESOLVE SPECIFICATIONS
 
 !-------------------------------------------------------------------------------
@@ -22540,7 +22540,7 @@ sli:     DO ii = 1, prob%m
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -22550,9 +22550,11 @@ sli:     DO ii = 1, prob%m
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS', or
-!       'DIAGONAL' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO' or 'NONE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-01-16 AT 11:20 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_lapack.h"
@@ -87,6 +87,46 @@
         END SUBROUTINE DGEQRF
 
       END INTERFACE GEQRF
+
+!  QR factorization with column pivoting
+
+      INTERFACE GEQP3
+
+        SUBROUTINE DGEQP3( m, n, A, lda, JPVT, TAU, WORK, lwork, info )
+        USE GALAHAD_KINDS_precision, ONLY: ip_, rp_
+        INTEGER ( KIND = ip_ ):: info, lda, lwork, m, n
+        INTEGER ( KIND = ip_ ) :: JPVT( * )
+        REAL ( KIND = rp_ ) :: A( lda, * ), TAU( * ), WORK( * )
+        END SUBROUTINE DGEQP3
+
+      END INTERFACE GEQP3
+
+!  multiply by Q from QR factors
+
+      INTERFACE ORMQR
+
+        SUBROUTINE DORMQR( side, trans, m, n, k, A, lda, TAU, C, ldc,          &
+                           WORK, lwork, info )
+        USE GALAHAD_KINDS_precision, ONLY: ip_, rp_
+        CHARACTER ( LEN = 1 ) :: side, trans
+        INTEGER ( KIND = ip_ ):: info, k, lda, ldc, lwork, m, n
+        REAL ( KIND = rp_ ) :: A( lda, * ), TAU( * ), C( ldc, * ), WORK( * )
+        END SUBROUTINE DORMQR
+
+      END INTERFACE ORMQR
+
+!  triangular solve
+
+      INTERFACE TRTRS
+
+        SUBROUTINE DTRTRS( uplo, trans, diag, n, nrhs, A, lda, B, ldb, info )
+        USE GALAHAD_KINDS_precision, ONLY: ip_, rp_
+        CHARACTER ( LEN = 1 ) :: uplo, trans, diag
+        INTEGER ( KIND = ip_ ):: info, lda, ldb, n, nrhs
+        REAL ( KIND = rp_ ) :: A( lda, * ), B( ldb, * )
+        END SUBROUTINE DTRTRS
+
+      END INTERFACE TRTRS
 
 !  recover Q from QR factors
 

@@ -2,12 +2,11 @@
 ! printout-device                                   6
 ! print-level                                       0
 ! maximum-number-of-iterations                      -1
-! minimum-number-of-iterations                      -1
+! minimum-number-of-iterations                      0
 ! maximum-number-of-iterations-beyond-TR            -1
-! relative-accuracy-required                        1.0E-8
+! relative-accuracy-required                        1.5D-8
 ! absolute-accuracy-required                        0.0
-! relative-objective-decrease-required              1.0E-8
-! small-f-stop                                      -1.0D+100
+! relative-objective-decrease-required              1.5D-8
 ! constant-term-in-objective                        0.0
 ! two-norm-trust-region                             T
 ! space-critical                                    F

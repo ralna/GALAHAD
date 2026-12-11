@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -531,26 +531,22 @@
 !  error-printout-device                             6
 !  printout-device                                   6
 !  print-level                                       0
-!  maximum-refinements                               1
 !  maximum-schur-complement                          100
 !  preconditioner-used                               0
 !  semi-bandwidth-for-band-preconditioner            5
 !  number-of-lin-more-vectors                        10
 !  mi28-l-fill-size                                  10
 !  mi28-r-entry-size                                 10
-!  ordering-used                                     3
+!  ordering-used                                     0
 !  scaling-used                                      0
 !  minimum-diagonal                                  1.0D-5
-!  pivot-tolerance-used                              1.0D-12
-!  zero-pivot-tolerance                              1.0D-12
-!  static-pivoting-diagonal-perturbation             0.0D+0
-!  level-at-which-to-switch-to-static                0.0D+0
 !  new-structure                                     T
 !  get-semi-bandwidth                                T
 !  get-norm-of-residual                              F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
-!  definite-linear-equation-solver                   sils
+!  symmetric-linear-equation-solver                  slblt
+!  definite-linear-equation-solver                   slblt
 !  output-line-prefix                                ""
 ! END PSLS SPECIFICATIONS
 
@@ -5339,9 +5335,10 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 or the requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE' or 'SPARSE_BY_ROWS'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE' or 'SPARSE_BY_ROWS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   rows and columns in the 1,1 block
@@ -5396,7 +5393,7 @@
 
      error = data%psls_control%error
      space_critical = data%psls_control%space_critical
-     deallocate_error_fatal = data%psls_control%space_critical
+     deallocate_error_fatal = data%psls_control%deallocate_error_fatal
 
 !  set H appropriately in the smt storage type
 

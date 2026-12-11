@@ -46,7 +46,8 @@ single_double_quadruple_modules = ["hash_MOD", "string_MOD", "string_64_MOD", "c
                                    "common_ciface_64_MOD", "clock_64_MOD", "hsl_mc68_integer_64_MOD", "hsl_zb01_integer_64_MOD", "copyright_64_MOD",
                                    "version_64_MOD", "galahad_topology_MOD", "galahad_topology_64_MOD",
                                    "galahad_version_MOD", "galahad_spmf_interfaces_MOD",
-                                   "galahad_spmf_interfaces_64_MOD",  "galahad_pastixf_interfaces_MOD", "galahad_pastixf_interfaces_64_MOD"]
+                                   "galahad_spmf_interfaces_64_MOD",  "galahad_pastixf_interfaces_MOD", "galahad_pastixf_interfaces_64_MOD",
+                                   "galahad_kinds_MOD", "galahad_kinds_64_MOD", "gal_hsl_kinds_MOD", "gal_hsl_kinds_64_MOD"]
 
 metis_adapters = ["galahad_nodend4_adapter", "galahad_nodend51_adapter", "galahad_nodend52_adapter"]
 
