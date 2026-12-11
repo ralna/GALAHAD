@@ -264,7 +264,7 @@
 !  - - - - - - - - - - - -
 
      TYPE, PUBLIC :: SHA_full_data_type
-       LOGICAL :: f_indexing
+       LOGICAL :: f_indexing = .TRUE.
        TYPE ( SHA_data_type ) :: SHA_data
        TYPE ( SHA_control_type ) :: SHA_control
        TYPE ( SHA_inform_type ) :: SHA_inform
