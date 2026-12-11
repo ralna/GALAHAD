@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 09:03 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -29,9 +29,13 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: scs_solver = 15
    INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = scs_solver
    TYPE ( QPT_problem_type ) :: p
-   TYPE ( QP_data_type ) :: data
-   TYPE ( QP_control_type ) :: control
-   TYPE ( QP_inform_type ) :: info
+
+!  the QP structures are large, and are given the SAVE attribute so that
+!  they are not placed on the stack, which may be small (e.g. on Windows)
+
+   TYPE ( QP_data_type ), SAVE :: data
+   TYPE ( QP_control_type ), SAVE :: control
+   TYPE ( QP_inform_type ), SAVE :: info
    INTEGER ( KIND = ip_ ) :: n, m, h_ne, a_ne, smt_stat, solver_number
    INTEGER ( KIND = ip_ ) :: test, tests
    INTEGER ( KIND = ip_ ) :: data_storage_type, i, sts, status, scratch_out = 56
@@ -886,9 +890,9 @@
      CHARACTER ( LEN = 4 ), DIMENSION( 6 ), PARAMETER ::                       &
        names = (/ 'QPA ', 'Qpb ', 'qpc ', 'CQP ', 'Dqp ', 'cdQP' /)
      TYPE ( QPT_problem_type ) :: pn
-     TYPE ( QP_data_type ) :: data_n
-     TYPE ( QP_control_type ) :: control_n
-     TYPE ( QP_inform_type ) :: inform_n
+     TYPE ( QP_data_type ), SAVE :: data_n
+     TYPE ( QP_control_type ), SAVE :: control_n
+     TYPE ( QP_inform_type ), SAVE :: inform_n
 
      WRITE( 6, "( /, ' solver name tests', / )" )
      failures = 0 ; obj_ref = 0.0_rp_
