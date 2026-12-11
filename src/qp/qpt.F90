@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 09:03 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -29,9 +29,13 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: scs_solver = 15
    INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = scs_solver
    TYPE ( QPT_problem_type ) :: p
-   TYPE ( QP_data_type ) :: data
-   TYPE ( QP_control_type ) :: control
-   TYPE ( QP_inform_type ) :: info
+
+!  the QP structures are large, and are given the SAVE attribute so that
+!  they are not placed on the stack, which may be small (e.g. on Windows)
+
+   TYPE ( QP_data_type ), SAVE :: data
+   TYPE ( QP_control_type ), SAVE :: control
+   TYPE ( QP_inform_type ), SAVE :: info
    INTEGER ( KIND = ip_ ) :: n, m, h_ne, a_ne, smt_stat, solver_number
    INTEGER ( KIND = ip_ ) :: test, tests
    INTEGER ( KIND = ip_ ) :: data_storage_type, i, sts, status, scratch_out = 56
@@ -873,12 +877,15 @@
 
 !  Solve a small QP with each of the GALAHAD solvers, named in mixed case and
 !  passed as a string of length 30. Each solve must succeed, report a
-!  positive iteration count, and give the same objective value
+!  positive iteration count, and give the same objective value. A solver is
+!  skipped if it reports that the requested linear solver, or an option it
+!  needs, is unavailable (as happens for some linear solvers, e.g. PaStiX)
 
 !  Local variables
 
      INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
-     INTEGER ( KIND = ip_ ) :: k, s, failures
+     INTEGER ( KIND = ip_ ) :: k, s, failures, sub_status
+     LOGICAL :: have_ref
      INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_n
      INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_n
      REAL ( KIND = rp_ ) :: obj_ref
@@ -886,12 +893,12 @@
      CHARACTER ( LEN = 4 ), DIMENSION( 6 ), PARAMETER ::                       &
        names = (/ 'QPA ', 'Qpb ', 'qpc ', 'CQP ', 'Dqp ', 'cdQP' /)
      TYPE ( QPT_problem_type ) :: pn
-     TYPE ( QP_data_type ) :: data_n
-     TYPE ( QP_control_type ) :: control_n
-     TYPE ( QP_inform_type ) :: inform_n
+     TYPE ( QP_data_type ), SAVE :: data_n
+     TYPE ( QP_control_type ), SAVE :: control_n
+     TYPE ( QP_inform_type ), SAVE :: inform_n
 
      WRITE( 6, "( /, ' solver name tests', / )" )
-     failures = 0 ; obj_ref = 0.0_rp_
+     failures = 0 ; obj_ref = 0.0_rp_ ; have_ref = .FALSE.
      pn%n = n ; pn%m = m ; pn%f = 1.0_rp_
      ALLOCATE( pn%G( n ), pn%X_l( n ), pn%X_u( n ), pn%C( m ), pn%C_l( m ),    &
                pn%C_u( m ), pn%X( n ), pn%Y( m ), pn%Z( n ) )
@@ -915,13 +922,41 @@
        CALL WHICH_sls( control_n )
        control_n%infinity = infty
        CALL QP_solve( pn, data_n, control_n, inform_n, C_stat_n, B_stat_n )
-       IF ( k == 1 ) obj_ref = inform_n%obj
+
+!  the status returned by the solver itself
+
+       SELECT CASE ( k )
+       CASE ( 1 )
+         sub_status = inform_n%QPA_inform%status
+       CASE ( 2 )
+         sub_status = inform_n%QPB_inform%status
+       CASE ( 3 )
+         sub_status = inform_n%QPC_inform%status
+       CASE ( 4 )
+         sub_status = inform_n%CQP_inform%status
+       CASE ( 5 )
+         sub_status = inform_n%DQP_inform%status
+       CASE DEFAULT
+         sub_status = inform_n%CDQP_inform%status
+       END SELECT
+       IF ( inform_n%status /= 0 .AND.                                         &
+            ( sub_status == GALAHAD_error_unknown_solver .OR.                  &
+              sub_status == GALAHAD_unavailable_option ) ) THEN
+         WRITE( 6, "( ' solver ', A, ': status = ', I0, ' skipped' )" )        &
+           TRIM( name ), sub_status
+         CALL QP_terminate( data_n, control_n, inform_n )
+         CYCLE
+       END IF
+       IF ( .NOT. have_ref .AND. inform_n%status == 0 ) THEN
+         obj_ref = inform_n%obj ; have_ref = .TRUE.
+       END IF
        IF ( inform_n%status /= 0 .OR. inform_n%iter <= 0 .OR.                  &
             ABS( inform_n%obj - obj_ref ) >                                    &
               EPSILON( 1.0_rp_ ) ** 0.25 * MAX( 1.0_rp_, ABS( obj_ref ) ) ) THEN
-         WRITE( 6, "( ' solver ', A, ': status = ', I0, ', iter = ', I0,       &
-        &             ', obj = ', ES12.4, ' FAILED' )" ) TRIM( name ),         &
-           inform_n%status, inform_n%iter, inform_n%obj
+         WRITE( 6, "( ' solver ', A, ': status = ', I0, ' (', I0, '),',        &
+        &             ' iter = ', I0, ', obj = ', ES12.4, ' FAILED' )" )       &
+           TRIM( name ), inform_n%status, sub_status, inform_n%iter,           &
+           inform_n%obj
          failures = failures + 1
        ELSE
          WRITE( 6, "( ' solver ', A, ': ', I0, ' iterations' )" )              &
