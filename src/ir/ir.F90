@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -255,6 +255,7 @@
 !   maximum-refinements                            1
 !   acceptable-residual-relative                   2.0D-15
 !   acceptable-residual-absolute                   2.0D-15
+!   required-residual-relative                     7.4D-4
 !   record-residuals                               F
 !   space-critical                                 F
 !   deallocate-error-fatal                         F
@@ -349,6 +350,9 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( acceptable_residual_absolute ),        &
                                   control%acceptable_residual_absolute,        &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( required_residual_relative ),          &
+                                  control%required_residual_relative,          &
                                   control%error )
 
 !  Set logical values

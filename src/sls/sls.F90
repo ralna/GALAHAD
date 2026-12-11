@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -2794,7 +2794,7 @@
 !  full-row-threshold                                100
 !  pivot-row-search-when-indefinite                  10
 !  scaling                                           0
-!  scale_maxit                                       0
+!  scale-maxit                                       0
 !  scale-thresh                                      0.1
 !  max-iterative-refinements                         0
 !  array-increase-factor                             2.0
@@ -2953,7 +2953,7 @@
      spec( full_row_threshold )%keyword = 'full-row-threshold'
      spec( row_search_indefinite )%keyword = 'pivot-row-search-when-indefinite'
      spec( scaling )%keyword = 'scaling'
-     spec( scale_maxit )%keyword = 'scale_maxit'
+     spec( scale_maxit )%keyword = 'scale-maxit'
      spec( max_iterative_refinements )%keyword = 'max-iterative-refinements'
      spec( matrix_file_device )%keyword = 'matrix-file-device'
 

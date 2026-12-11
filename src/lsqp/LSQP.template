@@ -10,6 +10,7 @@
 ! initial-real-workspace                            1000
 ! maximum-refinements                               1
 ! maximum-poor-iterations-before-infeasible         200
+! barrier-fixed-until-iteration                     1
 ! indicator-type-used                               3
 ! extrapolate-solution                              0
 ! path-history-length                               1
@@ -49,3 +50,4 @@
 ! deallocate-error-fatal                            no
 ! generate-sif-file                                 no
 ! sif-file-name                                     LSQPPROB.SIF
+! output-line-prefix                                ""

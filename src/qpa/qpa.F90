@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -707,7 +707,10 @@
 !  temporarily-perturb-constraint-bounds             T
 !  array-syntax-worse-than-do-loop                   F
 !  generate-sif-file                                 F
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
 !  symmetric-linear-equation-solver                  slblt
+!  output-line-prefix                                ""
 !  sif-file-name                                     QPAPROB.SIF
 ! END QPA SPECIFICATIONS
 
@@ -721,7 +724,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 47
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 50
       CHARACTER( LEN = 3 ), PARAMETER :: specname = 'QPA'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
 
@@ -780,11 +783,14 @@
       spec( 38 )%keyword = 'temporarily-perturb-constraint-bounds'
       spec( 39 )%keyword = 'array-syntax-worse-than-do-loop'
       spec( 42 )%keyword = 'generate-sif-file'
+      spec( 48 )%keyword = 'space-critical'
+      spec( 49 )%keyword = 'deallocate-error-fatal'
 
 !  Character key-words
 
       spec( 44 )%keyword = 'sif-file-name'
       spec( 45 )%keyword = 'symmetric-linear-equation-solver'
+      spec( 50 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -855,7 +861,7 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( 25 ), control%increase_rho_g_factor,   &
                                   control%error )
-      CALL SPECFILE_assign_value( spec( 26 ), control%increase_rho_g_factor,   &
+      CALL SPECFILE_assign_value( spec( 26 ), control%increase_rho_b_factor,   &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 27 ),                                  &
                                   control%infeas_g_improved_by_factor,         &
@@ -900,12 +906,18 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( 42 ), control%generate_sif_file,       &
                                   control%error )
+      CALL SPECFILE_assign_value( spec( 48 ), control%space_critical,          &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( 49 ), control%deallocate_error_fatal,  &
+                                  control%error )
 
 !  Set character value
 
       CALL SPECFILE_assign_value( spec( 44 ), control%sif_file_name,           &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 45 ), control%symmetric_linear_solver, &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( 50 ), control%prefix,                  &
                                   control%error )
 
 !  Read the specfiles for SLS

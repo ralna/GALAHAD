@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -280,6 +280,7 @@
 !  zero-polynomial-tolerance                         2.2D-15
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
+!  output-line-prefix                                ""
 ! END ROOTS SPECIFICATIONS
 
 !  Dummy arguments
@@ -329,7 +330,7 @@
 
 !  Character key-words
 
-      spec( prefix )%keyword = '""'
+      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 

@@ -43,6 +43,7 @@
 ! try-every-order-of-series                         yes
 ! move-final-solution-onto-bound                    no
 ! cross-over-solution                               yes
+! solve-reduced-pounce-system                       yes
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
 ! generate-sif-file                                 no

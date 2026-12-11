@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-11-23 AT 15:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_IR_TEST  !  further work needed!!
    USE GALAHAD_KINDS_precision
@@ -17,6 +17,29 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: ne = 7
    REAL ( KIND = rp_ ) :: B( n ), X( n )
    INTEGER ( KIND = ip_ ) :: s
+!  check that the specification file sets required-residual-relative
+
+   BLOCK
+     TYPE ( IR_data_type ), SAVE :: sdata
+     TYPE ( IR_control_type ), SAVE :: control
+     TYPE ( IR_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL IR_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN IR SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  required-residual-relative  0.5' )" )
+     WRITE( spec_unit, "( 'END IR SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL IR_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%required_residual_relative /= 0.5_rp_ ) THEN
+       WRITE( 6, "( ' IR specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL IR_terminate( sdata, control, inform )
+     WRITE( 6, "( ' IR specification file test passed' )" )
+   END BLOCK
+
 ! Read matrix order and number of entries
    matrix%n = n
    matrix%ne = ne

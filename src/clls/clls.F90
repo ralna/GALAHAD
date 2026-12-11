@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -779,6 +779,7 @@
 !  try-every-order-of-series                         T
 !  move-final-solution-onto-bound                    F
 !  cross-over-solution                               T
+!  solve-reduced-pounce-system                       T
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
@@ -855,7 +856,9 @@
                                              = feasol + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: crossover                           &
                                              = balance_initial_complentarity + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical = crossover + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: reduced_pounce_system = crossover + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical                      &
+                                             = reduced_pounce_system + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: deallocate_error_fatal              &
                                              = space_critical + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: generate_sif_file                   &
@@ -929,6 +932,7 @@
       spec( balance_initial_complentarity )%keyword =                          &
         'balance-initial-complentarity'
       spec( crossover )%keyword = 'cross-over-solution'
+      spec( reduced_pounce_system )%keyword = 'solve-reduced-pounce-system'
       spec( space_critical )%keyword = 'space-critical'
       spec( deallocate_error_fatal )%keyword = 'deallocate-error-fatal'
       spec( generate_sif_file )%keyword = 'generate-sif-file'
@@ -1096,6 +1100,9 @@
                                  control%error )
      CALL SPECFILE_assign_value( spec( crossover ),                            &
                                  control%crossover,                            &
+                                 control%error )
+     CALL SPECFILE_assign_value( spec( reduced_pounce_system ),                &
+                                 control%reduced_pounce_system,                &
                                  control%error )
      CALL SPECFILE_assign_value( spec( space_critical ),                       &
                                  control%space_critical,                       &

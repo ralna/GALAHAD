@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -114,6 +114,11 @@
       TYPE ( BQPB_inform_type ), INTENT( OUT ) :: inform
 
       CALL CQP_initialize( data, control, inform )
+
+!  use names for the SIF and QPLIB files that identify BQPB
+
+      control%sif_file_name = 'BQPBPROB.SIF'
+      control%qplib_file_name = 'BQPBPROB.qplib'
       RETURN
 
 !  End of BQPB_initialize
@@ -215,8 +220,8 @@
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  generate-qplib-file                               F
-!  sif-file-name                                     CQPPROB.SIF
-!  qplib-file-name                                   CQPPROB.qplib
+!  sif-file-name                                     BQPBPROB.SIF
+!  qplib-file-name                                   BQPBPROB.qplib
 !  output-line-prefix                                ""
 ! END BQPB SPECIFICATIONS (DEFAULT)
 

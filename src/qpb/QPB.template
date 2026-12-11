@@ -57,3 +57,4 @@
 ! deallocate-error-fatal                            no
 ! generate-sif-file                                 no
 ! sif-file-name                                     QPBPROB.SIF
+! output-line-prefix                                ""

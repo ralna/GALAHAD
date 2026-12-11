@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -202,9 +202,7 @@
      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical = print_level + 1
      INTEGER ( KIND = ip_ ), PARAMETER :: deallocate_error_fatal               &
                                             = space_critical + 1
-     INTEGER ( KIND = ip_ ), PARAMETER :: alive_file                           &
-                                            = deallocate_error_fatal + 1
-     INTEGER ( KIND = ip_ ), PARAMETER :: prefix = alive_file + 1
+     INTEGER ( KIND = ip_ ), PARAMETER :: prefix = deallocate_error_fatal + 1
      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = prefix
      CHARACTER( LEN = 4 ), PARAMETER :: specname = 'HASH'
      TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
@@ -226,7 +224,6 @@
 
 !  Character key-words
 
-     spec( alive_file )%keyword = 'alive-filename'
      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile

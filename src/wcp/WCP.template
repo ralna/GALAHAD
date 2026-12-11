@@ -45,3 +45,4 @@
 ! balance-initial-complementarity                   no
 ! record-x-status                                   yes
 ! record-c-status                                   yes
+! output-line-prefix                                ""

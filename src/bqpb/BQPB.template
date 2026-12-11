@@ -50,6 +50,6 @@
 ! deallocate-error-fatal                            F
 ! generate-sif-file                                 F
 ! generate-qplib-file                               F
-! sif-file-name                                     CQPPROB.SIF
-! qplib-file-name                                   CQPPROB.qplib
+! sif-file-name                                     BQPBPROB.SIF
+! qplib-file-name                                   BQPBPROB.qplib
 ! output-line-prefix                                ""

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -125,6 +125,11 @@
       TYPE ( BLLSB_inform_type ), INTENT( OUT ) :: inform
 
       CALL CLLS_initialize( data, control, inform )
+
+!  use names for the SIF and QPLIB files that identify BLLSB
+
+      control%sif_file_name = 'BLLSBPROB.SIF'
+      control%qplib_file_name = 'BLLSBPROB.qplib'
       RETURN
 
 !  End of BLLSB_initialize
@@ -224,8 +229,8 @@
 !  generate-sif-file                                 F
 !  generate-qplib-file                               F
 !  symmetric-linear-equation-solver                  slblt
-!  sif-file-name                                     CLLSPROB.SIF
-!  qplib-file-name                                   CLLSPROB.qplib
+!  sif-file-name                                     BLLSBPROB.SIF
+!  qplib-file-name                                   BLLSBPROB.qplib
 !  output-line-prefix                                ""
 ! END BLLSB SPECIFICATIONS (DEFAULT)
 

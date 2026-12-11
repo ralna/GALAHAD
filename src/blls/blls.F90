@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -512,6 +512,7 @@
 !  dual-accuracy-required                            6.8D-6
 !  identical-bounds-tolerance                        2.2D-16
 !  cg-relative-accuracy-required                     0.01
+!  cg-absolute-accuracy-required                     1.5D-8
 !  maximum-arcsearch-stepsize                        1.0D+20
 !  initial-arcsearch-stepsize                        1.0
 !  arcsearch-reduction-factor                        5.0D-1
@@ -613,6 +614,7 @@
      spec( stop_d )%keyword = 'dual-accuracy-required'
      spec( identical_bounds_tol )%keyword = 'identical-bounds-tolerance'
      spec( stop_cg_relative )%keyword = 'cg-relative-accuracy-required'
+     spec( stop_cg_absolute )%keyword = 'cg-absolute-accuracy-required'
      spec( alpha_max )%keyword = 'maximum-arcsearch-stepsize'
      spec( alpha_initial )%keyword = 'initial-arcsearch-stepsize'
      spec( alpha_reduction )%keyword = 'arcsearch-reduction-factor'

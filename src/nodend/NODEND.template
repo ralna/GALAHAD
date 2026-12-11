@@ -1,3 +1,6 @@
+!  error-printout-device                             6
+!  printout-device                                   6
+!  print-level                                       0
 !  version                                           5.2
 !  metis4-ptype                                      0
 !  metis4-ctype                                      3

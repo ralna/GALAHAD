@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -712,6 +712,7 @@
 !  balance-initial-complementarity                   F
 !  record-x-status                                   T
 !  record-c-status                                   T
+!  output-line-prefix                                ""
 ! END WCP SPECIFICATIONS (DEFAULT)
 
 !  Dummy arguments
@@ -724,7 +725,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 47
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 48
       CHARACTER( LEN = 3 ), PARAMETER :: specname = 'WCP'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
 
@@ -785,6 +786,10 @@
       spec( 37 )%keyword = 'deallocate-error-fatal'
       spec( 44 )%keyword = 'record-x-status'
       spec( 45 )%keyword = 'record-c-status'
+
+!  Character key-words
+
+      spec( 48 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -904,6 +909,11 @@
       CALL SPECFILE_assign_value( spec( 44 ), control%record_x_status,         &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 45 ), control%record_c_status,         &
+                                  control%error )
+
+!  Set character values
+
+      CALL SPECFILE_assign_value( spec( 48 ), control%prefix,                  &
                                   control%error )
 
 !  Read the specfile for FDC

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 14:12 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1288,6 +1288,32 @@
    CALL REFINE_TESTS( )
    CALL CONSTRAINT_VALUE_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets converted-sif-file-name and
+!  converted-qplib-file-name
+
+   BLOCK
+     TYPE ( L1QP_data_type ), SAVE :: sdata
+     TYPE ( L1QP_control_type ), SAVE :: control
+     TYPE ( L1QP_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL L1QP_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN L1QP SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  converted-sif-file-name  CONV.SIF' )" )
+     WRITE( spec_unit, "( '  converted-qplib-file-name  CONV.qplib' )" )
+     WRITE( spec_unit, "( 'END L1QP SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL L1QP_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%converted_sif_file_name /= 'CONV.SIF' .OR.                   &
+          control%converted_qplib_file_name /= 'CONV.qplib' ) THEN
+       WRITE( 6, "( ' L1QP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL L1QP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' L1QP specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
 

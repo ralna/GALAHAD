@@ -48,6 +48,6 @@
 ! generate-sif-file                                 no
 ! generate-qplib-file                               no
 ! symmetric-linear-equation-solver                  slblt
-! sif-file-name                                     CLLSPROB.SIF
-! qplib-file-name                                   CLLSPROB.qplib
+! sif-file-name                                     BLLSBPROB.SIF
+! qplib-file-name                                   BLLSBPROB.qplib
 ! output-line-prefix                                ""
