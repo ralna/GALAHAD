@@ -62,6 +62,23 @@ metis_symbols = ["PrintBackTrace", "errexit", "getpathname", "iAllocMatrix", "iF
                  "rpqFree", "rpqGetTop", "rpqInit", "rpqInsert", "rpqLength", "rpqReset", "rpqSeeKey", "rpqSeeTopKey", "rpqSeeTopVal",
                  "rpqUpdate", "rrealloc", "rscale", "rset", "rsmalloc", "rsortd", "rsorti", "rsum", "uvwsorti"]
 
+# Names fixed by the authors of the optional external packages, exported by
+# the stand-ins compiled when a package is not available (src/dum: BPMPD,
+# BQPD, HiGHS, NAG, SCS) and by the common blocks through which GALAHAD sets
+# the parameters of BPMPD (src/external/bpmpd) and BQPD
+external_symbols = ["bpmpdx_", "ascal_", "compl_", "drop_", "factor_", "initv_",
+                    "itref_", "numer_", "param_", "predc_", "predp_", "pretol_",
+                    "regul_", "setden_", "sprnod_", "toler_",
+                    "bqpd_", "epsc_", "gdotx_", "iprintc_", "noutc_",
+                    "refactorc_", "repc_", "wsc_",
+                    "e04npf_", "e04nqf_", "e04nrf_", "e04nsf_", "e04ntf_",
+                    "e04nuf_", "x04aaf_",
+                    "scs", "scs_finish", "scs_init", "scs_set_default_settings",
+                    "scs_solve", "scs_update", "scs_version"]
+
+# and by the stand-ins for the Fortran interface modules of OSQP and QPALM
+external_module_prefixes = ["__osqp_MOD_", "__qpalm_fiface_MOD_"]
+
 unknown_symbols = ["errexit", "getpathname", "gkfooo", "main", "PrintBackTrace",
                    "Test_ND", "VerifyND", "xerbla2_"]
 
@@ -83,8 +100,10 @@ for (symbols1, symbols2, int1, int2, name) in symbols_combinations
     flag11 = mapreduce(x -> symbol == x, |, unknown_symbols)
     flag12 = mapreduce(x -> symbol == x || symbol == x * "_64", |, metis_adapters)
     flag13 = mapreduce(x -> symbol == x * "_51" || symbol == x * "_51_64" || symbol == x * "_52" || symbol == x * "_52_64", |, metis_symbols)
+    flag14 = mapreduce(x -> symbol == x, |, external_symbols) || startswith(symbol, "Highs_")
+    flag15 = mapreduce(x -> startswith(symbol, x), |, external_module_prefixes)
     if !flag1 && !flag2 && !flag3 && !flag4 && !flag5 && !flag6 && !flag7 && !flag8 && !flag9 && !flag10
-      if !flag11 && !flag12 && !flag13
+      if !flag11 && !flag12 && !flag13 && !flag14 && !flag15
         println(symbol)
         global n = n+1
       end
