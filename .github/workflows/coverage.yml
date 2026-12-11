@@ -74,7 +74,6 @@ jobs:
       run: |
         mkdir -p builddir/coverage
         gcovr --root . builddir \
-              --jobs $(nproc) \
               --exclude-directories '.*_(single|double|quadruple)\.p' \
               --exclude 'src/external/metis4/' \
               --exclude 'src/nodend/metis5[12]/' \
