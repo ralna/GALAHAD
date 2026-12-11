@@ -138,10 +138,10 @@ For instance, if the new package is named `abcd`, insert the
 following line in `wrapper.jl`:
 
 ```julia
-(name == "all" || name == "abcd") && wrapper("abcd", ["$galahad/galahad_abcd.h"], optimized, run_sif=bool, run_qplib=bool)
+(name == "all" || name == "abcd") && wrapper("abcd", ["$galahad/galahad_abcd.h"], optimized)
 ```
 
-If binaries are available for the new package, you also need to update the docstrings of `run_qplib` and `run_sif` in `GALAHAD/GALAHAD.jl/src/utils.jl` to add the symbol `:abcd` as an available solver.
+If the new package has a SIF or QPLIB interface, it is available through the generic executables `run_sif_<precision>` and `run_qplib_<precision>` (see `README.meson`): no Julia wrapper needs to be generated, but please add the symbol `:abcd` to the list of supported solvers in the docstrings of `run_sif` and `run_qplib` in `GALAHAD/GALAHAD.jl/src/utils.jl`.
 
 Please also check the variables `nonparametric_structures_float` and
 `nonparametric_structures_int` in `rewriter.jl` to specify whether a structure should be

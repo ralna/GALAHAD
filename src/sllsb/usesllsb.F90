@@ -30,17 +30,12 @@
       USE GALAHAD_NORMS_precision, ONLY: TWO_NORM
       USE GALAHAD_SLLSB_precision
       USE GALAHAD_SLS_precision
-      USE GALAHAD_PRESOLVE_precision
       USE GALAHAD_SPECFILE_precision
       USE GALAHAD_STRING, ONLY: STRING_upper_word
       USE GALAHAD_COPYRIGHT
       USE GALAHAD_SYMBOLS,                                                     &
-          ACTIVE    => GALAHAD_ACTIVE,                                         &
-          TRACE     => GALAHAD_TRACE,                                          &
-          DEBUG     => GALAHAD_DEBUG,                                          &
           GENERAL   => GALAHAD_GENERAL,                                        &
           ALL_ZEROS => GALAHAD_ALL_ZEROS
-      USE GALAHAD_SCALE_precision
 
       IMPLICIT NONE
 
@@ -84,7 +79,7 @@
       INTEGER ( KIND = ip_ ) :: i, j, l, nea, status
       INTEGER ( KIND = ip_ ) :: mfixed, mdegen, nfixed, ndegen, mequal, mredun
       INTEGER ( KIND = ip_ ) :: alloc_stat, cutest_status, A_ne, Ao_ne, iter
-      REAL :: time, timeo, times, timet, timep1, timep2, timep3, timep4
+      REAL :: time, timeo, times, timet
       REAL ( KIND = rp_ ) :: clock, clocko, clocks, clockt
       REAL ( KIND = rp_ ) :: objf, stopr, dummy
       REAL ( KIND = rp_ ) :: res_c, res_k, max_cs, max_d
@@ -105,17 +100,6 @@
 !  write-problem-data                        NO
 !  problem-data-file-name                    SLLSB.data
 !  problem-data-file-device                  26
-!  write-initial-sif                         NO
-!  initial-sif-file-name                     INITIAL.SIF
-!  initial-sif-file-device                   51
-!  scale-problem                             0
-!  pre-solve-problem                         NO
-!  write-presolved-sif                       NO
-!  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 50
-!  write-scaled-sif                          NO
-!  scaled-sif-file-name                      SCALED.SIF
-!  scaled-sif-file-device                    58
 !  solve-problem                             YES
 !  print-full-solution                       NO
 !  write-solution                            NO
@@ -124,7 +108,6 @@
 !  write-result-summary                      NO
 !  result-summary-file-name                  SLLSBRES.d
 !  result-summary-file-device                47
-!  perturb-bounds-by                         0.0
 !  regularization-weight                     0.0
 !  save-checkpoint-info                      NO
 !  checkpoint-fine-name                      SLLSB.checkpoints
@@ -133,32 +116,20 @@
 
 !  Default values for specfile-defined parameters
 
-      INTEGER ( KIND = ip_ ) :: scale = 0
       INTEGER ( KIND = ip_ ) :: dfiledevice = 26
-      INTEGER ( KIND = ip_ ) :: ifiledevice = 51
-      INTEGER ( KIND = ip_ ) :: pfiledevice = 50
-      INTEGER ( KIND = ip_ ) :: qfiledevice = 58
       INTEGER ( KIND = ip_ ) :: rfiledevice = 47
       INTEGER ( KIND = ip_ ) :: sfiledevice = 62
       INTEGER ( KIND = ip_ ) :: cfiledevice = 65
       LOGICAL :: write_problem_data   = .FALSE.
-      LOGICAL :: write_initial_sif    = .FALSE.
-      LOGICAL :: write_presolved_sif  = .FALSE.
-      LOGICAL :: write_scaled_sif     = .FALSE.
       LOGICAL :: write_solution       = .FALSE.
       LOGICAL :: write_result_summary = .FALSE.
       LOGICAL :: write_checkpoints = .FALSE.
       CHARACTER ( LEN = 30 ) :: dfilename = 'SLLSB.data'
-      CHARACTER ( LEN = 30 ) :: ifilename = 'INITIAL.SIF'
-      CHARACTER ( LEN = 30 ) :: pfilename = 'PRESOLVE.SIF'
-      CHARACTER ( LEN = 30 ) :: qfilename = 'SCALED.SIF'
       CHARACTER ( LEN = 30 ) :: rfilename = 'SLLSBRES.d'
       CHARACTER ( LEN = 30 ) :: sfilename = 'SLLSBSOL.d'
       CHARACTER ( LEN = 30 ) :: cfilename = 'SLLSB.checkpoints'
-      LOGICAL :: do_presolve = .FALSE.
       LOGICAL :: do_solve = .TRUE.
       LOGICAL :: fulsol = .FALSE.
-      REAL ( KIND = rp_ ) :: pert_bnd = zero
       REAL ( KIND = rp_ ) :: regularization_weight = zero
 
 !  Output file characteristics
@@ -176,13 +147,6 @@
       TYPE ( SLLSB_control_type ) :: control
       TYPE ( SLLSB_inform_type ) :: inform
       TYPE ( QPT_problem_type ) :: prob
-      TYPE ( PRESOLVE_control_type ) :: PRE_control
-      TYPE ( PRESOLVE_inform_type )  :: PRE_inform
-      TYPE ( PRESOLVE_data_type )    :: PRE_data
-      TYPE ( SCALE_trans_type ) :: SCALE_trans
-      TYPE ( SCALE_data_type ) :: SCALE_data
-      TYPE ( SCALE_control_type ) :: SCALE_control
-      TYPE ( SCALE_inform_type ) :: SCALE_inform
 
 !  Allocatable arrays
 
@@ -205,15 +169,15 @@
         spec( 1 )%keyword = 'write-problem-data'
         spec( 2 )%keyword = 'problem-data-file-name'
         spec( 3 )%keyword = 'problem-data-file-device'
-        spec( 4 )%keyword = 'write-initial-sif'
-        spec( 5 )%keyword = 'initial-sif-file-name'
-        spec( 6 )%keyword = 'initial-sif-file-device'
+        spec( 4 )%keyword = ''
+        spec( 5 )%keyword = ''
+        spec( 6 )%keyword = ''
         spec( 7 )%keyword = ''
-        spec( 8 )%keyword = 'scale-problem'
-        spec( 9 )%keyword = 'pre-solve-problem'
-        spec( 10 )%keyword = 'write-presolved-sif'
-        spec( 11 )%keyword = 'presolved-sif-file-name'
-        spec( 12 )%keyword = 'presolved-sif-file-device'
+        spec( 8 )%keyword = ''
+        spec( 9 )%keyword = ''
+        spec( 10 )%keyword = ''
+        spec( 11 )%keyword = ''
+        spec( 12 )%keyword = ''
         spec( 13 )%keyword = 'solve-problem'
         spec( 14 )%keyword = 'print-full-solution'
         spec( 15 )%keyword = 'write-solution'
@@ -222,10 +186,10 @@
         spec( 18 )%keyword = 'write-result-summary'
         spec( 19 )%keyword = 'result-summary-file-name'
         spec( 20 )%keyword = 'result-summary-file-device'
-        spec( 21 )%keyword = 'perturb-bounds-by'
-        spec( 22 )%keyword = 'write-scaled-sif'
-        spec( 23 )%keyword = 'scaled-sif-file-name'
-        spec( 24 )%keyword = 'scaled-sif-file-device'
+        spec( 21 )%keyword = ''
+        spec( 22 )%keyword = ''
+        spec( 23 )%keyword = ''
+        spec( 24 )%keyword = ''
         spec( 25 )%keyword = 'regularization-weight'
         spec( 26 )%keyword = ''
         spec( 27 )%keyword = 'save-checkpoint-info'
@@ -241,14 +205,6 @@
         CALL SPECFILE_assign_logical( spec( 1 ), write_problem_data, errout )
         CALL SPECFILE_assign_string ( spec( 2 ), dfilename, errout )
         CALL SPECFILE_assign_integer( spec( 3 ), dfiledevice, errout )
-        CALL SPECFILE_assign_logical( spec( 4 ), write_initial_sif, errout )
-        CALL SPECFILE_assign_string ( spec( 5 ), ifilename, errout )
-        CALL SPECFILE_assign_integer( spec( 6 ), ifiledevice, errout )
-        CALL SPECFILE_assign_integer( spec( 8 ), scale, errout )
-        CALL SPECFILE_assign_logical( spec( 9 ), do_presolve, errout )
-        CALL SPECFILE_assign_logical( spec( 10 ), write_presolved_sif, errout )
-        CALL SPECFILE_assign_string ( spec( 11 ), pfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 12 ), pfiledevice, errout )
         CALL SPECFILE_assign_logical( spec( 13 ), do_solve, errout )
         CALL SPECFILE_assign_logical( spec( 14 ), fulsol, errout )
         CALL SPECFILE_assign_logical( spec( 15 ), write_solution, errout )
@@ -257,10 +213,6 @@
         CALL SPECFILE_assign_logical( spec( 18 ), write_result_summary, errout )
         CALL SPECFILE_assign_string ( spec( 19 ), rfilename, errout )
         CALL SPECFILE_assign_integer( spec( 20 ), rfiledevice, errout )
-        CALL SPECFILE_assign_real( spec( 21 ), pert_bnd, errout )
-        CALL SPECFILE_assign_logical( spec( 22 ), write_scaled_sif, errout )
-        CALL SPECFILE_assign_string ( spec( 23 ), qfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 24 ), qfiledevice, errout )
         CALL SPECFILE_assign_real( spec( 25 ), regularization_weight, errout )
         CALL SPECFILE_assign_logical( spec( 27 ), write_checkpoints, errout )
         CALL SPECFILE_assign_string ( spec( 28 ), cfilename, errout )
@@ -448,28 +400,6 @@
 
       CALL CPU_TIME( times ) ; CALL CLOCK_time( clocks )
 
-!  Perturb bounds if required
-
-      IF ( pert_bnd /= zero ) THEN
-        DO i = 1, n
-          IF (  prob%X_l( i ) /= prob%X_u( i ) ) THEN
-            IF ( prob%X_l( i ) > - infinity )                                  &
-              prob%X_l( i ) = prob%X_l( i ) - pert_bnd
-            IF ( prob%X_u( i ) < infinity )                                    &
-              prob%X_u( i ) = prob%X_u( i ) + pert_bnd
-          END IF
-        END DO
-
-        DO i = 1, m
-          IF (  prob%C_l( i ) /= prob%C_u( i ) ) THEN
-            IF ( prob%C_l( i ) > - infinity )                                  &
-              prob%C_l( i ) = prob%C_l( i ) - pert_bnd
-            IF ( prob%C_u( i ) < infinity )                                    &
-              prob%C_u( i ) = prob%C_u( i ) + pert_bnd
-          END IF
-        END DO
-      END IF
-
 !  If required, print out the (raw) problem data
 
       IF ( write_problem_data ) THEN
@@ -554,9 +484,6 @@
 
       IF ( is_specfile )                                                       &
         CALL SLLSB_read_specfile( control, input_specfile )
-      IF ( scale /= 0 )                                                        &
-        CALL SCALE_read_specfile( SCALE_control, input_specfile )
-!     SCALE_control%print_level = control%print_level
 
       printo = out > 0 .AND. control%print_level > 0
       printe = out > 0 .AND. control%print_level >= 0
@@ -566,149 +493,13 @@
 
       prob%C = zero
 
-!  If required, scale the problem
-
-      IF ( scale < 0 ) THEN
-        CALL SCALE_get( prob, - scale, SCALE_trans, SCALE_data,                &
-                        SCALE_control, SCALE_inform )
-        IF ( SCALE_inform%status < 0 ) THEN
-          WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" )   &
-            SCALE_inform%status
-          STOP
-        END IF
-        CALL SCALE_apply( prob, SCALE_trans, SCALE_data,                       &
-                          SCALE_control, SCALE_inform )
-        IF ( SCALE_inform%status < 0 ) THEN
-          WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" )   &
-            SCALE_inform%status
-          STOP
-        END IF
-        IF ( write_scaled_sif )                                                &
-          CALL QPT_write_to_sif( prob, pname, qfilename, qfiledevice,          &
-                                 .FALSE., .FALSE., infinity )
-      END IF
-
-!  If the preprocessor is to be used, or the problem to be output,
-!  allocate sufficient space
-
-      IF ( write_initial_sif .OR. do_presolve ) THEN
-
-        ALLOCATE( prob%X_status( n ), STAT = alloc_stat )
-        IF ( alloc_stat /= 0 ) THEN
-          IF ( printe ) WRITE( out, 2150 ) 'X_status', alloc_stat
-          STOP
-        END IF
-        prob%X_status = ACTIVE
-
-        ALLOCATE( prob%C_status( m ), STAT = alloc_stat )
-        IF ( alloc_stat /= 0 ) THEN
-          IF ( printe ) WRITE( out, 2150 ) 'X_status', alloc_stat
-          STOP
-        END IF
-        prob%C_status = ACTIVE
-
-        ALLOCATE( prob%Z_l( n ), prob%Z_u( n ), STAT = alloc_stat )
-        IF ( alloc_stat /= 0 ) THEN
-          IF ( printe ) WRITE( out, 2150 ) 'Z_lu', alloc_stat
-          STOP
-        END IF
-        prob%Z_l( : n ) = - infinity
-        prob%Z_u( : n ) =   infinity
-
-        ALLOCATE( prob%Y_l( m ), prob%Y_u( m ), STAT = alloc_stat )
-        IF ( alloc_stat /= 0 ) THEN
-          IF ( printe ) WRITE( out, 2150 ) 'C_lu', alloc_stat
-          STOP
-        END IF
-        prob%Y_l( : m ) = - infinity
-        prob%Y_u( : m ) =   infinity
-
-!  Writes the initial SIF file, if needed
-
-        IF ( write_initial_sif ) THEN
-          CALL QPT_write_to_sif( prob, pname, ifilename, ifiledevice,          &
-                                 .FALSE., .FALSE., infinity )
-          IF ( .NOT. ( do_presolve .OR. do_solve ) ) STOP
-        END IF
-      END IF
-
-!  Presolve
-
-      IF ( do_presolve ) THEN
-
-        CALL CPU_TIME( timep1 )
-
-!       set the control variables
-
-        CALL PRESOLVE_initialize( PRE_control, PRE_inform, PRE_data )
-        IF ( is_specfile )                                                     &
-          CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
-
-        IF ( PRE_inform%status /= 0 ) STOP
-
-!       Overide some defaults
-
-        PRE_control%infinity = control%infinity
-        PRE_control%c_accuracy = ten * control%stop_abs_p
-        PRE_control%z_accuracy = ten * control%stop_abs_d
-
-!  Call the presolver
-
-        CALL PRESOLVE_apply( prob, PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status < 0 ) THEN
-          WRITE( out, "( ' ERROR return from PRESOLVE (status =', I6, ')' )" ) &
-            PRE_inform%status
-          STOP
-        END IF
-
-        CALL CPU_TIME( timep2 )
-
-        A_ne = MAX( 0, prob%A%ptr( prob%m + 1 ) - 1 )
-        Ao_ne = MAX( 0, prob%Ao%ptr( prob%o + 1 ) - 1 )
-        IF ( printo ) WRITE( out, 2300 ) prob%n, prob%o, prob%m, A_ne, Ao_ne, &
-           timep2 - timep1, PRE_inform%nbr_transforms
-
-!  If required, write a SIF file containing the presolved problem
-
-        IF ( write_presolved_sif ) THEN
-          CALL QPT_write_to_sif( prob, pname, pfilename, pfiledevice,          &
-                                 .FALSE., .FALSE.,                             &
-                                 control%infinity )
-        END IF
-      END IF
-
 !  Call the optimizer
 
       IF ( do_solve .AND. prob%n > 0 ) THEN
 
-!  If required, scale the problem
-
-        IF ( scale > 0 ) THEN
-          CALL SCALE_get( prob, scale, SCALE_trans, SCALE_data,                &
-                          SCALE_control, SCALE_inform )
-          IF ( SCALE_inform%status < 0 ) THEN
-            WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" ) &
-              SCALE_inform%status
-            STOP
-          END IF
-          CALL SCALE_apply( prob, SCALE_trans, SCALE_data,                     &
-                            SCALE_control, SCALE_inform )
-          IF ( SCALE_inform%status < 0 ) THEN
-            WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" ) &
-              SCALE_inform%status
-            STOP
-          END IF
-
-          IF ( write_scaled_sif )                                              &
-            CALL QPT_write_to_sif( prob, pname, qfilename, qfiledevice,        &
-                                   .FALSE., .FALSE., infinity )
-        END IF
-
         CALL CPU_TIME( timeo ) ; CALL CLOCK_time( clocko )
 
-        IF ( .not. do_presolve ) THEN
-          prob%m = m ; prob%n = n
-        END IF
+        prob%m = m ; prob%n = n
 
         DEALLOCATE( prob%X0 )
 
@@ -738,17 +529,35 @@
         stopr = control%stop_abs_d
         CALL SLLSB_terminate( data, control, inform )
 
-!  If the problem was scaled, unscale it
+!  SLLSB_solve ignores the constraints and bounds read from CUTEst. It
+!  replaces them by those of the problem it solves, namely x >= 0 and
+!  e_Ci^T x_Ci = 1 for the prob%m cohorts Ci (a single cohort containing every
+!  variable when prob%COHORT is unallocated), and deallocates them on exit.
+!  Set them again so that the solution reported is that of the problem solved
 
-        IF ( scale > 0 ) THEN
-          CALL SCALE_recover( prob, SCALE_trans, SCALE_data,                   &
-                              SCALE_control, SCALE_inform )
-          IF ( SCALE_inform%status < 0 ) THEN
-            WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" ) &
-              SCALE_inform%status
-            STOP
-          END IF
+        m = prob%m
+        IF ( ALLOCATED( prob%X_l ) ) DEALLOCATE( prob%X_l )
+        IF ( ALLOCATED( prob%X_u ) ) DEALLOCATE( prob%X_u )
+        IF ( ALLOCATED( prob%C_l ) ) DEALLOCATE( prob%C_l )
+        IF ( ALLOCATED( prob%C_u ) ) DEALLOCATE( prob%C_u )
+        IF ( ALLOCATED( prob%C ) ) DEALLOCATE( prob%C )
+        IF ( ALLOCATED( CNAME ) ) DEALLOCATE( CNAME )
+        ALLOCATE( prob%X_l( n ), prob%X_u( n ), prob%C_l( m ), prob%C_u( m ),  &
+                  prob%C( m ), CNAME( m ), STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, 2150 ) 'X_l etc', alloc_stat ; STOP
         END IF
+        prob%X_l( : n ) = zero ; prob%X_u( : n ) = infinity
+        prob%C_l( : m ) = one ; prob%C_u( : m ) = one ; prob%C( : m ) = zero
+        DO j = 1, n
+          i = 1
+          IF ( ALLOCATED( prob%COHORT ) ) i = prob%COHORT( j )
+          IF ( i > 0 .AND. i <= m ) prob%C( i ) = prob%C( i ) + prob%X( j )
+        END DO
+        DO i = 1, m
+          WRITE( CNAME( i ), "( 'COHORT', I0 )" ) i
+        END DO
+
       ELSE
         timeo  = 0.0
         timet  = 0.0
@@ -758,53 +567,13 @@
         stopr  = control%stop_abs_d
       END IF
 
-!  Restore from presolve
-
-      IF ( do_presolve ) THEN
-        IF ( PRE_control%print_level >= DEBUG )                                &
-          CALL QPT_write_problem( out, prob )
-
-        CALL CPU_TIME( timep3 )
-        CALL PRESOLVE_restore( prob, PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status /= 0 .AND. printo )                             &
-          WRITE( out, " ( /, ' Warning: info%status following',                &
-       &  ' PRESOLVE_restore is ', I5, / ) " ) PRE_inform%status
-!       IF ( PRE_inform%status /= 0 ) STOP
-        CALL PRESOLVE_terminate( PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status /= 0 .AND. printo )                             &
-          WRITE( out, " ( /, ' Warning: info%status following',                &
-       &    ' PRESOLVE_terminate is ', I5, / ) " ) PRE_inform%status
-!       IF ( PRE_inform%status /= 0 ) STOP
-        IF ( .NOT. do_solve ) STOP
-        CALL CPU_TIME( timep4 )
-        IF ( printo ) WRITE( out, 2210 )                                       &
-          timep4 - timep3, timep2 - timep1 + timep4 - timep3
-      ELSE
-        PRE_control%print_level = TRACE
-      END IF
-
-!  If the problem was scaled, unscale it
-
-      IF ( scale < 0 ) THEN
-        CALL SCALE_recover( prob, SCALE_trans, SCALE_data,                     &
-                            SCALE_control, SCALE_inform )
-        IF ( SCALE_inform%status < 0 ) THEN
-          WRITE( out, "( '  ERROR return from SCALE (status =', I0, ')' )" )   &
-            SCALE_inform%status
-          STOP
-        END IF
-      END IF
-
 !  Compute maximum contraint residual and complementary slackness
 
       res_c = zero ; max_cs = zero
       max_d = MAX( MAXVAL( ABS( prob%Y( : m ) ) ),                             &
                    MAXVAL( ABS( prob%Z( : n ) ) ) )
       DO i = 1, m
-        dummy = zero
-        DO j = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
-          dummy = dummy +  prob%A%val( j ) * prob%X( prob%A%col( j ) )
-        END DO
+        dummy = prob%C( i )
         res_c = MAX( res_c, MAX( zero, prob%C_l( i ) - dummy,                  &
                                        dummy - prob%C_u( i ) ) )
         IF ( prob%C_l( i ) > - infinity ) THEN
@@ -847,9 +616,6 @@
            status == GALAHAD_error_ill_conditioned ) THEN
         l = 4
         IF ( fulsol ) l = n
-        IF ( do_presolve ) THEN
-          IF ( PRE_control%print_level >= DEBUG ) l = n
-        END IF
 
 !  Print details of the primal and dual variables
 
@@ -895,9 +661,6 @@
 
           WRITE( out, 2040 )
           l = 2  ; IF ( fulsol ) l = m
-          IF ( do_presolve ) THEN
-            IF ( PRE_control%print_level >= DEBUG ) l = m
-          END IF
           DO j = 1, 2
             IF ( j == 1 ) THEN
               ir = 1 ; ic = MIN( l, m )
@@ -1061,8 +824,10 @@
 !     DEALLOCATE( RES )
 
       IF ( control%print_level > 5 ) THEN
-        WRITE( 6, "( ' c_status')" )
-        WRITE( 6, "( ( 10I8 ) )" ) prob%c_status
+        IF ( ALLOCATED( prob%C_status ) ) THEN
+          WRITE( 6, "( ' c_status')" )
+          WRITE( 6, "( ( 10I8 ) )" ) prob%c_status
+        END IF
         WRITE( 6, "( ' x_status')" )
         WRITE( 6, "( ( 10I8 ) )" ) prob%x_status
         WRITE( 6, "( ' x')" )
@@ -1144,12 +909,6 @@
 !2190 FORMAT( A10, I7, 2I6, ES13.4, I6, 0P, F8.2 )
  2200 FORMAT( /, ' problem dimensions:  n = ', I0, ', o = ', I0, ', m = ', I0, &
               ', a_ne = ', I0, ', ao_ne = ', I0 )
- 2300 FORMAT( ' updated dimensions:  n = ', I0, ', o = ', I0, ', m = ', I0,    &
-              ', a_ne = ', I0, ', ao_ne = ', I0, /,                           &
-              ' preprocessing time = ', F0.2,                                  &
-              ', number of transformations = ', I0 )
- 2210 FORMAT( ' postprocessing time = ', F0.2,                                 &
-              ', processing time = ', F0.2 )
  2250 FORMAT( /, ' Problem:    ', A10, /, ' Solver :   ', A5,                  &
               /, ' Objective:', ES24.16 )
 

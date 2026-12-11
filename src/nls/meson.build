@@ -16,7 +16,7 @@ libgalahad_python_src += [['nls', files('Python/nls_pyiface.c',
 
 libgalahad_cutest_src += files('usenls.F90')
 
-galahad_cutest_binaries += [['runnls_sif', files('runnls_sif.F90')]]
+galahad_sif_packages += ['nls']
 
 galahad_tests += [['nls', 'nlst', files('nlst.F90')],
                   ['nls', 'nlst2', files('nlst2.F90')],

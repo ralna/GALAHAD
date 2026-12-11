@@ -540,7 +540,8 @@
 
         CALL SILS_analyse( K, factors, control, ainfo )
         WRITE( 6, "( /, ' analyse status = ', I0 )" ) ainfo%FLAG
-        WRITE( 6, "( ' K n = ', I0,                                            &
+        IF ( ainfo%FLAG >= 0 )                                                 &
+          WRITE( 6, "( ' K n = ', I0,                                          &
          &  ', nnz(prec,predicted factors) = ', I0, ', ', I0 )" )              &
                K%n, K%ne, MAX( ainfo%NRLTOT, ainfo%NRLTOT )
 
@@ -548,11 +549,11 @@
 
         IF ( ainfo%flag >= 0 ) THEN
           CALL SILS_factorize( K, factors, control, finfo )
-          WRITE( 6, "( /, ' analyse status = ', I0 )" ) finfo%FLAG
+          WRITE( 6, "( /, ' factorize status = ', I0 )" ) finfo%FLAG
 
 !  solve
 
-          IF ( sinfo%FLAG >= 0 .AND. solve ) THEN
+          IF ( finfo%FLAG >= 0 .AND. solve ) THEN
             CALL SILS_solve( K, factors, SOL, control, sinfo )
             WRITE( 6, "( ' solve status = ', I0 )" ) sinfo%FLAG
             prob%X( : prob%n ) = SOL( : prob%n )
@@ -563,7 +564,11 @@
 
 !  Deallocate arrays from the minimization
 
-        status = finfo%FLAG
+        IF ( ainfo%FLAG >= 0 ) THEN
+          status = finfo%FLAG
+        ELSE
+          status = ainfo%FLAG
+        END IF
         CALL SILS_finalize( factors, control, i )
       ELSE
         status = 0

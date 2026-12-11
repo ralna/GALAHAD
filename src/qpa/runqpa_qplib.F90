@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNQPA_QPLIB_precision
+#else
    PROGRAM RUNQPA_QPLIB_precision
+#endif
 
 !    ----------------------------------------------------------
 !    | Main program for the problem-data-file interface to    |
@@ -132,6 +136,7 @@
      REAL :: time, timeo, times, timet, timep1, timep2, timep3, timep4
      REAL ( KIND = rp_ ) :: qfval
      LOGICAL :: filexx, printo, printe
+     LOGICAL :: is_specfile
      CHARACTER ( LEN =  1 ) :: p_degen, d_degen
 
 !  Specfile characteristics
@@ -276,6 +281,18 @@
       n = prob%n
       m = prob%m
       H_ne = prob%H%ne
+
+!  RPD does not allocate H for a linear program, so provide room for the
+!  n diagonal entries that may be added to it below
+
+      IF ( .NOT. ALLOCATED( prob%H%row ) ) THEN
+        ALLOCATE( prob%H%row( n ), prob%H%col( n ), prob%H%val( n ),          &
+                  STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, 2150 ) 'H', alloc_stat
+          STOP
+        END IF
+      END IF
       A_ne = prob%A%ne
 
 !  Allocate derived types
@@ -363,7 +380,9 @@
 
 !  ------------------ Open the specfile for runqpa ----------------
 
-     OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
+     INQUIRE( FILE = runspec, EXIST = is_specfile )
+     IF ( is_specfile )                                                        &
+       OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
 
 !   Define the keywords
 
@@ -394,6 +413,7 @@
 
 !   Read the specfile
 
+     IF ( is_specfile ) THEN
      CALL SPECFILE_read( input_specfile, specname, spec, lspec, errout )
 
 !   Interpret the result
@@ -422,6 +442,7 @@
      CALL SPECFILE_assign_logical( spec( 22 ), write_scaled_sif, errout )
      CALL SPECFILE_assign_string ( spec( 23 ), qfilename, errout )
      CALL SPECFILE_assign_integer( spec( 24 ), qfiledevice, errout )
+     END IF
 
      IF ( prob%rho_g <= zero ) prob%rho_g = REAL( 2 * m, KIND = rp_ )
      IF ( prob%rho_b <= zero ) prob%rho_b = REAL( 2 * n, KIND = rp_ )
@@ -482,7 +503,7 @@
 !  Update control parameters if required.
 
      CALL QPA_initialize( QPA_data, QPA_control, QPA_inform )
-     CALL QPA_read_specfile( QPA_control, input_specfile )
+     IF ( is_specfile ) CALL QPA_read_specfile( QPA_control, input_specfile )
 
      printo = out > 0 .AND. QPA_control%print_level > 0
      printe = out > 0 .AND. QPA_control%print_level >= 0
@@ -622,8 +643,9 @@
 !      set control variables
 
        CALL PRESOLVE_initialize( PRE_control, PRE_inform, PRE_data )
-       CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
-       CLOSE( input_specfile )
+       IF ( is_specfile )                                                      &
+         CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
+       IF ( is_specfile ) CLOSE( input_specfile )
 
        IF ( PRE_inform%status /= 0 ) STOP
 
@@ -659,7 +681,7 @@
 !  Solve the problem
 !  =================
 
-     IF ( do_solve ) THEN
+     IF ( do_solve .AND. prob%n > 0 ) THEN
 
 !  If required, scale the problem
 
@@ -976,4 +998,8 @@
 
 !  End of RUNQPA_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNQPA_QPLIB_precision
+#else
    END PROGRAM RUNQPA_QPLIB_precision
+#endif

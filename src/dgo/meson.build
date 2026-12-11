@@ -19,7 +19,7 @@ libgalahad_python_src += [['dgo', files('Python/dgo_pyiface.c',
 
 libgalahad_cutest_src += files('usedgo.F90')
 
-galahad_cutest_binaries += [['rundgo_sif', files('rundgo_sif.F90')]]
+galahad_sif_packages += ['dgo']
 
 galahad_tests += [['dgo', 'dgot', files('dgot.F90')],
                   ['dgo', 'dgoti', files('dgoti.F90')]]

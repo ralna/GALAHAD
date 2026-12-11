@@ -6,7 +6,7 @@ libgalahad_python_src += [['lsrt', files('Python/lsrt_pyiface.c')]]
 
 libgalahad_cutest_src += files('uselsrt.F90')
 
-galahad_cutest_binaries += [['runlsrt_sif', files('runlsrt_sif.F90')]]
+galahad_sif_packages += ['lsrt']
 
 galahad_tests += [['lsrt', 'lsrtt', files('lsrtt.F90')],
                   ['lsrt', 'lsrtti', files('lsrtti.F90')]]

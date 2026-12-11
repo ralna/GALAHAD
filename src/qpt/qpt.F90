@@ -2095,7 +2095,7 @@
 
 !     Is there a suitable default for the lower bound?
 
-      l_details = .TRUE.
+      l_details = .TRUE. ; bl0 = - infinity
       IF ( nactx > 0 .AND. nval1 <= NVALUES ) THEN
         imy       = MAXLOC( cval1( 1 : nval1 ) )
         imx       = imy( 1 )
@@ -2105,7 +2105,7 @@
 
 !     Is there a suitable default for the upper bound?
 
-      u_details = .TRUE.
+      u_details = .TRUE. ; bu0 = infinity
       IF ( nactx > 0 .AND. nval3 <= NVALUES ) THEN
         imy       = MAXLOC( cval3( 1 : nval3 ) )
         imx       = imy( 1 )

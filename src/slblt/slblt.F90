@@ -1680,7 +1680,6 @@
 !  local variables
 
     CHARACTER( LEN = 50 )  :: context  !  Procedure name ( used when printing ).
-    INTEGER( KIND = ip_ ) :: i, po
 
     context = 'slblt_enquire_indef'
     inform%flag = SLBLT_SUCCESS
@@ -1707,36 +1706,9 @@
       RETURN
     END IF
 
+!  the positions in the pivot sequence are numbered from 1
+
     CALL fkeep%enquire_indef( akeep, inform, piv_order, d )
-
-!  bug fix to give 1-based indices
-
-    IF ( PRESENT( piv_order ) ) THEN
-!     WRITE( 6,"( ' slblt: piv_order ', 7I6 )" ) piv_order( : akeep%n )
-
-!  bug fix to determine what a C 0 index means
-
-      IF ( MOD( COUNT( piv_order( : akeep%n ) < 0 ), 2 ) == 0 ) THEN
-        DO i = 1, akeep%n
-          po = piv_order( i )
-          IF ( po >= 0 ) THEN 
-            piv_order( i ) = po + 1
-          ELSE
-            piv_order( i ) = po - 1
-          END IF
-        END DO
-      ELSE
-        DO i = 1, akeep%n
-          po = piv_order( i )
-          IF ( po > 0 ) THEN
-            piv_order( i ) = po + 1
-          ELSE
-            piv_order( i ) = po - 1
-          END IF
-        END DO
-      END IF
-!     WRITE( 6,"( ' slblt: revised piv_order ', 7I6 )" ) piv_order( : akeep%n )
-    END IF
     CALL inform%print_flag( control, context )
     RETURN
 
@@ -4849,21 +4821,24 @@
 
 !  local variables
 
-     INTEGER( KIND = ip_ ) :: n, part, sa, en
-     
+     INTEGER( KIND = ip_ ) :: n, part, piv, npiv
+
      n = akeep%n
 
 !  ensure d is not returned undefined
 
      d( 1 : n ) = 0.0
 
+!  the pivots of each part follow those of the previous parts (akeep%part
+!  holds node, not pivot, indices)
+
+     piv = 0
      DO part = 1, akeep%nparts
-       sa = akeep%part( part )
-       en = akeep%part( part + 1 ) - 1
        ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
-           CALL subtree%enquire_posdef( d( sa : en ) )
+           CALL subtree%enquire_posdef( d( piv + 1 : n ), npiv )
+           piv = piv + npiv
          END SELECT
        END ASSOCIATE
      END DO
@@ -4891,8 +4866,9 @@
 
 !  local variables
 
-     INTEGER( KIND = ip_ ) :: i, n, part, sa
+     INTEGER( KIND = ip_ ) :: i, n, part, piv
      INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: po
+     INTEGER( KIND = ip_ ), PARAMETER :: unset = - HUGE( 1_ip_ )
 
      n = akeep%n
 
@@ -4910,31 +4886,46 @@
          inform%flag = SLBLT_ERROR_ALLOCATION
          RETURN
        END IF
+
+!  mark every entry, as only the variables that have been eliminated will be
+!  given a position below
+
+       po = unset
      END IF
 
-!  FIXME: should probably return nelim from each part, due to delays passing
-!  between them
+!  each part numbers its pivots after those of the previous parts, the
+!  variables (eliminated by any part, as delayed pivots may move between
+!  parts) being indexed globally. D^{-1} is held in pivot order
 
+     piv = 0
      DO part = 1, akeep%nparts
-       sa = akeep%part( part )
-       ASSOCIATE( subtree => fkeep%subtree( 1 )%ptr )
+       ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
            IF ( PRESENT( d ) ) THEN
              IF ( PRESENT( piv_order ) ) THEN
-               CALL subtree%enquire_indef( piv_order = po( sa : n ),           &
-                                           d = d( 1 : 2, sa : n ) )
+               CALL subtree%enquire_indef( piv, piv_order = po,                &
+                                           d = d( 1 : 2, piv + 1 : n ) )
              ELSE
-               CALL subtree%enquire_indef( d = d( 1 : 2, sa : ) )
+               CALL subtree%enquire_indef( piv, d = d( 1 : 2, piv + 1 : n ) )
              END IF
            ELSE
-             IF ( PRESENT( piv_order ) ) THEN
-               CALL subtree%enquire_indef( piv_order=po( sa:akeep%n ) )
-             END IF
+             CALL subtree%enquire_indef( piv, piv_order = po )
            END IF
          END SELECT
        END ASSOCIATE
      END DO
+
+!  variables that have not been eliminated (if the matrix is singular) are
+!  placed, as 1x1 pivots, after those that have been
+
+     IF ( PRESENT( piv_order ) ) THEN
+       DO i = 1, akeep%n
+         IF ( po( i ) == unset ) THEN
+           piv = piv + 1 ; po( i ) = piv
+         END IF
+       END DO
+     END IF
 
 !  apply invp to piv_order
 
@@ -4961,17 +4952,17 @@
      TYPE( slblt_akeep_type ), INTENT( IN ) :: akeep
      CLASS( slblt_fkeep_type ), TARGET, INTENT( INOUT ) :: fkeep
 
-     INTEGER( KIND = ip_ ) :: part
+     INTEGER( KIND = ip_ ) :: part, piv, npiv
 
+!  the pivots of each part follow those of the previous parts
+
+     piv = 0
      DO part = 1, akeep%nparts
-       ASSOCIATE( subtree => fkeep%subtree( 1 )%ptr )
+       ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
-!  I believe that the next line is wrong as we should be pointing to
-!  an entry in memor, not to a submatrix
-!          CALL subtree%alter( d( 1 : 2, akeep%part( part ) :                  &
-!                                        akeep%part( part + 1 ) - 1 ) )
-           CALL subtree%alter( d( 1, akeep%part( part ) ) )
+           CALL subtree%alter( d( 1, piv + 1 ), npiv )
+           piv = piv + npiv
          END SELECT
        END ASSOCIATE
      END DO

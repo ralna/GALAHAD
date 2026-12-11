@@ -262,19 +262,23 @@
 !     an array of SPECFILE_item_type whose length is equal to the number of
 !     parameters that can be assigned in the specfile (see above).
 
+!  The components have default values, so that the entries of an array of
+!  items whose keyword is not set (gaps left in the numbering) are blank and
+!  never read uninitialised
+
       TYPE, PUBLIC :: SPECFILE_item_type
 
-         CHARACTER ( LEN = 50 ) :: keyword
+         CHARACTER ( LEN = 50 ) :: keyword = ''
 
 !              the string that specifies the control parameter whose value
 !              is to be assigned.
 
-         CHARACTER ( LEN = 30 ) :: value
+         CHARACTER ( LEN = 30 ) :: value = ''
 
 !              the value assigned to the control parameter, expressed as
 !              a string.
 
-         INTEGER ( KIND = ip_ ) :: line
+         INTEGER ( KIND = ip_ ) :: line = 0
 
 !              0   : if no specfile command has been read so far that assigns a
 !                    value to the considered control parameter

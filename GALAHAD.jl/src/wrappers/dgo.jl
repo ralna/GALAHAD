@@ -786,17 +786,3 @@ function dgo_terminate(::Type{Float128}, ::Type{Int64}, data, control, inform)
                                                     inform::Ptr{dgo_inform_type{Float128,
                                                                                 Int64}})::Cvoid
 end
-
-function run_sif(::Val{:dgo}, ::Val{:single}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.rundgo_sif_single()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end
-
-function run_sif(::Val{:dgo}, ::Val{:double}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.rundgo_sif_double()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end

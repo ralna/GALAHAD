@@ -10,7 +10,7 @@ libgalahad_python_src += [['rqs', files('Python/rqs_pyiface.c',
 
 libgalahad_cutest_src += files('userqs.F90')
 
-galahad_cutest_binaries += [['runrqs_sif', files('runrqs_sif.F90')]]
+galahad_sif_packages += ['rqs']
 
 galahad_tests += [['rqs', 'rqst', files('rqst.F90')],
                   ['rqs', 'rqsti', files('rqsti.F90')]]

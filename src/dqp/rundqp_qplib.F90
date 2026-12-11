@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNDQP_QPLIB_precision
+#else
    PROGRAM RUNDQP_QPLIB_precision
+#endif
 
 !    ----------------------------------------------------
 !    | Main program for the problem-data-file interface |
@@ -1242,4 +1246,8 @@
 
 !  End of RUNDQP_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNDQP_QPLIB_precision
+#else
    END PROGRAM RUNDQP_QPLIB_precision
+#endif

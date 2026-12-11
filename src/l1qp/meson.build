@@ -1,3 +1,5 @@
+galahad_qplib_packages += [['l1qp', files('runl1qp_qplib.F90')]]
+
 libgalahad_src += files('l1qp.F90')
 
 libgalahad_c_src += files('C/l1qp_ciface.F90')
@@ -24,7 +26,7 @@ libgalahad_python_src += [['l1qp', files('Python/l1qp_pyiface.c',
 
 libgalahad_cutest_src += files('usel1qp.F90')
 
-galahad_cutest_binaries += [['runl1qp_sif', files('runl1qp_sif.F90')]]
+galahad_sif_packages += ['l1qp']
 
 galahad_tests += [['l1qp', 'l1qpt', files('l1qpt.F90')],
                   ['l1qp', 'l1qpti', files('l1qpti.F90')]]

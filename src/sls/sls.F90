@@ -1448,7 +1448,11 @@
 !  = MA57 =
 
      CASE ( 'ma57' )
-       control%relative_pivot_tolerance = data%ma57_control%u
+
+!  without MA57, its controls have not been set, and control is kept as is
+
+       IF ( .NOT. data%no_ma57 )                                               &
+         control%relative_pivot_tolerance = data%ma57_control%u
 
 !  = MA77 =
 
@@ -8411,6 +8415,8 @@
                                        piv_order = data%INVP )
            END IF
          END IF
+         IF ( data%slblt_inform%flag < 0 )                                     &
+           CALL SLS_copy_inform_from_slblt( inform, data%slblt_inform )
          IF ( inform%status /= GALAHAD_ok ) GO TO 900
          IF ( PRESENT( PIVOTS ) ) THEN
            DO i = 1, data%n
@@ -9701,9 +9707,9 @@
 !  with S
 
      CASE ( 'slblt' )
+       CALL CPU_time( time ) ; CALL CLOCK_time( clock )
        CALL SLS_part_solve( 'S', X( : data%n ), data, control, inform )
        IF ( inform%status /= GALAHAD_ok ) GO TO 900
-!      CALL CPU_time( time ) ; CALL CLOCK_time( clock )
 !      CALL SLBLT_sparse_fwd_solve( nnz_b, INDEX_b, B, data%ORDER, data%LFLAG, &
 !                                   nnz_x, INDEX_x, X,                         &
 !                                   data%slblt_akeep, data%slblt_fkeep,        &

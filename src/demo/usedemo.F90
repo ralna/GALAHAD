@@ -1,6 +1,7 @@
 ! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
 
 #include "galahad_modules.h"
+#include "cutest_routines.h"
 
 !-*-*-*-*-*-*-*-*-*-  G A L A H A D   U S E _ D E M O  -*-*-*-*-*-*-*-*-*-*-
 
@@ -15,6 +16,7 @@
 !  checks data, and calls the appropriate minimizers
 
      USE GALAHAD_KINDS_precision
+     USE CUTEST_INTERFACE_precision
      USE GALAHAD_SYMBOLS
      USE GALAHAD_DEMO_precision
      USE GALAHAD_SPECFILE_precision
@@ -41,7 +43,7 @@
 
 !  Problem characteristics
 
-     INTEGER ( KIND = ip_ ) :: n
+     INTEGER ( KIND = ip_ ) :: n, m, cutest_status
 
 !  Specfile characteristics
 
@@ -57,6 +59,12 @@
 
 !  Set up data for problem
 
+     CALL CUTEST_cdimen_r( cutest_status, input, n, m )
+     IF ( cutest_status /= 0 ) THEN
+       WRITE( 6, "( ' CUTEst error, status = ', I0, ', stopping' )" )         &
+         cutest_status
+       RETURN
+     END IF
      CALL DEMO_initialize( data, control )
 
 !  Read specfile data

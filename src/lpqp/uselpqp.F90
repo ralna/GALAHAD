@@ -80,6 +80,7 @@
       REAL :: time, timel1, timel2, times
       REAL ( KIND = rp_ ) :: obj
       LOGICAL :: filexx, printo, printe
+      LOGICAL :: is_specfile
 
 !  Specfile characteristics
 
@@ -299,7 +300,9 @@
 
 !  ------------------ Open the specfile for runlpqp ----------------
 
-      OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
+      INQUIRE( FILE = runspec, EXIST = is_specfile )
+      IF ( is_specfile )                                                       &
+        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
 
 !   Define the keywords
 
@@ -316,6 +319,7 @@
 
 !   Read the specfile
 
+      IF ( is_specfile ) THEN
       CALL SPECFILE_read( input_specfile, specname, spec, lspec, errout )
 
 !   Interpret the result
@@ -330,6 +334,7 @@
       CALL SPECFILE_assign_string( spec( 8 ), input_format, errout )
       CALL SPECFILE_assign_string( spec( 9 ), output_format, errout )
       CALL SPECFILE_assign_logical( spec( 10 ), one_norm, errout )
+      END IF
 
 !  for row input format
 
@@ -481,7 +486,7 @@
 
 !     CALL LPQP_initialize( lpqp_data, lpqp_control,                           &
       CALL LPQP_initialize( lpqp_control )
-      CALL LPQP_read_specfile( lpqp_control, input_specfile )
+      IF ( is_specfile ) CALL LPQP_read_specfile( lpqp_control, input_specfile )
       IF ( TRIM( output_format ) == 'COORDINATE' ) THEN
         lpqp_control%h_output_format = 'COORDINATE'
         lpqp_control%a_output_format = 'COORDINATE'

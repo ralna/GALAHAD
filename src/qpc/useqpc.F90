@@ -456,6 +456,7 @@
 !  ------------------- problem set-up complete ----------------------
 
       CALL CPU_TIME( times ) ;  CALL CLOCK_time( clocks )
+      timeo = times ; timet = times ; clocko = clocks ; clockt = clocks
 
 !  ------------------ Open the specfile for runqpc ----------------
 

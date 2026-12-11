@@ -220,8 +220,9 @@
      IF ( is_specfile ) CALL SNLS_read_specfile( control, input_specfile )
      control%jacobian_available = 2
 
-!  Initialize the problem data
+!  Initialize the problem data (the Hessian of the residuals is not used)
 
+     hessian_pattern_required = .FALSE.
      cutest_control%input = input ; cutest_control%error = control%error
      CALL CUTEST_initialize( nlp, cutest_control, cutest_inform, userdata,     &
                              no_hessian = .NOT. hessian_pattern_required,      &
@@ -418,6 +419,7 @@
 !  Close any opened files and deallocate arrays
 
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL SNLS_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      RETURN
 

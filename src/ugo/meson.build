@@ -6,7 +6,7 @@ libgalahad_python_src += [['ugo', files('Python/ugo_pyiface.c')]]
 
 libgalahad_cutest_src += files('useugo.F90')
 
-galahad_cutest_binaries += [['runugo_sif', files('runugo_sif.F90')]]
+galahad_sif_packages += ['ugo']
 
 galahad_tests += [['ugo', 'ugot', files('ugot.F90')]]
 

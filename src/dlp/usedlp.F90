@@ -529,6 +529,7 @@
 
       printo = out > 0 .AND. DLP_control%print_level > 0
       printe = out > 0 .AND. DLP_control%print_level >= 0
+      H_ne = 0
       WRITE( out, 2200 ) n, m, A_ne, H_ne
 
       IF ( printo ) CALL COPYRIGHT( out, '2010' )

@@ -847,7 +847,7 @@ TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
      REAL ( KIND = rp_ ) :: xi, xip, dg, di, dx, fi, fip, gi, gip, bi, ci
      REAL ( KIND = rp_ ) :: mi, term, wi, yi, zi, vox, v_max, x_max, x_new
      REAL ( KIND = rp_ ) :: argmin, argmin_psi, min_psi
-     REAL ( KIND = rp_ ) :: gpiwi, gpiyi, argmin_pi, min_pi, midxdg
+     REAL ( KIND = rp_ ) :: gpiwi, gpiyi, argmin_pi, min_pi, midxdg, pwi, pyi
      REAL ( KIND = rp_ ) :: psi_best, phizi, argmin_fiip, min_fiip
      REAL ( KIND = rp_ ) :: vi, vim, vip, hi, hip, x_newton
      LOGICAL :: alive, new_point
@@ -1595,11 +1595,23 @@ TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
                  min_psi = min_fiip
                  argmin_psi = argmin_fiip
                  data%UNFATHOMED( i ) = .FALSE.
-               ELSE ! i.e. gpiyi > 0 & gpiwi >= 0
-!                write(6,*) ' not possible ?'
-!                write(6,"( ' xi, xip ', 2ES12.4 )" ) xi, xip
-!                write(6,"( ' fi, fip ', 2ES12.4 )" ) fi, fip
-!                write(6,"( ' gi, gip ', 2ES12.4, ' mi ', ES12.4 )" ) gi, gip,mi
+               ELSE
+
+!  gpiwi >= 0 > gpiyi, which is only possible if the curvature estimate is
+!  degenerate (rounding, or w_i > y_i). Every piece of psi is then concave
+!  on its interval, and the minimum of psi lies at x_i, x_ip, w_i or y_i
+
+                 min_psi = min_fiip
+                 argmin_psi = argmin_fiip
+                 pwi = ci + wi * ( bi + half * mi * wi )
+                 IF ( pwi < min_psi ) THEN
+                   min_psi = pwi ; argmin_psi = wi ; argmin = 0
+                 END IF
+                 pyi = ci + yi * ( bi + half * mi * yi )
+                 IF ( pyi < min_psi ) THEN
+                   min_psi = pyi ; argmin_psi = yi ; argmin = 0
+                 END IF
+                 IF ( min_psi >= data%f_best ) data%UNFATHOMED( i ) = .FALSE.
                END IF
              END IF
            END IF

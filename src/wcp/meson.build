@@ -13,7 +13,7 @@ libgalahad_python_src += [['wcp', files('Python/wcp_pyiface.c',
 
 libgalahad_cutest_src += files('usewcp.F90')
 
-galahad_cutest_binaries += [['runwcp_sif', files('runwcp_sif.F90')]]
+galahad_sif_packages += ['wcp']
 
 galahad_tests += [['wcp', 'wcpt', files('wcpt.F90')],
                   ['wcp', 'wcpti', files('wcpti.F90')]]

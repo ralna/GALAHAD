@@ -452,9 +452,12 @@
       END DO
    END SUBROUTINE solve_sqrt_diag
 
-   SUBROUTINE enquire_posdef( this, d )
+   !! d(1:npiv) receives the Cholesky diagonal of the npiv pivots of the
+   !! subtree, in pivot order
+   SUBROUTINE enquire_posdef( this, d, npiv )
       CLASS( numeric_subtree ), INTENT( IN ) :: this
       REAL( rp_ ), DIMENSION( * ), INTENT( OUT ) :: d
+      INTEGER( ip_ ), INTENT( OUT ) :: npiv
       INTEGER( ip_ ) :: li, i, kk
 !  return the Cholesky diagonal L_ii, not the pivot L_ii^2.
 !  chol_factor_node stores d(2i-1) = 1/L_ii^2, so L_ii = sqrt( 1/d(2i-1) ).
@@ -471,15 +474,22 @@
          END DO
          END ASSOCIATE
       END DO
+      npiv = kk
    END SUBROUTINE enquire_posdef
 
-   SUBROUTINE enquire_indef( this, piv_order, d )
+   !! the pivots of the subtree follow the piv pivots of the previous subtrees.
+   !! piv_order( i ) receives the position, from piv + 1, of the variable i
+   !! (indexed globally) in the pivot sequence, negative for a 2x2 pivot, and
+   !! d( 2*k-1 : 2*k ) the entries of D^{-1} of its k-th pivot. On exit, piv
+   !! is increased by the number of pivots of the subtree
+   SUBROUTINE enquire_indef( this, piv, piv_order, d )
       CLASS( numeric_subtree ), INTENT( IN ) :: this
-      INTEGER( ip_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: piv_order
+      INTEGER( ip_ ), INTENT( INOUT ) :: piv
+      INTEGER( ip_ ), DIMENSION( * ), INTENT( INOUT ), OPTIONAL :: piv_order
       REAL( rp_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: d
-      INTEGER( ip_ ) :: li, i, piv, dk
+      INTEGER( ip_ ) :: li, i, dk
       LOGICAL :: is1x1
-      piv = 0; dk = 0
+      dk = 0
       DO li = 1, this%nnodes
          ASSOCIATE( fn => this%fnode( li ) )
          i = 0
@@ -487,18 +497,18 @@
             is1x1 = ( i+1 == fn%nelim )
             IF ( .NOT. is1x1 ) is1x1 = ieee_is_finite_local( fn%d( 2*i+3 ) )
             IF ( is1x1 ) THEN
-               IF ( PRESENT( piv_order ) ) THEN
-                  piv_order( fn%perm( i+1 ) ) = piv; piv = piv + 1
-               END IF
+               piv = piv + 1
+               IF ( PRESENT( piv_order ) ) piv_order( fn%perm( i+1 ) ) = piv
                IF ( PRESENT( d ) ) THEN
                   d( dk+1 ) = fn%d( 2*i+1 ); d( dk+2 ) = 0.0_rp_; dk = dk + 2
                END IF
                i = i + 1
             ELSE
                IF ( PRESENT( piv_order ) ) THEN
-                  piv_order( fn%perm( i+1 ) ) = -piv; piv = piv + 1
-                  piv_order( fn%perm( i+2 ) ) = -piv; piv = piv + 1
+                  piv_order( fn%perm( i+1 ) ) = - ( piv + 1 )
+                  piv_order( fn%perm( i+2 ) ) = - ( piv + 2 )
                END IF
+               piv = piv + 2
                IF ( PRESENT( d ) ) THEN
                   d( dk+1 ) = fn%d( 2*i+1 ); d( dk+2 ) = fn%d( 2*i+2 )
                   d( dk+3 ) = fn%d( 2*i+4 ); d( dk+4 ) = 0.0_rp_; dk = dk + 4
@@ -510,9 +520,12 @@
       END DO
    END SUBROUTINE enquire_indef
 
-   SUBROUTINE alter( this, d )
+   !! d( 2*k-1 : 2*k ) holds the entries of D^{-1} of the k-th pivot of the
+   !! subtree, and npiv receives the number of pivots of the subtree
+   SUBROUTINE alter( this, d, npiv )
       CLASS( numeric_subtree ), INTENT( INOUT ) :: this
       REAL( rp_ ), DIMENSION( * ), INTENT( IN ) :: d
+      INTEGER( ip_ ), INTENT( OUT ) :: npiv
       INTEGER( ip_ ) :: li, i, dk
       LOGICAL :: is1x1
       dk = 0
@@ -533,6 +546,7 @@
          END DO
          END ASSOCIATE
       END DO
+      npiv = dk / 2
    END SUBROUTINE alter
 
    LOGICAL FUNCTION ieee_is_finite_local( v ) RESULT( f )

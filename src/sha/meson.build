@@ -6,7 +6,7 @@ libgalahad_python_src += [['sha', files('Python/sha_pyiface.c')]]
 
 libgalahad_cutest_src += files('usesha.F90')
 
-galahad_cutest_binaries += [['runsha_sif', files('runsha_sif.F90')]]
+galahad_sif_packages += ['sha']
 
 galahad_tests += [['sha', 'shat', files('shat.F90')],
                   ['sha', 'shati', files('shati.F90')]]

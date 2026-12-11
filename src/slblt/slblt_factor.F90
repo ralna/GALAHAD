@@ -83,10 +83,13 @@
       REAL(rp_),    INTENT(IN)  :: l(ldl, *), d(*)
       REAL(rp_),    INTENT(OUT) :: ld(ldld, *)
       INTEGER(ip_) :: col, row
+      LOGICAL :: is_1x1
       REAL(rp_)    :: d11, d21, d22, det, a1, a2
       col = 0
       DO WHILE (col < n)
-         IF (col+1 == n .OR. IEEE_IS_FINITE(d(2*col+3))) THEN
+         is_1x1 = col + 1 == n
+         IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE(d(2*col+3))
+         IF ( is_1x1 ) THEN
             d11 = d(2*col+1)
             IF (d11 /= 0.0_rp_) d11 = 1.0_rp_/d11
             IF (.NOT. op_t) THEN
@@ -744,6 +747,7 @@
     REAL(rp_),    INTENT(IN)    :: diag(ldd,*), d(*), small
     REAL(rp_),    INTENT(INOUT) :: a(lda,*)
     INTEGER(ip_) :: i, j
+    LOGICAL :: is_1x1
     REAL(rp_)    :: d11, d21, d22, a1, a2, v
 
 !  perform solve L_11^-T
@@ -756,7 +760,9 @@
 
       i = 0
       DO WHILE (i < n)
-        IF (i+1 == n .OR. IEEE_IS_FINITE(d(2*i+3))) THEN
+        is_1x1 = i + 1 == n
+        IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE(d(2*i+3))
+        IF ( is_1x1 ) THEN
           d11 = d(2*i+1)
 
 !  1x1 pivot
@@ -801,7 +807,9 @@
 
       i = 0
       DO WHILE (i < m)
-        IF (i+1 == m .OR. IEEE_IS_FINITE(d(2*i+3))) THEN
+        is_1x1 = i + 1 == m
+        IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE(d(2*i+3))
+        IF ( is_1x1 ) THEN
           d11 = d(2*i+1)
 
 !  1x1 pivot

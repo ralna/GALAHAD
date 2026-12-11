@@ -601,7 +601,9 @@
        REAL ( KIND = rp_ ) :: a0, a1, a2, a3, a4, steplength, g_norm, phi, xtsx
        REAL ( KIND = rp_ ) :: inner_weight, s_norm_successful, final_weight
        REAL ( KIND = rp_ ) :: minimum_weight, obj_current, norm_c_current
-       LOGICAL :: printi, printt, printd, printw, printm, gauss_to_newton_model
+       LOGICAL :: gauss_to_newton_model
+       LOGICAL :: printi = .FALSE., printt = .FALSE., printd = .FALSE.
+       LOGICAL :: printw = .FALSE., printm = .FALSE.
        LOGICAL :: print_iteration_header, print_1st_header
        LOGICAL :: set_printi, set_printt, set_printd, set_printm, set_printw
        LOGICAL :: monotone, new_point, got_j, got_h, poor_model, reduce, n_or_gn

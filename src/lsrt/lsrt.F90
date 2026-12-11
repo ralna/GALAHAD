@@ -838,9 +838,10 @@
         X = zero
       END IF
 
-!  initialization
+!  initialization (x = 0 is the solution if b or A^T b is zero)
 
       inform%iter = 0 ; inform%iter_pass2 = 0
+      X = zero
       inform%x_norm = zero ; data%z_norm = zero
 
 !  when sigma = 0 or p = 2 (one_pass), the multiplier is sigma

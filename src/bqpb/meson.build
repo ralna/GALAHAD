@@ -1,6 +1,6 @@
 libgalahad_src += files('bqpb.F90')
 
-galahad_binaries += [['runbqpb_qplib', files('runbqpb_qplib.F90')]]
+galahad_qplib_packages += [['bqpb', files('runbqpb_qplib.F90')]]
 
 libgalahad_c_src += files('C/bqpb_ciface.F90')
 
@@ -22,7 +22,7 @@ libgalahad_python_src += [['bqpb', files('Python/bqpb_pyiface.c',
 
 libgalahad_cutest_src += files('usebqpb.F90')
 
-galahad_cutest_binaries += [['runbqpb_sif', files('runbqpb_sif.F90')]]
+galahad_sif_packages += ['bqpb']
 
 galahad_tests += [['bqpb', 'bqpbt', files('bqpbt.F90')],
                   ['bqpb', 'bqpbti', files('bqpbti.F90')]]

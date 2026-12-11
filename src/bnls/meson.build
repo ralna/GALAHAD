@@ -26,7 +26,7 @@ libgalahad_python_src += [['bnls', files('Python/bnls_pyiface.c',
 
 libgalahad_cutest_src += files('usebnls.F90')
 
-galahad_cutest_binaries += [['runbnls_sif', files('runbnls_sif.F90')]]
+galahad_sif_packages += ['bnls']
 
 galahad_tests += [['bnls', 'bnlst', files('bnlst.F90')],
                   ['bnls', 'bnlsti', files('bnlsti.F90')]]

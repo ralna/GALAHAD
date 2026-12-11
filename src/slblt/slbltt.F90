@@ -241,6 +241,7 @@
   !  (failures here used to crash SLBLT_free, so they are kept last)
      CALL case_subtree_delay_3x3( )
      CALL case_subtree_partition( )
+     CALL case_enquire_parts( )
 
      WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )         &
        npass, nfail
@@ -410,6 +411,11 @@
    INTEGER( i8_ ) :: k
    n = m + p
    ALLOCATE( ptr( n + 1 ), row( 4 * n ), val( 4 * n ) )
+
+!  the arrays are longer than needed, so give the unused tail a value as
+!  callers may scale the whole of val
+
+   row = 1 ; val = zero
    k = 1
    DO j = 1, m
      ptr( j ) = k
@@ -1221,6 +1227,118 @@
                     val, control, .FALSE., .TRUE., inform_out = inform )
    CALL report( inform%num_neg == 40, 'KKT inertia: 40 negative pivots' )
    END SUBROUTINE case_zero_diagonal_2x2
+
+   SUBROUTINE case_enquire_parts( )
+
+!  when the assembly tree is split into several parts, enquire_indef,
+!  enquire_posdef and alter must visit every part, number the pivots from 1
+!  across the parts and handle D^{-1} in pivot order
+
+   TYPE( SLBLT_akeep_type ) :: akeep
+   TYPE( SLBLT_fkeep_type ) :: fkeep
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
+   INTEGER( ip_ ), ALLOCATABLE :: row( : ), piv( : ), piv2( : ), var( : )
+   REAL( rp_ ), ALLOCATABLE :: val( : ), d( :, : ), d2( :, : )
+   REAL( rp_ ), ALLOCATABLE :: dpd( : ), dpd1( : )
+   INTEGER( ip_ ) :: flag, i, k, n, nparts, num_neg, neg
+   LOGICAL :: ok
+   REAL( rp_ ) :: det
+
+!  an indefinite KKT matrix, whose tree is split by max_load_inbalance = 1
+
+   CALL quiet( control )
+   CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
+   n = 500
+   ALLOCATE( piv( n ), piv2( n ), var( n ), d( 2, n ), d2( 2, n ),            &
+             dpd( n ), dpd1( n ) )
+   control%nemin = 128
+   control%max_load_inbalance = 1.0
+   CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
+   nparts = akeep%nparts
+   CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
+   num_neg = inform%num_neg
+   CALL report( inform%flag == 0 .AND. nparts > 1,                            &
+                'enquire with parts: KKT split into several parts' )
+   CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv,   &
+                             d = d )
+
+!  piv_order must be a permutation of 1..n (var(k) is the variable in
+!  position k), and 2x2 pivots must occupy consecutive positions
+
+   var = 0 ; ok = inform%flag == 0
+   DO i = 1, n
+     k = ABS( piv( i ) )
+     IF ( k < 1 .OR. k > n ) THEN
+       ok = .FALSE.
+     ELSE IF ( var( k ) /= 0 ) THEN
+       ok = .FALSE.
+     ELSE
+       var( k ) = i
+     END IF
+   END DO
+   CALL report( ok, 'enquire with parts: piv_order is a permutation of 1..n' )
+
+!  the inertia of D^{-1}, read in pivot order, must be that of the factors
+
+   neg = 0 ; k = 1
+   IF ( ok ) THEN
+     DO WHILE ( k <= n )
+       IF ( piv( var( k ) ) > 0 ) THEN
+         IF ( d( 1, k ) < zero ) neg = neg + 1
+         k = k + 1
+       ELSE
+         IF ( k == n ) THEN
+           ok = .FALSE. ; EXIT
+         END IF
+         IF ( piv( var( k + 1 ) ) > 0 ) THEN
+           ok = .FALSE. ; EXIT
+         END IF
+         det = d( 1, k ) * d( 1, k + 1 ) - d( 2, k ) ** 2
+         IF ( det < zero ) THEN
+           neg = neg + 1
+         ELSE IF ( d( 1, k ) + d( 1, k + 1 ) < zero ) THEN
+           neg = neg + 2
+         END IF
+         k = k + 2
+       END IF
+     END DO
+   END IF
+   CALL report( ok .AND. neg == num_neg,                                      &
+                'enquire with parts: inertia of D^{-1} in pivot order' )
+
+!  alter D^{-1} and read it back
+
+   d2 = 2.0_rp_ * d
+   CALL SLBLT_alter( d2, akeep, fkeep, control, inform )
+   CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv2,  &
+                             d = d )
+   CALL report( inform%flag == 0 .AND. ALL( piv2 == piv ) .AND.               &
+                MAXVAL( ABS( d - d2 ) ) <= 100.0_rp_ * EPSILON( one ) *       &
+                  MAX( one, MAXVAL( ABS( d2 ) ) ),                            &
+                'enquire with parts: alter changes every part' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+
+!  an SPD tridiagonal matrix, split into several parts or kept whole. The
+!  Cholesky diagonal does not depend on the split
+
+   CALL tridiag( n, 4.0_rp_, - one, .FALSE., ptr, row, val )
+   control%max_load_inbalance = HUGE( 1.0 )
+   CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
+   CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
+   CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, dpd1 )
+   CALL SLBLT_free( akeep, fkeep, flag )
+   control%max_load_inbalance = 1.0
+   CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
+   nparts = akeep%nparts
+   CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
+   CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, dpd )
+   CALL report( inform%flag == 0 .AND. nparts > 1 .AND.                       &
+                MAXVAL( ABS( dpd - dpd1 ) ) <= 100.0_rp_ * EPSILON( one ),    &
+                'enquire with parts: enquire_posdef returns every part' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+   END SUBROUTINE case_enquire_parts
 
    SUBROUTINE case_extreme_scale( )
    TYPE( SLBLT_control_type ) :: control

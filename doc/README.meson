@@ -95,7 +95,8 @@ Currently supported options with their default value:
 * `-Dpythoniface=false`: build the Python interfaces in double precision;
 * `-Dexamples=false`: generate the examples;
 * `-Dtests=true`: generate the tests;
-* `-Dbinaries=false`: generate the binaries;
+* `-Dbinaries=false`: generate the binaries (`run_qplib_<precision>`,
+  `run_sif_<precision>` if CUTEst is found, `buildspec` and `galahad_error`);
 * `-Dsingle=true`: generate the single precision library, tests and examples;
 * `-Ddouble=true`: generate the double precision library, tests and examples;
 * `-Dquadruple=false`: generate the quadruple precision library, tests and examples;
@@ -170,6 +171,22 @@ They can be run right away:
 ./builddir/glrts
 ```
 
+With `-Dbinaries=true`, two generic drivers are built for each precision
+in place of one executable per package:
+```shell
+./builddir/run_qplib_double qpb problem.qplib    # or: run_qplib_double qpb < problem.qplib
+./builddir/run_sif_double trb libPROBLEM.so OUTSDIF.d
+```
+The first argument is the (lower case) name of the GALAHAD package.
+With `-Dint64=true`, all executables have the suffix `_64`
+(`run_sif_double_64`, `run_qplib_double_64`, `buildspec_64`, ...),
+like the libraries.
+`run_sif_<precision>` loads the CUTEst routines at runtime from the
+shared library of the problem decoded by `sifdecoder`; the second
+argument `OUTSDIF.d` is optional and defaults to `OUTSDIF.d` in the
+current directory.  The legacy make build (`sdgal`, `qgal`) still uses
+the per-package drivers `run<package>_sif.F90` and `run<package>_qplib.F90`.
+
 It is also possible (and equivalent) to build directly with Ninja:
 ```shell
 ninja -C builddir
@@ -212,7 +229,19 @@ Currently supported suites:
 * `Python`;
 * `single`;
 * `double`;
-* `quadruple`.
+* `quadruple`;
+* `run`, `qplib` and `sif`.
+
+With `-Dbinaries=true`, the suites `qplib` and `sif` run the generic
+drivers `run_qplib_<precision>` and `run_sif_<precision>` with every
+registered package on an example of the folder `examples`.  The SIF
+tests are only generated if CUTEst and `sifdecoder` (SIFDecode) are
+found: `sifdecoder` decodes the examples and Meson compiles them into the
+shared libraries loaded by `run_sif_<precision>`.  Each test is run by
+`src/run/run_test.py` in a temporary directory, with a specfile
+`RUN<PACKAGE>.SPC` asking for a solution file when the driver supports
+it; it fails if the driver aborts, returns a nonzero code, prints an
+unexpected first status or writes no solution file.
 
 # Meson build tips for developers
 
@@ -235,7 +264,7 @@ libgalahad_src += files('abcd.F90')
 
 libgalahad_c_src += files('C/abcd_ciface.F90')
 
-galahad_binaries += [['abcd_program', files('abcd_program.F90')]]
+galahad_qplib_packages += [['abcd', files('runabcd_qplib.F90')]]
 
 libgalahad_python_src += [['abcd', files('Python/abcd_pyiface.c',
                                          '../efgh/Python/efgh_pyiface.c','../ijkl/Python/ijkl_pyiface.c',
@@ -243,7 +272,7 @@ libgalahad_python_src += [['abcd', files('Python/abcd_pyiface.c',
 
 libgalahad_cutest_src += files('useabcd.F90')
 
-galahad_cutest_binaries += [['runabcd_sif', files('runabcd_sif.F90')]]
+galahad_sif_packages += ['abcd']
 
 galahad_tests += [['abcd', 'abcdt', files('abcdt.F90')],
                   ['abcd', 'abcdti', files('abcdti.F90')]]
@@ -276,6 +305,17 @@ Similarly, the first value of `galahad_examples` and
 `.exe` on Windows) based on the example file specified by the second
 value.
 
+A package with a SIF interface (`useabcd.F90`, `runabcd_sif.F90`) is
+registered in `galahad_sif_packages` and also needs a `CASE ( 'abcd' )`
+calling `USE_ABCD` in the generic driver `src/run/run_sif.F90`.
+Similarly, a package with a QPLIB interface (`runabcd_qplib.F90`, whose
+`PROGRAM` statement becomes a `SUBROUTINE` when `GALAHAD_MESON` is
+defined) is registered in `galahad_qplib_packages` and needs a `CASE`
+in `src/run/run_qplib.F90`.  The workflow `Demuxers`
+(`.github/julia/check_demuxers.jl`) checks that both lists are in step
+with the generic drivers, and that each package has a test in
+`galahad_sif_tests` or `galahad_qplib_tests` (root `meson.build`).
+
 The last step is to update the file `meson.build` in the subfolder
 `include` of GALAHAD if the new package has a C interface.  You need to
 add a line `'galahad_abcd.h'` so that this new header can be installed.
@@ -299,7 +339,8 @@ When we do a new release of GALAHAD, we should update the `version`
 - `libgalahad_f_single_src`: Fortran files *.f for single precision;
 - `libgalahad_f_double_src`: Fortran files *.f for double precision;
 - `libgalahad_f_src`: Fortran files *.f for both precision;
-- `galahad_binaries`: Fortran files that contain programs;
+- `galahad_binaries`: Fortran files that contain precision-dependent programs;
+- `galahad_multi_binaries`: Fortran files that contain precision-independent programs;
 - `galahad_headers`: Header files to install;
 - `libgalahad_c_single_src`: Fortran files for the C interfaces in single precision;
 - `libgalahad_c_double_src`: Fortran files for the C interfaces in double precision;
@@ -309,7 +350,8 @@ When we do a new release of GALAHAD, we should update the `version`
 - `libgalahad_c_src`: Fortran files for the C interfaces in both precision;
 - `libgalahad_python_src`: C files for the Python interfaces;
 - `libgalahad_cutest_src`: Fortran files related to the CUTEst interfaces;
-- `galahad_cutest_binaries`: Fortran files that contain CUTEst programs;
+- `galahad_sif_packages`: packages run by the generic SIF driver `run_sif_<precision>`;
+- `galahad_qplib_packages`: packages and QPLIB drivers run by the generic driver `run_qplib_<precision>`;
 - `libgalahad_cc_src`: C files required by GALAHAD;
 - `galahad_examples`: Fortran examples;
 - `galahad_tests`: Fortran tests;

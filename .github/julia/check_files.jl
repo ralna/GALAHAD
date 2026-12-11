@@ -87,7 +87,7 @@ function meson_check_files()
                     "cdqp_ciface.F90", "check.f90.ver1", "dummy.f", "dummy_hsl.F90",
                     "dummy_hsl_c.F90", "empty", "umfpack.F90",
                     "filter_orig.F90", "filtrane_ciface.F90", "glrt.f90.1", "glrtti.F90",
-                    "glssbig.F90", "glssbig1.F90", "glssbig2.F90", "runl1qp_qplib.F90",
+                    "glssbig.F90", "glssbig1.F90", "glssbig2.F90", "run_lancelot_simple.F90",
                     "lancelot.pointers.F90", "details", "details2", "runlsrb", "lsqr.F90",
                     "mop.d90.vers1", "nlst2.F90", "nodendti.F90", "bits", "orig", "pre",
                     "qp_spec.F90", "qp_test.F90", "qp_ciface.F90", "qpcs.f90.real",
@@ -115,6 +115,8 @@ function meson_check_files()
         endswith(file, ".data") && continue
         occursin(".options.", file) && continue
         occursin(".data.", file) && continue
+        # SIF drivers of the legacy make build, checked by check_demuxers.jl
+        occursin(r"^run[a-z0-9_]+_sif\.F90$", file) && continue
         (file in excluded_files) && continue
 
         if !occursin(file, local_content)
@@ -163,7 +165,8 @@ function julia_check_wrappers()
     path_local_package = joinpath(path_packages, package)
     !isdir(path_local_package) && continue
     local_C_folder = joinpath(path_local_package, "C")
-    if isdir(local_C_folder)
+    package_header = joinpath(@__DIR__, "..", "..", "include", "galahad_$package.h")
+    if isdir(local_C_folder) && isfile(package_header)
       path_julia_wrapper = joinpath(path_wrappers_jl, "$package.jl")
       if !isfile(path_julia_wrapper)
         q = q + 1

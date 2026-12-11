@@ -67,19 +67,6 @@ include("wrappers/ugo.jl")
 include("wrappers/version.jl")
 
 # packages without a C interface -- only binaries run_sif.
-include("wrappers/cdqp.jl")
-include("wrappers/demo.jl")
-include("wrappers/dlp.jl")
-include("wrappers/fdh.jl")
-include("wrappers/filtrane.jl")
-include("wrappers/lancelot.jl")
-include("wrappers/lls.jl")
-include("wrappers/lqr.jl")
-include("wrappers/lqt.jl")
-include("wrappers/miqr.jl")
-include("wrappers/qp.jl")
-include("wrappers/qpc.jl")
-include("wrappers/warm.jl")
 
 # slblt requires nodend.
 include("wrappers/slblt.jl")

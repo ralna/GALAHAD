@@ -11,7 +11,7 @@ libgalahad_python_src += [['nodend', files('Python/nodend_pyiface.c')]]
 
 libgalahad_cutest_src += files('usenodend.F90')
 
-galahad_cutest_binaries += [['runnodend_sif', files('runnodend_sif.F90')]]
+galahad_sif_packages += ['nodend']
 
 galahad_tests += [['nodend', 'nodendt', files('nodendt.F90')],
                   ['nodend', 'nodendti', files('nodendti.F90')]]

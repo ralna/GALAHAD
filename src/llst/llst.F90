@@ -1417,7 +1417,7 @@
 
       lambda_l_safe = lambda_l
 
-      it = 0 ; in_n = 0
+      it = 0 ; in_n = 0 ; delta_lambda = zero
       DO
         it = it + 1
 !if(it>10)stop

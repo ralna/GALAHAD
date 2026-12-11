@@ -11,7 +11,7 @@ libgalahad_python_src += [['trek', files('Python/trek_pyiface.c',
 
 libgalahad_cutest_src += files('usetrek.F90')
 
-galahad_cutest_binaries += [['runtrek_sif', files('runtrek_sif.F90')]]
+galahad_sif_packages += ['trek']
 
 galahad_tests += [['trek', 'trekt', files('trekt.F90')],
                   ['trek', 'trekti', files('trekti.F90')]]

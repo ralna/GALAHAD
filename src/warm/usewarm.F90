@@ -800,7 +800,11 @@
 
 !       IF ( .FALSE. ) THEN
         CALL CLOCK_time( clocko2 )
-        IF ( .TRUE. ) THEN
+
+!  there is nothing to warm start from if QP failed, and prob may be left
+!  in its reordered form
+
+        IF ( status == 0 ) THEN
           DQP_control%dual_starting_point = 0
           solv = ' DQP'
           IF ( printo ) WRITE( out, " ( ' ** DQP solver warmstart used **' ) " )
@@ -964,6 +968,9 @@
           status_pert = DQP_inform%status
           iter_pert = DQP_inform%iter
           CALL DQP_terminate( data, DQP_control, DQP_inform )
+        ELSE
+          status_pert = status ; change = 0 ; change_pert = 0
+          clockt2 = 0.0 ; clocko3 = 0.0 ; clockt3 = 0.0
         END IF
 
 !  If the problem was scaled, unscale it

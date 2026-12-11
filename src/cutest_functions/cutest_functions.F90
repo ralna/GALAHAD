@@ -159,6 +159,7 @@
                               inform%alloc_status )
      IF ( inform%status /= 0 ) THEN
         inform%bad_alloc = 'nlp%G' ; GO TO 910 ; END IF
+     nlp%G( : nlp%n ) = zero
 
      CALL SPACE_resize_array( nlp%n, nlp%VNAMES, inform%status,                &
                               inform%alloc_status )

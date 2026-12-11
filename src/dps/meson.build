@@ -9,7 +9,7 @@ libgalahad_python_src += [['dps', files('Python/dps_pyiface.c',
 
 libgalahad_cutest_src += files('usedps.F90')
 
-galahad_cutest_binaries += [['rundps_sif', files('rundps_sif.F90')]]
+galahad_sif_packages += ['dps']
 
 galahad_tests += [['dps', 'dpst', files('dpst.F90')]]
 

@@ -11,7 +11,7 @@ libgalahad_python_src += [['sbls', files('Python/sbls_pyiface.c',
 
 libgalahad_cutest_src += files('usesbls.F90')
 
-galahad_cutest_binaries += [['runsbls_sif', files('runsbls_sif.F90')]]
+galahad_sif_packages += ['sbls']
 
 galahad_tests += [['sbls', 'sblst', files('sblst.F90')],
                   ['sbls', 'sblsti', files('sblsti.F90')]]

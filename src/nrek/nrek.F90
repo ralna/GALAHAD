@@ -1263,6 +1263,11 @@
            ELSE
              shifted_structure = .FALSE.
            END IF
+
+!  H was already shifted, and the structure of the shifted H is unchanged
+
+         ELSE
+           shifted_structure = .FALSE.
          END IF
        END IF
 !write(6,*) ' shifted structure = ', shifted_structure

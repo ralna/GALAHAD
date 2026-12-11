@@ -91,6 +91,7 @@ rand             | ok     | generate pseudo random numbers
 rlls             | beta   | regularized linear least-squares via sbls
 roots            | ok     | find roots of scalar polynomials
 rpd              | ok     | read QP data from QPLib format (no doc)
+run              | ok     | generic SIF and QPLIB drivers run_sif and run_qplib
 rq               | ok     | makemaster for regularised quadratic-subbroblem packages
 rqs              | ok     | minimize a quadratic + regularization term via sbls
 sbls             | ok     | symmetric block linear solver, multiple interfaces

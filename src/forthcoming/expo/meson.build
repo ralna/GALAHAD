@@ -20,7 +20,7 @@ libgalahad_python_src += [['expo', files('Python/expo_pyiface.c',
 
 libgalahad_cutest_src += files('useexpo.F90')
 
-galahad_cutest_binaries += [['runexpo_sif', files('runexpo_sif.F90')]]
+galahad_sif_packages += ['expo']
 
 galahad_tests += [# ['expo', 'expot', files('expot.F90')],
                   ['expo', 'expoti', files('expoti.F90')]]

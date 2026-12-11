@@ -2404,7 +2404,7 @@
 
 !  start the main loop
 
-      it = 0 ; in_n = 0
+      it = 0 ; in_n = 0 ; delta_lambda = zero
 
       DO
         it = it + 1

@@ -17,7 +17,7 @@ libgalahad_python_src += [['tru', files('Python/tru_pyiface.c',
 
 libgalahad_cutest_src += files('usetru.F90')
 
-galahad_cutest_binaries += [['runtru_sif', files('runtru_sif.F90')]]
+galahad_sif_packages += ['tru']
 
 galahad_tests += [['tru', 'trut', files('trut.F90')],
                   ['tru', 'truti', files('truti.F90')]]

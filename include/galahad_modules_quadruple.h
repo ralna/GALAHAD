@@ -336,6 +336,8 @@
 #define GALAHAD_UGO_precision_ciface GALAHAD_UGO_quadruple_ciface_64
 #define GALAHAD_ULS_precision_ciface GALAHAD_ULS_quadruple_ciface_64
 #define GALAHAD_WCP_precision_ciface GALAHAD_WCP_quadruple_ciface_64
+#define RUN_SIF_precision RUN_SIF_quadruple_64
+#define RUN_QPLIB_precision RUN_QPLIB_quadruple_64
 #define RUNARC_SIF_precision RUNARC_SIF_quadruple_64
 #define RUNBGO_SIF_precision RUNBGO_SIF_quadruple_64
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_quadruple_64
@@ -777,6 +779,8 @@
 #define GALAHAD_UGO_precision_ciface GALAHAD_UGO_quadruple_ciface
 #define GALAHAD_ULS_precision_ciface GALAHAD_ULS_quadruple_ciface
 #define GALAHAD_WCP_precision_ciface GALAHAD_WCP_quadruple_ciface
+#define RUN_SIF_precision RUN_SIF_quadruple
+#define RUN_QPLIB_precision RUN_QPLIB_quadruple
 #define RUNARC_SIF_precision RUNARC_SIF_quadruple
 #define RUNBGO_SIF_precision RUNBGO_SIF_quadruple
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_quadruple

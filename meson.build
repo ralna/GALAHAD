@@ -227,7 +227,14 @@ galahad_ampl_headers = []
 
 # Files related to the CUTEst interfaces
 libgalahad_cutest_src = []
-galahad_cutest_binaries = []
+
+# Packages with a SIF interface (src/<package>/use<package>.F90), run by the
+# generic driver src/run/run_sif.F90
+galahad_sif_packages = []
+
+# Packages with a QPLIB interface ([package, src/<package>/run<package>_qplib.F90]),
+# run by the generic driver src/run/run_qplib.F90
+galahad_qplib_packages = []
 
 # C files required by GALAHAD
 libgalahad_cc_src = []
@@ -331,6 +338,11 @@ if libasl.found()
   extra_args_single += '-DGALAHAD_AMPL'
   extra_args_double += '-DGALAHAD_AMPL'
 endif
+
+# Compilation with Meson (as opposed to the legacy make build)
+extra_args_single += '-DGALAHAD_MESON'
+extra_args_double += '-DGALAHAD_MESON'
+extra_args_quadruple += '-DGALAHAD_MESON'
 
 # MPI
 extra_args_single += '-DDUMMY_MPI'
@@ -669,65 +681,230 @@ if build_pythoniface and build_ciface and build_double and (not int64)
   endforeach
 endif
 
-# Binaries
+# Binaries (suffixed by _64 with 64-bit integers, like the libraries)
 if build_binaries
-  galahad_binaries_single = galahad_binaries
-  galahad_binaries_double = galahad_binaries
-  galahad_binaries_quadruple = galahad_binaries
-  if libcutest_single.found()
-    galahad_binaries_single += galahad_cutest_binaries
+  binaries_suffix = int64 ? '_64' : ''
+
+  binaries_precisions = []
+  if build_single
+    binaries_precisions += [['single', gen_single, libgalahad_single,
+                             libcutest_single.found(), [libhsl]]]
   endif
-  if libcutest_double.found()
-    galahad_binaries_double += galahad_cutest_binaries
+  if build_double
+    binaries_precisions += [['double', gen_double, libgalahad_double,
+                             libcutest_double.found(), [libhsl]]]
   endif
-  if libcutest_quadruple.found()
-    galahad_binaries_quadruple += galahad_cutest_binaries
+  if build_quadruple
+    binaries_precisions += [['quadruple', gen_quadruple, libgalahad_quadruple,
+                             libcutest_quadruple.found(), [libhsl, libquadmath]]]
   endif
 
-  if build_single
-    foreach binary: galahad_binaries_single
+  galahad_qplib_drivers = []
+  foreach package: galahad_qplib_packages
+    galahad_qplib_drivers += package[1]
+  endforeach
+
+  # Tests of run_qplib_<precision> and run_sif_<precision> on the examples, run
+  # by src/run/run_test.py. Each entry is [package, problem, spec, statuses].
+  # spec is the section of a specfile asking for a solution file ('' if the
+  # driver writes none), and statuses are the accepted values of the first
+  # status printed ('' to accept any, or if the driver prints none)
+  galahad_qplib_tests = [['bqp', 'BQPBAND', 'RUNBQP', '0'],
+                         ['bqpb', 'BQPBAND', 'RUNBQPB', '0'],
+                         ['cdqp', 'QPBAND', 'RUNCDQP', '0'],
+                         ['cqp', 'QPBAND', 'RUNCQP', '0'],
+                         ['dlp', 'LPBAND', 'RUNDLP', '0'],
+                         ['dqp', 'QPBAND', 'RUNDQP', '0'],
+                         ['l1qp', 'QPBAND', 'RUNL1QP', '0'],
+                         ['lpa', 'LPBAND', 'RUNLPA', '0,-29'],
+                         ['lpb', 'LPBAND', 'RUNLPB', '0'],
+                         ['qp', 'QPBAND', 'RUNQP', '0'],
+                         ['qpa', 'QPBAND', 'RUNQPA', '0'],
+                         ['qpb', 'QPBAND', 'RUNQPB', '0'],
+                         ['qpc', 'QPBAND', 'RUNQPC', '0']]
+
+  # LANCELOT needs problems decoded for it (L_<problem>, sifdecoder -p 0)
+  galahad_sif_tests = [['arc', 'ALLINITU', 'RUNARC', ''],
+                       ['bgo', 'CAMEL6', 'RUNBGO', ''],
+                       ['blls', 'CLUSTER', 'RUNBLLS', '0'],
+                       ['bllsb', 'AQP', 'RUNBLLSB', '0'],
+                       ['bnls', 'MGH09', 'RUNBNLS', ''],
+                       ['bqp', 'BQPBAND', 'RUNBQP', '0'],
+                       ['bqpb', 'BQPBAND', 'RUNBQPB', '0'],
+                       ['cdqp', 'QPBAND', 'RUNCDQP', '0'],
+                       ['clls', 'AQP', 'RUNCLLS', '0'],
+                       ['cqp', 'QPBAND', 'RUNCQP', '0'],
+                       ['demo', 'ALLINITU', '', ''],
+                       ['dgo', 'CAMEL6', 'RUNDGO', ''],
+                       ['dlp', 'LPBAND', 'RUNDLP', '0'],
+                       ['dps', 'ALLINITU', '', ''],
+                       ['dqp', 'QPBAND', 'RUNDQP', '0'],
+                       ['eqp', 'AQP', 'RUNEQP', '0'],
+                       ['expo', 'CLUSTER', 'RUNEXPO', ''],
+                       ['fdh', 'ALLINITU', 'RUNFDH', ''],
+                       ['filtrane', 'CLUSTER', 'RUNFILTRANE', ''],
+                       ['glrt', 'ALLINITU', '', ''],
+                       ['gltr', 'ALLINITU', '', ''],
+                       ['l1qp', 'QPBAND', 'RUNL1QP', '0'],
+                       ['l2rt', 'ALLINITU', 'RUNL2RT', ''],
+                       ['lancelot', 'L_ALLINITC', 'RUNLANCELOT', ''],
+                       ['lancelot_steering', 'L_ALLINITC', 'RUNLANCELOT', ''],
+                       ['lls', 'AQP', 'RUNLLS', '0'],
+                       ['lpa', 'LPBAND', 'RUNLPA', '0,-29'],
+                       ['lpb', 'LPBAND', 'RUNLPB', '0'],
+                       ['lpqp', 'AQP', '', ''],
+                       ['lqr', 'ALLINITU', '', ''],
+                       ['lqt', 'ALLINITU', '', ''],
+                       ['lsrt', 'ALLINITU', 'RUNLSRT', ''],
+                       ['lstr', 'ALLINITU', 'RUNLSTR', ''],
+                       ['miqr', 'AQP', 'RUNMIQR', '0'],
+                       ['nls', 'MGH09', 'RUNNLS', ''],
+                       ['nodend', 'QPBAND', '', ''],
+                       ['nrek', 'ALLINITU', '', ''],
+                       ['presolve', 'QPBAND', '', ''],
+                       ['qp', 'QPBAND', 'RUNQP', '0'],
+                       ['qpa', 'QPBAND', 'RUNQPA', '0'],
+                       ['qpb', 'QPBAND', 'RUNQPB', '0'],
+                       ['qpc', 'QPBAND', 'RUNQPC', '0'],
+                       ['rqs', 'ALLINITU', '', ''],
+                       ['sbls', 'AQP', 'RUNSBLS', '0'],
+                       ['sha', 'ALLINITU', 'RUNSHA', ''],
+                       ['sils', 'AQP', 'RUNSILS', '0,-26'],
+                       ['slls', 'AQP', 'RUNSLLS', '0'],
+                       ['sllsb', 'AQP', 'RUNSLLSB', '0'],
+                       ['sls', 'AQP', 'RUNSLS', '0'],
+                       ['snls', 'MGH09', 'RUNSNLS', ''],
+                       ['ssls', 'AQP', 'RUNSSLS', '0'],
+                       ['trb', 'ALLINIT', 'RUNTRB', ''],
+                       ['trek', 'ALLINITU', '', ''],
+                       ['trs', 'ALLINITU', '', ''],
+                       ['tru', 'ALLINITU', 'RUNTRU', ''],
+                       ['ugo', 'ALLINITU', 'RUNUGO', ''],
+                       ['warm', 'QPBAND', '', ''],
+                       ['wcp', 'QPBAND', 'RUNWCP', '0']]
+
+  # The SIF examples are decoded by sifdecoder (from SIFDecode), if found, and
+  # compiled into the shared libraries loaded by run_sif_<precision>. With
+  # 64-bit integers, their default integers must be 64-bit as well
+  run_test = files('src/run/run_test.py')
+  sifdecoder = find_program('sifdecoder', required : false)
+  sif_int64_args = []
+  if int64
+    if fc.get_id() in ['intel', 'intel-llvm', 'nvidia_hpc']
+      sif_int64_args = ['-i8']
+    else
+      sif_int64_args = ['-fdefault-integer-8']
+    endif
+  endif
+
+  foreach val: binaries_precisions
+    precision = val[0]
+    gen_precision = val[1]
+    libgalahad_precision = val[2]
+    cutest_found = val[3]
+    deps_binaries = val[4]
+
+    # The QPLIB drivers are subroutines when GALAHAD_MESON is defined
+    run_qplib = executable('run_qplib_' + precision + binaries_suffix,
+               gen_precision.process(files('src/run/run_qplib.F90') + galahad_qplib_drivers),
+               dependencies : deps_binaries,
+               link_with : libgalahad_precision,
+               include_directories: libgalahad_include,
+               install : true)
+
+    if build_tests
+      foreach val_test: galahad_qplib_tests
+        args_test = ['run']
+        if val_test[2] != ''
+          args_test += ['--spec', val_test[2]]
+        endif
+        if val_test[3] != ''
+          args_test += ['--status', val_test[3]]
+        endif
+        test('run_qplib_' + val_test[0] + '_' + precision, py,
+             args : [run_test] + args_test +
+                    [run_qplib, val_test[0], files('examples/' + val_test[1] + '.qplib')],
+             suite : ['run', 'qplib', precision])
+      endforeach
+      # an unknown package is rejected, with the list of the known ones
+      test('run_qplib_unknown_' + precision, py,
+           args : [run_test, 'reject', run_qplib, 'unknown_package'],
+           suite : ['run', 'qplib', precision])
+    endif
+
+    if cutest_found
+      run_sif = executable('run_sif_' + precision + binaries_suffix,
+                           gen_precision.process(files('src/run/run_sif.F90')),
+                           dependencies : deps_binaries,
+                           link_with : libgalahad_precision,
+                           include_directories: libgalahad_include,
+                           install : true)
+
+      # the package name is checked before the SIF library is loaded, so no
+      # library is needed to check that an unknown package is rejected
+      if build_tests
+        test('run_sif_unknown_' + precision, py,
+             args : [run_test, 'reject', run_sif, 'unknown_package', 'none.so'],
+             suite : ['run', 'sif', precision])
+      endif
+
+      if build_tests and sifdecoder.found()
+        sif_problems = {}
+        foreach val_test: galahad_sif_tests
+          problem = val_test[1]
+          if problem not in sif_problems
+            lancelot = problem.startswith('L_')
+            sif_file = lancelot ? problem.substring(2) : problem
+            tag = 'sif_' + problem + '_' + precision
+            decoded = custom_target(tag,
+                                    input : 'examples/' + sif_file + '.SIF',
+                                    output : [tag + '_ELFUN.f', tag + '_GROUP.f',
+                                              tag + '_RANGE.f', tag + '_OUTSDIF.d'],
+                                    command : [py, run_test, 'decode', sifdecoder,
+                                               precision, lancelot ? 'true' : 'false',
+                                               '@INPUT@', '@OUTPUT0@', '@OUTPUT1@',
+                                               '@OUTPUT2@', '@OUTPUT3@'])
+            libsif = shared_module(tag, decoded[0], decoded[1], decoded[2],
+                                   fortran_args : sif_int64_args)
+            sif_problems += {problem: [libsif, decoded[3]]}
+          endif
+        endforeach
+
+        foreach val_test: galahad_sif_tests
+          args_test = ['run']
+          if val_test[2] != ''
+            args_test += ['--spec', val_test[2]]
+          endif
+          if val_test[3] != ''
+            args_test += ['--status', val_test[3]]
+          endif
+          test('run_sif_' + val_test[0] + '_' + precision, py,
+               args : [run_test] + args_test +
+                      [run_sif, val_test[0]] + sif_problems[val_test[1]],
+               suite : ['run', 'sif', precision],
+               timeout : 120)
+        endforeach
+      endif
+    endif
+
+    foreach binary: galahad_binaries
       binname = binary[0]
       binfile = binary[1]
-      pp_binfile = gen_single.process(binfile)
-      executable(binname+'_single', pp_binfile,
-                 dependencies : libhsl,
-                 link_with : libgalahad_single,
+      executable(binname + '_' + precision + binaries_suffix, gen_precision.process(binfile),
+                 dependencies : deps_binaries,
+                 link_with : libgalahad_precision,
                  include_directories: libgalahad_include,
                  install : true)
     endforeach
-  endif
+  endforeach
 
   if build_double
     foreach binary: galahad_multi_binaries
       binname = binary[0]
       binfile = binary[1]
       pp_binfile = gen_double.process(binfile)
-      executable(binname, pp_binfile,
+      executable(binname + binaries_suffix, pp_binfile,
                  link_with : libgalahad_double,
-                 include_directories: libgalahad_include,
-                 install : true)
-    endforeach
-
-    foreach binary: galahad_binaries_double
-      binname = binary[0]
-      binfile = binary[1]
-      pp_binfile = gen_double.process(binfile)
-      executable(binname+'_double', pp_binfile,
-                 dependencies : libhsl,
-                 link_with : libgalahad_double,
-                 include_directories: libgalahad_include,
-                 install : true)
-    endforeach
-  endif
-
-  if build_quadruple
-    foreach binary: galahad_binaries_quadruple
-      binname = binary[0]
-      binfile = binary[1]
-      pp_binfile = gen_quadruple.process(binfile)
-      executable(binname+'_quadruple', pp_binfile,
-                 dependencies : [libhsl, libquadmath],
-                 link_with : libgalahad_quadruple,
                  include_directories: libgalahad_include,
                  install : true)
     endforeach

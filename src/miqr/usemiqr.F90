@@ -590,66 +590,94 @@
           IF ( printo ) WRITE( out, " ( /, ' ** MIQR solver used ** ' ) " )
         END IF
 
-        ALLOCATE( RHS( MAX( m, n ) ), SOL( MAX( m, n ) ), STAT = alloc_stat )
+        IF ( MIQR_inform%status == 0 ) THEN
+          ALLOCATE( RHS( MAX( m, n ) ), SOL( MAX( m, n ) ), STAT = alloc_stat )
 
 !  form the RHS = A A^T e
 
-        IF ( MIQR_control%transpose ) THEN
-          RHS( : m ) = one
-          SOL( : n ) = zero
-          DO i = 1, m
-            val = RHS( i )
-            DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
-              j = prob%A%col( l )
-              SOL( j ) = SOL( j ) + prob%A%val( l ) * val
+          IF ( MIQR_control%transpose ) THEN
+            RHS( : m ) = one
+            SOL( : n ) = zero
+            DO i = 1, m
+              val = RHS( i )
+              DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
+                j = prob%A%col( l )
+                SOL( j ) = SOL( j ) + prob%A%val( l ) * val
+              END DO
             END DO
-          END DO
-          DO i = 1, m
-            val = zero
-            DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
-              val = val + prob%A%val( l ) * SOL( prob%A%col( l ) )
+            DO i = 1, m
+              val = zero
+              DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
+                val = val + prob%A%val( l ) * SOL( prob%A%col( l ) )
+              END DO
+              RHS( i ) = val
             END DO
-            RHS( i ) = val
-          END DO
-          i = n ; n = m ; m = i
+            i = n ; n = m ; m = i
 
 !  form the RHS = A^T A e
 
-        ELSE
-          RHS( : n ) = one
-          DO i = 1, m
-            val = zero
-            DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
-              val = val + prob%A%val( l ) * RHS( prob%A%col( l ) )
+          ELSE
+            RHS( : n ) = one
+            DO i = 1, m
+              val = zero
+              DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
+                val = val + prob%A%val( l ) * RHS( prob%A%col( l ) )
+              END DO
+              SOL( i ) = val
             END DO
-            SOL( i ) = val
-          END DO
-          RHS( : n ) = zero
-          DO i = 1, m
-            val = SOL( i )
-            DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
-              j = prob%A%col( l )
-              RHS( j ) = RHS( j ) + prob%A%val( l ) * val
+            RHS( : n ) = zero
+            DO i = 1, m
+              val = SOL( i )
+              DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
+                j = prob%A%col( l )
+                RHS( j ) = RHS( j ) + prob%A%val( l ) * val
+              END DO
             END DO
-          END DO
-        END IF
+          END IF
 
-        WRITE( 6, "( ' ||rhs||            =', ES11.4 )" )                      &
-          MAXVAL( ABS ( RHS( : n ) ) )
+          WRITE( 6, "( ' ||rhs||            =', ES11.4 )" )                      &
+            MAXVAL( ABS ( RHS( : n ) ) )
 
 ! solve the system R^T sol = rhs
 
-        CALL MIQR_apply( RHS, .TRUE., data, MIQR_inform )
-        WRITE( 6, "( ' ||sol(transpose)|| =', ES11.4 )" )                      &
-          MAXVAL( ABS ( RHS( : n ) ) )
+          CALL MIQR_apply( RHS, .TRUE., data, MIQR_inform )
+          WRITE( 6, "( ' ||sol(transpose)|| =', ES11.4 )" )                      &
+            MAXVAL( ABS ( RHS( : n ) ) )
 !       WRITE( 6, "( ' sol(transpose) =', /, ( 5ES11.4 ) )" ) RHS( : n )
 
 ! solve the system R rhs = sol
 
-        CALL MIQR_apply( RHS, .FALSE., data, MIQR_inform )
-        WRITE( 6, "( ' ||sol||            =', ES11.4 )" )                      &
-          MAXVAL( ABS ( RHS( : n ) ) )
+          CALL MIQR_apply( RHS, .FALSE., data, MIQR_inform )
+          WRITE( 6, "( ' ||sol||            =', ES11.4 )" )                      &
+            MAXVAL( ABS ( RHS( : n ) ) )
 !       WRITE( 6, "( ' sol =', /, ( 5ES11.4 ) )" ) RHS( : n )
+
+!  If required, write the solution of R^T R x = A^T A e (x = e if the
+!  factorization is exact) to a file
+
+          IF ( write_solution .AND. MIQR_inform%status == 0 ) THEN
+            INQUIRE( FILE = sfilename, EXIST = filexx )
+            IF ( filexx ) THEN
+               OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',        &
+                   STATUS = 'OLD', IOSTAT = iores )
+            ELSE
+               OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',        &
+                    STATUS = 'NEW', IOSTAT = iores )
+            END IF
+            IF ( iores /= 0 ) THEN
+              WRITE( out, "( ' IOSTAT = ', I0, ' when opening file ', A,       &
+             &  '. Stopping ' )" ) iores, TRIM( sfilename )
+              STOP
+            END IF
+            WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ', &
+           &  'MIQR', /, ' Solution of R^T R x = A^T A e:', /,                 &
+           &  '      #       value' )" ) pname
+            DO i = 1, n
+              WRITE( sfiledevice, "( I7, ES24.16 )" ) i, RHS( i )
+            END DO
+            CLOSE( sfiledevice )
+          END IF
+        END IF
 
         CALL CPU_TIME( timet ) ; CALL CLOCK_time( clockt )
 
@@ -657,7 +685,7 @@
 
         status = MIQR_inform%status
         CALL MIQR_terminate( data, MIQR_control, MIQR_inform )
-        DEALLOCATE( RHS, SOL )
+        IF ( ALLOCATED( RHS ) ) DEALLOCATE( RHS, SOL )
 
       ELSE
         timeo  = 0.0
