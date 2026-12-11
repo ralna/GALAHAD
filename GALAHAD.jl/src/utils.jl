@@ -37,7 +37,7 @@ The supported solvers are: `:arc`, `:bgo`, `:blls`, `:bllsb`, `:bnls`,
 `:lstr`, `:miqr`, `:nls`, `:nodend`, `:nrek`, `:presolve`, 
 `:qp`, `:qpa`, `:qpb`, `:qpc`,
 `:rqs`, `:sbls`, `:sha`, `:sils`, `:slls`, `:sls`, `:ssls`, `:trb`, `:trek`,
-`:trs`, `:tru`, `:ugo`, `:warm`, and `:wcp`.
+`:trs`, `:tru`, `:ugo`, and `:wcp`.
 
 The supported precisions are: `:single` and `:double`.
 """

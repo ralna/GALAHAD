@@ -42,7 +42,8 @@ function meson_check_packages()
   println("--- Meson -- packages ---")
   m = 0
 
-  excluded_packages = ["all_go", "all_qp", "all_rq", "apps", "general", "makedefs", "matlab"]
+  excluded_packages = ["all_go", "all_qp", "all_rq", "apps", "general", "makedefs", "matlab",
+                       "warm"]
 
   root_galahad = joinpath(@__DIR__, "..", "..")
   path_packages = joinpath(@__DIR__, "..", "..", "src")

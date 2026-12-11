@@ -80,7 +80,6 @@ include("wrappers/lqt.jl")
 include("wrappers/miqr.jl")
 include("wrappers/qp.jl")
 include("wrappers/qpc.jl")
-include("wrappers/warm.jl")
 
 # slblt requires nodend.
 include("wrappers/slblt.jl")
