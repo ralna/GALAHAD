@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 2.4 - 31/01/2011 AT 20:00 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 07:03 GMT.
 
 !-*-*-*-  G A L A H A D _ Q P _ M A T L A B _ T Y P E S   M O D U L E  -*-*-
 
@@ -126,10 +126,6 @@
         CASE( 'deallocate_error_fatal' )
           CALL MATLAB_get_value( ps, 'deallocate_error_fatal',                 &
                                  pc, QP_control%deallocate_error_fatal )
-        CASE( 'quadratic_programming_solver' )
-          CALL galmxGetCharacter( ps, 'quadratic_programming_solver',          &
-                                  pc, QP_control%quadratic_programming_solver, &
-                                  len )
         CASE( 'prefix' )
           CALL galmxGetCharacter( ps, 'prefix',                                &
                                   pc, QP_control%prefix, len )
@@ -198,13 +194,13 @@
       mwPointer :: mxCreateStructMatrix
       mwPointer :: pointer
 
-      INTEGER * 4, PARAMETER :: ninform = 16
+      INTEGER * 4, PARAMETER :: ninform = 15
       CHARACTER ( LEN = 31 ), PARAMETER :: finform( ninform ) = (/             &
          'error                          ', 'out                            ', &
          'print_level                    ', 'scale                          ', &
          'infinity                       ', 'presolve                       ', &
          'space_critical                 ', 'deallocate_error_fatal         ', &
-         'quadratic_programming_solver   ', 'prefix                         ', &
+         'prefix                         ',                                    &
          'SCALE_control                  ', 'PRESOLVE_control               ', &
          'QPA_control                    ', 'QPB_control                    ', &
          'QPC_control                    ', 'CQP_control                    ' /)
@@ -237,8 +233,6 @@
                                   QP_control%space_critical )
       CALL MATLAB_fill_component( pointer, 'deallocate_error_fatal',           &
                                   QP_control%deallocate_error_fatal )
-      CALL MATLAB_fill_component( pointer, 'quadratic_programming_solver',     &
-                                  QP_control%quadratic_programming_solver )
       CALL MATLAB_fill_component( pointer, 'prefix',                           &
                                   QP_control%prefix )
 

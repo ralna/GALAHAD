@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 07:03 GMT.
 
 #include "galahad_modules.h"
 
@@ -104,7 +104,7 @@
 !  Specfile characteristics
 
       INTEGER ( KIND = ip_ ), PARAMETER :: input_specfile = 34
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 29
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 30
       CHARACTER ( LEN = 16 ) :: specname = 'RUNWARM'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
       CHARACTER ( LEN = 16 ) :: runspec = 'RUNWARM.SPC'
@@ -141,6 +141,7 @@
 !  perturb-bounds-by                         0.0
 !  perturb-problem-by                        0.0
 !  convexify                                 YES
+!  quadratic-programming-solver              qpc
 ! END RUNWARM SPECIFICATIONS
 
 !  Default values for specfile-defined parameters
@@ -174,6 +175,7 @@
       REAL ( KIND = rp_ ) :: wnorm_stop = 0.0000000000001_rp_
       REAL ( KIND = rp_ ) :: H_pert = zero
       LOGICAL :: convexify = .TRUE.
+      CHARACTER ( LEN = 20 ) :: solver = 'qpc' // REPEAT( ' ', 17 )
 
 !  Output file characteristics
 
@@ -251,6 +253,7 @@
         spec( 27 )%keyword = 'perturb-problem-by'
         spec( 28 )%keyword = 'printout-device'
         spec( 29 )%keyword = 'print-level'
+        spec( 30 )%keyword = 'quadratic-programming-solver'
 
 !   Read the specfile
 
@@ -286,6 +289,7 @@
         CALL SPECFILE_assign_real( spec( 27 ), prob_pert, errout )
         CALL SPECFILE_assign_integer( spec( 28 ), out, errout )
         CALL SPECFILE_assign_integer( spec( 29 ), print_level, errout )
+        CALL SPECFILE_assign_string ( spec( 30 ), solver, errout )
       END IF
 
       printe = out > 0 .AND. print_level >= 0
@@ -559,7 +563,7 @@
 
 !  Set all default values, and override defaults if requested
 
-      CALL QP_initialize( QP_data, QP_control, QP_inform )
+      CALL QP_initialize( TRIM( solver ), QP_data, QP_control, QP_inform )
       IF ( is_specfile )                                                       &
         CALL QP_read_specfile( QP_control, input_specfile )
       CALL DQP_initialize( data, DQP_control, DQP_inform )
@@ -777,17 +781,7 @@
         qfval = QP_inform%obj
 
         status = QP_inform%status
-        IF ( QP_control%quadratic_programming_solver == 'qpa' ) THEN
-          iter = QP_inform%QPA_inform%iter
-        ELSE IF ( QP_control%quadratic_programming_solver == 'qpb' ) THEN
-          iter = QP_inform%QPB_inform%iter
-        ELSE IF ( QP_control%quadratic_programming_solver == 'cqp' ) THEN
-          iter = QP_inform%CQP_inform%iter
-        ELSE IF ( QP_control%quadratic_programming_solver == 'dqp' ) THEN
-          iter = QP_inform%DQP_inform%iter
-        ELSE
-          iter = - 1
-        END IF
+        iter = QP_inform%iter
         stopr = DQP_control%stop_abs_d
 
         CALL CPU_TIME( timet ) ; CALL CLOCK_time( clockt1 )

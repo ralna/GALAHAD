@@ -12,13 +12,13 @@
 %
 %  to solve the quadratic program
 %   [ x, inform, aux ]
-%     = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control )
+%     = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control, solver )
 %
 %  Sophisticated usage -
 %
 %  to initialize data and control structures prior to solution
 %   [ control ]
-%     = galahad_qp( 'initial' )
+%     = galahad_qp( 'initial', solver )
 %
 %  to solve the quadratic program using existing data structures
 %   [ x, inform, aux ]
@@ -38,6 +38,12 @@
 %    x_u: the n-vector x_u. The value inf should be used for infinite bounds
 %
 %  Optional Input -
+%    solver, the name of the desired quadratic programming solver,
+%      one of 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp', 'bpmpd',
+%      'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
+%      'clarabel' or 'scs'; the default is 'qpc'. When using
+%      existing data structures, the solver is that given in the
+%      'initial' call
 %    control, a structure containing control parameters.
 %      The components are of the form control.value, where
 %      value is the name of the corresponding component of
