@@ -201,7 +201,6 @@ function main(name::String="all"; optimized::Bool=true)
   (name == "all" || name == "ugo")      && wrapper("ugo", ["$galahad/galahad_ugo.h"], optimized, run_sif=true, run_qplib=false)
   (name == "all" || name == "uls")      && wrapper("uls", ["$galahad/galahad_uls.h"], optimized, run_sif=false, run_qplib=false)
   (name == "all" || name == "version")  && wrapper("version", ["$galahad/galahad_version.h"], optimized, run_sif=false, run_qplib=false)
-  (name == "all" || name == "warm")     && wrapper("warm", String[], optimized, run_sif=true, run_qplib=false)
   (name == "all" || name == "wcp")      && wrapper("wcp", ["$galahad/galahad_wcp.h"], optimized, run_sif=true, run_qplib=false)
 
   # Regenerate galahad_c_common.h, galahad_c_single.h, galahad_c_double.h and galahad_c_quadruple.h
