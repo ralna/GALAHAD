@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 15:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:02 GMT.
 
 #include "galahad_modules.h"
 
@@ -399,7 +399,7 @@
 !  Real key-words
 
       spec( infinity )%keyword = 'infinity-value'
-      spec( rho )%keyword = 'penalty parameter'
+      spec( rho )%keyword = 'penalty-parameter'
       spec( sigma )%keyword = 'step-parameter'
       spec( alpha )%keyword = 'relaxation-parameter'
       spec( cg_tol_fraction )%keyword = 'cg-tolerance'
