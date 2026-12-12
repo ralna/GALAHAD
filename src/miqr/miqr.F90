@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-27 AT 16:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -408,13 +408,13 @@
 !  max-entries-per-column-of-q                       100
 !  increase-array-size-by                            100
 !  out-of-core-buffer                                70
-!  smallest-diagonal-factor-allowed                  1.0D+10
+!  smallest-diagonal-factor-allowed                  1.0D-10
 !  level-stop-tolerance                              0.3
 !  orthogonality-tolerance                           0.0
 !  orthogonality-tolerance-increase                  0.01
 !  dropping-tolerance                                0.01
 !  proportion-max-entries-per-column                 6.0
-!  proportion-max-entries-per-column-of-q            6.0
+!  proportion-max-entries-per-column-of-q            24.0
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  factorize-transpose                               F

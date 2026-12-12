@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -686,19 +686,19 @@
 !  cold-start-strategy                               3
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  feasibility-tolerance                             1.0D-12
-!  minimum-objective-before-unbounded                -1.0D+32
+!  feasibility-tolerance                             1.8D-12
+!  minimum-objective-before-unbounded                -2.0D+31
 !  increase-rho-g-factor                             2.0
 !  increase-rho-b-factor                             2.0
 !  infeasible-g-required-improvement-factor          0.75
 !  infeasible-b-required-improvement-factor          0.75
 !  relative-decrease-in-infeasibility-required       0.99
-!  pivot-tolerance-used                              1.0D-8
+!  pivot-tolerance-used                              1.5D-9
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  multiplier-tolerance                              1.0D-8
-!  inner-iteration-relative-accuracy-required        0.0
-!  inner-iteration-absolute-accuracy-required        1.0E-8
+!  zero-pivot-tolerance                              1.8D-12
+!  multiplier-tolerance                              1.5D-8
+!  inner-iteration-relative-accuracy-required        0.01
+!  inner-iteration-absolute-accuracy-required        1.5D-8
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
 !  treat-zero-bounds-as-general                      F
@@ -707,7 +707,10 @@
 !  temporarily-perturb-constraint-bounds             T
 !  array-syntax-worse-than-do-loop                   F
 !  generate-sif-file                                 F
-!  symmetric-linear-equation-solver                  sils
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
+!  symmetric-linear-equation-solver                  slblt
+!  output-line-prefix                                ""
 !  sif-file-name                                     QPAPROB.SIF
 ! END QPA SPECIFICATIONS
 
@@ -721,7 +724,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 47
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 50
       CHARACTER( LEN = 3 ), PARAMETER :: specname = 'QPA'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
 
@@ -780,11 +783,14 @@
       spec( 38 )%keyword = 'temporarily-perturb-constraint-bounds'
       spec( 39 )%keyword = 'array-syntax-worse-than-do-loop'
       spec( 42 )%keyword = 'generate-sif-file'
+      spec( 48 )%keyword = 'space-critical'
+      spec( 49 )%keyword = 'deallocate-error-fatal'
 
 !  Character key-words
 
       spec( 44 )%keyword = 'sif-file-name'
       spec( 45 )%keyword = 'symmetric-linear-equation-solver'
+      spec( 50 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -855,7 +861,7 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( 25 ), control%increase_rho_g_factor,   &
                                   control%error )
-      CALL SPECFILE_assign_value( spec( 26 ), control%increase_rho_g_factor,   &
+      CALL SPECFILE_assign_value( spec( 26 ), control%increase_rho_b_factor,   &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 27 ),                                  &
                                   control%infeas_g_improved_by_factor,         &
@@ -900,12 +906,18 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( 42 ), control%generate_sif_file,       &
                                   control%error )
+      CALL SPECFILE_assign_value( spec( 48 ), control%space_critical,          &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( 49 ), control%deallocate_error_fatal,  &
+                                  control%error )
 
 !  Set character value
 
       CALL SPECFILE_assign_value( spec( 44 ), control%sif_file_name,           &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 45 ), control%symmetric_linear_solver, &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( 50 ), control%prefix,                  &
                                   control%error )
 
 !  Read the specfiles for SLS
@@ -12773,7 +12785,7 @@ main: DO
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -12783,10 +12795,12 @@ main: DO
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS',
+!       'SPARSE_BY_COLUMNS', 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO',
+!       'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -12876,7 +12890,7 @@ main: DO
 
      error = data%qpa_control%error
      space_critical = data%qpa_control%space_critical
-     deallocate_error_fatal = data%qpa_control%space_critical
+     deallocate_error_fatal = data%qpa_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

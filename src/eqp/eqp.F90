@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 14:14 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -489,17 +489,17 @@
 !   maximum-refinements                             1
 !   maximum-number-of-cg-iterations                 200
 !   sif-file-device                                 49
-!   truat-region-radius                             1.0D+19
+!   trust-region-radius                             -1.0
 !   minimum-diagonal                                1.0D-5
-!   pivot-tolerance-used                            1.0D-12
+!   pivot-tolerance-used                            0.01
 !   pivot-tolerance-used-for-basis                  0.5
-!   zero-pivot-tolerance                            1.0D-12
+!   zero-pivot-tolerance                            1.8D-12
 !   inner-iteration-fraction-optimality-required    0.1
 !   inner-iteration-relative-accuracy-required      0.01
-!   inner-iteration-absolute-accuracy-required      1.0E-8
+!   inner-iteration-absolute-accuracy-required      1.5D-8
 !   inner-iteration-intermediate-accuracy-required  1.0D-2
-!   max-relative-infeasibility-allowed              1.0E-12
-!   max-absolute-infeasibility-allowed              1.0E-12
+!   max-relative-infeasibility-allowed              1.8D-12
+!   max-absolute-infeasibility-allowed              1.8D-12
 !   find-basis-by-transpose                         T
 !   remove-linear-dependencies                      T
 !   space-critical                                  F
@@ -568,7 +568,7 @@
 !  Character key-words
 
       spec( 36 )%keyword = 'sif-file-name'
-!     spec( 37 )%keyword = 'output-line-prefix'
+      spec( 37 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -657,8 +657,8 @@
 
       CALL SPECFILE_assign_string( spec( 36 ), control%sif_file_name,          &
                                   control%error )
-!     CALL SPECFILE_assign_string( spec( 37 ), control%prefix,                 &
-!                                  control%error )
+      CALL SPECFILE_assign_string( spec( 37 ), control%prefix,                 &
+                                   control%error )
 
 !  Reset GLTR and SBLS data for this package
 
@@ -783,7 +783,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !    vi) identity
@@ -2967,7 +2967,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -2977,10 +2977,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO', 'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -3069,7 +3070,7 @@
 
      error = data%eqp_control%error
      space_critical = data%eqp_control%space_critical
-     deallocate_error_fatal = data%eqp_control%space_critical
+     deallocate_error_fatal = data%eqp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

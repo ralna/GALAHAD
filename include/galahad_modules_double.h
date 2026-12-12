@@ -89,6 +89,7 @@
 #define GALAHAD_LSQP_precision GALAHAD_LSQP_double_64
 #define GALAHAD_LSRT_precision GALAHAD_LSRT_double_64
 #define GALAHAD_LSTR_precision GALAHAD_LSTR_double_64
+#define GALAHAD_LUSOL_precision GALAHAD_LUSOL_double_64
 #define GALAHAD_MAP_precision GALAHAD_MAP_double_64
 #define GALAHAD_NODEND_precision GALAHAD_NODEND_double_64
 #define GALAHAD_MIQR_precision GALAHAD_MIQR_double_64
@@ -312,6 +313,7 @@
 #define GALAHAD_GLTR_precision_ciface GALAHAD_GLTR_double_ciface_64
 #define GALAHAD_HIGHS_precision_ciface GALAHAD_HIGHS_double_ciface_64
 #define GALAHAD_IR_precision_ciface GALAHAD_IR_double_ciface_64
+#define GALAHAD_L1QP_precision_ciface GALAHAD_L1QP_double_ciface_64
 #define GALAHAD_L2RT_precision_ciface GALAHAD_L2RT_double_ciface_64
 #define GALAHAD_LHS_precision_ciface GALAHAD_LHS_double_ciface_64
 #define GALAHAD_LLSR_precision_ciface GALAHAD_LLSR_double_ciface_64
@@ -319,6 +321,7 @@
 #define GALAHAD_LMS_precision_ciface GALAHAD_LMS_double_ciface_64
 #define GALAHAD_LPA_precision_ciface GALAHAD_LPA_double_ciface_64
 #define GALAHAD_LPB_precision_ciface GALAHAD_LPB_double_ciface_64
+#define GALAHAD_LPQP_precision_ciface GALAHAD_LPQP_double_ciface_64
 #define GALAHAD_LSQP_precision_ciface GALAHAD_LSQP_double_ciface_64
 #define GALAHAD_LSRT_precision_ciface GALAHAD_LSRT_double_ciface_64
 #define GALAHAD_LSTR_precision_ciface GALAHAD_LSTR_double_ciface_64
@@ -564,6 +567,7 @@
 #define GALAHAD_LSQP_precision GALAHAD_LSQP_double
 #define GALAHAD_LSRT_precision GALAHAD_LSRT_double
 #define GALAHAD_LSTR_precision GALAHAD_LSTR_double
+#define GALAHAD_LUSOL_precision GALAHAD_LUSOL_double
 #define GALAHAD_MAP_precision GALAHAD_MAP_double
 #define GALAHAD_NODEND_precision GALAHAD_NODEND_double
 #define GALAHAD_MIQR_precision GALAHAD_MIQR_double
@@ -787,6 +791,7 @@
 #define GALAHAD_GLTR_precision_ciface GALAHAD_GLTR_double_ciface
 #define GALAHAD_HIGHS_precision_ciface GALAHAD_HIGHS_double_ciface
 #define GALAHAD_IR_precision_ciface GALAHAD_IR_double_ciface
+#define GALAHAD_L1QP_precision_ciface GALAHAD_L1QP_double_ciface
 #define GALAHAD_L2RT_precision_ciface GALAHAD_L2RT_double_ciface
 #define GALAHAD_LHS_precision_ciface GALAHAD_LHS_double_ciface
 #define GALAHAD_LLSR_precision_ciface GALAHAD_LLSR_double_ciface
@@ -794,6 +799,7 @@
 #define GALAHAD_LMS_precision_ciface GALAHAD_LMS_double_ciface
 #define GALAHAD_LPA_precision_ciface GALAHAD_LPA_double_ciface
 #define GALAHAD_LPB_precision_ciface GALAHAD_LPB_double_ciface
+#define GALAHAD_LPQP_precision_ciface GALAHAD_LPQP_double_ciface
 #define GALAHAD_LSQP_precision_ciface GALAHAD_LSQP_double_ciface
 #define GALAHAD_LSRT_precision_ciface GALAHAD_LSRT_double_ciface
 #define GALAHAD_LSTR_precision_ciface GALAHAD_LSTR_double_ciface

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-03-23 AT 09:55 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -118,5 +118,26 @@
      END DO
 
      DEALLOCATE( A%row, A%col, A%ptr )
+
+!  check that the specification file sets print-level
+
+   BLOCK
+     TYPE ( NODEND_control_type ), SAVE :: control
+     TYPE ( NODEND_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL NODEND_initialize( control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN NODEND SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  print-level  2' )" )
+     WRITE( spec_unit, "( 'END NODEND SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL NODEND_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%print_level /= 2 ) THEN
+       WRITE( 6, "( ' NODEND specification file test FAILED' )" )
+       STOP 1
+     END IF
+     WRITE( 6, "( ' NODEND specification file test passed' )" )
+   END BLOCK
 
      END PROGRAM NODEND_test

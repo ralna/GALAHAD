@@ -117,7 +117,6 @@ The possible values for `library` are:
 - `"ugo"`;
 - `"uls"`;
 - `"version"`;
-- `"warm"`;
 - `"wcp"`.
 
 The Julia wrappers are generated in the directory `GALAHAD.jl/src/wrappers`.

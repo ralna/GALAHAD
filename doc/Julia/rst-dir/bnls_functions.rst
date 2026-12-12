@@ -117,12 +117,16 @@ Import problem data into internal storage prior to solution.
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
 
-		  * **-3**
-                    The restrictions n > 0, m > 0 or requirement that
-                    Jr_type contains its relevant string 'dense',
-                    'dense_by_rows', 'dense_by_columns', 'coordinate', 
-                    'sparse_by_rows' or 'sparse_by_columns' has been
-                    violated.
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example Jr_ptr for 'sparse_by_rows')
+                    has not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'dense_by_rows',
+                    'dense_by_columns', 'coordinate', 'sparse_by_rows'
+                    or 'sparse_by_columns'.
 
 	*
 		- n
@@ -215,9 +219,6 @@ Import problem data, excluding the structure of $J_r(x)$, into internal storage 
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-
-		  * **-3**
-                    The restrictions n > 0, m > 0 has been violated.
 
 	*
 		- n

@@ -13,7 +13,8 @@ libgalahad_cutest_src += files('usenodend.F90')
 
 galahad_cutest_binaries += [['runnodend_sif', files('runnodend_sif.F90')]]
 
-galahad_tests += [['nodend', 'nodendt', files('nodendt.F90')]]
+galahad_tests += [['nodend', 'nodendt', files('nodendt.F90')],
+                  ['nodend', 'nodendti', files('nodendti.F90')]]
 
 galahad_c_tests += [['nodend', 'nodendt_c', files('C/nodendt.c')],
                     ['nodend', 'nodendtf_c', files('C/nodendtf.c')]]

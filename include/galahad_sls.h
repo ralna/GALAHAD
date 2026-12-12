@@ -1,7 +1,7 @@
 //* \file galahad_sls.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 14:10 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SLS C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -1068,9 +1068,8 @@ void sls_analyse_matrix( struct sls_control_type *control,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0 or requirement that the matrix type
-       must contain the relevant string 'dense', 'coordinate' or 'sparse_by_rows
-       has been violated.
+  \li -3. The restriction n > 0 (and ne >= 0 if type is 'coordinate') has been
+       violated.
   \li -20. The matrix is not positive definite while the solver used
         expected it to be.
   \li -26. The requested solver is not available.
@@ -1094,6 +1093,11 @@ void sls_analyse_matrix( struct sls_control_type *control,
   \li -50. A solver-specific error occurred; check the solver-specific
        information component of inform along with the solver’s
        documentation for more details.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal', 'scaled_identity',
+       'identity', 'zero' or 'none'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     rows in the symmetric matrix \f$A\f$.

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -461,13 +461,13 @@
 !  maximum-number-of-cg-iterations-per-iteration     1000
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
-!  identical-bounds-tolerance                        1.0D-15
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
+!  identical-bounds-tolerance                        2.2D-16
 !  cg-relative-accuracy-required                     0.01
-!  cg-absolute-accuracy-required                     1.0D-8
-!  zero-curvature-threshold                          1.0D-15
+!  cg-absolute-accuracy-required                     1.5D-8
+!  zero-curvature-threshold                          2.2D-15
 !  maximum-cpu-time-limit                            -1.0
 !  exact-arcsearch-used                              T
 !  space-critical                                    F
@@ -3794,7 +3794,6 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 has been violated.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -3820,7 +3819,7 @@
 
      error = data%bqp_control%error
      space_critical = data%bqp_control%space_critical
-     deallocate_error_fatal = data%bqp_control%space_critical
+     deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
 !  record that the Hessian is not explicitly available
 
@@ -3916,9 +3915,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS', or
-!       'DIAGONAL' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS',
+!       'SPARSE_BY_COLUMNS' or 'DIAGONAL'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -3976,7 +3977,7 @@
 
      error = data%bqp_control%error
      space_critical = data%bqp_control%space_critical
-     deallocate_error_fatal = data%bqp_control%space_critical
+     deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
 !  record that the Hessian is explicitly available
 
@@ -4494,7 +4495,7 @@
 
        error = data%bqp_control%error
        space_critical = data%bqp_control%space_critical
-       deallocate_error_fatal = data%bqp_control%space_critical
+       deallocate_error_fatal = data%bqp_control%deallocate_error_fatal
 
        array_name = 'bqp: data%reverse%NZ_prod'
        CALL SPACE_resize_array( n, data%reverse%NZ_prod,                       &

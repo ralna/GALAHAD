@@ -301,10 +301,8 @@ Import structural matrix data into internal storage prior to solution
                     respectively.
 		  
 		  * **-3**
-                    The restrictions n > 0 or requirement that the
-                    matrix type must contain the relevant string
-                    'dense', 'coordinate' or 'sparse_by_rows has been
-                    violated.
+                    The restriction n > 0 (and ne >= 0 if type is
+                    'coordinate') has been violated.
 		  
 		  * **-20**
                     The matrix is not positive definite while the solver
@@ -354,6 +352,17 @@ Import structural matrix data into internal storage prior to solution
                     solver-specific information component of inform
                     along with the solver’s documentation for more
                     details.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the
+                    relevant strings 'dense', 'coordinate',
+                    'sparse_by_rows', 'diagonal', 'scaled_identity',
+                    'identity', 'zero' or 'none'.
 
 	*
 		- n

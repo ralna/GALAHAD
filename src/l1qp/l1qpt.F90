@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_L1QP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -23,7 +23,7 @@
    INTEGER ( KIND = i8_ ) :: lp_seed
    REAL ( KIND = rp_ ) :: lp_f, lp_f_sol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: S, Y
-   INTEGER ( KIND = ip_ ) :: l, a_ne_save
+   INTEGER ( KIND = ip_ ) :: l, a_ne_save, n_wrong
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_row, A_col
    REAL ( KIND = rp_ ) :: viol
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: A_val, C_l, C_u, X_l, X_u
@@ -1097,7 +1097,8 @@
 !  random LPs below (with its inactive constraints bounded on one side
 !  only) is solved as an l_1 penalty problem, and DQP is only allowed a
 !  single iteration for each perturbed problem, so the solution found
-!  before the refinement must be returned
+!  before the refinement must be returned, with a warning, and with
+!  statuses that match it
 !  ======================================================================
 
    WRITE( 6, "( /, ' failed refinement test ', / )" )
@@ -1135,13 +1136,40 @@
    viol = MAX( 0.0_rp_, MAXVAL( C_l - p%C( : m ) ),                           &
                MAXVAL( p%C( : m ) - C_u ), MAXVAL( X_l - p%X( : n ) ),        &
                MAXVAL( p%X( : n ) - X_u ) )
-   IF ( info%status /= GALAHAD_ok ) THEN
+
+!  count the variables and constraints whose returned status does not match
+!  the returned solution, i.e., that are said to be on a bound but are not
+
+   n_wrong = 0
+   DO i = 1, n
+     IF ( X_stat( i ) < 0 ) THEN
+       IF ( ABS( p%X( i ) - X_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( X_stat( i ) > 0 ) THEN
+       IF ( ABS( p%X( i ) - X_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
+   DO i = 1, m
+     IF ( C_stat( i ) < 0 ) THEN
+       IF ( ABS( p%C( i ) - C_l( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     ELSE IF ( C_stat( i ) > 0 ) THEN
+       IF ( ABS( p%C( i ) - C_u( i ) ) > control%stop_abs_p )                 &
+         n_wrong = n_wrong + 1
+     END IF
+   END DO
+   IF ( info%status /= GALAHAD_warning_inaccurate_solution ) THEN
      WRITE( 6, "( ' failed refinement test: L1QP_solve exit status = ', I0,   &
     &             ' FAILED' )" ) info%status
      STOP 1
    ELSE IF ( viol > control%stop_abs_p ) THEN
      WRITE( 6, "( ' failed refinement test: infeasible solution,',            &
     &             ' violation = ', ES8.1, ' FAILED' )" ) viol
+     STOP 1
+   ELSE IF ( n_wrong > 0 ) THEN
+     WRITE( 6, "( ' failed refinement test: ', I0, ' statuses do not',       &
+    &             ' match the solution FAILED' )" ) n_wrong
      STOP 1
    ELSE
      WRITE( 6, "( ' failed refinement test: feasible solution' )" )
@@ -1257,7 +1285,35 @@
    CALL RESOLVE_TESTS( )
    CALL FORMAT_TESTS( )
    CALL COUNT_TESTS( )
+   CALL REFINE_TESTS( )
+   CALL CONSTRAINT_VALUE_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets converted-sif-file-name and
+!  converted-qplib-file-name
+
+   BLOCK
+     TYPE ( L1QP_data_type ), SAVE :: sdata
+     TYPE ( L1QP_control_type ), SAVE :: control
+     TYPE ( L1QP_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL L1QP_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN L1QP SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  converted-sif-file-name  CONV.SIF' )" )
+     WRITE( spec_unit, "( '  converted-qplib-file-name  CONV.qplib' )" )
+     WRITE( spec_unit, "( 'END L1QP SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL L1QP_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%converted_sif_file_name /= 'CONV.SIF' .OR.                   &
+          control%converted_qplib_file_name /= 'CONV.qplib' ) THEN
+       WRITE( 6, "( ' L1QP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL L1QP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' L1QP specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
 
@@ -1480,22 +1536,31 @@
 !    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
 
 !  with H = ( 4 1 0 / 1 3 1 / 0 1 2 ) and A = ( 2 1 0 / 0 1 1 ), is solved
-!  for each format, first directly (rho = 0, pass 1) and then as an
-!  l_1 penalty problem (rho = 10, pass 2). The solutions must agree with
-!  those found with the matrices in upper-case co-ordinate form. (Solving
-!  again with the structure reused, new_problem_structure = .FALSE., is
-!  not tested, as it does not yet give the right solutions)
+!  for each format, directly (rho = 0) and as an l_1 penalty problem
+!  (rho = 10), both with a new structure and again with the structure
+!  reused (new_problem_structure = .FALSE.) and the values of H and A
+!  doubled. The last two passes reuse the structure while rho switches
+!  between zero and positive, when L1QP must set up a new structure
+!  itself. The solutions must agree with those found with the matrices in
+!  upper-case co-ordinate form, and new_problem_structure must be returned
+!  unchanged. Only the first n components of x are compared, as the arrays
+!  in pf may be enlarged when rho is positive
 
 !  Local variables
 
-     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6, np = 6
      REAL ( KIND = rp_ ), PARAMETER :: infty_f = 10.0_rp_ ** 20
      INTEGER ( KIND = ip_ ) :: ih, ia, pass, failures
      INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_f
      INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_f
      REAL ( KIND = rp_ ) :: tol, err
-     REAL ( KIND = rp_ ), DIMENSION( 2 ) :: obj_ref
-     REAL ( KIND = rp_ ), DIMENSION( n, 2 ) :: X_ref
+     REAL ( KIND = rp_ ), DIMENSION( np ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n, np ) :: X_ref
+     REAL ( KIND = rp_ ), DIMENSION( np ), PARAMETER ::                        &
+       rho = (/ 0.0_rp_, 0.0_rp_, 10.0_rp_, 10.0_rp_, 0.0_rp_, 10.0_rp_ /),    &
+       scale = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 2.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     LOGICAL, DIMENSION( np ), PARAMETER :: new_structure =                    &
+       (/ .TRUE., .FALSE., .TRUE., .FALSE., .FALSE., .FALSE. /)
      INTEGER ( KIND = ip_ ), DIMENSION( 0 : nf ), PARAMETER ::                 &
        fmt_id = (/ 1, 1, 2, 3, 4, 4, 5 /)
      CHARACTER ( LEN = 17 ), DIMENSION( 0 : nf ), PARAMETER ::                 &
@@ -1530,28 +1595,30 @@
        CALL L1QP_initialize( dataf, controlf, informf )
        CALL WHICH_sls( controlf )
        controlf%infinity = infty_f
-       DO pass = 1, 2
-         IF ( pass == 1 ) THEN
-           controlf%rho = 0.0_rp_
-         ELSE
-           controlf%rho = 10.0_rp_
-         END IF
-         pf%new_problem_structure = .TRUE.
+       DO pass = 1, np
+         controlf%rho = rho( pass )
+         pf%new_problem_structure = new_structure( pass )
          CALL FORMAT_SET_MATRICES( pf, .TRUE., types( ih ), types( ia ),       &
-                                   fmt_id( ih ), fmt_id( ia ), 1.0_rp_ )
+                                   fmt_id( ih ), fmt_id( ia ), scale( pass ) )
          pf%X = 0.0_rp_ ; pf%Y = 0.0_rp_ ; pf%Z = 0.0_rp_
          CALL L1QP_solve( pf, dataf, controlf, informf, C_stat_f, B_stat_f )
+         IF ( pf%new_problem_structure .NEQV. new_structure( pass ) ) THEN
+           WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0,                      &
+          &             ': new_problem_structure changed FAILED' )" )          &
+             types( ih ), types( ia ), pass
+           failures = failures + 1
+         END IF
          IF ( informf%status /= 0 ) THEN
            WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': status ', I0,     &
           &             ' FAILED' )" ) types( ih ), types( ia ), pass,         &
              informf%status
            failures = failures + 1
          ELSE IF ( ih == 0 ) THEN
-           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X
+           obj_ref( pass ) = informf%obj ; X_ref( : , pass ) = pf%X( : n )
          ELSE
            err = MAX( ABS( informf%obj - obj_ref( pass ) )                     &
                         / MAX( 1.0_rp_, ABS( obj_ref( pass ) ) ),              &
-                      MAXVAL( ABS( pf%X - X_ref( : , pass ) ) )                &
+                      MAXVAL( ABS( pf%X( : n ) - X_ref( : , pass ) ) )         &
                         / MAX( 1.0_rp_, MAXVAL( ABS( X_ref( : , pass ) ) ) ) )
            IF ( err > tol ) THEN
              WRITE( 6, "( ' H ', A, ' A ', A, ' pass ', I0, ': error ',        &
@@ -1812,5 +1879,261 @@
 !  End of subroutine COUNT_TESTS
 
      END SUBROUTINE COUNT_TESTS
+
+!-*-*-*-*-*-*-   R E F I N E _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+     SUBROUTINE REFINE_TESTS( )
+
+!  Check the refinement of the solution of an LP, and the information
+!  returned. The LP
+
+!    minimize g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with A = ( 2 1 0 / 0 1 1 ), is solved with control%refine = .TRUE.,
+!  first without the optional status arrays (which must not be needed),
+!  and then with them, filled with nonsense on entry. The returned
+!  statuses must be consistent with the solution. The QP with H = I is
+!  then solved without refinement, and must be reported as feasible.
+!  Finally, the controls for the LP refinement must have been initialized
+!  as those for DQP
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_r = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: i, stat, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_r
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_r
+     REAL ( KIND = rp_ ) :: tol, x_l_dist, x_u_dist, c_l_dist, c_u_dist
+     TYPE ( QPT_problem_type ) :: pr
+     TYPE ( L1QP_data_type ), SAVE :: datar
+     TYPE ( L1QP_control_type ) :: controlr
+     TYPE ( L1QP_inform_type ) :: informr
+
+     WRITE( 6, "( /, ' refinement tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25 ; failures = 0
+     pr%n = n ; pr%m = m ; pr%f = 0.0_rp_ ; pr%new_problem_structure = .TRUE.
+     ALLOCATE( pr%G( n ), pr%X_l( n ), pr%X_u( n ), pr%C( m ), pr%C_l( m ),    &
+               pr%C_u( m ), pr%X( n ), pr%Y( m ), pr%Z( n ) )
+     pr%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pr%X_l = (/ - 1.0_rp_, - 10.0_rp_, - 10.0_rp_ /)
+     pr%X_u = (/ 1.0_rp_, 10.0_rp_, 2.0_rp_ /)
+     pr%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pr%C_u = (/ 4.0_rp_, infty_r /)
+     CALL QPT_put_A( pr%A%type, 'COORDINATE', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+     ALLOCATE( pr%A%row( 4 ), pr%A%col( 4 ), pr%A%val( 4 ) )
+     pr%A%ne = 4
+     pr%A%row = (/ 1, 1, 2, 2 /) ; pr%A%col = (/ 1, 2, 2, 3 /)
+     pr%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     CALL QPT_put_H( pr%H%type, 'ZERO', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+
+!  refine the LP solution, without and then with the status arrays
+
+     DO i = 1, 2
+       CALL L1QP_initialize( datar, controlr, informr )
+       CALL WHICH_sls( controlr )
+       controlr%infinity = infty_r ; controlr%refine = .TRUE.
+       pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+       IF ( i == 1 ) THEN
+         CALL L1QP_solve( pr, datar, controlr, informr )
+       ELSE
+         C_stat_r = 99 ; X_stat_r = 99
+         CALL L1QP_solve( pr, datar, controlr, informr, C_stat_r, X_stat_r )
+       END IF
+       IF ( informr%status == GALAHAD_error_unknown_solver .OR.                &
+            informr%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': status ', I0, ' skipped' )" )      &
+           i, informr%status
+       ELSE IF ( informr%status /= 0 ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': status ', I0, ' FAILED' )" )       &
+           i, informr%status
+         failures = failures + 1
+       ELSE IF ( .NOT. informr%feasible ) THEN
+         WRITE( 6, "( ' LP refine ', I0, ': inform%feasible = .FALSE.',        &
+        &             ' FAILED' )" ) i
+         failures = failures + 1
+       ELSE IF ( i == 2 ) THEN
+
+!  a variable or constraint is active if and only if it is on a bound
+
+         DO stat = 1, n
+           x_l_dist = ABS( pr%X( stat ) - pr%X_l( stat ) )
+           x_u_dist = ABS( pr%X( stat ) - pr%X_u( stat ) )
+           IF ( ( X_stat_r( stat ) < 0 .AND. x_l_dist > tol ) .OR.             &
+                ( X_stat_r( stat ) > 0 .AND. x_u_dist > tol ) .OR.             &
+                ( X_stat_r( stat ) == 0 .AND.                                  &
+                  MIN( x_l_dist, x_u_dist ) <= tol ) .OR.                      &
+                ABS( X_stat_r( stat ) ) > 2 ) THEN
+             WRITE( 6, "( ' LP refine: x(', I0, ') = ', ES10.2,                &
+            &  ', X_stat = ', I0, ' FAILED' )" )                               &
+               stat, pr%X( stat ), X_stat_r( stat )
+             failures = failures + 1
+           END IF
+         END DO
+         DO stat = 1, m
+           c_l_dist = ABS( pr%C( stat ) - pr%C_l( stat ) )
+           c_u_dist = ABS( pr%C( stat ) - pr%C_u( stat ) )
+           IF ( ( C_stat_r( stat ) < 0 .AND. c_l_dist > tol ) .OR.             &
+                ( C_stat_r( stat ) > 0 .AND. c_u_dist > tol ) .OR.             &
+                ( C_stat_r( stat ) == 0 .AND.                                  &
+                  MIN( c_l_dist, c_u_dist ) <= tol ) .OR.                      &
+                ABS( C_stat_r( stat ) ) > 2 ) THEN
+             WRITE( 6, "( ' LP refine: c(', I0, ') = ', ES10.2,                &
+            &  ', C_stat = ', I0, ' FAILED' )" )                               &
+               stat, pr%C( stat ), C_stat_r( stat )
+             failures = failures + 1
+           END IF
+         END DO
+       END IF
+       CALL L1QP_terminate( datar, controlr, informr )
+     END DO
+
+!  solve the QP with H = I without refinement, and check feasibility
+
+     DEALLOCATE( pr%H%type )
+     CALL QPT_put_H( pr%H%type, 'IDENTITY', inform = stat )
+     IF ( stat /= 0 ) STOP 1
+     CALL L1QP_initialize( datar, controlr, informr )
+     CALL WHICH_sls( controlr )
+     controlr%infinity = infty_r
+     pr%new_problem_structure = .TRUE.
+     pr%X = 0.0_rp_ ; pr%Y = 0.0_rp_ ; pr%Z = 0.0_rp_
+     CALL L1QP_solve( pr, datar, controlr, informr, C_stat_r, X_stat_r )
+     IF ( informr%status == GALAHAD_error_unknown_solver .OR.                  &
+          informr%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' QP feasible: status ', I0, ' skipped' )" ) informr%status
+     ELSE IF ( informr%status /= 0 ) THEN
+       WRITE( 6, "( ' QP feasible: status ', I0, ' FAILED' )" ) informr%status
+       failures = failures + 1
+     ELSE IF ( .NOT. informr%feasible ) THEN
+       WRITE( 6, "( ' QP feasible: inform%feasible = .FALSE. FAILED' )" )
+       failures = failures + 1
+     END IF
+
+!  the controls for the LP refinement must be initialized as those for DQP
+
+     IF ( controlr%DLP_control%SBLS_control%factorization /=                   &
+          controlr%DQP_control%SBLS_control%factorization .OR.                 &
+          ( controlr%DLP_control%GLTR_control%steihaug_toint .NEQV.            &
+            controlr%DQP_control%GLTR_control%steihaug_toint ) ) THEN
+       WRITE( 6, "( ' DLP_control not initialized FAILED' )" )
+       failures = failures + 1
+     END IF
+     CALL L1QP_terminate( datar, controlr, informr )
+
+     DEALLOCATE( pr%G, pr%X_l, pr%X_u, pr%C, pr%C_l, pr%C_u, pr%X, pr%Y,       &
+                 pr%Z, pr%A%row, pr%A%col, pr%A%val, pr%A%type, pr%H%type )
+     IF ( failures > 0 ) THEN
+       WRITE( 6, "( ' refinement tests: ', I0, ' FAILED' )" ) failures
+       STOP 1
+     END IF
+     WRITE( 6, "( ' refinement tests: all passed' )" )
+
+!  End of subroutine REFINE_TESTS
+
+     END SUBROUTINE REFINE_TESTS
+
+!-  C O N S T R A I N T _ V A L U E _ T E S T S   S U B R O U T I N E  -
+
+     SUBROUTINE CONSTRAINT_VALUE_TESTS( )
+
+!  Check that the constraint values C returned when the problem is solved as
+!  an l_1 penalty problem (rho > 0) are A x, whether A is stored by
+!  co-ordinates (k = 1), by rows (k = 2) or as a dense matrix (k = 3). The
+!  problem is
+
+!    minimize 1/2 x'Hx + g'x  subject to  c_l <= Ax <= c_u,  x_l <= x <= x_u,
+
+!  with H = ( 1 0 0 / 0 2 1 / 0 1 3 ) and A = ( 2 1 0 / 0 1 1 ). Formerly, the
+!  contributions from the penalty slacks were removed from C only for
+!  co-ordinate storage
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_v = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: k, stat, failures
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_v
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_v
+     REAL ( KIND = rp_ ) :: tol, err
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: AX
+     CHARACTER ( LEN = 14 ), DIMENSION( 3 ), PARAMETER ::                      &
+       types = (/ 'COORDINATE    ', 'SPARSE_BY_ROWS', 'DENSE         ' /)
+     TYPE ( QPT_problem_type ) :: pv
+     TYPE ( L1QP_data_type ), SAVE :: datav
+     TYPE ( L1QP_control_type ) :: controlv
+     TYPE ( L1QP_inform_type ) :: informv
+
+     WRITE( 6, "( /, ' constraint value tests', / )" )
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     failures = 0
+     DO k = 1, 3
+       pv%n = n ; pv%m = m ; pv%f = 1.0_rp_
+       pv%gradient_kind = 2 ; pv%Hessian_kind = - 1
+       ALLOCATE( pv%G( n ), pv%X_l( n ), pv%X_u( n ), pv%C( m ), pv%C_l( m ),  &
+                 pv%C_u( m ), pv%X( n ), pv%Y( m ), pv%Z( n ) )
+       pv%G = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /)
+       pv%X_l = (/ - 1.0_rp_, - infty_v, - infty_v /)
+       pv%X_u = (/ 1.0_rp_, infty_v, 2.0_rp_ /)
+       pv%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pv%C_u = (/ 2.0_rp_, 2.0_rp_ /)
+       CALL QPT_put_H( pv%H%type, 'COORDINATE', inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       pv%H%ne = 4
+       ALLOCATE( pv%H%val( 4 ), pv%H%row( 4 ), pv%H%col( 4 ) )
+       pv%H%val = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+       pv%H%row = (/ 1, 2, 3, 3 /) ; pv%H%col = (/ 1, 2, 2, 3 /)
+       CALL QPT_put_A( pv%A%type, TRIM( types( k ) ), inform = stat )
+       IF ( stat /= 0 ) STOP 1
+       SELECT CASE ( k )
+       CASE ( 1 )
+         pv%A%ne = 4
+         ALLOCATE( pv%A%val( 4 ), pv%A%row( 4 ), pv%A%col( 4 ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pv%A%row = (/ 1, 1, 2, 2 /) ; pv%A%col = (/ 1, 2, 2, 3 /)
+       CASE ( 2 )
+         ALLOCATE( pv%A%val( 4 ), pv%A%col( 4 ), pv%A%ptr( m + 1 ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+         pv%A%col = (/ 1, 2, 2, 3 /) ; pv%A%ptr = (/ 1, 3, 5 /)
+       CASE ( 3 )
+         ALLOCATE( pv%A%val( m * n ) )
+         pv%A%val = (/ 2.0_rp_, 1.0_rp_, 0.0_rp_, 0.0_rp_, 1.0_rp_, 1.0_rp_ /)
+       END SELECT
+
+       CALL L1QP_initialize( datav, controlv, informv )
+       CALL WHICH_sls( controlv )
+       controlv%infinity = infty_v
+       controlv%rho = 10.0_rp_
+       pv%X = 0.0_rp_ ; pv%Y = 0.0_rp_ ; pv%Z = 0.0_rp_
+       CALL L1QP_solve( pv, datav, controlv, informv, C_stat_v, B_stat_v )
+       IF ( informv%status /= 0 ) THEN
+         WRITE( 6, "( 1X, A, ': L1QP_solve exit status = ', I0, ' FAILED' )" ) &
+           TRIM( types( k ) ), informv%status
+         failures = failures + 1
+       ELSE
+         AX( 1 ) = 2.0_rp_ * pv%X( 1 ) + pv%X( 2 )
+         AX( 2 ) = pv%X( 2 ) + pv%X( 3 )
+         err = MAXVAL( ABS( pv%C( : m ) - AX ) )
+         IF ( err <= tol * MAX( 1.0_rp_, MAXVAL( ABS( AX ) ) ) ) THEN
+           WRITE( 6, "( 1X, A, ': ok' )" ) TRIM( types( k ) )
+         ELSE
+           WRITE( 6, "( 1X, A, ': C differs from A x by ', ES8.1,              &
+          &             ' FAILED' )" ) TRIM( types( k ) ), err
+           failures = failures + 1
+         END IF
+       END IF
+       CALL L1QP_terminate( datav, controlv, informv )
+       DEALLOCATE( pv%G, pv%X_l, pv%X_u, pv%C, pv%C_l, pv%C_u, pv%X, pv%Y,     &
+                   pv%Z, pv%H%val, pv%H%row, pv%H%col, pv%A%val, pv%H%type,    &
+                   pv%A%type )
+       IF ( ALLOCATED( pv%A%row ) ) DEALLOCATE( pv%A%row )
+       IF ( ALLOCATED( pv%A%col ) ) DEALLOCATE( pv%A%col )
+       IF ( ALLOCATED( pv%A%ptr ) ) DEALLOCATE( pv%A%ptr )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine CONSTRAINT_VALUE_TESTS
+
+     END SUBROUTINE CONSTRAINT_VALUE_TESTS
 
    END PROGRAM GALAHAD_L1QP_EXAMPLE

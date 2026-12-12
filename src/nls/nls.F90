@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -862,27 +862,27 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  jacobian-available                              2
-!  hessian-available                               2
-!  history-length-for-non-monotone-descent         0
-!  model-used                                      2
-!  norm-used                                       1
-!  weight-update-strategy                          0
-!  absolute-residual-accuracy-required             1.0D-8
-!  relative-residual-reduction-required            2.0D-16
-!  absolute-gradient-accuracy-required             1.0D-5
-!  relative-gradient-reduction-required            1.0D-8
+!  jacobian-available                              1
+!  hessian-available                               0
+!  history-length-for-non-monotone-descent         1
+!  model-used                                      3
+!  norm-used                                       -1
+!  weight-update-strategy                          1
+!  absolute-residual-accuracy-required             1.0D-6
+!  relative-residual-reduction-required            -1.0
+!  absolute-gradient-accuracy-required             1.0D-6
+!  relative-gradient-reduction-required            -1.0
 !  minimum-step-allowed                            2.0D-16
 !  regularization-power                            -1.0D+0
-!  initial-regularization-weight                   1.0D+0
-!  minimum-regularization-weight                   1.0D-9
+!  initial-regularization-weight                   100.0
+!  minimum-regularization-weight                   1.0D-8
 !  initial-inner-regularization-weight             0.0D+0
-!  successful-iteration-tolerance                  0.01
+!  successful-iteration-tolerance                  1.0D-8
 !  very-successful-iteration-tolerance             0.9
 !  too-successful-iteration-tolerance              2.0
 !  regularization-weight-minimum-decrease-factor   0.1
-!  regularization-weight-decrease-factor           0.5
-!  regularization-weight-increase-factor           2.0
+!  regularization-weight-decrease-factor           0.1
+!  regularization-weight-increase-factor           10.0
 !  regularization-weight-maximum-increase-factor   100.0
 !  reduce-gap                                      0.01
 !  large-root                                      2.0
@@ -897,6 +897,7 @@
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END NLS SPECIFICATIONS
 
 !-----------------------------------------------
@@ -1236,27 +1237,27 @@
 !  start-print                                     -1
 !  stop-print                                      -1
 !  iterations-between-printing                     1
-!  jacobian-available                              2
-!  hessian-available                               2
-!  history-length-for-non-monotone-descent         0
-!  model-used                                      2
-!  norm-used                                       1
-!  weight-update-strategy                          0
-!  absolute-residual-accuracy-required             1.0D-8
-!  relative-residual-reduction-required            2.0D-16
-!  absolute-gradient-accuracy-required             1.0D-5
-!  relative-gradient-reduction-required            1.0D-8
+!  jacobian-available                              1
+!  hessian-available                               0
+!  history-length-for-non-monotone-descent         1
+!  model-used                                      3
+!  norm-used                                       -1
+!  weight-update-strategy                          1
+!  absolute-residual-accuracy-required             1.0D-6
+!  relative-residual-reduction-required            -1.0
+!  absolute-gradient-accuracy-required             1.0D-6
+!  relative-gradient-reduction-required            -1.0
 !  minimum-step-allowed                            2.0D-16
 !  regularization-power                            -1.0D+0
-!  initial-regularization-weight                   1.0D+0
-!  minimum-regularization-weight                   1.0D-9
+!  initial-regularization-weight                   100.0
+!  minimum-regularization-weight                   1.0D-8
 !  initial-inner-regularization-weight             0.0D+0
-!  successful-iteration-tolerance                  0.01
+!  successful-iteration-tolerance                  1.0D-8
 !  very-successful-iteration-tolerance             0.9
 !  too-successful-iteration-tolerance              2.0
 !  regularization-weight-minimum-decrease-factor   0.1
-!  regularization-weight-decrease-factor           0.5
-!  regularization-weight-increase-factor           2.0
+!  regularization-weight-decrease-factor           0.1
+!  regularization-weight-increase-factor           10.0
 !  regularization-weight-maximum-increase-factor   100.0
 !  reduce-gap                                      0.01
 !  large-root                                      2.0
@@ -1265,10 +1266,13 @@
 !  maximum-cpu-time-limit                          -1.0
 !  maximum-clock-time-limit                        -1.0
 !  sub-problem-direct                              no
+!  choose-magic-step                               no
+!  print-objective                                 no
 !  renormalize-weight                              no
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
 !  alive-filename                                  ALIVE.d
+!  output-line-prefix                              ""
 ! END NLS SPECIFICATIONS
 
 !-----------------------------------------------
@@ -8788,10 +8792,10 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' or 'ABSENT' has been violated.
 !  -79. An optional array required by storage type H_type or P_type is missing
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS',
+!       'DIAGONAL' or 'ABSENT'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables

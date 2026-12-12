@@ -103,7 +103,7 @@ Import structural matrix data into internal storage prior to solution.
 		- is a scalar variable of type INT that gives the exit
 		  status from the package. Possible values are:
 
-		  * **1**
+		  * **0**
                     The import was successful, and the package is ready
                     for the solve phase
 
@@ -123,10 +123,14 @@ Import structural matrix data into internal storage prior to solution.
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
 
-		  * **-3**
-                    The restriction n > 0 or requirement that type
-                    contains its relevant string 'dense', 'coordinate',
-                    'sparse_by_rows' or 'diagonal' has been violated.
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate' or 'sparse_by_rows'.
 
 	*
 		- n

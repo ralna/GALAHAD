@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-05 AT 08:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -179,6 +179,7 @@
 !  print-level                                     0
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
+!  output-line-prefix                              ""
 ! END HASH SPECIFICATIONS
 
 !-----------------------------------------------
@@ -201,9 +202,7 @@
      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical = print_level + 1
      INTEGER ( KIND = ip_ ), PARAMETER :: deallocate_error_fatal               &
                                             = space_critical + 1
-     INTEGER ( KIND = ip_ ), PARAMETER :: alive_file                           &
-                                            = deallocate_error_fatal + 1
-     INTEGER ( KIND = ip_ ), PARAMETER :: prefix = alive_file + 1
+     INTEGER ( KIND = ip_ ), PARAMETER :: prefix = deallocate_error_fatal + 1
      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = prefix
      CHARACTER( LEN = 4 ), PARAMETER :: specname = 'HASH'
      TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
@@ -225,7 +224,6 @@
 
 !  Character key-words
 
-     spec( alive_file )%keyword = 'alive-filename'
      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
@@ -1021,16 +1019,6 @@
 !   success or otherwise of the import. Possible values are:
 !
 !    0. The import was succesful
-!
-!   -1. An allocation error occurred. A message indicating the offending
-!       array is written on unit control.error, and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -2. A deallocation error occurred.  A message indicating the offending
-!       array is written on unit control.error and the returned allocation
-!       status and a string containing the name of the offending array
-!       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. An input restriction has been violated.
 
 !-----------------------------------------------
 !   D u m m y   A r g u m e n t s
@@ -1051,7 +1039,7 @@
 
      error = data%hash_control%error
      space_critical = data%hash_control%space_critical
-     deallocate_error_fatal = data%hash_control%space_critical
+     deallocate_error_fatal = data%hash_control%deallocate_error_fatal
 
      status = GALAHAD_ok
      RETURN

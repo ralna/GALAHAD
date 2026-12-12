@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_WCP_test_program
    USE GALAHAD_KINDS_precision
@@ -619,6 +619,29 @@
 
    WRITE( 6, "( /, ' tests completed' )" )
 
+!  check that the specification file sets output-line-prefix
+
+   BLOCK
+     TYPE ( WCP_data_type ), SAVE :: sdata
+     TYPE ( WCP_control_type ), SAVE :: control
+     TYPE ( WCP_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL WCP_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN WCP SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""WCP""' )" )
+     WRITE( spec_unit, "( 'END WCP SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL WCP_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( TRIM( control%prefix ) /= '"WCP"' ) THEN
+       WRITE( 6, "( ' WCP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL WCP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' WCP specification file test passed' )" )
+   END BLOCK
+
    CONTAINS
      SUBROUTINE WHICH_sls( control )
      TYPE ( WCP_control_type ) :: control
@@ -642,9 +665,9 @@
 !    find a well-centred point satisfying  c_l <= Ax <= c_u, x_l <= x <= x_u,
 
 !  with A = ( 2 1 0 / 0 1 1 ), is solved for each format. The points found
-!  must agree with those found with A in upper-case co-ordinate form.
-!  (WCP discards its preprocessing map at the end of each solve, so a
-!  re-solve with new_problem_structure = .FALSE. is not tested here)
+!  must agree with those found with A in upper-case co-ordinate form. Each
+!  problem is then re-solved with new_problem_structure = .FALSE. and the
+!  values of A doubled, reusing the structure from the first pass.
 
 !  Local variables
 
@@ -681,7 +704,7 @@
        CALL WCP_initialize( dataf, controlf, informf )
        CALL WHICH_sls( controlf )
        controlf%infinity = infty_f
-       DO pass = 1, 1
+       DO pass = 1, 2
          pf%new_problem_structure = pass == 1
 
 !  A = ( 2 1 0 / 0 1 1 )

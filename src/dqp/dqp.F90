@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -720,7 +720,7 @@
 !  stop-print                                        -1
 !  iterations-between-printing                       1
 !  maximum-number-of-iterations                      1000
-!  maximum-dimension-of-schur-complement             75
+!  maximum-dimension-of-schur-complement             100
 !  cauchy-only-until-change-level                    -1
 !  maximum-number-of-steps-per-arc-search            -1
 !  maximum-number-of-cg-iterations-per-iteration     1000
@@ -731,29 +731,32 @@
 !  qplib-file-device                                 53
 !  penalty-weight                                    0.0D+0
 !  infinity-value                                    1.0D+19
-!  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-5
-!  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-5
-!  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-5
+!  absolute-primal-accuracy                          6.8D-6
+!  relative-primal-accuracy                          6.8D-6
+!  absolute-dual-accuracy                            6.8D-6
+!  relative-dual-accuracy                            6.8D-6
+!  absolute-complementary-slackness-accuracy         6.8D-6
+!  relative-complementary-slackness-accuracy         6.8D-6
 !  cg-relative-accuracy-required                     0.01
-!  cg-absolute-accuracy-required                     1.0D-8
-!  cg-zero-curvature-threshold                       1.0D-15
+!  cg-absolute-accuracy-required                     2.2D-16
+!  cg-zero-curvature-threshold                       2.2D-15
 !  maximum-growth-before-refactorization             1.0D+7
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  maximum-cpu-time-limit                            -1.0
 !  maximum-clock-time-limit                          -1.0
+!  initial-perturbation                              0.1
+!  perturbation-reduction-factor                     0.1
+!  final-perturbation                                1.0D-6
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  direct-solution-of-subspace-problem               F
 !  alternate-solution-of-subspace-problem            F
-!  perform-exact-arc-search                          F
+!  perform-exact-arc-search                          T
 !  perform-subspace-arc-search                       T
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
-!  symmetric-linear-equation-solver                  sils
-!  definite-linear-equation-solver                   sils
+!  symmetric-linear-equation-solver                  slblt
+!  definite-linear-equation-solver                   slblt
 !  unsymmetric-linear-equation-solver                gls
 !  generate-sif-file                                 F
 !  generate-qplib-file                               F
@@ -1256,7 +1259,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !    vi) identity
@@ -3284,6 +3287,7 @@
       REAL ( KIND = rp_ ) :: stop_d, step_max, feas_tol, q0, qt, qc, val
       REAL ( KIND = rp_ ) :: norm_pv, alpha_subspace, sigma, c_solve, t_solve
       REAL ( KIND = rp_ ) :: f_all, root_hd, growth, rho, primal_infeasibility
+      REAL ( KIND = rp_ ) :: c_bound_max
       REAL ( KIND = rp_ ) :: stop_reasonable, h_scale( 1 )
 !     REAL ( KIND = rp_ ) :: stop_p, stop_c
       LOGICAL :: set_printt, set_printi, set_printw, set_printd, set_printe
@@ -7141,6 +7145,21 @@
         inform%primal_infeasibility = zero
       END IF
 
+!  the simple bounds are satisfied by construction. Record whether the
+!  general constraints are satisfied to within a tolerance relative to
+!  the largest finite constraint bound
+
+      IF ( m > 0 ) THEN
+        c_bound_max = MAX( one,                                                &
+                           MAXVAL( ABS( C_l( : dims%c_l_end ) ) ),             &
+                           MAXVAL( ABS( C_u( dims%c_u_start :                  &
+                                             dims%c_u_end ) ) ) )
+      ELSE
+        c_bound_max = one
+      END IF
+      inform%feasible = inform%primal_infeasibility <=                         &
+        MAX( control%stop_abs_p, control%stop_rel_p * c_bound_max )
+
       IF ( printi ) THEN
         WRITE( out, "( /, A, '  Final objective function value is', ES22.14,   &
       &       /, A, '  Total number of iterations = ', I0,                     &
@@ -10575,7 +10594,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -10585,10 +10604,12 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS',
+!       'SPARSE_BY_COLUMNS', 'DIAGONAL', 'SCALED_IDENTITY', 'IDENTITY', 'ZERO',
+!       'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -10677,7 +10698,7 @@
 
      error = data%dqp_control%error
      space_critical = data%dqp_control%space_critical
-     deallocate_error_fatal = data%dqp_control%space_critical
+     deallocate_error_fatal = data%dqp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

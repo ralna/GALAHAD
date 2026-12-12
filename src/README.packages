@@ -65,6 +65,7 @@ lpqp             | beta   | convert QP to l_1 QP
 lsqp             | old    | LP/separable QP, interior-point
 lsrt             | ok     | regularized linear least-squares via Lanczos
 lstr             | ok     | trust-region regularized linear least-squares via Lanczos
+lusol            | ok     | sparse LU factorization of rectangular matrices, updates
 matlab           | ok     | Matlab interfaces to main GALAHAD packages
 miqr             | ok     | Incomplete QR factorization
 mop              | ok     | various matrix operations

@@ -308,12 +308,17 @@ Import problem data into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0 and m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate', 'sparse_by_rows', diagonal' or
-                    'identity' has been violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example H_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate', 'sparse_by_rows',
+                    'diagonal', 'scaled_identity', 'identity', 'zero' or
+                    'none'.
 
 	*
 		- n
@@ -400,12 +405,16 @@ Import data for the scaling matrix M into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0 and m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate', 'sparse_by_rows', diagonal' or
-                    'identity' has been violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example M_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate', 'sparse_by_rows',
+                    'diagonal' or 'identity'.
 
 	*
 		- n
@@ -492,11 +501,15 @@ Import data for the constraint matrix A into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0 and m > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate' or 'sparse_by_rows' has been violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example A_ptr for 'sparse_by_rows') has
+                    not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate' or 'sparse_by_rows'.
 
 	*
 		- m

@@ -21,7 +21,7 @@ Select solver, set default control values and initialize private data
 	*
 		- solver
 
-		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`solver package <details-uls__solvers>` that should be used to factorize the matrix $A$. It should be one of 'gls', 'ma28', 'ma48 or 'getr'; lower or upper case variants are allowed.
+		- is a one-dimensional array of type Vararg{Cchar} that specifies the :ref:`solver package <details-uls__solvers>` that should be used to factorize the matrix $A$. It should be one of 'gls', 'ma28', 'ma48', 'lusol', 'getr' or 'geqp'; lower or upper case variants are allowed.
 
 	*
 		- data
@@ -135,10 +135,8 @@ sparsity patern, and subsequently factorize the matrix
                     respectively.
 
 		  * **-3**
-                    The restrictions n > 0 and m> 0 or requirement that
-                    the matrix type must contain the relevant string
-                    'dense', 'coordinate' or 'sparse_by_rows has been
-                    violated.
+                    The restrictions m > 0 and n > 0 (and ne >= 0 if
+                    type is 'coordinate') have been violated.
 
 		  * **-26**
                     The requested solver is not available.
@@ -156,6 +154,10 @@ sparsity patern, and subsequently factorize the matrix
                     solver-specific information component of inform
                     along with the solver’s documentation for more
                     details.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate' or 'sparse_by_rows'.
 
 	*
 		- m

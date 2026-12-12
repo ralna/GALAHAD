@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 11:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -665,27 +665,27 @@
 !  printout-device                                   6
 !  print-level                                       0
 !  initial-workspace-for-unsymmetric-solver          1000
-!  initial-integer-workspace                         1000       (obsolete)
-!  initial-real-workspace                            1000       (obsolete)
+!  initial-integer-workspace                         1000
+!  initial-real-workspace                            1000
 !  maximum-refinements                               1
 !  maximum-pcg-iterations                            1000
 !  preconditioner-used                               0
 !  semi-bandwidth-for-band-preconditioner            5
 !  factorization-used                                0
 !  maximum-column-nonzeros-in-schur-complement       35
-!  ordering-used                                     3          (obsolete)
-!  scaling-used                                      0          (obsolete)
+!  ordering-used                                     0
+!  scaling-used                                      0
 !  has-a-changed                                     2
 !  has-h-changed                                     2
 !  has-c-changed                                     2
 !  minimum-diagonal                                  1.0D-5
-!  pivot-tolerance-used                              1.0D-12    (obsolete)
+!  pivot-tolerance-used                              0.01
 !  pivot-tolerance-used-for-basis                    0.5
-!  zero-pivot-tolerance                              1.0D-12    (obsolete)
-!  static-pivoting-diagonal-perturbation             0.0D+0     (obsolete)
-!  level-at-which-to-switch-to-static                0.0D+0     (obsolete)
-!  absolute-accuracy                                 1.0D-6
-!  relative-accuracy                                 1.0D-6
+!  zero-pivot-tolerance                              2.2D-16
+!  static-pivoting-diagonal-perturbation             0.0
+!  level-at-which-to-switch-to-static                0.0
+!  absolute-accuracy                                 6.8D-6
+!  relative-accuracy                                 6.8D-6
 !  find-basis-by-transpose                           T
 !  check-for-reliable-basis                          T
 !  affine-constraints                                F
@@ -697,7 +697,7 @@
 !  deallocate-error-fatal                            F
 !  symmetric-linear-equation-solver                  slblt
 !  definite-linear-equation-solver                   slblt
-!  unsymmetric-linear-equation-solver                gls
+!  unsymmetric-linear-equation-solver                getr
 !  output-line-prefix                                ""
 ! END SBLS SPECIFICATIONS
 
@@ -9938,7 +9938,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -9948,10 +9948,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', or 'NONE'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO', 'NONE' or 'ABSENT'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   rows and columns in the 1,1 block
@@ -10067,7 +10068,7 @@
 
      error = data%sbls_control%error
      space_critical = data%sbls_control%space_critical
-     deallocate_error_fatal = data%sbls_control%space_critical
+     deallocate_error_fatal = data%sbls_control%deallocate_error_fatal
 
 !  set H appropriately in the smt storage type
 

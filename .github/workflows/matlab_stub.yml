@@ -32,10 +32,16 @@ jobs:
       with:
         python-version: '3.12'
 
+    - name: Install compilers
+      uses: fortran-lang/setup-fortran@main
+      with:
+        compiler: gcc
+        version: 15
+
     - name: Install dependencies
       run: |
         sudo apt update
-        sudo apt install -y ninja-build gcc gfortran libhwloc-dev
+        sudo apt install -y ninja-build libhwloc-dev
         pip install meson
 
     - name: Set the environment variables

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -667,11 +667,11 @@
 ! BEGIN WCP SPECIFICATIONS (DEFAULT)
 !  error-printout-device                             6
 !  printout-device                                   6
-!  print-level                                       1
+!  print-level                                       0
 !  maximum-number-of-iterations                      1000
 !  start-print                                       -1
 !  stop-print                                        -1
-!  initial-point-used                                1
+!  initial-point-used                                0
 !  factorization-used                                0
 !  maximum-column-nonzeros-in-schur-complement       35
 !  initial-integer-workspace                         10000
@@ -680,35 +680,39 @@
 !  maximum-poor-iterations-before-infeasible         200
 !  perturbation-strategy                             2
 !  restore-problem-on-output                         2
-!  infinity-value                                    1.0D+10
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
+!  infinity-value                                    1.0D+19
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
 !  initial-bound-perturbation                        -1.0
 !  perturbation-small                                -1.0
 !  reduce-perturbation-factor                        0.25
 !  reduce-perturbation-multiplier                    0.01
-!  insufficiently-feasible-tolerance                 0.01
-!  implicit-variable-tolerance                       1.0D-5
+!  insufficiently-feasible-tolerance                 2.2D-16
+!  implicit-variable-tolerance                       6.8D-6
 !  mininum-initial-primal-feasibility                1.0
 !  mininum-initial-dual-feasibility                  1.0
 !  target-barrier-parameter                          -1.0
+!  poor-iteration-tolerance                          0.99
 !  target-barrier-accept-fraction                    1.0
 !  increase-barrier-parameter-by                     2.0
-!  required-infeasibility-reduction                  0.99
-!  pivot-tolerance-used                              1.0D-12
+!  pivot-tolerance-used                              2.2D-16
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
+!  zero-pivot-tolerance                              2.2D-16
 !  alpha-scaling-tolerance                           1.0D-2
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  maximum-cpu-time-limit                            -1.0
+!  maximum-clock-time-limit                          -1.0
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  just-find-feasible-point                          F
 !  use-corrector-step                                F
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
 !  balance-initial-complementarity                   F
 !  record-x-status                                   T
 !  record-c-status                                   T
+!  output-line-prefix                                ""
 ! END WCP SPECIFICATIONS (DEFAULT)
 
 !  Dummy arguments
@@ -721,7 +725,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 47
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 48
       CHARACTER( LEN = 3 ), PARAMETER :: specname = 'WCP'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
 
@@ -782,6 +786,10 @@
       spec( 37 )%keyword = 'deallocate-error-fatal'
       spec( 44 )%keyword = 'record-x-status'
       spec( 45 )%keyword = 'record-c-status'
+
+!  Character key-words
+
+      spec( 48 )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -901,6 +909,11 @@
       CALL SPECFILE_assign_value( spec( 44 ), control%record_x_status,         &
                                   control%error )
       CALL SPECFILE_assign_value( spec( 45 ), control%record_c_status,         &
+                                  control%error )
+
+!  Set character values
+
+      CALL SPECFILE_assign_value( spec( 48 ), control%prefix,                  &
                                   control%error )
 
 !  Read the specfile for FDC
@@ -1380,6 +1393,10 @@
           END IF
         END IF
         data%trans = data%trans + 1
+
+!  record the number of entries in A, which is now stored by rows
+
+        a_ne = prob%A%ptr( prob%m + 1 ) - 1
       END IF
 
 !  Special case: no free variables
@@ -2347,7 +2364,9 @@
                             get_x = .TRUE., get_y = .TRUE.,                    &
                             get_z = .TRUE., get_c = .TRUE. )
         END IF
-        CALL QPP_terminate( data%QPP_map, data%QPP_control, data%QPP_inform )
+
+!  the map is retained for a subsequent solve with the same structure;
+!  it is discarded by WCP_terminate
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
         inform%time%preprocess =                                               &
@@ -8097,7 +8116,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -8107,9 +8126,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that A_type contains
-!       its relevant string 'DENSE', 'COORDINATE' or 'SPARSE_BY_ROWS'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -8166,7 +8187,7 @@
 
      error = data%wcp_control%error
      space_critical = data%wcp_control%space_critical
-     deallocate_error_fatal = data%wcp_control%space_critical
+     deallocate_error_fatal = data%wcp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

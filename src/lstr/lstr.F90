@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-12-18 AT 10:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -361,16 +361,17 @@
 !   print-level                                     0
 !   start-print                                     -1
 !   stop-print                                      -1
+!   iterations-between-printing                     1
 !   minimum-number-of-iterations                    -1
 !   maximum-number-of-iterations                    -1
 !   maximum-number-of-boundary-iterations           -1
 !   maximum-number-of-inner-iterations              -1
 !   number-extra-n-vectors-used                     0
-!   relative-accuracy-required                      1.0E-8
+!   relative-accuracy-required                      1.5D-8
 !   absolute-accuracy-required                      0.0
 !   fraction-optimality-required                    1.0
 !   maximum-time-limit                              -1.0
-!   stop-as-soon-as-boundary-encountered            T
+!   stop-as-soon-as-boundary-encountered            F
 !   space-critical                                  F
 !   deallocate-error-fatal                          F
 !   output-line-prefix                              ""

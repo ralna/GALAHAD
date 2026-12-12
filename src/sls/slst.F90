@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-28 AT 14:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -35,7 +35,7 @@
    INTEGER ( KIND = ip_ ) :: ORDER( n )
    REAL ( KIND = rp_ ) :: B( n ), X( n ), B2( n, 2 ), X2( n, 2 ), D( 2, n )
    REAL ( KIND = rp_ ) :: B_diag( n )
-   INTEGER ( KIND = ip_ ) :: k, nnz_b, nnz_x, errors
+   INTEGER ( KIND = ip_ ) :: k, nnz_b, nnz_x, errors, ref_status
    TYPE ( SLS_data_type ) :: fdata
    TYPE ( SLS_control_type ) :: fcontrol, default_control
    TYPE ( SLS_inform_type ) :: finform
@@ -48,6 +48,14 @@
    REAL ( KIND = rp_ ), DIMENSION( 4 ), PARAMETER ::                          &
      B4 = (/ 1.0_rp_, 2.0_rp_, 4.0_rp_, 3.0_rp_ /)
    REAL ( KIND = rp_ ) :: X4( 4 ), W4( 4 ), Y4( 4 ), Z4( 4 ), D4( 2, 4 ), temp
+   INTEGER ( KIND = ip_ ) :: PIV5( n ), PIV5_ref( n )
+   CHARACTER ( LEN = 5 ), DIMENSION( 2 ) :: initial_solver =                  &
+     (/ 'pbtr ', 'slblt' /)
+   CHARACTER ( LEN = 4 ), DIMENSION( 2 ) :: scale_first =                     &
+     (/ 'sytr', 'ma57' /)
+   CHARACTER ( LEN = 4 ), DIMENSION( 2 ) :: scale_then =                      &
+     (/ 'ma57', 'sils' /)
+   REAL ( KIND = rp_ ) :: smin_ref, smax_ref
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: row = (/ 1, 2, 2, 3, 3, 4, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( ne ) :: col = (/ 1, 1, 5, 2, 3, 3, 5 /)
    INTEGER ( KIND = ip_ ), DIMENSION( n + 1 ) :: ptr = (/ 1, 2, 4, 6, 7, 8 /)
@@ -1084,8 +1092,179 @@
      STOP 1
    END IF
 
+!  test that changing the solver after SLS_initialize does not retain the
+!  ordering chosen by default for the solver that was initialized. Packages
+!  call SLS_initialize for their default solver when they are initialized,
+!  and SLS_initialize_solver for the solver that is actually required when
+!  they factorize; the pivot order used by sytr should then be the same as
+!  if sytr had been initialized from the outset
+
+   WRITE( 6, "( /, ' solver change tests ', / )" )
+   errors = 0
+
+!  an arrow matrix, for which the default orderings of pbtr and slblt are
+!  not the natural order
+
+   matrix%n = n ; matrix%ne = 2 * n - 1
+   CALL SMT_put( matrix%type, 'COORDINATE', s )
+   ALLOCATE( matrix%val( matrix%ne ), matrix%row( matrix%ne ),                &
+             matrix%col( matrix%ne ) )
+   DO i = 1, n
+     matrix%row( i ) = i ; matrix%col( i ) = i ; matrix%val( i ) = 4.0_rp_
+   END DO
+   DO i = 2, n
+     matrix%row( n + i - 1 ) = i ; matrix%col( n + i - 1 ) = 1
+     matrix%val( n + i - 1 ) = 1.0_rp_
+   END DO
+
+!  the pivot order when sytr is initialized from the outset
+
+   fcontrol = default_control
+   CALL SLS_initialize( 'sytr ', fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_ok )                                         &
+     CALL SLS_enquire( fdata, finform, PIVOTS = PIV5_ref )
+   CALL SLS_terminate( fdata, fcontrol, finform )
+
+!  the pivot order when another solver is initialized first
+
+   DO k = 1, 2
+     fcontrol = default_control
+     CALL SLS_initialize( initial_solver( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_error_unknown_solver .OR.                 &
+          finform%status == GALAHAD_unavailable_option .OR.                   &
+          finform%status == GALAHAD_error_omp_env ) THEN
+       WRITE( 6, "( 1X, A5, ' then sytr: unavailable, skipped' )" )          &
+         initial_solver( k )
+       CALL SLS_terminate( fdata, fcontrol, finform )
+       CYCLE
+     END IF
+     CALL SLS_initialize_solver( 'sytr ', fdata, fcontrol%error, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_enquire( fdata, finform, PIVOTS = PIV5 )
+     IF ( finform%status /= GALAHAD_ok ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ' then sytr: status = ', I0, ' FAILED' )" )      &
+         initial_solver( k ), finform%status
+     ELSE IF ( ANY( PIV5 /= PIV5_ref ) ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ' then sytr: pivot order ', 5I3, /, 18X,         &
+      &  ' differs from ', 5I3, ' FAILED' )" ) initial_solver( k ), PIV5,     &
+         PIV5_ref
+     ELSE
+       WRITE( 6, "( 1X, A5, ' then sytr: correct' )" ) initial_solver( k )
+     END IF
+     CALL SLS_terminate( fdata, fcontrol, finform )
+   END DO
+
+!  similarly, the scaling used after a change of solver should be the default
+!  for the new solver, as reflected by the scaling factors it reports. Give
+!  the arrow matrix badly-scaled diagonal entries so that MC64 scaling is
+!  not trivial
+
+   DO i = 1, n
+     matrix%val( i ) = 10.0_rp_ ** ( i - 1 )
+   END DO
+   DO k = 1, 2
+     fcontrol = default_control
+     CALL SLS_initialize( scale_then( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     smin_ref = finform%minimum_scaling_factor
+     smax_ref = finform%maximum_scaling_factor
+     ref_status = finform%status
+     CALL SLS_terminate( fdata, fcontrol, finform )
+     IF ( ref_status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': unavailable, skipped' )" )      &
+         scale_first( k ), scale_then( k )
+       CYCLE
+     END IF
+     fcontrol = default_control
+     CALL SLS_initialize( scale_first( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_initialize_solver( scale_then( k ), fdata, fcontrol%error,    &
+                                   finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     IF ( finform%status /= GALAHAD_ok ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': status = ', I0, ' FAILED' )" )  &
+         scale_first( k ), scale_then( k ), finform%status
+     ELSE IF ( finform%minimum_scaling_factor /= smin_ref .OR.                &
+               finform%maximum_scaling_factor /= smax_ref ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': scaling factors in ',           &
+      &  2ES10.2, /, 16X, ' differ from ', 2ES10.2, ' FAILED' )" )             &
+         scale_first( k ), scale_then( k ),                                    &
+         finform%minimum_scaling_factor, finform%maximum_scaling_factor,       &
+         smin_ref, smax_ref
+     ELSE
+       WRITE( 6, "( 1X, A4, ' then ', A4, ': correct' )" )                   &
+         scale_first( k ), scale_then( k )
+     END IF
+     CALL SLS_terminate( fdata, fcontrol, finform )
+   END DO
+
+!  SLS_factorize must report an error, rather than fail, if SLS_analyse
+!  was unsuccessful (here because the matrix dimension is invalid)
+
+   fcontrol = default_control
+   CALL SLS_initialize( 'sytr ', fdata, fcontrol, finform )
+   matrix%n = 0
+   CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+   matrix%n = n
+   CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+   IF ( finform%status == GALAHAD_error_call_order ) THEN
+     WRITE( 6, "( ' factorize after failed analyse: correct' )" )
+   ELSE
+     errors = errors + 1
+     WRITE( 6, "( ' factorize after failed analyse: status = ', I0,          &
+    &  ' FAILED' )" ) finform%status
+   END IF
+   CALL SLS_terminate( fdata, fcontrol, finform )
+   DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+   IF ( errors > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' solver change tests failed' )" ) errors
+     STOP 1
+   END IF
+
    CALL MPI_INITIALIZED( mpi_flag, i )
    IF ( mpi_flag ) CALL MPI_FINALIZE( i )
    WRITE( 6, "( /, ' sls tests completed' )" )
+
+!  check that the specification file sets scale-maxit
+
+   BLOCK
+     TYPE ( SLS_data_type ), SAVE :: sdata
+     TYPE ( SLS_control_type ), SAVE :: control
+     TYPE ( SLS_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL SLS_initialize( 'sytr', sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN SLS SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  scale-maxit  3' )" )
+     WRITE( spec_unit, "( 'END SLS SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL SLS_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%scale_maxit /= 3 ) THEN
+       WRITE( 6, "( ' SLS specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL SLS_terminate( sdata, control, inform )
+     WRITE( 6, "( ' SLS specification file test passed' )" )
+   END BLOCK
+
    STOP
    END PROGRAM GALAHAD_SLS_test_program

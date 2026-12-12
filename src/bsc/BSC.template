@@ -5,5 +5,6 @@
 ! maximum-column-nonzeros-in-schur-complement     -1
 ! extra-space-in-s                                0
 ! also-store-s-by-column                          no
+! space-critical                                  no
 ! deallocate-error-fatal                          no
 ! output-line-prefix                              ""

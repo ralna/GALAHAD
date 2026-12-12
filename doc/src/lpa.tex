@@ -91,11 +91,18 @@ The constraint Jacobian $\bmA$, the matrix
 whose rows are the vectors $\bma_{i}^{T}$, $i = 1, \ldots , m$,
 may be stored in a variety of input formats.
 
-\subsubsection{Dense storage format}\label{dense}
+\subsubsection{Dense row-wise storage format}\label{dense}
 The matrix $\bmA$ is stored as a compact
 dense matrix by rows, that is, the values of the entries of each row in turn
 are stored in order within an appropriate real one-dimensional array.
 Component $n \ast (i-1) + j$ of the storage array {\tt A\%val} will hold the
+value $a_{ij}$ for $i = 1, \ldots , m$, $j = 1, \ldots , n$.
+
+\subsubsection{Dense column-wise storage format}\label{densec}
+The matrix $\bmA$ is stored as a compact
+dense matrix by columns, that is, the values of the entries of each column
+in turn are stored in order within an appropriate real one-dimensional array.
+Component $m \ast (j-1) + i$ of the storage array {\tt A\%val} will hold the
 value $a_{ij}$ for $i = 1, \ldots , m$, $j = 1, \ldots , n$.
 
 \subsubsection{Sparse co-ordinate storage format}\label{coordinate}
@@ -118,8 +125,24 @@ are stored in components
 $l =$ {\tt A\%ptr}$(i)$, \ldots ,{\tt A\%ptr} $(i+1)-1$ of the
 integer array {\tt A\%col}, and real array {\tt A\%val}, respectively.
 
-For sparse matrices, this scheme almost always requires less storage than
-its predecessor.
+\subsubsection{Sparse column-wise storage format}\label{columnwise}
+Once again only the nonzero entries are stored, but this time
+they are ordered so that those in column $j$ appear directly before those
+in column $j+1$. For the $j$-th column of $\bmA$, the $j$-th component of
+the integer array {\tt A\%ptr} holds the position of the first entry in this
+column, while {\tt A\%ptr} $(n+1)$ holds the total number of entries plus one.
+The row indices $i$ and values $a_{ij}$ of the entries in the $j$-th column
+are stored in components
+$l =$ {\tt A\%ptr}$(j)$, \ldots ,{\tt A\%ptr} $(j+1)-1$ of the
+integer array {\tt A\%row}, and real array {\tt A\%val}, respectively.
+
+For sparse matrices, the row- and column-wise schemes almost always require
+less storage than the co-ordinate scheme.
+
+The column-wise schemes, and the dense row-wise scheme when it is specified
+as {\tt DENSE\_BY\_ROWS}, are converted internally to one of the other
+schemes on entry to {\tt \packagename\_solve}, at the cost of a copy of
+$\bmA$. The matrix provided is returned unchanged.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%% kinds %%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -157,21 +180,22 @@ content depends on the type of matrix to be stored (see \S\ref{typeprob}).
 
 \ittf{val} is a rank-one allocatable array of type \realdp\,
 and dimension at least {\tt ne}, that holds the values of the entries
-(see \S\ref{dense}--\ref{rowwise}).
+(see \S\ref{dense}--\ref{columnwise}).
 Any duplicated entries that appear in the sparse
-co-ordinate or row-wise schemes will be summed.
+co-ordinate, row-wise or column-wise schemes will be summed.
 
 \ittf{row} is a rank-one allocatable array of type \integer,
-and dimension at least {\tt ne}, that may hold the row indices of the entries.
-(see \S\ref{coordinate}).
+and dimension at least {\tt ne}, that may hold the row indices of the entries
+(see \S\ref{coordinate} and \S\ref{columnwise}).
 
 \ittf{col} is a rank-one allocatable array of type \integer,
 and dimension at least {\tt ne}, that may the column indices of the entries
 (see \S\ref{coordinate}--\ref{rowwise}).
 
 \ittf{ptr} is a rank-one allocatable array of type \integer,
-and dimension at least {\tt m + 1}, that may hold the pointers to
-the first entry in each row (see \S\ref{rowwise}).
+and dimension at least {\tt m + 1} (or {\tt n + 1}), that may hold the
+pointers to the first entry in each row (or column)
+(see \S\ref{rowwise}--\ref{columnwise}).
 
 \end{description}
 
@@ -223,13 +247,20 @@ The following components are used:
 that is used to indicate the storage scheme used. If the dense storage scheme
 (see Section~\ref{dense}) is used,
 the first five components of {\tt A\%type} must contain the
-string {\tt DENSE}.
+string {\tt DENSE} (or the first thirteen the string
+{\tt DENSE\_BY\_ROWS}), while for the dense column-wise
+storage scheme (see Section~\ref{densec}),
+the first sixteen components of {\tt A\%type} must contain the
+string {\tt DENSE\_BY\_COLUMNS}.
 For the sparse co-ordinate scheme (see Section~\ref{coordinate}),
 the first ten components of {\tt A\%type} must contain the
-string {\tt COORDINATE}, while
+string {\tt COORDINATE},
 for the sparse row-wise storage scheme (see Section~\ref{rowwise}),
 the first fourteen components of {\tt A\%type} must contain the
-string {\tt SPARSE\_BY\_ROWS}.
+string {\tt SPARSE\_BY\_ROWS}, and
+for the sparse column-wise storage scheme (see Section~\ref{columnwise}),
+the first seventeen components of {\tt A\%type} must contain the
+string {\tt SPARSE\_BY\_COLUMNS}.
 
 Just as for {\tt H\%type} above, the procedure {\tt SMT\_put}
 may be used to allocate sufficient space and insert the required keyword
@@ -249,28 +280,32 @@ storage scheme, we may simply
 \itt{A\%ne} is a scalar variable of type \integer, that
 holds the number of entries in $\bmA$
 in the sparse co-ordinate storage scheme (see Section~\ref{coordinate}).
-It need not be set for either of the other two appropriate schemes.
+It need not be set for any of the other appropriate schemes.
 
 \itt{A\%val} is a rank-one allocatable array of type \realdp, that holds
 the values of the entries of the Jacobian matrix $\bmA$ in any of the
 appropriate storage schemes discussed in Section~\ref{galmatrix}.
 
 \itt{A\%row} is a rank-one allocatable array of type \integer,
-that holds the row indices of $\bmA$ in the sparse co-ordinate storage
-scheme (see Section~\ref{coordinate}).
-It need not be allocated for either of the other two appropriate schemes.
+that holds the row indices of $\bmA$ in either the sparse co-ordinate
+(see Section~\ref{coordinate}), or the sparse column-wise
+(see Section~\ref{columnwise}) storage scheme.
+It need not be allocated for any of the other appropriate schemes.
 
 \itt{A\%col} is a rank-one allocatable array variable of type \integer,
 that holds the column indices of $\bmA$ in either the sparse co-ordinate
 (see Section~\ref{coordinate}), or the sparse row-wise
 (see Section~\ref{rowwise}) storage scheme.
-It need not be allocated when the dense storage scheme is used.
+It need not be allocated for any of the other appropriate schemes.
 
 \itt{A\%ptr} is a rank-one allocatable array of dimension {\tt m+1} and type
 \integer, that holds the
 starting position of each row of $\bmA$, as well
 as the total number of entries plus one, in the sparse row-wise storage
-scheme (see Section~\ref{rowwise}). It need not be allocated when the
+scheme (see Section~\ref{rowwise}), or of dimension {\tt n+1} holding
+the starting position of each column of $\bmA$, as well
+as the total number of entries plus one, in the sparse column-wise storage
+scheme (see Section~\ref{columnwise}). It need not be allocated when the
 other appropriate schemes are used.
 
 \end{description}
@@ -494,8 +529,9 @@ the linear constraints $\bmA \bmx$,
 Lagrange multipliers, $\bmy$, for the general constraints
 and dual variables for the bound constraints $\bmz$, respectively.
 \restrictions {\tt prob\%n} $> 0$, {\tt prob\%m} $\geq 0$,
- {\tt prob\%A\_type} $\in \{${\tt 'DENSE'},
- {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_\-ROWS'} $\}$.
+ {\tt prob\%A\_type} $\in \{${\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'}, {\tt 'COORDINATE'},
+    {\tt 'SPARSE\_BY\_\-ROWS'}, {\tt 'SPARSE\_BY\_\-COLUMNS'} $\}$.
 
 \itt{data} is a scalar \intentinout\ argument of type
 {\tt \packagename\_data\_type}
@@ -616,7 +652,9 @@ and {\tt inform\%bad\_alloc} respectively.
 \itt{\galerrrestrictions.} One of the restrictions
  {\tt prob\%n} $> 0$ ,  {\tt prob\%m} $\geq 0$ or
     the requirement that {\tt prob\%A\_type} contain its relevant string
-    {\tt 'DENSE'}, {\tt 'COORDINATE'} or {\tt 'SPARSE\_BY\_ROWS'},
+    {\tt 'DENSE'}, {\tt 'DENSE\_BY\_ROWS'},
+    {\tt 'DENSE\_BY\_COLUMNS'}, {\tt 'COORDINATE'}, {\tt 'SPARSE\_BY\_ROWS'}
+    or {\tt 'SPARSE\_BY\_COLUMNS'},
     has been violated.
 
 \itt{\galerrbadbounds.} The bound constraints are inconsistent.

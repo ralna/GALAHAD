@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 15:37 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 09:41 GMT.
 
 #include "galahad_modules.h"
 
@@ -1375,54 +1375,58 @@
       inform%status = GALAHAD_error_allocate
       RETURN
 
-!  internal subroutine
+!  End of subroutine E04NQF_solve
 
-      CONTAINS
+      END SUBROUTINE E04NQF_solve
 
-         SUBROUTINE E04NQ_qphx( ncolh, X, HX, nstate, C_user, I_user, R_user )
-!        USE GALAHAD_KINDS_precision
+!-*-*-*-*-*-*-   E 0 4 N Q _ Q P H X   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+!  This is a module procedure rather than an internal procedure of
+!  E04NQF_solve: an internal procedure passed as an argument needs a
+!  trampoline on the stack, which marks the library as requiring an
+!  executable stack, and such a library cannot be loaded by dlopen
+!  (e.g. from Julia) on recent Linux systems. It needs no data from
+!  E04NQF_solve, as H is passed through I_user and R_user
+
+      SUBROUTINE E04NQ_qphx( ncolh, X, HX, nstate, C_user, I_user, R_user )
 
 !  given x, compute hx = H*x
 
 !  dummy arguments
 
-         INTEGER ( KIND = ip_ ), INTENT ( IN ) :: ncolh, nstate
-         INTEGER ( KIND = ip_ ), INTENT ( INOUT ) :: I_user( * )
-         REAL ( KIND = rp_ ), INTENT( IN ) :: X( ncolh )
-         REAL ( KIND = rp_ ), INTENT( INOUT ) :: R_user( * )
-         REAL ( KIND = rp_ ), INTENT( OUT ) :: HX( ncolh )
-         CHARACTER ( len = 8 ), INTENT( INOUT ) :: C_user( * )
+      INTEGER ( KIND = ip_ ), INTENT ( IN ) :: ncolh, nstate
+      INTEGER ( KIND = ip_ ), INTENT ( INOUT ) :: I_user( * )
+      REAL ( KIND = rp_ ), INTENT( IN ) :: X( ncolh )
+      REAL ( KIND = rp_ ), INTENT( INOUT ) :: R_user( * )
+      REAL ( KIND = rp_ ), INTENT( OUT ) :: HX( ncolh )
+      CHARACTER ( len = 8 ), INTENT( INOUT ) :: C_user( * )
 
 !  local variables
 
-         INTEGER ( KIND = ip_ ) :: i, j, l, n_row
+      INTEGER ( KIND = ip_ ) :: i, j, l, n_row
 
 !  initialize
 
-         n_row = ncolh + 1
-         HX = 0.0_rp_
+      n_row = ncolh + 1
+      HX = 0.0_rp_
 
 !  loop over the columns of H, remembering that only one triangle of H is stored
 
-         DO j = 1, ncolh
+      DO j = 1, ncolh
 !          write(6,*) ' col, start, end ', j,  I_user( j ), I_user( j + 1 ) - 1
-           DO l = I_user( j ), I_user( j + 1 ) - 1
-             i = I_user( n_row + l )
+        DO l = I_user( j ), I_user( j + 1 ) - 1
+          i = I_user( n_row + l )
 !            write(6,*) ' row ', i
-             HX( i ) = HX( i ) + R_user( l ) * X( j )
-             IF ( i /= j ) HX( j ) = HX( j ) + R_user( l ) * X( i )
-           END DO
-         END DO
+          HX( i ) = HX( i ) + R_user( l ) * X( j )
+          IF ( i /= j ) HX( j ) = HX( j ) + R_user( l ) * X( i )
+        END DO
+      END DO
 
-         RETURN
+      RETURN
 
-!  end of subroutine E04NQ_qphx
+!  End of subroutine E04NQ_qphx
 
-        END SUBROUTINE E04NQ_qphx
-
-!  end of E04NQF_solve
-
-      END SUBROUTINE E04NQF_solve
+      END SUBROUTINE E04NQ_qphx
 
 !-*-*-*-*-   E 0 4 N Q F _ T E R M I N A T E   S U B R O U T I N E   -*-*-*-*-
 

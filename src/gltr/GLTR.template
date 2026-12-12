@@ -5,10 +5,10 @@
 ! maximum-number-of-Lanczos-iterations              -1
 ! number-extra-n-vectors-used                       0
 ! ritz-printout-device                              34
-! relative-accuracy-required                        1.0E-8
+! relative-accuracy-required                        1.5D-8
 ! absolute-accuracy-required                        0.0
-! small-f-stop                                      -1.0D+100
 ! fraction-optimality-required                      1.0
+! small-f-stop                                      -9.0D+307
 ! zero-gradient-tolerance                           2.0E-15
 ! constant-term-in-objective                        0.0
 ! two-norm-trust-region                             yes

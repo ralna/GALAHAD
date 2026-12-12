@@ -8,7 +8,8 @@ libgalahad_cutest_src += files('useglrt.F90')
 
 galahad_cutest_binaries += [['runglrt_sif', files('runglrt_sif.F90')]]
 
-galahad_tests += [['glrt', 'glrtt', files('glrtt.F90')]]
+galahad_tests += [['glrt', 'glrtt', files('glrtt.F90')],
+                  ['glrt', 'glrtti', files('glrtti.F90')]]
 
 galahad_c_tests += [['glrt', 'glrtt_c', files('C/glrtt.c')]]
 

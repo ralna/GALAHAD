@@ -1,7 +1,7 @@
 //* \file galahad_nrek.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-11-30 AT 11:27 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_NREK C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -521,9 +521,11 @@ void nrek_import( struct nrek_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0 and m > 0 or requirement that a type
-       contains its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       diagonal' or 'identity' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example H_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal', 'scaled_identity',
+       'identity', 'zero' or 'none'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     rows (and columns) of H.
@@ -586,9 +588,11 @@ void nrek_s_import( void **data,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restriction n > 0 or requirement that a type
-       contains its relevant string 'dense', 'coordinate', 'sparse_by_rows',
-       diagonal' or 'identity' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example S_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'coordinate', 'sparse_by_rows', 'diagonal', 'scaled_identity'
+       or 'identity'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     rows (and columns) of \f$S\f$.

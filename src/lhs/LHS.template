@@ -4,3 +4,4 @@
 !  duplication-factor                              5
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
+!  output-line-prefix                              ""

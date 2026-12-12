@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -168,7 +168,7 @@
 !  printout-device                                 6
 !  print-level                                     0
 !  initial-hessian-scaling                         1.0
-!  update-skip-tolerance                           1.0D-8
+!  update-skip-tolerance                           1.5D-8
 !  output-line-prefix                              ""
 ! END SEC SPECIFICATIONS
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 14:22 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 08:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -98,6 +98,7 @@
        LOGICAL :: new_problem_structure_dqp
        LOGICAL :: save_structure_dqp = .TRUE.
        LOGICAL :: is_lp
+       LOGICAL :: penalty_structure = .FALSE.
 
 !  EQP scalar components
 

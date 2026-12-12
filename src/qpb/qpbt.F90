@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-05 AT 16:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPB_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -640,6 +640,31 @@
    CALL IMPORT_FORMAT_TESTS( )
 
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets output-line-prefix (without changing
+!  sif-file-name)
+
+   BLOCK
+     TYPE ( QPB_data_type ), SAVE :: sdata
+     TYPE ( QPB_control_type ), SAVE :: control
+     TYPE ( QPB_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL QPB_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN QPB SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""QPB""' )" )
+     WRITE( spec_unit, "( 'END QPB SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL QPB_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( TRIM( control%prefix ) /= '"QPB"' .OR.                               &
+          control%sif_file_name /= 'QPBPROB.SIF' ) THEN
+       WRITE( 6, "( ' QPB specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL QPB_terminate( sdata, control, inform )
+     WRITE( 6, "( ' QPB specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

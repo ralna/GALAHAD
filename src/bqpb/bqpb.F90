@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 07:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -114,6 +114,11 @@
       TYPE ( BQPB_inform_type ), INTENT( OUT ) :: inform
 
       CALL CQP_initialize( data, control, inform )
+
+!  use names for the SIF and QPLIB files that identify BQPB
+
+      control%sif_file_name = 'BQPBPROB.SIF'
+      control%qplib_file_name = 'BQPBPROB.qplib'
       RETURN
 
 !  End of BQPB_initialize
@@ -169,33 +174,32 @@
 !  start-print                                       -1
 !  stop-print                                        -1
 !  maximum-number-of-iterations                      1000
-!  maximum-number-of-pcg-iterations                  1000
-!  maximum-poor-iterations-before-infeasible         200
-!  barrier-fixed-until-iteration                     1
-!  indicator-type-used                               3
+!  maximum-poor-iterations-before-infeasible         10
+!  barrier-fixed-until-iteration                     0
+!  indicator-type-used                               2
 !  arc-used                                          1
-!  series-order                                      5
+!  series-order                                      2
 !  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  qplib-file-device                                 53
 !  infinity-value                                    1.0D+19
-!  absolute-primal-accuracy                          1.0D-5
-!  relative-primal-accuracy                          1.0D-5
-!  absolute-dual-accuracy                            1.0D-5
-!  relative-dual-accuracy                            1.0D-5
-!  absolute-complementary-slackness-accuracy         1.0D-5
-!  relative-complementary-slackness-accuracy         1.0D-5
+!  absolute-primal-accuracy                          6.8D-6
+!  relative-primal-accuracy                          2.2D-16
+!  absolute-dual-accuracy                            6.8D-6
+!  relative-dual-accuracy                            2.2D-16
+!  absolute-complementary-slackness-accuracy         6.8D-6
+!  relative-complementary-slackness-accuracy         2.2D-16
 !  perturb-hessian-by                                0.0
-!  mininum-initial-primal-feasibility                1000.0
-!  mininum-initial-dual-feasibility                  1000.0
+!  mininum-initial-primal-feasibility                10000.0
+!  mininum-initial-dual-feasibility                  10000.0
 !  initial-barrier-parameter                         -1.0
 !  feasibility-vs-complementarity-weight             1.0
 !  balance-complentarity-factor                      1.0D-5
 !  balance-feasibility-factor                        1.0D-5
 !  poor-iteration-tolerance                          0.98
-!  minimum-objective-before-unbounded                -1.0D+32
+!  minimum-objective-before-unbounded                -2.0D+31
 !  minimum-potential-before-unbounded                -10.0
-!  identical-bounds-tolerance                        1.0D-15
+!  identical-bounds-tolerance                        2.2D-16
 !  required-barrier-value-before-pounce              1.0D-5
 !  primal-indicator-tolerance                        2.6D-3
 !  primal-dual-indicator-tolerance                   1.0
@@ -212,7 +216,6 @@
 !  try-every-order-of-series                         T
 !  move-final-solution-onto-bound                    F
 !  cross-over-solution                               T
-!  array-syntax-worse-than-do-loop                   F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
@@ -714,7 +717,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15 ) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !   vi) identity
@@ -1212,7 +1215,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -1222,10 +1225,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, or requirement that H_type contains
-!       its relevant string 'DENSE', 'COORDINATE', 'SPARSE_BY_ROWS',
-!       'DIAGONAL' 'SCALED_IDENTITY', 'IDENTITY', 'ZERO', 'NONE' or
-!       'SHIFTED_LEAST_DISTANCE' has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       H_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'COORDINATE', 'SPARSE_BY_ROWS', 'DIAGONAL', 'SCALED_IDENTITY',
+!       'IDENTITY', 'ZERO', 'NONE' or 'SHIFTED_LEAST_DISTANCE'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -1284,7 +1288,7 @@
 
      error = data%bqpb_control%error
      space_critical = data%bqpb_control%space_critical
-     deallocate_error_fatal = data%bqpb_control%space_critical
+     deallocate_error_fatal = data%bqpb_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

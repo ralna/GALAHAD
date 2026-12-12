@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -192,6 +192,7 @@
 !  print-level                                     0
 !  workspace-expansion-factor                      1.2
 !  aggressive-absorption                           .TRUE.
+!  output-line-prefix                              ""
 ! END AMD SPECIFICATIONS
 
 !---------------------------------

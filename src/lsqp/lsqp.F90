@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
 
 #include "galahad_modules.h"
 
@@ -646,22 +646,27 @@
 !  maximum-poor-iterations-before-infeasible         200
 !  barrier-fixed-until-iteration                     1
 !  indicator-type-used                               3
-!  restore-problem-on-output                         0
+!  extrapolate-solution                              0
+!  path-history-length                               1
+!  path-derivatives-used                             5
+!  path-fit-order                                    -1
+!  restore-problem-on-output                         2
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
-!  primal-accuracy-required                          1.0D-5
-!  dual-accuracy-required                            1.0D-5
-!  complementary-slackness-accuracy-required         1.0D-5
-!  mininum-initial-primal-feasibility                1000.0
-!  mininum-initial-dual-feasibility                  1000.0
+!  primal-accuracy-required                          6.8D-6
+!  dual-accuracy-required                            6.8D-6
+!  complementary-slackness-accuracy-required         6.8D-6
+!  mininum-initial-primal-feasibility                1.0
+!  mininum-initial-dual-feasibility                  1.0
 !  initial-barrier-parameter                         -1.0
 !  poor-iteration-tolerance                          0.98
 !  minimum-potential-before-unbounded                -10.0
-!  pivot-tolerance-used                              1.0D-12
+!  pivot-tolerance-used                              1.8D-12
 !  pivot-tolerance-used-for-dependencies             0.5
-!  zero-pivot-tolerance                              1.0D-12
-!  identical-bounds-tolerance                        1.0D-15
-!  primal-indicator-tolerance                        1.0D-5
+!  zero-pivot-tolerance                              1.8D-12
+!  identical-bounds-tolerance                        2.2D-16
+!  minimum-barrier-before-final-extrapolation        1.0D-5
+!  primal-indicator-tolerance                        6.8D-6
 !  primal-dual-indicator-tolerance                   1.0
 !  tapia-indicator-tolerance                         0.9
 !  maximum-cpu-time-limit                            -1.0
@@ -669,15 +674,17 @@
 !  remove-linear-dependencies                        T
 !  treat-zero-bounds-as-general                      F
 !  just-find-feasible-point                          F
-!  fix-barrier-parameter-throughout                  F
 !  use-corrector-step                                F
 !  balance-initial-complentarity                     F
 !  get-advanced-dual-variables                       F
+!  puiseux-extrapolation                             T
 !  move-final-solution-onto-bound                    F
 !  array-syntax-worse-than-do-loop                   F
+!  space-critical                                    F
+!  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
 !  sif-file-name                                     LSQPPROB.SIF
-
+!  output-line-prefix                                ""
 ! END LSQP SPECIFICATIONS (DEFAULT)
 
 !  Dummy arguments
@@ -779,7 +786,7 @@
       spec( valmin )%keyword = 'initial-real-workspace'
       spec( itref_max )%keyword = 'maximum-refinements'
       spec( infeas_max )%keyword = 'maximum-poor-iterations-before-infeasible'
-      spec( muzero_fixed )%keyword = 'maximum-poor-iterations-before-infeasible'
+      spec( muzero_fixed )%keyword = 'barrier-fixed-until-iteration'
       spec( restore_problem )%keyword = 'restore-problem-on-output'
       spec( indicator_type )%keyword = 'indicator-type-used'
       spec( extrapolate )%keyword = 'extrapolate-solution'
@@ -832,7 +839,7 @@
 !  Character key-words
 
       spec( sif_file_name )%keyword = 'sif-file-name'
-      spec( prefix )%keyword = 'sif-file-name'
+      spec( prefix )%keyword = 'output-line-prefix'
 
 !  Read the specfile
 
@@ -7388,7 +7395,7 @@
 !  status is a scalar variable of type default intege that indicates the
 !   success or otherwise of the import. Possible values are:
 !
-!    1. The import was succesful, and the package is ready for the solve phase
+!    0. The import was succesful, and the package is ready for the solve phase
 !
 !   -1. An allocation error occurred. A message indicating the offending
 !       array is written on unit control.error, and the returned allocation
@@ -7398,9 +7405,11 @@
 !       array is written on unit control.error and the returned allocation
 !       status and a string containing the name of the offending array
 !       are held in inform.alloc_status and inform.bad_alloc respectively.
-!   -3. The restriction n > 0, m >= 0 or requirement that A_type contains
-!       its relevant string 'DENSE', 'COORDINATE' or 'SPARSE_BY_ROWS'
-!       has been violated.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
 !
 !  n is a scalar variable of type default integer, that holds the number of
 !   variables
@@ -7457,7 +7466,7 @@
 
      error = data%lsqp_control%error
      space_critical = data%lsqp_control%space_critical
-     deallocate_error_fatal = data%lsqp_control%space_critical
+     deallocate_error_fatal = data%lsqp_control%deallocate_error_fatal
 
 !  allocate vector space if required
 

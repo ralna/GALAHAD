@@ -290,12 +290,17 @@ Import problem data into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restrictions n > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate', 'sparse_by_rows', diagonal',
-                    'scaled-identity', 'identity', 'zero' or 'none'  has been violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage scheme
+                    (for example H_ptr for 'sparse_by_rows') has not been
+                    provided.
+
+		  * **-90**
+                    A storage type does not contain one of the relevant
+                    strings 'dense', 'coordinate', 'sparse_by_rows',
+                    'diagonal', 'scaled_identity', 'identity', 'zero' or
+                    'none'.
 
 	*
 		- n
@@ -305,7 +310,7 @@ Import problem data into internal storage prior to solution.
 	*
 		- H_type
 
-		- is a one-dimensional array of type char that specifies the :ref:`symmetric storage scheme<details-nrek_storage__sym>` used for the Hessian, $H$. It should be one of 'coordinate', 'sparse_by_rows', 'dense', 'diagonal', 'scaled-identity', 'identity', 'zero' or 'none'; lower or upper case variants are allowed.
+		- is a one-dimensional array of type char that specifies the :ref:`symmetric storage scheme<details-nrek_storage__sym>` used for the Hessian, $H$. It should be one of 'coordinate', 'sparse_by_rows', 'dense', 'diagonal', 'scaled_identity', 'identity', 'zero' or 'none'; lower or upper case variants are allowed.
 
 	*
 		- H_ne
@@ -382,12 +387,17 @@ Import data for the scaling matrix $S$ into internal storage prior to solution.
                     containing the name of the offending array are held
                     in inform.alloc_status and inform.bad_alloc
                     respectively.
-		  
-		  * **-3**
-                    The restriction n > 0 or requirement that
-                    a type contains its relevant string 'dense',
-                    'coordinate', 'sparse_by_rows', diagonal' 
-                    'scaled-identity' or 'identity' has been violated.
+
+		  * **-79**
+                    An optional array required by the chosen storage
+                    scheme (for example S_ptr for 'sparse_by_rows')
+                    has not been provided.
+
+		  * **-90**
+                    A storage type does not contain one of the
+                    relevant strings 'dense', 'coordinate',
+                    'sparse_by_rows', 'diagonal', 'scaled_identity' or
+                    'identity'.
 
 	*
 		- n

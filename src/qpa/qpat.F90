@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -771,6 +771,36 @@
    CALL IMPORT_FORMAT_TESTS( )
 
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets increase-rho-b-factor, space-critical
+!  and output-line-prefix
+
+   BLOCK
+     TYPE ( QPA_data_type ), SAVE :: sdata
+     TYPE ( QPA_control_type ), SAVE :: control
+     TYPE ( QPA_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL QPA_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN QPA SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  increase-rho-g-factor  5.0' )" )
+     WRITE( spec_unit, "( '  increase-rho-b-factor  3.0' )" )
+     WRITE( spec_unit, "( '  space-critical  yes' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""QPA""' )" )
+     WRITE( spec_unit, "( 'END QPA SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL QPA_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%increase_rho_g_factor /= 5.0_rp_ .OR.                        &
+          control%increase_rho_b_factor /= 3.0_rp_ .OR.                        &
+          .NOT. control%space_critical .OR.                                    &
+          TRIM( control%prefix ) /= '"QPA"' ) THEN
+       WRITE( 6, "( ' QPA specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL QPA_terminate( sdata, control, inform )
+     WRITE( 6, "( ' QPA specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

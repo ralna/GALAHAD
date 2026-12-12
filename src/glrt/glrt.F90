@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.5 - 2026-02-27 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -382,7 +382,7 @@
 !   tri-diagonal-solve-frequency                    1
 !   number-extra-n-vectors-used                     0
 !   ritz-printout-device                            34
-!   relative-accuracy-required                      1.0E-8
+!   relative-accuracy-required                      1.5D-8
 !   absolute-accuracy-required                      0.0
 !   fraction-optimality-required                    1.0
 !   zero-gradient-tolerance                         2.0E-15

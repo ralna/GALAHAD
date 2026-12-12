@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <math.h>
 
-ipc_ missing = -199;
+static const ipc_ missing = -199;
 
 void* Highs_create(void) { return NULL; }
 

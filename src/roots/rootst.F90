@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ROOTS_test_deck
    USE GALAHAD_KINDS_precision
@@ -322,6 +322,29 @@
    A2 = A(  0 : 2 )
    CALL ROOTS_solve( A2, nroots, ROOTS2, control, inform, data )
    WRITE(6,"( ' Test 4: exit status ', I0 )" ) inform%status
+
+!  check that the specification file sets output-line-prefix
+
+   BLOCK
+     TYPE ( ROOTS_data_type ), SAVE :: sdata
+     TYPE ( ROOTS_control_type ), SAVE :: control
+     TYPE ( ROOTS_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL ROOTS_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN ROOTS SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""ROOTS""' )" )
+     WRITE( spec_unit, "( 'END ROOTS SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL ROOTS_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( TRIM( control%prefix ) /= '"ROOTS"' ) THEN
+       WRITE( 6, "( ' ROOTS specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL ROOTS_terminate( sdata, control, inform )
+     WRITE( 6, "( ' ROOTS specification file test passed' )" )
+   END BLOCK
 
    STOP
 

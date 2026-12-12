@@ -2,4 +2,5 @@
 ! printout-device                                   6
 ! print-level                                       0
 ! workspace-expansion-factor                        1.2
-! aggressive-absorbtion                             .TRUE.
+! aggressive-absorption                             yes
+! output-line-prefix                                ""

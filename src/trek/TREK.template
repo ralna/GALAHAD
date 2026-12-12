@@ -5,7 +5,7 @@
 ! maximum-number-of-iterations                      -1
 ! constant-term-in-objective                        0.0E+0
 ! radius-reduction-factor                           0.5E+0
-! residual-accuracy                                 1.0E-8
+! residual-accuracy                                 1.5D-7
 ! reorthogonalize-vectors                           F
 ! s-version-52                                      T
 ! perturb-c                                         F

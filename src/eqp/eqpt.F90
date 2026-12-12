@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 14:14 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_EQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -668,6 +668,29 @@
 
    CALL FORMAT_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets output-line-prefix
+
+   BLOCK
+     TYPE ( EQP_data_type ), SAVE :: sdata
+     TYPE ( EQP_control_type ), SAVE :: control
+     TYPE ( EQP_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL EQP_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN EQP SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  output-line-prefix  ""EQP""' )" )
+     WRITE( spec_unit, "( 'END EQP SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL EQP_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( TRIM( control%prefix ) /= '"EQP"' ) THEN
+       WRITE( 6, "( ' EQP specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL EQP_terminate( sdata, control, inform )
+     WRITE( 6, "( ' EQP specification file test passed' )" )
+   END BLOCK
 
    CONTAINS
      SUBROUTINE WHICH_sls( control )

@@ -9,11 +9,11 @@
 ! maximum-number-of-boundary-iterations             -1
 ! maximum-number-of-inner-iterations                -1
 ! number-extra-n-vectors-used                       0
-! relative-accuracy-required                        1.0E-8
+! relative-accuracy-required                        1.5D-8
 ! absolute-accuracy-required                        0.0
 ! fraction-optimality-required                      1.0
 ! maximum-time-limit                                -1.0
-! stop-as-soon-as-boundary-encountered              yes
+! stop-as-soon-as-boundary-encountered              no
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
 ! output-line-prefix                                ""

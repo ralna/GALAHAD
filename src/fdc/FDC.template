@@ -1,12 +1,15 @@
 ! error-printout-device                             6
 ! printout-device                                   6
 ! print-level                                       0
+! initial-integer-workspace                         1000
+! initial-real-workspace                            1000
 ! pivot-tolerance-used-for-dependencies             0.5
-! maximum-permitted-infeasibility                   1.0D-5
+! zero-pivot-tolerance                              1.8D-12
+! maximum-permitted-infeasibility                   6.8D-6
 ! use-sls                                           yes
 ! scale-A                                           no
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
 ! symmetric-linear-equation-solver                  slblt
-! unsymmetric-linear-equation-solver                gls
+! unsymmetric-linear-equation-solver                getr
 ! output-line-prefix                                ""

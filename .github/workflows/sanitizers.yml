@@ -21,7 +21,7 @@ jobs:
         os: ['ubuntu-latest']
         arch: ['x64']
         compiler: ['gcc']
-        version: ['14']
+        version: ['15']
         int: ['32', '64']
         sanitizers: ['true']
         # Each entry selects the symmetric (indefinite) solver `sls` and the

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-01-17 AT 16:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
 
 #include "galahad_modules.h"
 
@@ -225,6 +225,7 @@
 !  duplication-factor                              5
 !  space-critical                                  no
 !  deallocate-error-fatal                          no
+!  output-line-prefix                              ""
 ! END LHS SPECIFICATIONS
 
 !-----------------------------------------------

@@ -1,7 +1,7 @@
 //* \file galahad_sllsb.h */
 
 /*
- * THIS VERSION: GALAHAD 5.5 - 2026-02-08 AT 13:30 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SLLSB C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -834,9 +834,11 @@ void sllsb_import( struct sllsb_control_type *control,
        returned allocation status and a string containing the
        name of the offending array are held in
        inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0, o > 0 or m >= 0 or requirement that a type
-       contains its relevant string 'dense', 'dense_by_column', 'coordinate',
-       'sparse_by_rows' or 'sparse_by_columns' has been violated.
+  \li -79. An optional array required by the chosen storage scheme (for
+       example Ao_ptr for 'sparse_by_rows') has not been provided.
+  \li -90. A storage type does not contain one of the relevant strings
+       'dense', 'dense_by_rows', 'dense_by_columns', 'coordinate',
+       'sparse_by_rows' or 'sparse_by_columns'.
 
  @param[in] n is a scalar variable of type ipc_, that holds the number of
     variables.

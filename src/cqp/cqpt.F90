@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 15:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 10:27 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CQP_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1222,6 +1222,10 @@
 
    CALL SLDQP_RESOLVE_TESTS( )
 
+!  re-solve problems whose H is the identity, a scaled identity or zero
+
+   CALL SPECIAL_H_RESOLVE_TESTS( )
+
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -2425,6 +2429,105 @@
 !  End of subroutine IMPORT_FORMAT_TESTS
 
      END SUBROUTINE IMPORT_FORMAT_TESTS
+
+!-*-  S P E C I A L _ H _ R E S O L V E _ T E S T S   S U B R O U T I N E  -*-
+
+     SUBROUTINE SPECIAL_H_RESOLVE_TESTS( )
+
+!  Check that CQP_solve_qp may be called twice for a problem whose H is the
+!  identity, a scaled identity or zero. The values of H are held in an array
+!  of exactly the length given to CQP_import (none, one and none), and the
+!  number of entries of H recorded by CQP_import must be unchanged by the
+!  solves; formerly the identity and scaled identity were left with n
+!  entries, and the second solve read past the end of the values
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, a_ne = 4, ncases = 3
+     REAL ( KIND = rp_ ), PARAMETER :: infty_s = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: k, pass, status_s, failures, h_ne
+     INTEGER ( KIND = ip_ ), DIMENSION( 0 ) :: h_dum
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_s
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_s
+     INTEGER ( KIND = ip_ ), DIMENSION( a_ne ), PARAMETER ::                   &
+       a_row = (/ 1, 1, 2, 2 /), a_col = (/ 1, 2, 2, 3 /)
+     INTEGER ( KIND = ip_ ), DIMENSION( m + 1 ), PARAMETER ::                  &
+       a_ptr = (/ 1, 3, 5 /)
+     REAL ( KIND = rp_ ), DIMENSION( a_ne ), PARAMETER ::                      &
+       a_val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( n ), PARAMETER ::                         &
+       g = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /),                                    &
+       x_l = (/ - 1.0_rp_, - 1.0_rp_, - 1.0_rp_ /),                            &
+       x_u = (/ 1.0_rp_, 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ), DIMENSION( m ), PARAMETER ::                         &
+       c_l = (/ 1.0_rp_, 2.0_rp_ /), c_u = (/ 2.0_rp_, 2.0_rp_ /)
+     REAL ( KIND = rp_ ) :: tol, ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_s, Z_s
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_s, Y_s
+     REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: H_s
+     LOGICAL :: ok
+     CHARACTER ( LEN = 15 ), DIMENSION( ncases ), PARAMETER ::                 &
+       types = (/ 'identity       ', 'scaled_identity', 'zero           ' /)
+     TYPE ( CQP_control_type ) :: control_s
+     TYPE ( CQP_inform_type ) :: inform_s
+     TYPE ( CQP_full_data_type ), SAVE :: data_s
+
+     tol = EPSILON( 1.0_rp_ ) ** 0.25
+     WRITE( 6, "( /, ' identity, scaled identity and zero H re-solve tests',  &
+    &             / )" )
+     failures = 0
+     DO k = 1, ncases
+       h_ne = MERGE( 1_ip_, 0_ip_, k == 2 )
+       ALLOCATE( H_s( h_ne ) )
+       H_s = 2.0_rp_
+       CALL CQP_initialize( data_s, control_s, inform_s )
+       CALL WHICH_sls( control_s )
+       control_s%infinity = infty_s
+       CALL CQP_import( control_s, data_s, status_s, n, m, TRIM( types( k ) ), &
+                        h_ne, h_dum, h_dum, h_dum, 'SPARSE_BY_ROWS', a_ne,     &
+                        a_row, a_col, a_ptr )
+       ok = status_s == 0
+       ref = 0.0_rp_
+       DO pass = 1, 2
+         IF ( .NOT. ok ) EXIT
+         X_s = 0.0_rp_ ; Y_s = 0.0_rp_ ; Z_s = 0.0_rp_
+         CALL CQP_solve_qp( data_s, status_s, H_s, g, 1.0_rp_, a_val,          &
+                            c_l, c_u, x_l, x_u, X_s, C_s, Y_s, Z_s,            &
+                            X_stat_s, C_stat_s )
+         CALL CQP_information( data_s, inform_s, status_s )
+         IF ( inform_s%status == GALAHAD_error_unknown_solver .OR.             &
+              inform_s%status == GALAHAD_unavailable_option ) THEN
+           EXIT
+         ELSE IF ( status_s /= 0 .OR. inform_s%status /= 0 ) THEN
+           ok = .FALSE.
+         ELSE IF ( data_s%prob%H%ne /= h_ne ) THEN
+           ok = .FALSE.
+         ELSE IF ( pass == 1 ) THEN
+           ref = inform_s%obj
+         ELSE
+           ok = ABS( inform_s%obj - ref ) <= tol * MAX( 1.0_rp_, ABS( ref ) )
+         END IF
+       END DO
+       IF ( inform_s%status == GALAHAD_error_unknown_solver .OR.               &
+            inform_s%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' type ', A, ': inform%status = ', I0, ' skipped' )" )   &
+           TRIM( types( k ) ), inform_s%status
+       ELSE IF ( ok ) THEN
+         WRITE( 6, "( ' type ', A, ': ok' )" ) TRIM( types( k ) )
+       ELSE
+         WRITE( 6, "( ' type ', A, ': status = ', I0, ', inform%status = ',    &
+        &  I0, ', H%ne = ', I0, ' FAILED' )" ) TRIM( types( k ) ), status_s,   &
+           inform_s%status, data_s%prob%H%ne
+         failures = failures + 1
+       END IF
+       CALL CQP_terminate( data_s, control_s, inform_s )
+       DEALLOCATE( H_s )
+     END DO
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine SPECIAL_H_RESOLVE_TESTS
+
+     END SUBROUTINE SPECIAL_H_RESOLVE_TESTS
 
 
    END PROGRAM GALAHAD_CQP_EXAMPLE

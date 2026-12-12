@@ -31,7 +31,7 @@ jobs:
         uses: fortran-lang/setup-fortran@main
         with:
           compiler: "gcc"
-          version: "11"
+          version: "15"
 
       - name: Setup GALAHAD
         shell: bash

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-23 AT 07:05 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CLLS_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -1010,5 +1010,28 @@
    END IF
 
    WRITE( 6, "( /, ' tests completed' )" )
+
+!  check that the specification file sets solve-reduced-pounce-system
+
+   BLOCK
+     TYPE ( CLLS_data_type ), SAVE :: sdata
+     TYPE ( CLLS_control_type ), SAVE :: control
+     TYPE ( CLLS_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: spec_unit
+     CALL CLLS_initialize( sdata, control, inform )
+     OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
+     WRITE( spec_unit, "( 'BEGIN CLLS SPECIFICATIONS' )" )
+     WRITE( spec_unit, "( '  solve-reduced-pounce-system  no' )" )
+     WRITE( spec_unit, "( 'END CLLS SPECIFICATIONS' )" )
+     REWIND( spec_unit )
+     CALL CLLS_read_specfile( control, spec_unit )
+     CLOSE( spec_unit )
+     IF ( control%reduced_pounce_system ) THEN
+       WRITE( 6, "( ' CLLS specification file test FAILED' )" )
+       STOP 1
+     END IF
+     CALL CLLS_terminate( sdata, control, inform )
+     WRITE( 6, "( ' CLLS specification file test passed' )" )
+   END BLOCK
 
    END PROGRAM GALAHAD_CLLS_EXAMPLE
