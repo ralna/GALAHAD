@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 08:50 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 11:48 GMT
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -163,7 +163,7 @@
 !  per-thread scratch reused across node tasks (avoids per-node allocation)
 
    INTEGER( ip_ ), ALLOCATABLE :: tls_pmap( : )
-!  $omp threadprivate( tls_pmap )
+!$omp threadprivate( tls_pmap )
 
 !  extracted from SPRAL_CORE_ANALYSE
 
