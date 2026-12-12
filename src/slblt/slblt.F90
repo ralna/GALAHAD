@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 13:12 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -35,6 +35,9 @@
     USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_allocate,             &
                                GALAHAD_error_bad_scaling,                      &
                                GALAHAD_error_call_order,                       &
+                               GALAHAD_error_deallocate,                       &
+                               GALAHAD_error_unknown_storage,                  &
+                               GALAHAD_error_access_pivots,                    &
                                GALAHAD_error_factorization_type,               &
                                GALAHAD_error_inertia, GALAHAD_error_omp_env,   &
                                GALAHAD_error_optional,                         &
@@ -78,6 +81,7 @@
     PRIVATE
     PUBLIC :: SLBLT_initialize, SLBLT_read_specfile, SLBLT_terminate,          &
               SLBLT_analyse, SLBLT_analyse_coord, SLBLT_factor, SLBLT_solve,   &
+              SLBLT_factorize, SLBLT_enquire, SLBLT_alter_d, SLBLT_part_solve, &
               SLBLT_free, SLBLT_enquire_posdef, SLBLT_enquire_indef,           &
               SLBLT_alter, SLBLT_control_type, SLBLT_inform_type
 
@@ -843,6 +847,16 @@
        PRIVATE
        TYPE( SLBLT_akeep_type ) :: akeep
        TYPE( SLBLT_fkeep_type ) :: fkeep
+
+!  data for the high-level interface: the order and number of entries of A,
+!  the lower-triangular row and column indices of its entries, and whether
+!  A has been analysed and factorized
+
+       INTEGER( ip_ ) :: n = - 1
+       INTEGER( long_ ) :: ne = - 1
+       LOGICAL :: analysed = .FALSE.
+       LOGICAL :: factorized = .FALSE.
+       INTEGER( ip_ ), ALLOCATABLE, DIMENSION( : ) :: row, col
     END TYPE SLBLT_data_type
 
     TYPE, PUBLIC :: SLBLT_full_data_type
@@ -868,7 +882,8 @@
 !  analyse phase, CSC-lower input
 
     INTERFACE SLBLT_analyse
-      MODULE PROCEDURE analyse_precision, analyse_precision_ptr32
+      MODULE PROCEDURE analyse_precision, analyse_precision_ptr32,             &
+                       slblt_analyse_matrix
     END INTERFACE SLBLT_analyse
 
 !  analyse phase, coordinate input
@@ -889,7 +904,16 @@
     INTERFACE SLBLT_solve
       MODULE PROCEDURE slblt_solve_one_precision
       MODULE PROCEDURE slblt_solve_mult_precision
+      MODULE PROCEDURE slblt_solve_matrix_one
+      MODULE PROCEDURE slblt_solve_matrix_mult
     END INTERFACE SLBLT_solve
+
+!  high-level partial solves
+
+    INTERFACE SLBLT_part_solve
+      MODULE PROCEDURE slblt_part_solve_one
+      MODULE PROCEDURE slblt_part_solve_mult
+    END INTERFACE SLBLT_part_solve
 
 !   free akeep and/or fkeep
 
@@ -1085,7 +1109,6 @@
 !  have been set as:
 
 ! BEGIN SLBLT SPECIFICATIONS (DEFAULT)
-!  output-line-prefix                                ""
 !  print-level                                       0
 !  printout-device                                   6
 !  error-printout-device                             6
@@ -1102,8 +1125,8 @@
 !  relative-pivot-tolerance                          0.01
 !  multiplier                                        1.1
 !  min-loadbalance                                   0.8
-!  ignore-numa                                       T
-!  action                                            T
+!  ignore-numa                                       YES
+!  action                                            YES
 ! END SLBLT SPECIFICATIONS
 
 !  Dummy arguments
@@ -1295,17 +1318,34 @@
 
 !  Local variables
 
-!     CHARACTER ( LEN = 80 ) :: array_name
+      INTEGER ( KIND = ip_ ) :: flag
+      CHARACTER ( LEN = 80 ) :: array_name
 
-!  Deallocate all remaining allocated arrays
+      inform%status = GALAHAD_ok
 
-!      array_name = 'slblt: G'
-!      CALL SPACE_dealloc_array( data%G,                                       &
-!         inform%status, inform%alloc_status, array_name = array_name,         &
-!         bad_alloc = inform%bad_alloc, out = control%error )
-!      IF ( control%deallocate_error_fatal .AND.                               &
-!           inform%status /= GALAHAD_ok ) RETURN
+!  deallocate the symbolic and numeric factorization data
 
+      CALL free_both_precision( data%akeep, data%fkeep, flag )
+      IF ( flag /= 0 ) THEN
+        inform%status = GALAHAD_error_deallocate
+        inform%alloc_status = flag
+        inform%bad_alloc = 'slblt: data%akeep/fkeep'
+      END IF
+
+!  deallocate the arrays used by the high-level interface
+
+      array_name = 'slblt: data%row'
+      CALL SPACE_dealloc_array( data%row, flag, inform%alloc_status,           &
+             array_name = array_name, bad_alloc = inform%bad_alloc,            &
+             out = control%error )
+      IF ( flag /= GALAHAD_ok ) inform%status = flag
+      array_name = 'slblt: data%col'
+      CALL SPACE_dealloc_array( data%col, flag, inform%alloc_status,           &
+             array_name = array_name, bad_alloc = inform%bad_alloc,            &
+             out = control%error )
+      IF ( flag /= GALAHAD_ok ) inform%status = flag
+      data%n = - 1 ; data%ne = - 1
+      data%analysed = .FALSE. ; data%factorized = .FALSE.
       RETURN
 
 !  End of subroutine SLBLT_terminate
@@ -1382,6 +1422,616 @@
 !  End of subroutine SLBLT_full_terminate
 
      END SUBROUTINE SLBLT_full_terminate
+
+!-*-*-  s l b l t _ a n a l y s e _ m a t r i x   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE slblt_analyse_matrix( matrix, data, control, inform, PERM )
+
+!  high-level analyse phase: analyse the sparsity pattern of the symmetric
+!  matrix A, stored in any of the GALAHAD formats in matrix (see SMT),
+!  and prepare for its factorization by SLBLT_factorize
+
+!  Arguments:
+
+!   matrix  holds A. Only the lower triangle need be provided; entries
+!           in the upper triangle are treated as their lower-triangular
+!           counterparts. The components n, type and, as appropriate for
+!           the storage scheme, ne, row, col and ptr must be set. The
+!           value component val is not needed
+!   data    private internal data
+!   control a structure containing control information. See preamble
+!   inform  a structure containing output information. See preamble
+!   PERM    if present, PERM(i), i = 1, ..., n, gives the position of
+!           variable i in the required pivot order. Otherwise the order
+!           is chosen as specified by control%ordering
+
+!  Dummy arguments
+
+      TYPE ( SMT_type ), INTENT( IN ) :: matrix
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+      INTEGER ( KIND = ip_ ), INTENT( IN ), OPTIONAL,                         &
+                                            DIMENSION( matrix%n ) :: PERM
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, n, rowi, coli
+      INTEGER ( KIND = long_ ) :: k, ne
+      CHARACTER ( LEN = 80 ) :: array_name
+      TYPE ( SLBLT_control_type ) :: control_perm
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: order
+
+!  discard any previous analysis and factorization
+
+      data%analysed = .FALSE. ; data%factorized = .FALSE.
+      n = matrix%n
+      inform%status = GALAHAD_ok
+      inform%alloc_status = 0 ; inform%bad_alloc = REPEAT( ' ', 80 )
+      IF ( n < 0 ) THEN
+        inform%status = GALAHAD_error_restrictions ; GO TO 900
+      END IF
+
+!  find the number of entries for the given storage scheme
+
+      SELECT CASE ( SMT_get( matrix%type ) )
+      CASE ( 'COORDINATE' )
+        ne = INT( matrix%ne, KIND = long_ )
+      CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
+        ne = INT( matrix%ptr( n + 1 ) - 1, KIND = long_ )
+      CASE ( 'DENSE' )
+        ne = INT( n, KIND = long_ ) * INT( n + 1, KIND = long_ ) / 2_long_
+      CASE ( 'DIAGONAL' )
+        ne = INT( n, KIND = long_ )
+      CASE DEFAULT
+        inform%status = GALAHAD_error_unknown_storage ; GO TO 900
+      END SELECT
+      IF ( ne < 0 .OR. ne > INT( HUGE( 1_ip_ ), KIND = long_ ) ) THEN
+        inform%status = GALAHAD_error_restrictions ; GO TO 900
+      END IF
+
+!  record the lower-triangular coordinates of the entries, in the order that
+!  they appear in matrix%val (so that matrix%val may later be passed
+!  unaltered to the factorization)
+
+      array_name = 'slblt: data%row'
+      CALL SPACE_resize_array( INT( MAX( ne, 1_long_ ), KIND = ip_ ),          &
+             data%row, inform%status,                                          &
+             inform%alloc_status, array_name = array_name,                     &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+      array_name = 'slblt: data%col'
+      CALL SPACE_resize_array( INT( MAX( ne, 1_long_ ), KIND = ip_ ),          &
+             data%col, inform%status,                                          &
+             inform%alloc_status, array_name = array_name,                     &
+             bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      SELECT CASE ( SMT_get( matrix%type ) )
+      CASE ( 'COORDINATE' )
+        data%row( : ne ) = matrix%row( : ne )
+        data%col( : ne ) = matrix%col( : ne )
+      CASE ( 'SPARSE_BY_ROWS' )
+        DO i = 1, n
+          DO k = matrix%ptr( i ), matrix%ptr( i + 1 ) - 1
+            data%row( k ) = i
+            data%col( k ) = matrix%col( k )
+          END DO
+        END DO
+      CASE ( 'SPARSE_BY_COLUMNS' )
+        DO j = 1, n
+          DO k = matrix%ptr( j ), matrix%ptr( j + 1 ) - 1
+            data%row( k ) = matrix%row( k )
+            data%col( k ) = j
+          END DO
+        END DO
+      CASE ( 'DENSE' )
+        k = 0
+        DO i = 1, n
+          DO j = 1, i
+            k = k + 1
+            data%row( k ) = i
+            data%col( k ) = j
+          END DO
+        END DO
+      CASE ( 'DIAGONAL' )
+        DO i = 1, n
+          data%row( i ) = i
+          data%col( i ) = i
+        END DO
+      END SELECT
+
+!  move any upper-triangular entries to the lower triangle
+
+      DO k = 1, ne
+        rowi = data%row( k ) ; coli = data%col( k )
+        IF ( rowi < coli ) THEN
+          data%row( k ) = coli ; data%col( k ) = rowi
+        END IF
+      END DO
+
+!  analyse the matrix, using the pivot order PERM if it is provided
+
+      IF ( PRESENT( PERM ) ) THEN
+        array_name = 'slblt: order'
+        CALL SPACE_resize_array( MAX( n, 1 ), order, inform%status,            &
+               inform%alloc_status, array_name = array_name,                   &
+               bad_alloc = inform%bad_alloc, out = control%error )
+        IF ( inform%status /= GALAHAD_ok ) GO TO 900
+        order( : n ) = PERM( : n )
+        control_perm = control
+        control_perm%ordering = 0
+        CALL slblt_analyse_coord_precision( n, ne, data%row, data%col,         &
+                                            data%akeep, control_perm, inform,  &
+                                            order = order )
+        array_name = 'slblt: order'
+        CALL SPACE_dealloc_array( order, i, inform%alloc_status,               &
+               array_name = array_name, out = control%error )
+      ELSE
+        CALL slblt_analyse_coord_precision( n, ne, data%row, data%col,         &
+                                            data%akeep, control, inform )
+      END IF
+      IF ( inform%status < 0 ) RETURN
+      data%n = n ; data%ne = ne
+      data%analysed = .TRUE.
+      RETURN
+
+!  error returns
+
+  900 CONTINUE
+      IF ( control%error > 0 .AND. control%print_level >= 0 )                  &
+        WRITE( control%error, "( ' Error return from SLBLT_analyse, status = ',&
+       &  I0 )" ) inform%status
+      RETURN
+
+!  End of subroutine slblt_analyse_matrix
+
+    END SUBROUTINE slblt_analyse_matrix
+
+!-*-*-*-*-*-  S L B L T _ f a c t o r i z e   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_factorize( matrix, data, control, inform, posdef )
+
+!  high-level factorize phase: factorize the matrix A whose pattern was
+!  analysed by a previous call to SLBLT_analyse
+
+!  Arguments:
+
+!   matrix  holds A. The components set for SLBLT_analyse must not have
+!           been altered in the interim, and the values of the entries
+!           must be in matrix%val
+!   data    private internal data
+!   control a structure containing control information. See preamble
+!   inform  a structure containing output information. See preamble
+!   posdef  if present and .TRUE., A is believed to be positive definite
+!           and a Cholesky factorization will be sought. Otherwise
+!           (the default) an LDL^T factorization is computed
+
+!  Dummy arguments
+
+      TYPE ( SMT_type ), INTENT( IN ) :: matrix
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+      LOGICAL, INTENT( IN ), OPTIONAL :: posdef
+
+!  Local variables
+
+      LOGICAL :: definite
+      REAL ( KIND = rp_ ), DIMENSION( 1 ) :: no_val
+
+      data%factorized = .FALSE.
+      IF ( .NOT. data%analysed ) THEN
+        inform%status = GALAHAD_error_call_order ; GO TO 900
+      END IF
+      IF ( matrix%n /= data%n ) THEN
+        inform%status = GALAHAD_error_restrictions ; GO TO 900
+      END IF
+      IF ( data%ne > 0 ) THEN
+        IF ( SIZE( matrix%val, KIND = long_ ) < data%ne ) THEN
+          inform%status = GALAHAD_error_restrictions ; GO TO 900
+        END IF
+      END IF
+      definite = .FALSE.
+      IF ( PRESENT( posdef ) ) definite = posdef
+
+!  factorize the matrix; the values are stored in the order recorded by
+!  SLBLT_analyse, i.e., as they appear in matrix%val
+
+      IF ( data%ne > 0 ) THEN
+        CALL slblt_factor_ptr64_precision( definite, matrix%val( : data%ne ),  &
+                                           data%akeep, data%fkeep, control,    &
+                                           inform )
+      ELSE
+        no_val = zero
+        CALL slblt_factor_ptr64_precision( definite, no_val, data%akeep,       &
+                                           data%fkeep, control, inform )
+      END IF
+      IF ( inform%status < 0 ) RETURN
+      data%factorized = .TRUE.
+      RETURN
+
+!  error returns
+
+  900 CONTINUE
+      IF ( control%error > 0 .AND. control%print_level >= 0 )                  &
+        WRITE( control%error, "( ' Error return from SLBLT_factorize, ',       &
+       &  'status = ', I0 )" ) inform%status
+      RETURN
+
+!  End of subroutine SLBLT_factorize
+
+    END SUBROUTINE SLBLT_factorize
+
+!-*-*-*-*-*-*-*-  slblt_solve_matrix_one   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE slblt_solve_matrix_one( matrix, X, data, control, inform )
+
+!  high-level solve phase: solve A x = b using the factors from
+!  SLBLT_factorize
+
+!  Arguments:
+
+!   matrix  holds A. It is not used at present, but is retained for
+!           compatibility with SLS (and for possible future refinement)
+!   X       on entry, the right-hand side b; on exit, the solution x
+!   data    private internal data
+!   control a structure containing control information. See preamble
+!   inform  a structure containing output information. See preamble
+
+!  Dummy arguments
+
+      TYPE ( SMT_type ), INTENT( IN ) :: matrix
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: X
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+      IF ( .NOT. data%factorized ) THEN
+        inform%status = GALAHAD_error_call_order ; GO TO 900
+      END IF
+      IF ( matrix%n /= data%n .OR. SIZE( X ) < data%n ) THEN
+        inform%status = GALAHAD_error_restrictions ; GO TO 900
+      END IF
+      IF ( data%n == 0 ) THEN
+        inform%status = GALAHAD_ok ; RETURN
+      END IF
+      CALL slblt_solve_one_precision( X, data%akeep, data%fkeep, control,      &
+                                      inform )
+      RETURN
+
+!  error returns
+
+  900 CONTINUE
+      IF ( control%error > 0 .AND. control%print_level >= 0 )                  &
+        WRITE( control%error, "( ' Error return from SLBLT_solve, status = ',  &
+       &  I0 )" ) inform%status
+      RETURN
+
+!  End of subroutine slblt_solve_matrix_one
+
+    END SUBROUTINE slblt_solve_matrix_one
+
+!-*-*-*-*-*-*-  slblt_solve_matrix_mult   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE slblt_solve_matrix_mult( matrix, X, data, control, inform )
+
+!  high-level solve phase: solve A X = B using the factors from
+!  SLBLT_factorize
+
+!  Arguments:
+
+!   matrix  holds A. It is not used at present, but is retained for
+!           compatibility with SLS (and for possible future refinement)
+!   X       on entry, the right-hand sides B; on exit, the solutions X
+!   data    private internal data
+!   control a structure containing control information. See preamble
+!   inform  a structure containing output information. See preamble
+
+!  Dummy arguments
+
+      TYPE ( SMT_type ), INTENT( IN ) :: matrix
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : , : ) :: X
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: nrhs, ldx
+
+      IF ( .NOT. data%factorized ) THEN
+        inform%status = GALAHAD_error_call_order ; GO TO 900
+      END IF
+      ldx = INT( SIZE( X, 1 ), KIND = ip_ )
+      nrhs = INT( SIZE( X, 2 ), KIND = ip_ )
+      IF ( matrix%n /= data%n .OR. ldx < data%n ) THEN
+        inform%status = GALAHAD_error_restrictions ; GO TO 900
+      END IF
+      IF ( data%n == 0 .OR. nrhs == 0 ) THEN
+        inform%status = GALAHAD_ok ; RETURN
+      END IF
+      CALL slblt_solve_mult_precision( nrhs, X, ldx, data%akeep, data%fkeep,   &
+                                       control, inform )
+      RETURN
+
+!  error returns
+
+  900 CONTINUE
+      IF ( control%error > 0 .AND. control%print_level >= 0 )                  &
+        WRITE( control%error, "( ' Error return from SLBLT_solve, status = ',  &
+       &  I0 )" ) inform%status
+      RETURN
+
+!  End of subroutine slblt_solve_matrix_mult
+
+    END SUBROUTINE slblt_solve_matrix_mult
+
+!-*-*-*-*-*-*-  S L B L T _ e n q u i r e   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_enquire( data, inform, PERM, PIVOTS, D, PERTURBATION )
+
+!  return details of the factorization P L B L^T P^T of A, where
+!  P is a permutation, L unit lower triangular and B block diagonal
+
+!  Arguments:
+
+!   data    private internal data
+!   inform  a structure containing output information. See preamble
+!   PERM    if present, PERM(i) gives the position of variable i in the
+!           pivot order selected by SLBLT_analyse
+!   PIVOTS  if present, PIVOTS(i) gives the index of the i-th pivot, with
+!           its sign negative if it is part of a 2x2 block (indefinite
+!           factorizations only)
+!   D       if present, the diagonal entries of B^{-1} are returned in
+!           D(1,i), i = 1, ..., n and the off-diagonal entries of B^{-1}
+!           in D(2,i), i = 1, ..., n-1. For a positive-definite
+!           factorization, D(1,:) contains the diagonal entries returned
+!           by SLBLT_enquire_posdef and D(2,:) = 0
+!   PERTURBATION  if present, the diagonal perturbations made during the
+!           factorization; these are always zero for SLBLT
+
+!  Dummy arguments
+
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+      INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL,                         &
+                                             DIMENSION( data%n ) :: PERM
+      INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL,                         &
+                                             DIMENSION( data%n ) :: PIVOTS
+      REAL ( KIND = rp_ ), INTENT( OUT ), OPTIONAL,                            &
+                                          DIMENSION( 2, data%n ) :: D
+      REAL ( KIND = rp_ ), INTENT( OUT ), OPTIONAL,                            &
+                                          DIMENSION( data%n ) :: PERTURBATION
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, ip
+      TYPE ( SLBLT_control_type ) :: control
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: piv_order
+
+      IF ( .NOT. data%factorized ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
+      inform%status = GALAHAD_ok
+      IF ( PRESENT( PERM ) ) THEN
+        DO i = 1, data%n
+          PERM( data%akeep%invp( i ) ) = i
+        END DO
+      END IF
+      IF ( PRESENT( PERTURBATION ) ) PERTURBATION( : data%n ) = zero
+      IF ( data%n == 0 ) RETURN
+
+!  positive-definite case
+
+      IF ( data%fkeep%pos_def ) THEN
+        IF ( PRESENT( PIVOTS ) ) THEN
+          inform%status = GALAHAD_error_access_pivots ; RETURN
+        END IF
+        IF ( PRESENT( D ) ) THEN
+          CALL slblt_enquire_posdef_precision( data%akeep, data%fkeep,         &
+                                               control, inform, D( 1, : ) )
+          D( 2, : ) = zero
+        END IF
+
+!  indefinite case
+
+      ELSE
+        IF ( PRESENT( PIVOTS ) ) THEN
+          ALLOCATE( piv_order( data%n ), STAT = inform%alloc_status )
+          IF ( inform%alloc_status /= 0 ) THEN
+            inform%status = GALAHAD_error_allocate
+            inform%bad_alloc = 'slblt: piv_order' ; RETURN
+          END IF
+          IF ( PRESENT( D ) ) THEN
+            CALL slblt_enquire_indef_precision( data%akeep, data%fkeep,        &
+                                                control, inform,               &
+                                                piv_order = piv_order, d = D )
+          ELSE
+            CALL slblt_enquire_indef_precision( data%akeep, data%fkeep,        &
+                                                control, inform,               &
+                                                piv_order = piv_order )
+          END IF
+          IF ( inform%status == GALAHAD_ok ) THEN
+            DO i = 1, data%n
+              ip = piv_order( i )
+              IF ( ip > 0 ) THEN
+                PIVOTS( ip ) = i
+              ELSE
+                PIVOTS( - ip ) = - i
+              END IF
+            END DO
+          END IF
+          DEALLOCATE( piv_order, STAT = inform%alloc_status )
+        ELSE IF ( PRESENT( D ) ) THEN
+          CALL slblt_enquire_indef_precision( data%akeep, data%fkeep,          &
+                                              control, inform, d = D )
+        END IF
+      END IF
+      RETURN
+
+!  End of subroutine SLBLT_enquire
+
+    END SUBROUTINE SLBLT_enquire
+
+!-*-*-*-*-*-*-  S L B L T _ a l t e r _ d   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_alter_d( data, D, inform )
+
+!  alter the block-diagonal matrix B in the factorization P L B L^T P^T
+!  of A (indefinite factorizations only)
+
+!  Arguments:
+
+!   data    private internal data
+!   D       the diagonal entries of the new B^{-1} must be in D(1,i),
+!           i = 1, ..., n and the off-diagonal entries in D(2,i),
+!           i = 1, ..., n-1
+!   inform  a structure containing output information. See preamble
+
+!  Dummy arguments
+
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( 2, data%n ) :: D
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      TYPE ( SLBLT_control_type ) :: control
+
+      IF ( .NOT. data%factorized ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
+      IF ( data%n == 0 ) THEN
+        inform%status = GALAHAD_ok ; RETURN
+      END IF
+      CALL slblt_alter_precision( D, data%akeep, data%fkeep, control, inform )
+      RETURN
+
+!  End of subroutine SLBLT_alter_d
+
+    END SUBROUTINE SLBLT_alter_d
+
+!-*-*-  s l b l t _ p a r t _ s o l v e _ o n e   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE slblt_part_solve_one( part, X, data, control, inform )
+
+!  solve one of P L x = b ('L'), B x = b ('D' or 'B'), L^T P^T x = b ('U')
+!  or, for positive-definite A, P L sqrt(B) x = b ('S')
+
+!  Arguments:
+
+!   part    one of 'L', 'D' (or 'B'), 'U' or 'S', as above
+!   X       on entry, the right-hand side b; on exit, the solution x
+!   data    private internal data
+!   control a structure containing control information. See preamble
+!   inform  a structure containing output information. See preamble
+
+!  Dummy arguments
+
+      CHARACTER ( LEN = 1 ), INTENT( IN ) :: part
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : ) :: X
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: job
+
+      CALL slblt_part_job( part, data, job, inform )
+      IF ( inform%status /= GALAHAD_ok .OR. job < 0 ) RETURN
+      IF ( SIZE( X ) < data%n ) THEN
+        inform%status = GALAHAD_error_restrictions ; RETURN
+      END IF
+      CALL slblt_solve_one_precision( X, data%akeep, data%fkeep, control,      &
+                                      inform, job = job )
+      RETURN
+
+!  End of subroutine slblt_part_solve_one
+
+    END SUBROUTINE slblt_part_solve_one
+
+!-*-*-  s l b l t _ p a r t _ s o l v e _ m u l t   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE slblt_part_solve_mult( part, X, data, control, inform )
+
+!  as slblt_part_solve_one, but for the multiple right-hand sides in the
+!  columns of X
+
+!  Dummy arguments
+
+      CHARACTER ( LEN = 1 ), INTENT( IN ) :: part
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( : , : ) :: X
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: job, nrhs, ldx
+
+      CALL slblt_part_job( part, data, job, inform )
+      IF ( inform%status /= GALAHAD_ok .OR. job < 0 ) RETURN
+      ldx = INT( SIZE( X, 1 ), KIND = ip_ )
+      nrhs = INT( SIZE( X, 2 ), KIND = ip_ )
+      IF ( ldx < data%n ) THEN
+        inform%status = GALAHAD_error_restrictions ; RETURN
+      END IF
+      IF ( nrhs == 0 ) RETURN
+      CALL slblt_solve_mult_precision( nrhs, X, ldx, data%akeep, data%fkeep,   &
+                                       control, inform, job = job )
+      RETURN
+
+!  End of subroutine slblt_part_solve_mult
+
+    END SUBROUTINE slblt_part_solve_mult
+
+!-*-*-*-*-*-  s l b l t _ p a r t _ j o b   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE slblt_part_job( part, data, job, inform )
+
+!  map the part of a partial solve to the corresponding SLBLT solve job.
+!  job < 0 indicates that there is nothing to do (an identity solve)
+
+!  Dummy arguments
+
+      CHARACTER ( LEN = 1 ), INTENT( IN ) :: part
+      TYPE ( SLBLT_data_type ), INTENT( IN ) :: data
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: job
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+      job = - 1
+      IF ( .NOT. data%factorized ) THEN
+        inform%status = GALAHAD_error_call_order ; RETURN
+      END IF
+      inform%status = GALAHAD_ok
+      IF ( data%n == 0 ) RETURN
+      SELECT CASE ( part )
+      CASE ( 'L', 'l' )
+        job = SLBLT_SOLVE_JOB_FWD
+      CASE ( 'U', 'u' )
+        job = SLBLT_SOLVE_JOB_BWD
+      CASE ( 'D', 'd', 'B', 'b' )
+
+!  for a positive-definite factorization, B = I
+
+        IF ( .NOT. data%fkeep%pos_def ) job = SLBLT_SOLVE_JOB_DIAG
+      CASE ( 'S', 's' )
+        IF ( data%fkeep%pos_def ) THEN
+          job = SLBLT_SOLVE_JOB_FWD
+        ELSE
+          inform%status = GALAHAD_error_factorization_type
+        END IF
+      CASE DEFAULT
+        inform%status = GALAHAD_error_restrictions
+      END SELECT
+      RETURN
+
+!  End of subroutine slblt_part_job
+
+    END SUBROUTINE slblt_part_job
+
 
 !-*-*-  G A L A H A D - S L B L T _ analyse_ptr32  S U B R O U T I N E  -*-*-
 
@@ -2499,7 +3149,7 @@
       WRITE( control%out,                                                      &
         '( A, 3( / A, I12 ), 2( / A, ES12.4 ), 5( / A, I12 ) )' )              &
         ' information parameters ( inform% ) :',                               &
-        ' flag                   Error flag                               = ', &
+        ' status                 Error status                             = ', &
         inform%status,                                                         &
         ' maxfront               Maximum frontsize                        = ', &
         inform%maxfront,                                                       &
@@ -2627,11 +3277,11 @@
            ' control parameters ( control% ) :',                               &
            ' print_level         Level of diagnostic printing        = ',      &
            control%print_level,                                                &
-           ' unit_diagnostics    Unit for diagnostics                = ',      &
+           ' out                 Unit for diagnostics                = ',      &
            control%out,                                                        &
-           ' unit_error          Unit for errors                     = ',      &
+           ' error               Unit for errors                     = ',      &
            control%error,                                                      &
-           ' unit_warning        Unit for warnings                   = ',      &
+           ' warning             Unit for warnings                   = ',      &
            control%warning,                                                    &
            ' nrhs                                                    = ', nrhs
       IF ( nrhs > 1 ) WRITE( control%out, '( / A, I12 )' )                     &
@@ -10442,7 +11092,7 @@
     FUNCTION flag_to_character(this) result( msg )
 
 !  returns a string representation
-!  member function inform%flagToCharacter
+!  member function inform%flag_to_character
 
     IMPLICIT NONE
     CLASS( SLBLT_inform_type ), INTENT( IN ) :: this

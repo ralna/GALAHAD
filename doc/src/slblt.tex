@@ -355,23 +355,23 @@ that gives the level of printing. Possible values are:
 \end{description}
 The default is {\tt print\_level = 0}.
 
-\itt{unit\_diagnostics}
-is a scalar variable of type \integer,
-that gives the Fortran unit number for diagnostics printing. 
-Printing is suppressed if {\tt unit\_diagnostics} $<$0.
-The default is {\tt unit\_diagnostics = 6}.
-
-\itt{unit\_error}
+\itt{error}
 is a scalar variable of type \integer,
 that gives the Fortran unit number for printing
-error messages. Printing is suppressed if {\tt unit\_error} $<$0.
-The default is {\tt unit\_error = 6}.
+error messages. Printing is suppressed if {\tt error} $<$0.
+The default is {\tt error = 6}.
 
-\itt{unit\_warning}
+\itt{warning}
 is a scalar variable of type \integer,
 that specifies the  Fortran unit number for printing of
-warning messages. Printing is suppressed if {\tt unit\_warning} $<$0.
-The default is {\tt unit\_warning = 6}.
+warning messages. Printing is suppressed if {\tt warning} $<$0.
+The default is {\tt warning = 6}.
+
+\itt{out}
+is a scalar variable of type \integer,
+that gives the Fortran unit number for diagnostics printing.
+Printing is suppressed if {\tt out} $<$0.
+The default is {\tt out = 6}.
 
 \itt{ordering}
 is a scalar variable of type \integer,
@@ -480,19 +480,21 @@ recalculation of entries within its own block column.
 \end{description}
 The default is {\tt pivot\_method = 2}.
 
-\itt{small}
-is a scalar variable of type \realdp, that holds the threshold below which an 
-entry is treated as equivalent to {\tt 0.0}.
-The default is {\tt small = 1E-20}.
+\itt{absolute\_pivot\_tolerance}
+is a scalar variable of type \realdp, that holds the threshold below which an
+entry is treated as equivalent to {\tt 0.0}. Values smaller than
+{\tt TINY(1.0)} ({\tt TINY(1.0D0)} in {\tt \fullpackagename\_double})
+are replaced by {\tt TINY(1.0)}, so that a zero pivot is never accepted.
+The default is {\tt absolute\_pivot\_tolerance = 1E-20}.
 
-\itt{u}
+\itt{relative\_pivot\_tolerance}
 is a scalar variable of type \realdp, that specifies the
 relative pivot threshold used in the symmetric
-indefinite case. Values outside of the range $(u_{\min},0.5]$ are treated
-as the closest value in that range, 
+indefinite case. Values outside of the range $[u_{\min},0.5]$ are treated
+as the closest value in that range,
 where $u_{\min}$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
-{\tt \fullpackagename\_double}.
-The default is {\tt u = 0.01}.
+{\tt \fullpackagename\_double}).
+The default is {\tt relative\_pivot\_tolerance = 0.01}.
 
 \end{description}
 
@@ -524,10 +526,10 @@ are as follows:
 %(0 otherwise). Note that due to asynchronous execution, CUDA errors may
 %not be reported by the call that caused them  (not used at present).
 
-\itt{flag}
+\itt{status}
 is a scalar variable of type \integer,
 that gives the exit status of the algorithm.
-A successful call is indicated by {\tt flag = 0}.
+A successful call is indicated by {\tt status = 0}.
 See \S\ref{galerrors} for details of other values.
 
 %\itt{gpu\_flops}
@@ -604,16 +606,16 @@ is a scalar variable of type \integer,
 that gives the number of $2 \times 2$ pivots used by the
 factorization (i.e. in the matrix $B$).
 
-\itt{stat}
+\itt{alloc\_status}
 is a scalar variable of type \integer,
 that gives the Fortran allocation status parameter in event of allocation
 error (0 otherwise).
 
-%\itt{status}
-%is a scalar variable of type \integer,
-%that gives the exit status of the algorithm.
-%A successful call is indicated by {\tt status = 0}.
-%See \S\ref{galerrors} for details of other values.
+\itt{bad\_alloc}
+is a scalar variable of type default \character\ and length 80, that
+gives the name of the last internal array for which there were allocation
+or deallocation errors. This will be the null string if there have been
+no allocation or deallocation errors.
 
 \end{description}
 
@@ -662,7 +664,7 @@ The initialization subroutine must be called for each solver used
 to initialize data and solver-specific control parameters.
 
 \hskip0.5in
-{\tt CALL \packagename\_initialize( data, control, inform[, check] )}
+{\tt CALL \packagename\_initialize( data, control, inform )}
 \begin{description}
 
 \itt{data} is a scalar \intentout argument of type
@@ -681,18 +683,9 @@ These values should only be changed after calling
 \itt{inform} is a scalar \intentout argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
-\itt{check} is an \optional\ scalar \logical\ \intentin\ argument 
-that if \present\ and set \true\ will check to see if the requested solver 
-is available, and if not will replace this by a suitable equivalent; the 
-equivalent will be recorded in {\tt control\%solver}. 
-In addition, the output default values of
-{\tt control\%ordering} and {\tt control\%scaling} may be adjusted to ensure
-that these options are available.
-No checks will be performed if {\tt check} is not \present\ or if it is set
-to \false\ .
 \end{description}
 
 %%%%%%%%% analysis subroutine %%%%%%
@@ -709,7 +702,7 @@ that is used to specify $\bmA$.
 The user must set all of the relevant components of {\tt matrix} according
 to the storage scheme desired (see \S\ref{typeprob}) except
 {\tt matrix\%val}. Incorrectly-set components will result in errors
-flagged in {\tt inform\%flag}, see \S\ref{galerrors}.
+flagged in {\tt inform\%status}, see \S\ref{galerrors}.
 
 \itt{data} is a scalar \intentinout\ argument of type
 {\tt \packagename\_data\_type}
@@ -726,8 +719,8 @@ of the analysis phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{PERM} is an \optional\ \intentin\ rank-one \integer\ argument of
 length {\tt matrix\%n} that may be used to provide a permutation/pivot
@@ -743,7 +736,7 @@ to the desired position of the input row $i$ in the permuted matrix.
 Once it has been analysed, the matrix $\bmA$ may be factorized as follows:
 
 \hskip0.5in
-{\tt CALL \packagename\_factorize(matrix, data, control, inform )}
+{\tt CALL \packagename\_factorize( matrix, data, control, inform[, posdef] )}
 
 \begin{description}
 
@@ -768,8 +761,15 @@ of the factorization phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
+
+\itt{posdef} is an \optional\ scalar \intentin\ argument of type
+default \logical. If {\tt posdef} is \present\ and \true, $\bmA$ is
+believed to be positive definite, and a Cholesky ($\bmL \bmL^T$)
+factorization will be sought; an error ({\tt inform\%status =}
+\galerrinertia) will be reported if $\bmA$ is found not to be so.
+Otherwise an $\bmL \bmB \bmL^T$ factorization will be computed.
 
 \end{description}
 
@@ -817,8 +817,8 @@ of the solve phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -849,98 +849,100 @@ of the termination phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
 %%%%%%%%%%%%%%%%%%%%%% Warning and error messages %%%%%%%%%%%%%%%%%%%%%%%%
 
 \galerrors
-A negative value of {\tt inform\%flag} on exit from the subroutines
+A negative value of {\tt inform\%status} on exit from the subroutines
 indicates that an error has occurred. No further calls should be made
 until the error has been corrected. Possible values are:
 
 \begin{description}
 
-\itt{-1}
-Error in sequence of calls (may be caused by failure of a preceding call).
+\itt{\galerrallocate}
+An allocation error occurred. The Fortran {\tt stat} parameter is
+returned in {\tt inform\%alloc\_status}, and the name of the offending
+array in {\tt inform\%bad\_alloc}.
 
-\itt{-2}
-{\tt n}$<$0 or {\tt ne}$<$1.
+\itt{\galerrdeallocate}
+A deallocation error occurred. The Fortran {\tt stat} parameter is
+returned in {\tt inform\%alloc\_status}, and the name of the offending
+array in {\tt inform\%bad\_alloc}.
 
-\itt{-3}
-Error in {\tt ptr}.
+\itt{\galerrrestrictions}
+One of the restrictions has been violated: {\tt n} $<$ 0 or {\tt ne} $<$ 0
+(or {\tt n} has changed since the analysis), there is an error in
+{\tt ptr}, all the entries (or all the entries in one or more columns)
+are out of range, the dimensions of {\tt X} are too small or the number of
+right-hand sides is not positive, or the requested solve job or part is
+not recognised.
 
-\itt{-4} CSC format: All variable indices in one or more columns are
-out-of-range.
-Coordinate format: All entries are out-of-range.
+\itt{\galerrinertia}
+The matrix was found not to be positive definite, although a positive-definite
+factorization was requested.
 
-\itt{-5} 
-Matrix is singular and {\tt control\%action=\false}.
+\itt{-27}
+The requested functionality has not yet been implemented.
 
-\itt{-6}
-Matrix found not to be positive definite but {\tt posdef = \true}.
+\itt{\galerrunavailable}
+The requested ordering is not available because METIS has not been provided.
 
-\itt{-7}
-{\tt ptr} and/or {\tt row} is not present, but required as
-{\tt \packagename\_analyse} was called with {\tt check=\false}.
+\itt{\galerrcallorder}
+The routines have been called out of order. This may be caused by the
+failure of a preceding call.
 
-\itt{-8}
-{\tt control\%ordering} out of range, or {\tt control\%ordering=0} and
-order parameter not provided or not a valid permutation.
+\itt{\galerrpermutation}
+{\tt control\%ordering} is out of range, or {\tt control\%ordering = 0}
+and the pivot order is missing or is not a valid permutation.
 
-\itt{-9}
-{\tt control\%ordering=-2} but {\tt val} was not supplied.
+\itt{\galerraccesspivots}
+The pivots have been requested from {\tt \packagename\_enquire}, but the
+matrix has been factorized as positive definite.
 
-\itt{-10}
-ldx$<$n or nrhs$<$1.
-
-\itt{-11}
-job is out-of-range.
-
-\itt{-13}
-Called {\tt \packagename\_enquire\_posdef} on indefinite
-factorization.
-
-\itt{-14}
-Called {\tt \packagename\_enquire\_indef} on positive-definite
-factorization.
-
-\itt{-15}
-{\tt control\%scaling=3} but a matching-based ordering was not
-performed during analyse phase.
-
-\itt{-50}
-Allocation error. If available, the stat parameter is
-returned in inform\%stat.
+\itt{-49}
+{\tt control\%scaling = 3}, but a matching-based ordering was not
+performed during the analyse phase.
 
 \itt{-51}
-CUDA error. The CUDA error return value is returned in
-inform\%cuda\_error (not used at present).
-
-\itt{-52}
-CUBLAS error. The CUBLAS error return value is returned in
-inform\%cublas\_error (not used at present).
-
-\itt{-53}
 OpenMP cancellation is disabled. Please set the environment
 variable {\tt OMP\_CANCELLATION = \true}.
 
-\end{description} 
+\itt{\galerrsingular}
+The matrix is singular and {\tt control\%action = \false}.
 
-A positive flag value is associated with a warning message.
-Possible positive values are: 
- 
-\begin{description} 
+\itt{\galerrfactorizationtype}
+{\tt \packagename\_enquire\_posdef} has been called after an indefinite
+factorization, {\tt \packagename\_enquire\_indef} or
+{\tt \packagename\_alter} after a positive-definite one, or
+{\tt \packagename\_part\_solve} with {\tt part = 'S'} after an indefinite one.
+
+\itt{\galerroptional}
+An optional argument is missing: {\tt ptr} and {\tt row} were not provided,
+but are needed as {\tt \packagename\_analyse} was called with
+{\tt check = \false}, or {\tt control\%ordering = 2} but {\tt val} was not
+provided.
+
+\itt{\galerrunknownstorage}
+The storage scheme specified in {\tt matrix\%type} is not recognised.
+
+\end{description}
+
+A positive value of {\tt inform\%status} is associated with a warning.
+Possible positive values are:
+
+\begin{description}
 \itt{+1}
 Out-of-range variable indices found and ignored in input
-data. inform\%matrix\_outrange is set to the number of such
+data. {\tt inform\%matrix\_outrange} is set to the number of such
 entries.
 
 \itt{+2}
 Duplicate entries found and summed in input data.
-inform\%matrix\_dup is set to the number of such entries.
+{\tt inform\%matrix\_dup} is set to the number of such entries.
 
 \itt{+3}
 Combination of +1 and +2.
@@ -969,8 +971,6 @@ the environment variable {\tt OMP\_PROC\_BIND=\true} (this may
 affect performance on NUMA systems).
 
 \end{description}
-
-%%%%%%%%%%%%%%%%%%%%%% Further control features %%%%%%%%%%%%%%%%%%%%%%%%
 
 \galfeatures
 \noindent In this section, we describe features for enquiring about and
@@ -1019,8 +1019,8 @@ It must have been initialized by a call to
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{PERM} is an \optional\ rank-one \integer\ array argument
 of \intentout\ and length $n$.
@@ -1032,6 +1032,9 @@ of \intentout\  and length $n$.
 If present, the index of pivot $i$ will be placed in
 {\tt PIVOTS} ($i$), $i = 1, \ldots, n$, with its sign negative if it is
 the index of a 2 x 2 block.
+The pivots are only available for an indefinite factorization; if
+$\bmA$ has been factorized as positive definite, an error
+({\tt inform\%status =} \galerraccesspivots) will be reported.
 
 \ittf{D} is an \optional\ rank-two \realdp\ array argument
 of \intentout\, and shape {\tt (2, $n$)}.
@@ -1043,9 +1046,8 @@ $i = 1, \ldots n-1$.
 \itt{PERTURBATION} is an \optional\ rank-one \realdp\ array argument
 of \intentout\ and length $n$.
 If present, {\tt PERTURBATION} will be set to a vector of diagonal perturbations
-chosen by {\tt \packagename\_factorize}. This array can only be nonzero if
-{\tt \packagename\_factorize} was last called with {\tt control\%pivoting} = 4
-or if the solver chose its own pivot sequence ({\tt control\%pivoting} $\leq 0$).
+chosen by {\tt \packagename\_factorize}. As \packagename\ never perturbs
+the diagonal, this array is always zero.
 
 \end{description}
 
@@ -1053,6 +1055,9 @@ or if the solver chose its own pivot sequence ({\tt control\%pivoting} $\leq 0$)
 
 \hskip0.5in
 {\tt CALL \packagename\_alter\_d( data, D, inform )}
+
+\noindent
+This is only possible following an indefinite factorization.
 
 \begin{description}
 
@@ -1072,8 +1077,8 @@ $i = 1, \ldots n-1$.
 \itt{inform} is a scalar \intentinout argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1088,8 +1093,9 @@ must have one of the values
 \begin{description}
 \itt{L} for solving $\bmP \bmL \bmx =  \bmr$ or
                      $\bmP \bmL \bmX =  \bmR$,
-\itt{B} for solving $\bmB \bmx =  \bmr$ or
-                  $\bmB \bmX =  \bmR$, or
+\itt{D} (or {\tt B}) for solving $\bmB \bmx =  \bmr$ or
+                  $\bmB \bmX =  \bmR$ (for a positive-definite
+                  factorization, $\bmB = \bmI$),
 \itt{U} for solving $\bmL^T \bmP^T \bmx =  \bmr$ or
                   $\bmL^T \bmP^T \bmX = \bmR$.
 \itt{S} for solving $\bmP \bmL \sqrt{\bmB} \bmx =  \bmr$ or
@@ -1125,8 +1131,8 @@ of the solve phase, as explained in
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1226,8 +1232,8 @@ of the analysis phase, as described in \S\ref{typecontrol}.
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{order} is an \optional\ rank-one array \intentinout\ variable of type 
 \integer\ and length at least {\tt n} that gives the values of 
@@ -1329,8 +1335,8 @@ of the factorization phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{SCALE} is an \optional\ rank-one array \intentinout\ variable of type 
 \realdp\ and length at least {\tt n} that gives the values of 
@@ -1404,8 +1410,8 @@ of the solve phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1459,8 +1465,8 @@ of the solve phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1533,8 +1539,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{D} is a rank-one array \intentout\ variable of type \realdp\ and 
 length at least {\tt n} that returns the diagonal of $L$; {\tt d(i)} 
@@ -1569,8 +1575,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \itt{PIV\_ORDER} is an \optional\ rank-one array \intentout\ variable of type 
 \integer\ and length at least {\tt n} that returns the pivot order.
@@ -1618,8 +1624,8 @@ of the enquire phase, as described in \S\ref{typecontrol}.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
-A successful call is indicated when the  component {\tt flag} has the value 0.
-For other return values of {\tt flag}, see \S\ref{galerrors}.
+A successful call is indicated when the  component {\tt status} has the value 0.
+For other return values of {\tt status}, see \S\ref{galerrors}.
 
 \end{description}
 
@@ -1655,13 +1661,13 @@ must start
 with a ``{\tt BEGIN \packagename}'' command and end with an
 ``{\tt END}'' command.  The syntax of the specfile is thus defined as follows:
 \begin{verbatim}
-  ( .. lines ignored by SLS_read_specfile .. )
+  ( .. lines ignored by SLBLT_read_specfile .. )
     BEGIN SLS
        keyword    value
        .......    .....
        keyword    value
     END
-  ( .. lines ignored by SLS_read_specfile .. )
+  ( .. lines ignored by SLBLT_read_specfile .. )
 \end{verbatim}
 where keyword and value are two strings separated by (at least) one blank.
 The ``{\tt BEGIN \packagename}'' and ``{\tt END}'' delimiter command lines
@@ -1715,7 +1721,7 @@ Control parameters may be read from a file as follows:
 \def\baselinestretch{0.8}
 {\tt
 \begin{verbatim}
-     CALL SLS_read_specfile( control, device )
+     CALL SLBLT_read_specfile( control, device )
 \end{verbatim}
 }
 \def\baselinestretch{1.0}
@@ -1738,45 +1744,21 @@ that each affects are given in Table~\ref{specfile}.
 {\tt error-printout-device} & {\tt \%error} & {\tt integer} \\
 {\tt warning-printout-device} & {\tt \%warning} & {\tt integer} \\
 {\tt printout-device} & {\tt \%out} & {\tt integer} \\
-{\tt statistics-printout-device} & {\tt \%statistics} & {\tt integer} \\
 {\tt print-level} & {\tt \%print\_level} & {\tt integer} \\
-{\tt print-level-solver} & {\tt \%print\_level\_solver} & {\tt integer} \\
-{\tt architecture-bits} & {\tt \%bits} & {\tt integer} \\
-{\tt block-size-for-kernel} & {\tt \%block\_size\_kernel} & {\tt integer} \\
-{\tt block-size-for--elimination} & {\tt \%block\_size\_elimination} & {\tt integer} \\
-{\tt blas-block-for-size-factorize} & {\tt \%blas\_block\_size\_factorize} & {\tt integer} \\
-{\tt blas-block-size-for-solve} & {\tt \%blas\_block\_size\_solve} & {\tt integer} \\
-{\tt node-amalgamation-tolerance} & {\tt \%node\_amalgamation} & {\tt integer} \\
-{\tt initial-pool-size} & {\tt \%initial\_pool\_size} & {\tt integer} \\
-{\tt minimum-real-factor-size} & {\tt \%min\_real\_factor\_size} & {\tt integer} \\
-{\tt minimum-integer-factor-size} & {\tt \%min\_integer\_factor\_size} & {\tt integer} \\
-{\tt maximum-real-factor-size} & {\tt \%max\_real\_factor\_size} & {\tt integer(long)} \\
-{\tt maximum-integer-factor-size} & {\tt \%max\_integer\_factor\_size} & {\tt integer(long)} \\
-{\tt maximum-in-core-store} & {\tt \%max\_in\_core\_store} & {\tt integer(long)} \\
-{\tt pivot-control} & {\tt \%pivot\_control} & {\tt integer} \\
 {\tt ordering} & {\tt \%ordering} & {\tt integer} \\
-{\tt full-row-threshold} & {\tt \%full\_row\_threshold} & {\tt integer} \\
-{\tt pivot-row-search-when-indefinite} & {\tt \%row\_search\_indefinite} & {\tt integer} \\
+{\tt nemin} & {\tt \%nemin} & {\tt integer} \\
 {\tt scaling} & {\tt \%scaling} & {\tt integer} \\
-{\tt scale-maxit} & {\tt \%scale\_maxit} & {\tt integer} \\
-{\tt scale-thresh} & {\tt \%scale\_thresh} & {\tt real} \\
-{\tt max-iterative-refinements} & {\tt \%max\_iterative\_refinements} & {\tt integer} \\
-{\tt array-increase-factor} & {\tt \%array\_increase\_factor} & {\tt real} \\
-{\tt array-decrease-factor} & {\tt \%array\_decrease\_factor} & {\tt real} \\
-{\tt relative-pivot-tolerance} & {\tt \%relative\_pivot\_tolerance} & {\tt real} \\
+{\tt small-subtree-threshold} & {\tt \%small\_subtree\_threshold} & {\tt integer(long)} \\
+{\tt block-size} & {\tt \%block\_size} & {\tt integer} \\
+{\tt pivot-method} & {\tt \%pivot\_method} & {\tt integer} \\
+{\tt failed-pivot-method} & {\tt \%failed\_pivot\_method} & {\tt integer} \\
+{\tt max-load-inbalance} & {\tt \%max\_load\_inbalance} & {\tt real} \\
 {\tt absolute-pivot-tolerance} & {\tt \%absolute\_pivot\_tolerance} & {\tt real} \\
-{\tt zero-tolerance} & {\tt \%zero\_tolerance} & {\tt real} \\
-{\tt static-pivot-tolerance} & {\tt \%static\_pivot\_tolerance} & {\tt real} \\
-{\tt static-level-switch} & {\tt \%static\_level\_switch} & {\tt real} \\
-{\tt consistency-tolerance} & {\tt \%consistency\_tolerance} & {\tt real} \\
-{\tt acceptable-residual-relative} & {\tt \%acceptable\_residual\_relative} & {\tt real} \\
-{\tt acceptable-residual-absolute} & {\tt \%acceptable\_residual\_absolute} & {\tt real} \\
-{\tt out-of-core-directory} & {\tt \%out\_of\_core\_directory} & {\tt character} \\
-{\tt out-of-core-integer-factor-file} & {\tt \%out\_of\_core\_integer\_factor\_file} & {\tt character} \\
-{\tt out-of-core-real-factor-file} &  {\tt \%out\_of\_core\_real\_factor\_file} & {\tt character} \\
-{\tt out-of-core-real-work-file} &  {\tt \%out\_of\_core\_real\_work\_file} & {\tt character} \\
-{\tt out-of-core-indefinite-file} &  {\tt \%out\_of\_core\_indefinite\_file} & {\tt character} \\
-{\tt output-line-prefix} & {\tt \%prefix} & {\tt character} \\
+{\tt relative-pivot-tolerance} & {\tt \%relative\_pivot\_tolerance} & {\tt real} \\
+{\tt multiplier} & {\tt \%multiplier} & {\tt real} \\
+{\tt min-loadbalance} & {\tt \%min\_loadbalance} & {\tt real} \\
+{\tt ignore-numa} & {\tt \%ignore\_numa} & {\tt logical} \\
+{\tt action} & {\tt \%action} & {\tt logical} \\
 \hline
 
 \ectable{\label{specfile}Specfile commands and associated

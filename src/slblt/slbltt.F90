@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 13:10 GMT.
 
 #include "galahad_modules.h"
 
@@ -8,13 +8,18 @@
      SLBLT_factor, SLBLT_solve, SLBLT_enquire_posdef, SLBLT_enquire_indef,     &
      SLBLT_alter, SLBLT_free, SLBLT_control_type, SLBLT_inform_type,           &
      SLBLT_akeep_type, SLBLT_fkeep_type, SLBLT_WARNING_IDX_OOR,                &
+     SLBLT_initialize, SLBLT_terminate, SLBLT_factorize, SLBLT_enquire,        &
+     SLBLT_alter_d, SLBLT_part_solve, SLBLT_data_type,                         &
      SLBLT_WARNING_DUP_IDX, SLBLT_WARNING_DUP_AND_OOR,                         &
      SLBLT_WARNING_FACT_SINGULAR, SLBLT_WARNING_MATCH_ORD_NO_SCALE
    USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_call_order,            &
      GALAHAD_error_restrictions, GALAHAD_error_singular,                       &
      GALAHAD_error_inertia, GALAHAD_error_optional,                            &
      GALAHAD_error_permutation, GALAHAD_error_factorization_type,              &
-     GALAHAD_error_bad_scaling, GALAHAD_unavailable_option
+     GALAHAD_error_bad_scaling, GALAHAD_unavailable_option,                    &
+     GALAHAD_error_unknown_storage, GALAHAD_error_access_pivots
+   USE GALAHAD_SMT_precision, ONLY: SMT_type, SMT_put
+   USE GALAHAD_SPACE_precision, ONLY: SPACE_dealloc_smt_type
    IMPLICIT NONE
 
 
@@ -243,6 +248,8 @@
   !  (failures here used to crash SLBLT_free, so they are kept last)
      CALL case_subtree_delay_3x3( )
      CALL case_subtree_partition( )
+  !  the high-level interface
+     CALL case_high_level( )
 
      WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )          &
        npass, nfail
@@ -2021,5 +2028,294 @@
                     control, .FALSE., .TRUE. )
    END SUBROUTINE case_subtree_partition
 
+
+
+!  the high-level interface (SMT_type input in each storage format, and the
+!  enquire, alter_d and part_solve procedures)
+
+   SUBROUTINE case_high_level( )
+   INTEGER( ip_ ), PARAMETER :: nh = 5
+   TYPE( SMT_type ) :: matrix
+   TYPE( SLBLT_data_type ) :: data
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   REAL( rp_ ) :: a( nh, nh ), xs( nh ), b( nh ), x( nh ), x2( nh, 2 )
+   REAL( rp_ ) :: y( nh ), dd( 2, nh )
+   INTEGER( ip_ ) :: perm( nh ), perm_out( nh ), pivots( nh ), i, j, f
+   CHARACTER( LEN = 17 ), DIMENSION( 4 ) :: fmt = (/ 'COORDINATE       ',      &
+     'SPARSE_BY_ROWS   ', 'SPARSE_BY_COLUMNS', 'DENSE            ' /)
+
+!  the indefinite matrix used by the main test (lower triangle), with
+!  solution xs. As a( 4, 4 ) is missing from the sparse formats, a
+!  warning ( status > 0 ) is expected
+
+   a = zero
+   a( 1, 1 ) = 2.0_rp_ ; a( 2, 1 ) = 3.0_rp_ ; a( 3, 2 ) = 4.0_rp_
+   a( 5, 2 ) = 6.0_rp_ ; a( 3, 3 ) = 1.0_rp_ ; a( 4, 3 ) = 5.0_rp_
+   a( 5, 5 ) = 1.0_rp_
+   DO i = 1, nh
+     xs( i ) = REAL( i, rp_ )
+   END DO
+   b = dense_symv( a, xs )
+
+!  each storage format, with one and two right-hand sides
+
+   DO f = 1, 4
+     CALL SLBLT_initialize( data, control, inform )
+     CALL quiet( control )
+     CALL fill_smt( fmt( f ), a, matrix )
+     CALL SLBLT_analyse( matrix, data, control, inform )
+     CALL SLBLT_factorize( matrix, data, control, inform )
+     x = b
+     CALL SLBLT_solve( matrix, x, data, control, inform )
+     CALL report( inform%status >= GALAHAD_ok .AND.                            &
+                  MAXVAL( ABS( x - xs ) ) <= loose,                            &
+                  'high-level ' // TRIM( fmt( f ) ) // ', one rhs' )
+     x2( :, 1 ) = b ; x2( :, 2 ) = 2.0_rp_ * b
+     CALL SLBLT_solve( matrix, x2, data, control, inform )
+     CALL report( inform%status >= GALAHAD_ok .AND.                            &
+                  MAXVAL( ABS( x2( :, 1 ) - xs ) ) <= loose .AND.              &
+                  MAXVAL( ABS( x2( :, 2 ) - 2.0_rp_ * xs ) ) <= loose,         &
+                  'high-level ' // TRIM( fmt( f ) ) // ', two rhs' )
+     CALL SLBLT_terminate( data, control, inform )
+     CALL SPACE_dealloc_smt_type( matrix, i, j )
+   END DO
+
+!  entries given in the upper triangle are treated as lower-triangular ones
+
+   CALL SLBLT_initialize( data, control, inform )
+   CALL quiet( control )
+   CALL fill_smt( 'COORDINATE', TRANSPOSE( a ), matrix, upper = .TRUE. )
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL SLBLT_factorize( matrix, data, control, inform )
+   x = b
+   CALL SLBLT_solve( matrix, x, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x - xs ) ) <= loose,                              &
+                'high-level COORDINATE, upper triangle' )
+
+!  a user-supplied pivot order is returned by enquire
+
+   DO i = 1, nh
+     perm( i ) = nh + 1 - i
+   END DO
+   CALL SLBLT_analyse( matrix, data, control, inform, PERM = perm )
+   CALL SLBLT_factorize( matrix, data, control, inform )
+   CALL SLBLT_enquire( data, inform, PERM = perm_out )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                ALL( perm_out == perm ), 'high-level PERM returned' )
+
+!  partial solves L, D and U reproduce a full solve
+
+   x = b
+   CALL SLBLT_part_solve( 'L', x, data, control, inform )
+   CALL SLBLT_part_solve( 'D', x, data, control, inform )
+   CALL SLBLT_part_solve( 'U', x, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x - xs ) ) <= loose, 'high-level part_solve' )
+   x2( :, 1 ) = b ; x2( :, 2 ) = b
+   CALL SLBLT_part_solve( 'L', x2, data, control, inform )
+   CALL SLBLT_part_solve( 'B', x2, data, control, inform )
+   CALL SLBLT_part_solve( 'U', x2, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x2( :, 2 ) - xs ) ) <= loose,                     &
+                'high-level part_solve, two rhs' )
+   CALL SLBLT_part_solve( 'S', x, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_factorization_type,          &
+                     'high-level part_solve S when indefinite' )
+   CALL SLBLT_part_solve( 'Q', x, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'high-level part_solve with unknown part' )
+
+!  re-installing the computed D leaves the solution unchanged, while the
+!  pivots form a signed permutation
+
+   CALL SLBLT_enquire( data, inform, PIVOTS = pivots, D = dd )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                SUM( ABS( pivots ) ) == nh * ( nh + 1 ) / 2,                   &
+                'high-level enquire PIVOTS and D' )
+   CALL SLBLT_alter_d( data, dd, inform )
+   x = b
+   CALL SLBLT_solve( matrix, x, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x - xs ) ) <= loose, 'high-level alter_d' )
+   CALL SLBLT_terminate( data, control, inform )
+   CALL SPACE_dealloc_smt_type( matrix, i, j )
+
+!  a positive-definite diagonal matrix
+
+   CALL SLBLT_initialize( data, control, inform )
+   CALL quiet( control )
+   a = zero
+   DO i = 1, nh
+     a( i, i ) = REAL( i + 1, rp_ )
+   END DO
+   CALL fill_smt( 'DIAGONAL', a, matrix )
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL SLBLT_factorize( matrix, data, control, inform, posdef = .TRUE. )
+   b = dense_symv( a, xs )
+   x = b
+   CALL SLBLT_solve( matrix, x, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x - xs ) ) <= loose, 'high-level DIAGONAL' )
+   CALL SLBLT_terminate( data, control, inform )
+   CALL SPACE_dealloc_smt_type( matrix, i, j )
+
+!  a positive-definite tridiagonal matrix: solves with P L sqrt(B)
+
+   CALL SLBLT_initialize( data, control, inform )
+   CALL quiet( control )
+   a = zero
+   DO i = 1, nh
+     a( i, i ) = 4.0_rp_
+     IF ( i < nh ) a( i + 1, i ) = - one
+   END DO
+   CALL fill_smt( 'SPARSE_BY_ROWS', a, matrix )
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL SLBLT_factorize( matrix, data, control, inform, posdef = .TRUE. )
+   b = dense_symv( a, xs )
+   x = b
+   CALL SLBLT_part_solve( 'S', x, data, control, inform )
+   CALL SLBLT_part_solve( 'D', x, data, control, inform )
+   CALL SLBLT_part_solve( 'U', x, data, control, inform )
+   CALL report( inform%status >= GALAHAD_ok .AND.                              &
+                MAXVAL( ABS( x - xs ) ) <= loose,                              &
+                'high-level posdef part_solve S, D, U' )
+   CALL SLBLT_enquire( data, inform, PIVOTS = pivots )
+   CALL report_flag( inform%status, GALAHAD_error_access_pivots,               &
+                     'high-level posdef enquire PIVOTS' )
+   CALL SLBLT_enquire( data, inform, D = dd )
+   CALL report( inform%status >= GALAHAD_ok .AND. ALL( dd( 2, : ) == zero ),   &
+                'high-level posdef enquire D' )
+   CALL SLBLT_terminate( data, control, inform )
+
+!  wrong call sequences and storage schemes
+
+   CALL SLBLT_initialize( data, control, inform )
+   CALL quiet( control )
+   CALL SLBLT_factorize( matrix, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
+                     'high-level factorize before analyse' )
+   CALL SLBLT_solve( matrix, x, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
+                     'high-level solve before factorize' )
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL SLBLT_solve( matrix, x, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
+                     'high-level solve after analyse only' )
+   CALL SPACE_dealloc_smt_type( matrix, i, j )
+   CALL SMT_put( matrix%type, 'UNKNOWN', i )
+   matrix%n = nh
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_unknown_storage,             &
+                     'high-level unknown storage scheme' )
+   matrix%n = - 1
+   CALL SMT_put( matrix%type, 'DIAGONAL', i )
+   CALL SLBLT_analyse( matrix, data, control, inform )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'high-level n < 0' )
+   CALL SLBLT_terminate( data, control, inform )
+   CALL SPACE_dealloc_smt_type( matrix, i, j )
+   END SUBROUTINE case_high_level
+
+!  store the lower triangle of the dense symmetric matrix a in matrix,
+!  using the storage scheme fmt (with upper, the upper triangle of a
+!  in coordinate form)
+
+   SUBROUTINE fill_smt( fmt, a, matrix, upper )
+   CHARACTER( * ), INTENT( IN ) :: fmt
+   REAL( rp_ ), INTENT( IN ) :: a( :, : )
+   TYPE( SMT_type ), INTENT( INOUT ) :: matrix
+   LOGICAL, OPTIONAL, INTENT( IN ) :: upper
+   INTEGER( ip_ ) :: n, i, j, k, ne, st
+   LOGICAL :: up
+   up = .FALSE.
+   IF ( PRESENT( upper ) ) up = upper
+   n = INT( SIZE( a, 1 ), ip_ )
+   matrix%n = n
+   CALL SMT_put( matrix%type, fmt, st )
+   ne = 0
+   DO j = 1, n
+     DO i = 1, n
+       IF ( ( up .AND. i <= j ) .OR. ( .NOT. up .AND. i >= j ) ) THEN
+         IF ( a( i, j ) /= zero ) ne = ne + 1
+       END IF
+     END DO
+   END DO
+   SELECT CASE ( fmt )
+   CASE ( 'COORDINATE' )
+     matrix%ne = ne
+     ALLOCATE( matrix%row( ne ), matrix%col( ne ), matrix%val( ne ) )
+     k = 0
+     DO j = 1, n
+       DO i = 1, n
+         IF ( ( up .AND. i <= j ) .OR. ( .NOT. up .AND. i >= j ) ) THEN
+           IF ( a( i, j ) /= zero ) THEN
+             k = k + 1
+             matrix%row( k ) = i ; matrix%col( k ) = j
+             matrix%val( k ) = a( i, j )
+           END IF
+         END IF
+       END DO
+     END DO
+   CASE ( 'SPARSE_BY_ROWS' )
+     ALLOCATE( matrix%ptr( n + 1 ), matrix%col( ne ), matrix%val( ne ) )
+     k = 0
+     DO i = 1, n
+       matrix%ptr( i ) = k + 1
+       DO j = 1, i
+         IF ( a( i, j ) /= zero ) THEN
+           k = k + 1
+           matrix%col( k ) = j ; matrix%val( k ) = a( i, j )
+         END IF
+       END DO
+     END DO
+     matrix%ptr( n + 1 ) = k + 1
+   CASE ( 'SPARSE_BY_COLUMNS' )
+     ALLOCATE( matrix%ptr( n + 1 ), matrix%row( ne ), matrix%val( ne ) )
+     k = 0
+     DO j = 1, n
+       matrix%ptr( j ) = k + 1
+       DO i = j, n
+         IF ( a( i, j ) /= zero ) THEN
+           k = k + 1
+           matrix%row( k ) = i ; matrix%val( k ) = a( i, j )
+         END IF
+       END DO
+     END DO
+     matrix%ptr( n + 1 ) = k + 1
+   CASE ( 'DENSE' )
+     ALLOCATE( matrix%val( n * ( n + 1 ) / 2 ) )
+     k = 0
+     DO i = 1, n
+       DO j = 1, i
+         k = k + 1
+         matrix%val( k ) = a( i, j )
+       END DO
+     END DO
+   CASE ( 'DIAGONAL' )
+     ALLOCATE( matrix%val( n ) )
+     DO i = 1, n
+       matrix%val( i ) = a( i, i )
+     END DO
+   END SELECT
+   END SUBROUTINE fill_smt
+
+!  y = A x for the symmetric matrix A whose lower triangle is in a
+
+   FUNCTION dense_symv( a, x ) RESULT( y )
+   REAL( rp_ ), INTENT( IN ) :: a( :, : ), x( : )
+   REAL( rp_ ) :: y( SIZE( x ) )
+   INTEGER( ip_ ) :: i, j
+   y = zero
+   DO j = 1, SIZE( x )
+     DO i = 1, SIZE( x )
+       IF ( i >= j ) THEN
+         y( i ) = y( i ) + a( i, j ) * x( j )
+         IF ( i > j ) y( j ) = y( j ) + a( i, j ) * x( i )
+       END IF
+     END DO
+   END DO
+   END FUNCTION dense_symv
 
    END PROGRAM GALAHAD_SLBLT_test_program
