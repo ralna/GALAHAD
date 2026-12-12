@@ -78,9 +78,6 @@ function F_structures()
       (folders[end-1] != "forthcoming") && (folders[end-1] != "src") && continue
       package = folders[end]
       if file == "$package.F90"
-        if package == "slblt"
-          path = joinpath(root, "types.F90") |> normpath
-        end
         code = read(path, String)
         lines = split(code, '\n')
         f_contains = false
