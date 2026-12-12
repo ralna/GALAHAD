@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 11:48 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -32,6 +32,18 @@
     USE GALAHAD_KINDS_precision, ONLY : ip_, i4_, i8_, rp_, sp_, long_, ipc_,  &
                                         C_IP_, C_RP_
     USE GALAHAD_TOPOLOGY, ONLY: TOPOLOGY_guess_topology, TOPOLOGY_numa_region
+    USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_allocate,             &
+                               GALAHAD_error_bad_scaling,                      &
+                               GALAHAD_error_call_order,                       &
+                               GALAHAD_error_factorization_type,               &
+                               GALAHAD_error_inertia, GALAHAD_error_omp_env,   &
+                               GALAHAD_error_optional,                         &
+                               GALAHAD_error_permutation,                      &
+                               GALAHAD_error_restrictions,                     &
+                               GALAHAD_error_singular,                         &
+                               GALAHAD_error_technical,                        &
+                               GALAHAD_not_yet_implemented,                    &
+                               GALAHAD_unavailable_option
     USE GALAHAD_MU_precision, ONLY: MU_MATRIX_REAL_SYM_INDEF,                  &
                                     MU_MATRIX_REAL_SYM_PSDEF,                  &
                                     MU_convert_coord_to_cscl,                  &
@@ -94,33 +106,8 @@
     REAL( rp_ ), PARAMETER, PUBLIC :: one = 1.0_rp_
     REAL( rp_ ), PARAMETER, PUBLIC :: zero = 0.0_rp_
 
-!  success flag
-
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SUCCESS                 = 0
-
-!  error flags
-
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_CALL_SEQUENCE     = -1
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_N_OOR           = -2
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_PTR             = -3
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_ALL_OOR         = -4
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_SINGULAR          = -5
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_POS_DEF       = -6
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_PTR_ROW           = -7
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_ORDER             = -8
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_VAL               = -9
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_X_SIZE            = -10
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_JOB_OOR           = -11
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_LLT           = -13
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_LDLT          = -14
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NO_SAVED_SCALING  = -15
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_ALLOCATION        = -50
-!$  INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_OMP_CANCELLATION  = -53
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NO_METIS          = -97
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_UNIMPLEMENTED     = -98
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_UNKNOWN           = -99
-
-!  warning flags
+!  warning flags (errors are reported using the GALAHAD_error_* values
+!  from GALAHAD_SYMBOLS)
 
     INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_IDX_OOR            = 1
     INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_DUP_IDX            = 2
@@ -190,17 +177,17 @@
 
       INTEGER( ip_ ) :: print_level = 0
 
-!  unit number for diagnostic printing. No printing if unit_diagnostics < 0
+!  unit number for diagnostic printing. No printing if out < 0
 
-      INTEGER( ip_ ) :: unit_diagnostics = 6
+      INTEGER( ip_ ) :: out = 6
 
-!  unit number for error messages. No printing if unit_error < 0
+!  unit number for error messages. No printing if error < 0
 
-      INTEGER( ip_ ) :: unit_error = 6
+      INTEGER( ip_ ) :: error = 6
 
-!  unit number for warning messages. No printing if unit_warning < 0
+!  unit number for warning messages. No printing if warning < 0
 
-      INTEGER( ip_ ) :: unit_warning = 6
+      INTEGER( ip_ ) :: warning = 6
 
 !  options used slblt_analyse() and slblt_analyse_coord()
 
@@ -256,7 +243,7 @@
 
 !  used in indefinite case only. If true and the matrix is found to be
 !  singular, computation continues with a warning. Otherwise, terminates
-!  with error SLBLT_ERROR_SINGULAR
+!  with error GALAHAD_error_singular
 
       LOGICAL :: action = .TRUE.
 
@@ -270,11 +257,12 @@
       INTEGER( ip_ ) :: pivot_method = PIVOT_METHOD_APP_BLOCK
 
 !  minimum pivot size (absolute value of a pivot must be of size at least
-!  small to be accepted). Values smaller than TINY( 1.0_rp_ ), including zero
+!  absolute_pivot_tolerance to be accepted). Values smaller than
+!  TINY( 1.0_rp_ ), including zero
 !  and negative values, are replaced by TINY( 1.0_rp_ ), so that a zero
 !  pivot is never accepted
 
-      REAL( rp_ ) :: small = 1e-20_rp_
+      REAL( rp_ ) :: absolute_pivot_tolerance = 1e-20_rp_
 
 !  relative pivot threshold used for stability. Any value in the range
 !  [EPSILON( 1.0_rp_ ), 0.5] may be used, with the understanding that very
@@ -282,7 +270,7 @@
 !  EPSILON( 1.0_rp_ ), including zero and negative values, are replaced by
 !  EPSILON( 1.0_rp_ ), and values larger than 0.5 are replaced by 0.5
 
-      REAL( rp_ ) :: u = 0.01
+      REAL( rp_ ) :: relative_pivot_tolerance = 0.01
 
 !  options to control node nested dissection ordering
 
@@ -329,12 +317,9 @@
 
     TYPE, PUBLIC :: SLBLT_inform_type
 
-!  takes one of the enumerated flag values:
-!    SLBLT_SUCCESS
-!    SLBLT_ERROR_XXX
-!    SLBLT_WARNING_XXX
+!  return status. See SLBLT_solve for details
 
-      INTEGER( ip_ ) :: flag = SLBLT_SUCCESS
+      INTEGER( ip_ ) :: status = GALAHAD_ok
 
 !  the number of duplicated entries
 
@@ -388,9 +373,13 @@
 
       INTEGER( ip_ ) :: num_two = 0
 
-!  the stat parameter
+!  the status of the last attempted allocation/deallocation
 
-      INTEGER( ip_ ) :: stat = 0
+      INTEGER( ip_ ) :: alloc_status = 0
+
+!  the name of the array for which an allocation/deallocation error occurred
+
+      CHARACTER ( LEN = 80 ) :: bad_alloc = REPEAT( ' ', 80 )
 
 !  information from the auction
 
@@ -620,7 +609,7 @@
 !  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
     TYPE, PUBLIC :: thread_stats
-      INTEGER( ip_ ) :: flag = SLBLT_SUCCESS
+      INTEGER( ip_ ) :: flag = GALAHAD_ok
       INTEGER( ip_ ) :: st = 0
       INTEGER( ip_ ) :: maxfront = 0 ! Maximum front size
       INTEGER( ip_ ) :: maxsupernode = 0 ! Maximum supernode size
@@ -1045,8 +1034,8 @@
       TYPE ( SLBLT_control_type ), INTENT( OUT ) :: control
       TYPE ( SLBLT_inform_type ), INTENT( OUT ) :: inform
 
-      inform%flag = 0
-!     inform%flag = GALAHAD_ok
+      inform%status = 0
+!     inform%status = GALAHAD_ok
       RETURN
 
 !  End of SLBLT_initialize
@@ -1098,9 +1087,9 @@
 ! BEGIN SLBLT SPECIFICATIONS (DEFAULT)
 !  output-line-prefix                                ""
 !  print-level                                       0
-!  unit-diagnostics                                  6
-!  unit-error                                        6
-!  unit-warning                                      6
+!  printout-device                                   6
+!  error-printout-device                             6
+!  warning-printout-device                           6
 !  ordering                                          1
 !  nemin                                             32
 !  scaling                                           0
@@ -1109,8 +1098,8 @@
 !  pivot-method                                      2
 !  failed-pivot-method                               1
 !  max-load-inbalance                                1.2
-!  small                                             1.0D-20
-!  u                                                 0.01
+!  absolute-pivot-tolerance                          1.0D-20
+!  relative-pivot-tolerance                          0.01
 !  multiplier                                        1.1
 !  min-loadbalance                                   0.8
 !  ignore-numa                                       T
@@ -1128,10 +1117,10 @@
 !  Local variables
 
       INTEGER ( KIND = ip_ ), PARAMETER :: print_level = 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: unit_diagnostics = print_level + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: unit_error = unit_diagnostics + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: unit_warning = unit_error + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: ordering = unit_warning + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: out = print_level + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: error = out + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: warning = error + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: ordering = warning + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: nemin = ordering + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: scaling = nemin + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: small_subtree_threshold = scaling + 1
@@ -1142,9 +1131,12 @@
                                              = pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: max_load_inbalance                  &
                                              = failed_pivot_method + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: small = max_load_inbalance + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: u = small + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: multiplier = u + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: absolute_pivot_tolerance            &
+                                             = max_load_inbalance + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: relative_pivot_tolerance            &
+                                             = absolute_pivot_tolerance + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: multiplier                          &
+                                             = relative_pivot_tolerance + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: min_loadbalance = multiplier + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: ignore_numa = min_loadbalance + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: action = ignore_numa + 1
@@ -1159,9 +1151,9 @@
 !  Integer key-words
 
       spec( print_level )%keyword = 'print-level'            
-      spec( unit_diagnostics )%keyword = 'unit-diagnostics'       
-      spec( unit_error )%keyword = 'unit-error'             
-      spec( unit_warning )%keyword = 'unit-warning'           
+      spec( out )%keyword = 'printout-device'       
+      spec( error )%keyword = 'error-printout-device'             
+      spec( warning )%keyword = 'warning-printout-device'           
       spec( ordering )%keyword = 'ordering'               
       spec( nemin )%keyword = 'nemin'                  
       spec( scaling )%keyword = 'scaling'                
@@ -1173,8 +1165,8 @@
 !  Real key-words
 
       spec( max_load_inbalance )%keyword = 'max-load-inbalance'     
-      spec( small )%keyword = 'small'                  
-      spec( u )%keyword = 'u'                      
+      spec( absolute_pivot_tolerance )%keyword = 'absolute-pivot-tolerance'
+      spec( relative_pivot_tolerance )%keyword = 'relative-pivot-tolerance'
       spec( multiplier )%keyword = 'multiplier'             
       spec( min_loadbalance )%keyword = 'min-loadbalance'        
 
@@ -1188,9 +1180,9 @@
 !  Read the specfile
 
       IF ( PRESENT( alt_specname ) ) THEN
-        CALL SPECFILE_read( device, alt_specname, spec, lspec, control%unit_error )
+        CALL SPECFILE_read( device, alt_specname, spec, lspec, control%error )
       ELSE
-        CALL SPECFILE_read( device, specname, spec, lspec, control%unit_error )
+        CALL SPECFILE_read( device, specname, spec, lspec, control%error )
       END IF
 
 !  Interpret the result
@@ -1199,64 +1191,64 @@
 
       CALL SPECFILE_assign_value( spec( print_level ),                         &
                                   control%print_level,                         &
-                                  control%unit_error )
-      CALL SPECFILE_assign_value( spec( unit_diagnostics ),                    &
-                                  control%unit_diagnostics,                    &
-                                  control%unit_error )
-      CALL SPECFILE_assign_value( spec( unit_error ),                          &
-                                  control%unit_error,                          &
-                                  control%unit_error )
-      CALL SPECFILE_assign_value( spec( unit_warning ),                        &
-                                  control%unit_warning,                        &
-                                  control%unit_error )
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( out ),                                 &
+                                  control%out,                                 &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( error ),                               &
+                                  control%error,                               &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( warning ),                             &
+                                  control%warning,                             &
+                                  control%error )
       CALL SPECFILE_assign_value( spec( ordering ),                            &
                                   control%ordering,                            &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( nemin ),                               &
                                   control%nemin,                               &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( scaling ),                             &
                                   control%scaling,                             &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_long ( spec( small_subtree_threshold ),             &
                                   control%small_subtree_threshold,             &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( block_size ),                          &
                                   control%block_size,                          &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( pivot_method ),                        &
                                   control%pivot_method,                        &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( failed_pivot_method ),                 &
                                   control%failed_pivot_method,                 &
-                                  control%unit_error )
+                                  control%error )
 
 !  Set real values
 
       CALL SPECFILE_assign_single( spec( max_load_inbalance ),                 &
                                    control%max_load_inbalance,                 &
-                                   control%unit_error )
-      CALL SPECFILE_assign_value( spec( small ),                               &
-                                  control%small,                               &
-                                  control%unit_error )
-      CALL SPECFILE_assign_value( spec( u ),                                   &
-                                  control%u,                                   &
-                                  control%unit_error )
+                                   control%error )
+      CALL SPECFILE_assign_value( spec( absolute_pivot_tolerance ),            &
+                                  control%absolute_pivot_tolerance,            &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( relative_pivot_tolerance ),            &
+                                  control%relative_pivot_tolerance,            &
+                                  control%error )
       CALL SPECFILE_assign_value( spec( multiplier ),                          &
                                   control%multiplier,                          &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_single( spec( min_loadbalance ),                    &
                                    control%min_loadbalance,                    &
-                                   control%unit_error )
+                                   control%error )
 
 !  Set logical values
 
       CALL SPECFILE_assign_value( spec( ignore_numa ),                         &
                                   control%ignore_numa,                         &
-                                  control%unit_error )
+                                  control%error )
       CALL SPECFILE_assign_value( spec( action ),                              &
                                   control%action,                              &
-                                  control%unit_error )
+                                  control%error )
 
 !  Set charcter values
 
@@ -1309,10 +1301,10 @@
 
 !      array_name = 'slblt: G'
 !      CALL SPACE_dealloc_array( data%G,                                       &
-!         inform%flag, inform%stat, array_name = array_name,                   &
-!         bad_alloc = inform%bad_alloc, out = control%unit_error )
+!         inform%status, inform%alloc_status, array_name = array_name,         &
+!         bad_alloc = inform%bad_alloc, out = control%error )
 !      IF ( control%deallocate_error_fatal .AND.                               &
-!           inform%flag /= GALAHAD_ok ) RETURN
+!           inform%status /= GALAHAD_ok ) RETURN
 
       RETURN
 
@@ -1351,39 +1343,39 @@
 !  deallocate any internal problem arrays
 
      array_name = 'slblt: data%matrix%ptr'
-     CALL SPACE_dealloc_array( data%matrix%ptr,                                     &
-        inform%flag, inform%stat, array_name = array_name,           &
-        out = control%unit_error )
-!       bad_alloc = inform%bad_alloc, out = control%unit_error )
-!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+     CALL SPACE_dealloc_array( data%matrix%ptr,                                &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        out = control%error )
+!       bad_alloc = inform%bad_alloc, out = control%error )
+!     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
 
      array_name = 'slblt: data%matrix%row'
-     CALL SPACE_dealloc_array( data%matrix%row,                                     &
-        inform%flag, inform%stat, array_name = array_name,           &
-        out = control%unit_error )
-!       bad_alloc = inform%bad_alloc, out = control%unit_error )
-!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+     CALL SPACE_dealloc_array( data%matrix%row,                                &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        out = control%error )
+!       bad_alloc = inform%bad_alloc, out = control%error )
+!     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
 
      array_name = 'slblt: data%matrix%col'
-     CALL SPACE_dealloc_array( data%matrix%col,                                     &
-        inform%flag, inform%stat, array_name = array_name,           &
-        out = control%unit_error )
-!       bad_alloc = inform%bad_alloc, out = control%unit_error )
-!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+     CALL SPACE_dealloc_array( data%matrix%col,                                &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        out = control%error )
+!       bad_alloc = inform%bad_alloc, out = control%error )
+!     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
 
      array_name = 'slblt: data%matrix%val'
-     CALL SPACE_dealloc_array( data%matrix%val,                                     &
-        inform%flag, inform%stat, array_name = array_name,           &
-        out = control%unit_error )
-!       bad_alloc = inform%bad_alloc, out = control%unit_error )
-!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+     CALL SPACE_dealloc_array( data%matrix%val,                                &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        out = control%error )
+!       bad_alloc = inform%bad_alloc, out = control%error )
+!     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
 
      array_name = 'slblt: data%matrix%type'
-     CALL SPACE_dealloc_array( data%matrix%type,                                    &
-        inform%flag, inform%stat, array_name = array_name,           &
-        out = control%unit_error )
-!       bad_alloc = inform%bad_alloc, out = control%unit_error )
-!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+     CALL SPACE_dealloc_array( data%matrix%type,                               &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        out = control%error )
+!       bad_alloc = inform%bad_alloc, out = control%error )
+!     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
 
      RETURN
 
@@ -1418,9 +1410,9 @@
 
 !  copy 32-bit ptr to 64-bit version
 
-    ALLOCATE( ptr64( n + 1 ), stat=inform%stat )
-    IF ( inform%stat /= 0 ) THEN
-      inform%flag = SLBLT_ERROR_ALLOCATION
+    ALLOCATE( ptr64( n + 1 ), stat=inform%alloc_status )
+    IF ( inform%alloc_status /= 0 ) THEN
+      inform%status = GALAHAD_error_allocate
       akeep%inform = inform
       CALL inform%print_flag( control, 'slblt_analyse' )
       RETURN
@@ -1532,8 +1524,8 @@
 
     CALL control%print_summary_analyse( context )
     IF ( control%print_level >= 1 .AND.                                        &
-         control%unit_diagnostics >= 0 ) THEN
-      WRITE( control%unit_diagnostics, '( A, I15 )' )                          &
+         control%out >= 0 ) THEN
+      WRITE( control%out, '( A, I15 )' )                                       &
             ' n                         =  ', n
     END IF
 
@@ -1543,7 +1535,7 @@
 !  checking of matrix data
 
     IF ( n < 0 ) THEN
-      inform%flag = SLBLT_ERROR_A_N_OOR
+      inform%status = GALAHAD_error_restrictions
       akeep%inform = inform
       CALL inform%print_flag( control, context )
       RETURN
@@ -1562,7 +1554,7 @@
 !  check control%ordering has a valid value
 
     IF ( control%ordering < 0 .OR. control%ordering > 2 ) THEN
-      inform%flag = SLBLT_ERROR_ORDER
+      inform%status = GALAHAD_error_permutation
       akeep%inform = inform
       CALL inform%print_flag( control, context )
       RETURN
@@ -1572,7 +1564,7 @@
 
     IF ( control%ordering == 2 ) THEN
       IF ( .NOT. PRESENT( val ) ) THEN
-        inform%flag = SLBLT_ERROR_VAL
+        inform%status = GALAHAD_error_optional
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
@@ -1600,10 +1592,10 @@
 !  check for errors
 
       IF ( mu_flag < 0 ) THEN
-        IF ( mu_flag == - 1 ) inform%flag = SLBLT_ERROR_ALLOCATION
-        IF ( mu_flag == - 5 ) inform%flag = SLBLT_ERROR_A_PTR
-        IF ( mu_flag == - 6 ) inform%flag = SLBLT_ERROR_A_PTR
-        IF ( mu_flag == - 10 ) inform%flag = SLBLT_ERROR_A_ALL_OOR
+        IF ( mu_flag == - 1 ) inform%status = GALAHAD_error_allocate
+        IF ( mu_flag == - 5 ) inform%status = GALAHAD_error_restrictions
+        IF ( mu_flag == - 6 ) inform%status = GALAHAD_error_restrictions
+        IF ( mu_flag == - 10 ) inform%status = GALAHAD_error_restrictions
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
@@ -1613,7 +1605,7 @@
 !  positive flags as in matrix_util
 
       IF ( mu_flag > 0 ) THEN
-        inform%flag = mu_flag
+        inform%status = mu_flag
         CALL inform%print_flag( control, context )
       END IF
       nz = akeep%ptr( n + 1 ) - 1
@@ -1641,13 +1633,13 @@
 !  raise an error if the user claims but fails to supply the order
 
       IF ( .NOT. PRESENT( order ) ) THEN
-        inform%flag = SLBLT_ERROR_ORDER
+        inform%status = GALAHAD_error_permutation
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
       END IF
       CALL check_order( n,order,akeep%invp,control,inform )
-      IF ( inform%flag < 0 ) GO TO 490
+      IF ( inform%status < 0 ) GO TO 490
       order2( 1 : n ) = order( 1 : n )
       IF ( check ) THEN
         CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
@@ -1667,7 +1659,7 @@
 !  warning raised while cleaning the matrix is preserved
 
         IF ( inform%nodend_inform%status < 0 ) THEN
-          inform%flag = inform%nodend_inform%status
+          inform%status = inform%nodend_inform%status
           GO TO 490
         END IF
         CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
@@ -1680,12 +1672,12 @@
 !  warning raised while cleaning the matrix is preserved
 
         IF ( inform%nodend_inform%status < 0 ) THEN
-          inform%flag = inform%nodend_inform%status
+          inform%status = inform%nodend_inform%status
           GO TO 490
         END IF
         CALL expand_pattern( n, nz, ptr, row, ptr2, row2 )
       END IF
-      flag = inform%flag
+      flag = inform%status
 
 !  matching-based ordering required; expand the matrix as more efficient to do
 !  it and then call MO_match_order_metis( ) with full matrix supplied
@@ -1700,7 +1692,7 @@
       END IF
       CALL MO_match_order_metis( n, ptr2, row2, val2, order2, akeep%scaling,   &
                                  control%nodend_control, inform%nodend_inform, &
-                                 mo_flag, inform%stat )
+                                 mo_flag, inform%alloc_status )
       SELECT CASE( mo_flag )
 
 !  success: do nothing
@@ -1710,14 +1702,14 @@
 !  singularity warning required
 
       CASE( 1 )
-        inform%flag = SLBLT_WARNING_ANALYSIS_SINGULAR
+        inform%status = SLBLT_WARNING_ANALYSIS_SINGULAR
       CASE( - 1 )
-        inform%flag = SLBLT_ERROR_ALLOCATION
+        inform%status = GALAHAD_error_allocate
         akeep%inform = inform
         CALL inform%print_flag( control, context )
          RETURN
       CASE default
-        inform%flag = SLBLT_ERROR_UNKNOWN
+        inform%status = GALAHAD_error_technical
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
@@ -1758,8 +1750,8 @@
          PRINT *, "order = ", order2( 1 : n )
 
 490 CONTINUE
-    inform%stat = st
-    IF ( inform%stat /= 0 ) inform%flag = SLBLT_ERROR_ALLOCATION
+    inform%alloc_status = st
+    IF ( inform%alloc_status /= 0 ) inform%status = GALAHAD_error_allocate
     akeep%inform = inform
     CALL inform%print_flag( control, context )
     RETURN
@@ -1901,10 +1893,10 @@
 !  output status on entry
 
     CALL control%print_summary_analyse( context )
-    IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 ) THEN
-      WRITE ( control%unit_diagnostics,'( A, I15 )' )                          &
+    IF ( control%print_level >= 1 .AND. control%out >= 0 ) THEN
+      WRITE ( control%out,'( A, I15 )' )                                       &
             ' n                         =  ', n
-       WRITE ( control%unit_diagnostics,'( A, I15 )' )                         &
+       WRITE ( control%out,'( A, I15 )' )                                      &
             ' ne                        =  ', ne
     END IF
 
@@ -1914,7 +1906,7 @@
 !  checking of matrix data
 
     IF ( n < 0 .OR. ne < 0 ) THEN
-      inform%flag = SLBLT_ERROR_A_N_OOR
+      inform%status = GALAHAD_error_restrictions
       akeep%inform = inform
       CALL inform%print_flag( control, context )
       RETURN
@@ -1934,7 +1926,7 @@
 !  check control%ordering has a valid value
 
     IF ( control%ordering < 0 .OR. control%ordering > 2 ) THEN
-      inform%flag = SLBLT_ERROR_ORDER
+      inform%status = GALAHAD_error_permutation
       akeep%inform = inform
       CALL inform%print_flag( control, context )
       RETURN
@@ -1944,7 +1936,7 @@
 
     IF ( control%ordering == 2 ) THEN
       IF ( .NOT. PRESENT( val ) ) THEN
-        inform%flag = SLBLT_ERROR_VAL
+        inform%status = GALAHAD_error_optional
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
@@ -1973,8 +1965,8 @@
 !  check for errors
 
     IF ( mu_flag < 0 ) THEN
-      IF ( mu_flag == - 1 )  inform%flag = SLBLT_ERROR_ALLOCATION
-      IF ( mu_flag == - 10 ) inform%flag = SLBLT_ERROR_A_ALL_OOR
+      IF ( mu_flag == - 1 )  inform%status = GALAHAD_error_allocate
+      IF ( mu_flag == - 10 ) inform%status = GALAHAD_error_restrictions
       akeep%inform = inform
       CALL inform%print_flag( control, context )
       RETURN
@@ -1982,7 +1974,7 @@
 
 !  check whether warning needs to be raised
 
-    IF ( mu_flag > 0 ) inform%flag = mu_flag
+    IF ( mu_flag > 0 ) inform%status = mu_flag
     nz = akeep%ptr( n + 1 ) - 1
 
 !  if the pivot order is not supplied, we need to compute an order here, before
@@ -2005,13 +1997,13 @@
 !  raise an error if the user claims but fails to supply the order
 
       IF ( .NOT. PRESENT( order ) ) THEN
-        inform%flag = SLBLT_ERROR_ORDER
+        inform%status = GALAHAD_error_permutation
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
       END IF
       CALL check_order( n, order, akeep%invp, control, inform )
-      IF ( inform%flag < 0 ) GO TO 490
+      IF ( inform%status < 0 ) GO TO 490
       order2( 1 : n ) = order( 1 : n )
       CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
 
@@ -2026,7 +2018,7 @@
       !  warning raised while cleaning the matrix is preserved
 
       IF ( inform%nodend_inform%status < 0 ) THEN
-        inform%flag = inform%nodend_inform%status
+        inform%status = inform%nodend_inform%status
         GO TO 490
       END IF
       CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
@@ -2040,19 +2032,19 @@
 
       CALL MO_match_order_metis( n, ptr2, row2, val2, order2, akeep%scaling,   &
                                  control%nodend_control, inform%nodend_inform, &
-                                 mo_flag, inform%stat )
+                                 mo_flag, inform%alloc_status )
 
       SELECT CASE( mo_flag )
       CASE( 0 ) ! success; do nothing
       CASE( 1 ) ! singularity warning required
-        inform%flag = SLBLT_WARNING_ANALYSIS_SINGULAR
+        inform%status = SLBLT_WARNING_ANALYSIS_SINGULAR
       CASE( - 1 )
-        inform%flag = SLBLT_ERROR_ALLOCATION
+        inform%status = GALAHAD_error_allocate
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
       CASE DEFAULT
-        inform%flag = SLBLT_ERROR_UNKNOWN
+        inform%status = GALAHAD_error_technical
         akeep%inform = inform
         CALL inform%print_flag( control, context )
         RETURN
@@ -2080,15 +2072,15 @@
 
     CALL analyse_phase( n, akeep%ptr, akeep%row, ptr2, row2, order2,           &
                         akeep%invp, akeep, control, inform )
-    IF ( inform%flag < 0 ) GO TO 490
+    IF ( inform%status < 0 ) GO TO 490
 
     IF ( PRESENT( order ) ) order( 1 : n ) = ABS( order2( 1 : n ) )
     IF ( control%print_level > DEBUG_PRINT_LEVEL )                             &
          PRINT *, "order = ", order2( 1 : n )
 
 490 CONTINUE
-    inform%stat = st
-    IF ( inform%stat /= 0 ) inform%flag = SLBLT_ERROR_ALLOCATION
+    inform%alloc_status = st
+    IF ( inform%alloc_status /= 0 ) inform%status = GALAHAD_error_allocate
     akeep%inform = inform
     CALL inform%print_flag( control, context )
     RETURN
@@ -2119,9 +2111,9 @@
 
 !  copy from 32-bit to 64-bit ptr
 
-    ALLOCATE( ptr64( akeep%n + 1 ), stat=inform%stat )
-    IF ( inform%stat /= 0 ) THEN
-      inform%flag = SLBLT_ERROR_ALLOCATION
+    ALLOCATE( ptr64( akeep%n + 1 ), stat=inform%alloc_status )
+    IF ( inform%alloc_status /= 0 ) THEN
+      inform%status = GALAHAD_error_allocate
       CALL inform%print_flag( control, 'slblt_factor' )
       fkeep%inform = inform
       RETURN
@@ -2207,8 +2199,8 @@
 
 !  check for error in call sequence, specfically if analyse cannot has been run
 
-    IF ( .NOT. ALLOCATED( akeep%sptr ) .OR. akeep%inform%flag < 0 ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+    IF ( .NOT. ALLOCATED( akeep%sptr ) .OR. akeep%inform%status < 0 ) THEN
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       fkeep%inform = inform
       RETURN
@@ -2224,8 +2216,8 @@
 
 !  ensure OpenMP setup is as required
 
-    CALL push_omp_settings( user_omp_settings, inform%flag )
-    IF ( inform%flag < 0 ) THEN
+    CALL push_omp_settings( user_omp_settings, inform%status )
+    IF ( inform%status < 0 ) THEN
        fkeep%inform = inform
        CALL inform%print_flag( control, context )
        RETURN
@@ -2234,14 +2226,14 @@
 !  immediate return if analyse detected singularity and control%action=false
 
     IF ( .NOT. control%action .AND. akeep%n /= akeep%inform%matrix_rank ) THEN
-      inform%flag = SLBLT_ERROR_SINGULAR
+      inform%status = GALAHAD_error_singular
       GO TO 100
     END IF
 
 !  immediate return for trivial matrix
 
     IF ( akeep%nnodes == 0 ) THEN
-      inform%flag = SLBLT_SUCCESS
+      inform%status = GALAHAD_ok
       inform%matrix_rank = 0
       GO TO 100
     END IF
@@ -2265,9 +2257,9 @@
 
 !  analyse run with no checking so must have ptr and row present
 
-      IF ( .NOT. PRESENT( ptr ) ) inform%flag = SLBLT_ERROR_PTR_ROW
-      IF ( .NOT. PRESENT( row ) ) inform%flag = SLBLT_ERROR_PTR_ROW
-      IF ( inform%flag < 0 ) THEN
+      IF ( .NOT. PRESENT( ptr ) ) inform%status = GALAHAD_error_optional
+      IF ( .NOT. PRESENT( row ) ) inform%status = GALAHAD_error_optional
+      IF ( inform%status < 0 ) THEN
         fkeep%inform = inform
         GO TO 100
       END IF
@@ -2277,7 +2269,7 @@
 !  hold the lower triangular part of A. Dump the matrix if required
 
     IF ( ALLOCATED( control%rb_dump ) ) THEN
-      WRITE( control%unit_warning, * )                                         &
+      WRITE( control%warning, * )                                              &
         "Dumping matrix to '", control%rb_dump, "'"
       IF ( akeep%check ) THEN
         CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
@@ -2287,7 +2279,7 @@
                        ptr, row, rb_control, flag, val = val )
       END IF
       IF ( flag /= 0 ) THEN
-        inform%flag = SLBLT_ERROR_UNKNOWN
+        inform%status = GALAHAD_error_technical
         GO TO 100
       END IF
     END IF
@@ -2309,7 +2301,7 @@
     END IF
 
     IF ( ALLOCATED( akeep%scaling ) .AND. control%scaling /= 3 ) THEN
-      inform%flag = SLBLT_WARNING_MATCH_ORD_NO_SCALE
+      inform%status = SLBLT_WARNING_MATCH_ORD_NO_SCALE
       CALL inform%print_flag( control, context )
     END IF
 
@@ -2345,7 +2337,7 @@
         st = hsinform%stat
         GO TO 10
       CASE( - 2 ) !  Structually singular matrix and control%action=.false.
-        inform%flag = SLBLT_ERROR_SINGULAR
+        inform%status = GALAHAD_error_singular
         GO TO 100
       END SELECT
 
@@ -2407,7 +2399,7 @@
 !  no scaling saved from analyse phase
 
       IF ( .NOT. ALLOCATED( akeep%scaling ) ) THEN
-        inform%flag = SLBLT_ERROR_NO_SAVED_SCALING
+        inform%status = GALAHAD_error_bad_scaling
         GO TO 100
       END IF
       DO i = 1, n
@@ -2482,7 +2474,7 @@
 !     WRITE( 6,* ) 'val = ', val( :ptr( n + 1 )-1 )
       CALL fkeep%inner_factor( akeep, val, control, inform )
     END IF
-    IF ( inform%flag < 0 ) THEN
+    IF ( inform%status < 0 ) THEN
       fkeep%inform = inform
       GO TO 100
     END IF
@@ -2492,23 +2484,23 @@
 !  rank deficient, if we reach this point then must be control%action=.true.
 
       IF ( control%action ) THEN
-        inform%flag = SLBLT_WARNING_FACT_SINGULAR
+        inform%status = SLBLT_WARNING_FACT_SINGULAR
       ELSE
-        inform%flag = SLBLT_ERROR_SINGULAR
+        inform%status = GALAHAD_error_singular
       END IF
       CALL inform%print_flag( control, context )
     END IF
 
 !  if required, print diagnostics
 
-    IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 ) THEN
-      WRITE( control%unit_diagnostics,'( / A )' )                              &
+    IF ( control%print_level >= 1 .AND. control%out >= 0 ) THEN
+      WRITE( control%out,'( / A )' )                                           &
            ' Completed factorisation with:'
-      WRITE( control%unit_diagnostics,                                         &
+      WRITE( control%out,                                                      &
         '( A, 3( / A, I12 ), 2( / A, ES12.4 ), 5( / A, I12 ) )' )              &
         ' information parameters ( inform% ) :',                               &
         ' flag                   Error flag                               = ', &
-        inform%flag,                                                           &
+        inform%status,                                                         &
         ' maxfront               Maximum frontsize                        = ', &
         inform%maxfront,                                                       &
         ' maxsupernode           Maximum supernode size                   = ', &
@@ -2541,8 +2533,8 @@
 !  error handling
 
  10 CONTINUE
-    inform%flag = SLBLT_ERROR_ALLOCATION
-    inform%stat = st
+    inform%status = GALAHAD_error_allocate
+    inform%alloc_status = st
     GO TO 100
 
     END SUBROUTINE slblt_factor_ptr64_precision
@@ -2624,25 +2616,25 @@
     INTEGER( KIND = ip_ ) :: n
 
     context = 'slblt_solve'
-    inform%flag = SLBLT_SUCCESS
+    inform%status = GALAHAD_ok
 
 !  perform appropriate printing
 
-    IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 ) THEN
-      WRITE( control%unit_diagnostics,'( //a )' ) &
+    IF ( control%print_level >= 1 .AND. control%out >= 0 ) THEN
+      WRITE( control%out,'( //a )' )                                           &
            ' Entering slblt_solve with:'
-      WRITE( control%unit_diagnostics, '( A, 4( / A, I12 ),( / A, I12 ) )' )   &
+      WRITE( control%out, '( A, 4( / A, I12 ),( / A, I12 ) )' )                &
            ' control parameters ( control% ) :',                               &
            ' print_level         Level of diagnostic printing        = ',      &
            control%print_level,                                                &
            ' unit_diagnostics    Unit for diagnostics                = ',      &
-           control%unit_diagnostics,                                           &
+           control%out,                                                        &
            ' unit_error          Unit for errors                     = ',      &
-           control%unit_error,                                                 &
+           control%error,                                                      &
            ' unit_warning        Unit for warnings                   = ',      &
-           control%unit_warning,                                               &
+           control%warning,                                                    &
            ' nrhs                                                    = ', nrhs
-      IF ( nrhs > 1 ) WRITE( control%unit_diagnostics, '( / A, I12 )' )        &
+      IF ( nrhs > 1 ) WRITE( control%out, '( / A, I12 )' )                     &
            ' ldx                                                     = ', ldx
     END IF
 
@@ -2651,36 +2643,38 @@
 !  factorize phase has not been performed
 
     IF ( .NOT. ALLOCATED( fkeep%subtree ) ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
-    inform%flag = MAX( SLBLT_SUCCESS, fkeep%inform%flag ) !  Preserve warnings
+!  preserve warnings
+
+    inform%status = MAX( GALAHAD_ok, fkeep%inform%status )
 
 !  immediate return if already had an error
 
-    IF ( akeep%inform%flag < 0 .OR. fkeep%inform%flag < 0 ) THEN
-       inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+    IF ( akeep%inform%status < 0 .OR. fkeep%inform%status < 0 ) THEN
+       inform%status = GALAHAD_error_call_order
        CALL inform%print_flag( control, context )
        RETURN
     END IF
 
     n = akeep%n
     IF ( ldx < n ) THEN
-      inform%flag = SLBLT_ERROR_X_SIZE
+      inform%status = GALAHAD_error_restrictions
       CALL inform%print_flag( control, context )
-      IF ( control%print_level >= 0 .AND. control%unit_error > 0 )             &
-        WRITE( control%unit_error,'( A, I8, A, I8 )' )                         &
+      IF ( control%print_level >= 0 .AND. control%error > 0 )                  &
+        WRITE( control%error,'( A, I8, A, I8 )' )                              &
            ' Increase ldx from ', ldx, ' to at least ', n
       RETURN
     END IF
 
     IF ( nrhs < 1 ) THEN
-      inform%flag = SLBLT_ERROR_X_SIZE
+      inform%status = GALAHAD_error_restrictions
       CALL inform%print_flag( control, context )
-      IF ( control%print_level >= 0 .AND. control%unit_error > 0 )             &
-        WRITE ( control%unit_error, '( A, I8, A, I8 )' )                       &
+      IF ( control%print_level >= 0 .AND. control%error > 0 )                  &
+        WRITE ( control%error, '( A, I8, A, I8 )' )                            &
                 ' nrhs must be at least 1. nrhs = ', nrhs
        RETURN
     END IF
@@ -2694,12 +2688,12 @@
     local_job = 0
     IF ( PRESENT( job ) ) THEN
       IF ( job < SLBLT_SOLVE_JOB_FWD .OR. job > SLBLT_SOLVE_JOB_DIAG_BWD )     &
-           inform%flag = SLBLT_ERROR_JOB_OOR
+           inform%status = GALAHAD_error_restrictions
       IF ( fkeep%pos_def .AND. job == SLBLT_SOLVE_JOB_DIAG )                   &
-           inform%flag = SLBLT_ERROR_JOB_OOR
+           inform%status = GALAHAD_error_restrictions
       IF ( fkeep%pos_def .AND. job == SLBLT_SOLVE_JOB_DIAG_BWD )               &
-           inform%flag = SLBLT_ERROR_JOB_OOR
-      IF ( inform%flag == SLBLT_ERROR_JOB_OOR ) THEN
+           inform%status = GALAHAD_error_restrictions
+      IF ( inform%status == GALAHAD_error_restrictions ) THEN
         CALL inform%print_flag( control, context )
         RETURN
       END IF
@@ -2731,26 +2725,26 @@
     CHARACTER( LEN = 50 ) :: context  ! procedure name ( used when printing )
 
     context = 'slblt_enquire_posdef'
-    inform%flag = SLBLT_SUCCESS
+    inform%status = GALAHAD_ok
 
 !  factorize phase has not been performed
 
     IF ( .NOT. ALLOCATED( fkeep%subtree ) ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
 !  immediate return if there had already been an error
 
-    IF ( akeep%inform%flag < 0 .OR. fkeep%inform%flag < 0 ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+    IF ( akeep%inform%status < 0 .OR. fkeep%inform%status < 0 ) THEN
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
     IF ( .NOT. fkeep%pos_def ) THEN
-      inform%flag = SLBLT_ERROR_NOT_LLT
+      inform%status = GALAHAD_error_factorization_type
       CALL inform%print_flag( control, context )
       RETURN
     END IF
@@ -2794,26 +2788,26 @@
     INTEGER( KIND = ip_ ) :: i, po
 
     context = 'slblt_enquire_indef'
-    inform%flag = SLBLT_SUCCESS
+    inform%status = GALAHAD_ok
 
 !  check if factorize phase has been performed
 
     IF ( .NOT. ALLOCATED( fkeep%subtree ) ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
 !  immediate return if there has been an error
 
-    IF ( akeep%inform%flag < 0 .OR. fkeep%inform%flag < 0 ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+    IF ( akeep%inform%status < 0 .OR. fkeep%inform%status < 0 ) THEN
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
     IF ( fkeep%pos_def ) THEN
-      inform%flag = SLBLT_ERROR_NOT_LDLT
+      inform%status = GALAHAD_error_factorization_type
       CALL inform%print_flag( control, context )
       RETURN
     END IF
@@ -2875,26 +2869,26 @@
     CHARACTER( LEN = 50 )  :: context  ! procedure name (used when printing)
 
     context = 'slblt_alter'
-    inform%flag = SLBLT_SUCCESS
+    inform%status = GALAHAD_ok
 
 !  factorize phase has not been performed
 
     IF ( .NOT. ALLOCATED( fkeep%subtree ) ) THEN
-      inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+      inform%status = GALAHAD_error_call_order
       CALL inform%print_flag( control, context )
       RETURN
     END IF
 
 !  immediate return if there had been already an error
 
-    IF ( akeep%inform%flag < 0 .OR. fkeep%inform%flag < 0 ) THEN
-       inform%flag = SLBLT_ERROR_CALL_SEQUENCE
+    IF ( akeep%inform%status < 0 .OR. fkeep%inform%status < 0 ) THEN
+       inform%status = GALAHAD_error_call_order
        CALL inform%print_flag( control, context )
        RETURN
     END IF
 
     IF ( fkeep%pos_def ) THEN
-      inform%flag = SLBLT_ERROR_NOT_LDLT
+      inform%status = GALAHAD_error_factorization_type
       CALL inform%print_flag( control, context )
       RETURN
     END IF
@@ -2967,7 +2961,7 @@
 
 !$  !  issue an error if we don't have cancellation ( could lead to segfaults )
 !$  IF ( .NOT. omp_get_cancellation( ) ) THEN
-!$     flag = SLBLT_ERROR_OMP_CANCELLATION
+!$     flag = GALAHAD_error_omp_env
 !$     RETURN
 !$  END IF
 
@@ -3068,9 +3062,9 @@
     INTEGER( ip_ ) :: st
 
     context = 'slblt_analyse'
-    nout = control%unit_error
+    nout = control%error
     IF ( control%print_level < 0 ) nout = - 1
-    nout1 = control%unit_warning
+    nout1 = control%warning
     IF ( control%print_level < 0 ) nout1 = - 1
     st = 0
 
@@ -3083,16 +3077,17 @@
 
     CALL basic_analyse( n, ptr2, row2, order, akeep%nnodes, akeep%sptr,        &
                         akeep%sparent, akeep%rptr,akeep%rlist, nemin, flag,    &
-                        inform%stat, inform%num_factor, inform%num_flops )
+                        inform%alloc_status, inform%num_factor,                &
+                        inform%num_flops )
     SELECT CASE( flag )
     CASE( 0 ) !  do nothing
-    CASE( SLBLT_ERROR_ALLOCATION ) !  allocation error
-      inform%flag = SLBLT_ERROR_ALLOCATION
+    CASE( GALAHAD_error_allocate ) !  allocation error
+      inform%status = GALAHAD_error_allocate
       RETURN
     CASE( SLBLT_WARNING_ANALYSIS_SINGULAR ) !  zero row/column
-      inform%flag = SLBLT_WARNING_ANALYSIS_SINGULAR
+      inform%status = SLBLT_WARNING_ANALYSIS_SINGULAR
     CASE default !  should never reach here
-      inform%flag = SLBLT_ERROR_UNKNOWN
+      inform%status = GALAHAD_error_technical
     END SELECT
 
 !  set invp to hold inverse of order
@@ -3119,10 +3114,10 @@
 
 !  sort out subtrees
 
-    IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 ) THEN
-      WRITE ( control%unit_diagnostics, *  ) "Input topology"
+    IF ( control%print_level >= 1 .AND. control%out >= 0 ) THEN
+      WRITE ( control%out, *  ) "Input topology"
       DO i = 1, SIZE( akeep%topology )
-        WRITE ( control%unit_diagnostics, *  )                                 &
+        WRITE ( control%out, *  )                                              &
              "Region ", i, " with ", akeep%topology( i )%nproc, " cores"
       END DO
     END IF
@@ -3179,10 +3174,10 @@
 
 !  all subtrees run on CPU NUMA regions
 
-      akeep%subtree( i )%ptr => construct_symbolic_subtree(                   &
-        akeep%n, akeep%part( i ), akeep%part( i + 1 ), akeep%sptr,            &
-        akeep%sparent, akeep%rptr, akeep%rlist, akeep%nptr, akeep%nlist,      &
-        contrib_dest( akeep%contrib_ptr( i ) :                                &
+      akeep%subtree( i )%ptr => construct_symbolic_subtree(                    &
+        akeep%n, akeep%part( i ), akeep%part( i + 1 ), akeep%sptr,             &
+        akeep%sparent, akeep%rptr, akeep%rlist, akeep%nptr, akeep%nlist,       &
+        contrib_dest( akeep%contrib_ptr( i ) :                                 &
                       akeep%contrib_ptr( i + 1 ) - 1 ), control )
     END DO
 !$omp end parallel
@@ -3212,9 +3207,9 @@
     RETURN
 
 100 CONTINUE
-    inform%stat = st
-    IF ( inform%stat /= 0 ) THEN
-      inform%flag = SLBLT_ERROR_ALLOCATION
+    inform%alloc_status = st
+    IF ( inform%alloc_status /= 0 ) THEN
+      inform%status = GALAHAD_error_allocate
     END IF
     RETURN
 
@@ -3255,13 +3250,13 @@
     INTEGER( ip_ ) :: nout  !  stream for error messages
 
     context = 'slblt_analyse'
-    nout = control%unit_error
+    nout = control%error
     IF ( control%print_level < 0 ) nout = - 1
 
 !  order is too short
 
     IF ( SIZE( order ) < n ) THEN
-      inform%flag = SLBLT_ERROR_ORDER
+      inform%status = GALAHAD_error_permutation
       RETURN
     END IF
 
@@ -3282,7 +3277,7 @@
       invp( j ) = i
     END DO
     IF ( i - 1 /= n ) THEN
-      inform%flag = SLBLT_ERROR_ORDER
+      inform%status = GALAHAD_error_permutation
       RETURN
     END IF
     RETURN
@@ -3567,8 +3562,8 @@
       IF ( st /= 0 ) RETURN
     END DO
 
-    IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 )        &
-      WRITE ( control%unit_diagnostics, *  )                                   &
+    IF ( control%print_level >= 1 .AND. control%out >= 0 )                     &
+      WRITE ( control%out, *  )                                                &
         "[find_subtree_partition] load_balance = ", best_load_balance
 
 !  consolidate adjacent non-children nodes into same part and regn exec_alloc
@@ -3611,7 +3606,7 @@
 
 !  we cannot merge j and i
 
-      IF ( exec_loc( i ) /= exec_loc( j ) .OR.                                &
+      IF ( exec_loc( i ) /= exec_loc( j ) .OR.                                 &
           ( has_parent .AND. k <= nnodes ) ) THEN
         j = j + 1
         has_parent = .FALSE.
@@ -4402,7 +4397,7 @@
 !  error handlers
 
 490 CONTINUE
-    info = SLBLT_ERROR_ALLOCATION
+    info = GALAHAD_error_allocate
     stat = st
     RETURN
 
@@ -5102,7 +5097,7 @@
     RETURN
 
 490 CONTINUE
-    info = SLBLT_ERROR_ALLOCATION
+    info = GALAHAD_error_allocate
     RETURN
 
     END SUBROUTINE find_supernodes
@@ -5302,7 +5297,7 @@
     INTEGER( ip_ ) :: node !  current node of assembly tree
     INTEGER( long_ ) :: r_nfact, r_nflops
 
-    IF ( .NOT. PRESENT( nfact ) .AND.                                         &
+    IF ( .NOT. PRESENT( nfact ) .AND.                                          &
          .NOT. PRESENT( nflops ) ) RETURN !  nothing to do
 
     r_nfact = 0
@@ -5379,7 +5374,7 @@
 
     ALLOCATE( seen( n ), chead( nnodes + 1 ), cnext( nnodes + 1 ), STAT = st )
     IF ( st /= 0 ) THEN
-      info = SLBLT_ERROR_ALLOCATION
+      info = GALAHAD_error_allocate
       RETURN
     END IF
     seen( : ) = 0
@@ -9439,26 +9434,29 @@
 !  recognised (the kernels test ABS( pivot ) < small)
 
       CALL SLBLT_factor_subtree_delay( fac%fnode, this%nnodes, this%n,         &
-        control%action, MIN( 0.5_rp_, MAX( control%u, EPSILON( 1.0_rp_ ) ) ),  &
-        MAX( control%small, TINY( 1.0_rp_ ) ), nb, posdef, ok, contribs,       &
+        control%action,                                                        &
+        MIN( 0.5_rp_, MAX( control%relative_pivot_tolerance,                   &
+                           EPSILON( 1.0_rp_ ) ) ),                             &
+        MAX( control%absolute_pivot_tolerance, TINY( 1.0_rp_ ) ), nb, posdef,  &
+        ok, contribs,                                                          &
         small_subtree_threshold = control%small_subtree_threshold,             &
         failed_tpp = control%failed_pivot_method <= FAILED_PIVOT_METHOD_TPP,   &
         alloc_ok = aok )
       IF ( .NOT. aok ) THEN
-        inform%flag = SLBLT_ERROR_ALLOCATION ! out of memory during factor
+        inform%status = GALAHAD_error_allocate ! out of memory during factor
       ELSE IF ( .NOT. ok ) THEN
         IF ( posdef ) THEN
-          inform%flag = SLBLT_ERROR_NOT_POS_DEF
+          inform%status = GALAHAD_error_inertia
         ELSE
-          inform%flag = SLBLT_ERROR_SINGULAR
+          inform%status = GALAHAD_error_singular
         END IF
       END IF
       CALL accumulate_stats( fac, inform )
       factor => fac
       RETURN
  10   CONTINUE
-      inform%flag = SLBLT_ERROR_ALLOCATION
-      inform%stat = st
+      inform%status = GALAHAD_error_allocate
+      inform%alloc_status = st
       IF ( ASSOCIATED( fac ) ) DEALLOCATE( fac )
     END FUNCTION factor
 
@@ -9872,8 +9870,8 @@
 
 !  allocate space for subtrees
 
-     ALLOCATE( fkeep%subtree( akeep%nparts ), STAT = inform%stat )
-     IF ( inform%stat /= 0 ) GO TO 200
+     ALLOCATE( fkeep%subtree( akeep%nparts ), STAT = inform%alloc_status )
+     IF ( inform%alloc_status /= 0 ) GO TO 200
 
 !  determine resources
 
@@ -9883,15 +9881,15 @@
      END DO
 
      ! CALL subtree factor routines
-     allocate( child_contrib( akeep%nparts ), STAT = inform%stat )
-     IF ( inform%stat /= 0 ) GO TO 200
+     allocate( child_contrib( akeep%nparts ), STAT = inform%alloc_status )
+     IF ( inform%alloc_status /= 0 ) GO TO 200
 
 !  split into numa regions; parallelism within a region is responsibility
 !  of subtrees
 
      to_launch = SIZE( akeep%topology )
-     ALLOCATE( subtree_inform( akeep%nparts ), STAT = inform%stat )
-     IF ( inform%stat /= 0 ) GO TO 200
+     ALLOCATE( subtree_inform( akeep%nparts ), STAT = inform%alloc_status )
+     IF ( inform%alloc_status /= 0 ) GO TO 200
      all_region = .FALSE.
 
 !$omp parallel proc_bind( spread ) num_threads( to_launch )                    &
@@ -9946,7 +9944,7 @@
                                akeep%contrib_ptr( i + 1 ) - 1 ),               &
                 control, subtree_inform( i ) )
        END IF
-       IF ( subtree_inform( i )%flag < 0 ) THEN
+       IF ( subtree_inform( i )%status < 0 ) THEN
          abort = .TRUE.
          GO TO 10
 ! !$omp    cancel taskgroup
@@ -9972,7 +9970,7 @@
      DO i = 1, SIZE( subtree_inform )
        CALL inform%reduce( subtree_inform( i ) )
      END DO
-     IF ( inform%flag < 0 ) GO TO 100 ! cleanup and exit
+     IF ( inform%status < 0 ) GO TO 100 ! cleanup and exit
 
 !  at least some all region subtrees exist
 
@@ -10020,7 +10018,7 @@
      RETURN
 
  200 CONTINUE
-     inform%flag = SLBLT_ERROR_ALLOCATION
+     inform%status = GALAHAD_error_allocate
      GO TO 100 ! cleanup and exit
      RETURN
 
@@ -10045,8 +10043,8 @@
 
      n = akeep%n
 
-     ALLOCATE( x2( n, nrhs ), STAT = inform%stat )
-     IF ( inform%stat /= 0 ) GO TO 100
+     ALLOCATE( x2( n, nrhs ), STAT = inform%alloc_status )
+     IF ( inform%alloc_status /= 0 ) GO TO 100
 
 !  permute/scale
 
@@ -10076,7 +10074,7 @@
           local_job == SLBLT_SOLVE_JOB_ALL ) THEN
        DO part = 1, akeep%nparts
          CALL fkeep%subtree( part )%ptr%solve_fwd( nrhs, x2, n, inform )
-         IF ( inform%stat /= 0 ) GO TO 100
+         IF ( inform%alloc_status /= 0 ) GO TO 100
        END DO
 
 !  a positive-definite factor is stored as L D L^T with unit L; the forward
@@ -10092,7 +10090,7 @@
      IF ( local_job == SLBLT_SOLVE_JOB_DIAG ) THEN
        DO part = 1, akeep%nparts
          CALL fkeep%subtree( part )%ptr%solve_diag( nrhs, x2, n, inform )
-         IF ( inform%stat /= 0 ) GO TO 100
+         IF ( inform%alloc_status /= 0 ) GO TO 100
        END DO
      END IF
 
@@ -10108,7 +10106,7 @@
        END IF
        DO part = akeep%nparts, 1, -1
          CALL fkeep%subtree( part )%ptr%solve_bwd( nrhs, x2, n, inform )
-         IF ( inform%stat /= 0 ) GO TO 100
+         IF ( inform%alloc_status /= 0 ) GO TO 100
        END DO
      END IF
 
@@ -10116,7 +10114,7 @@
           local_job == SLBLT_SOLVE_JOB_ALL ) THEN
        DO part = akeep%nparts, 1, - 1
          CALL fkeep%subtree( part )%ptr%solve_diag_bwd( nrhs, x2, n, inform )
-         IF ( inform%stat /= 0 ) GO TO 100
+         IF ( inform%alloc_status /= 0 ) GO TO 100
        END DO
      END IF
 
@@ -10146,7 +10144,7 @@
      RETURN
 
  100 CONTINUE
-     inform%flag = SLBLT_ERROR_ALLOCATION
+     inform%status = GALAHAD_error_allocate
      RETURN
 
      END SUBROUTINE inner_solve
@@ -10216,9 +10214,9 @@
 !  we need to apply the invp externally to piv_order
 
      IF ( PRESENT( piv_order ) ) THEN
-       ALLOCATE( po( akeep%n ), STAT = inform%stat )
-       IF ( inform%stat /= 0 ) THEN
-         inform%flag = SLBLT_ERROR_ALLOCATION
+       ALLOCATE( po( akeep%n ), STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_allocate
          RETURN
        END IF
      END IF
@@ -10361,13 +10359,13 @@
 
     INTEGER( ip_ ) :: mp
 
-    IF ( this%print_level < 1 .OR. this%unit_diagnostics < 0 ) RETURN
-    mp = this%unit_diagnostics
+    IF ( this%print_level < 1 .OR. this%out < 0 ) RETURN
+    mp = this%out
     WRITE( mp,'( / 3A )' ) ' On entry to ', context, ':'
     WRITE( mp, 200 ) ' control%print_level       =  ', this%print_level
-    WRITE( mp, 200 ) ' control%unit_diagnostics  =  ', this%unit_diagnostics
-    WRITE( mp, 200 ) ' control%unit_error        =  ', this%unit_error
-    WRITE( mp, 200 ) ' control%unit_warning      =  ', this%unit_warning
+    WRITE( mp, 200 ) ' control%out  =  ', this%out
+    WRITE( mp, 200 ) ' control%error        =  ', this%error
+    WRITE( mp, 200 ) ' control%warning      =  ', this%warning
     WRITE( mp, 200 ) ' control%nemin             =  ', this%nemin
     WRITE( mp, 200 ) ' control%ordering          =  ', this%ordering
     RETURN
@@ -10393,41 +10391,41 @@
     LOGICAL, INTENT( IN ) :: posdef
     CHARACTER( LEN = * ), INTENT( IN ) :: context
 
-    IF ( this%print_level < 1 .OR. this%unit_diagnostics < 0 ) RETURN
+    IF ( this%print_level < 1 .OR. this%out < 0 ) RETURN
     IF ( posdef  ) THEN
-       WRITE ( this%unit_diagnostics, 200 )                                    &
+       WRITE ( this%out, 200 )                                                 &
             ' Entering ', TRIM( context ), ' with posdef = .true. and :'
-       WRITE ( this%unit_diagnostics, 210 )                                    &
+       WRITE ( this%out, 210 )                                                 &
             ' options parameters (control%) :',                                &
             ' print_level         Level of diagnostic printing           = ',  &
             this%print_level,                                                  &
-            ' unit_diagnostics    Unit for diagnostics                   = ',  &
-            this%unit_diagnostics,                                             &
-            ' unit_error          Unit for errors                        = ',  &
-            this%unit_error,                                                   &
-            ' unit_warning        Unit for warnings                      = ',  &
-            this%unit_warning,                                                 &
+            ' out                 Unit for diagnostics                   = ',  &
+            this%out,                                                          &
+            ' error               Unit for errors                        = ',  &
+            this%error,                                                        &
+            ' warning             Unit for warnings                      = ',  &
+            this%warning,                                                      &
             ' scaling             Scaling control                        = ',  &
             this%scaling
     ELSE ! indefinite
-       WRITE ( this%unit_diagnostics, 200 )                                    &
+       WRITE ( this%out, 200 )                                                 &
             ' Entering ', TRIM( context ), ' with posdef = .false. and :'
-       WRITE ( this%unit_diagnostics, 210 )                                    &
+       WRITE ( this%out, 210 )                                                 &
             ' control parameters (control%) :',                                &
             ' print_level         Level of diagnostic printing           = ',  &
             this%print_level,                                                  &
-            ' unit_diagnostics    Unit for diagnostics                   = ',  &
-            this%unit_diagnostics,                                             &
-            ' unit_error          Unit for errors                        = ',  &
-            this%unit_error,                                                   &
-            ' unit_warning        Unit for warnings                      = ',  &
-            this%unit_warning,                                                 &
+            ' out                 Unit for diagnostics                   = ',  &
+            this%out,                                                          &
+            ' error               Unit for errors                        = ',  &
+            this%error,                                                        &
+            ' warning             Unit for warnings                      = ',  &
+            this%warning,                                                      &
             ' scaling             Scaling control                        = ',  &
             this%scaling,                                                      &
-            ' small               Small pivot size                       = ',  &
-            this%small,                                                        &
-            ' u                   Initial relative pivot tolerance       = ',  &
-            this%u,                                                            &
+            ' absolute_pivot_tol  Small pivot size                       = ',  &
+            this%absolute_pivot_tolerance,                                     &
+            ' relative_pivot_tol  Initial relative pivot tolerance       = ',  &
+            this%relative_pivot_tolerance,                                     &
             ' multiplier          Multiplier for increasing array sizes  = ',  &
             this%multiplier
     END IF
@@ -10450,52 +10448,45 @@
     CLASS( SLBLT_inform_type ), INTENT( IN ) :: this
     CHARACTER( LEN = 200 ) :: msg ! return value
 
-    SELECT CASE( this%flag )
+    SELECT CASE( this%status )
 
 !  success
 
-    CASE( SLBLT_SUCCESS )
+    CASE( GALAHAD_ok )
        msg = 'Success'
 
 !  errors
-    CASE( SLBLT_ERROR_CALL_SEQUENCE )
+
+    CASE( GALAHAD_error_call_order )
        msg = 'Error in sequence of calls.'
-    CASE( SLBLT_ERROR_A_N_OOR )
-       msg = 'n or ne is out of range (or has changed)'
-    CASE( SLBLT_ERROR_A_PTR )
-       msg = 'Error in ptr'
-    CASE( SLBLT_ERROR_A_ALL_OOR )
-       msg = 'All entries in a column out-of-range (slblt_analyse) &
-            &or all entries out-of-range (slblt_analyse_coord)'
-    CASE( SLBLT_ERROR_SINGULAR )
+    CASE( GALAHAD_error_restrictions )
+       msg = 'One or more restrictions violated: n or ne out of range (or has  &
+            &changed), error in ptr, all entries out-of-range, error in size   &
+            &of x or nrhs, or job out of range'
+    CASE( GALAHAD_error_singular )
        msg = 'Matrix found to be singular'
-    CASE( SLBLT_ERROR_NOT_POS_DEF )
+    CASE( GALAHAD_error_inertia )
        msg = 'Matrix is not positive-definite'
-    CASE( SLBLT_ERROR_PTR_ROW )
-       msg = 'ptr and row should be present'
-    CASE( SLBLT_ERROR_ORDER )
-       msg = 'Either control%ordering out of range or error in user-supplied  &
+    CASE( GALAHAD_error_optional )
+       msg = 'Optional argument (ptr and row, or val) not present when         &
+            &expected'
+    CASE( GALAHAD_error_permutation )
+       msg = 'Either control%ordering out of range or error in user-supplied   &
             &elimination order'
-    CASE( SLBLT_ERROR_X_SIZE )
-       msg = 'Error in size of x or nrhs'
-    CASE( SLBLT_ERROR_JOB_OOR )
-       msg = 'job out of range'
-    CASE( SLBLT_ERROR_NOT_LLT )
-       msg = 'Not a LL^T factorization of a positive-definite matrix'
-    CASE( SLBLT_ERROR_NOT_LDLT )
-       msg = 'Not a LDL^T factorization of an indefinite matrix'
-    CASE( SLBLT_ERROR_ALLOCATION )
-       write ( msg,'( A,I6 )' ) 'Allocation error. stat parameter = ', this%stat
-    CASE( SLBLT_ERROR_VAL )
-       msg = 'Optional argument val not present when expected'
-    CASE( SLBLT_ERROR_NO_SAVED_SCALING )
-       msg = 'Requested use of scaling from matching-based &
+    CASE( GALAHAD_error_factorization_type )
+       msg = 'Enquiry does not match the factorization (LL^T of a positive-    &
+            &definite matrix, or LDL^T of an indefinite one)'
+    CASE( GALAHAD_error_allocate )
+       write ( msg,'( A,I6 )' ) 'Allocation error. stat parameter = ',         &
+         this%alloc_status
+    CASE( GALAHAD_error_bad_scaling )
+       msg = 'Requested use of scaling from matching-based                     &
             &ordering but matching-based ordering not used'
-    CASE( SLBLT_ERROR_UNIMPLEMENTED )
+    CASE( GALAHAD_not_yet_implemented )
        msg = 'Functionality not yet implemented'
-!$  CASE( SLBLT_ERROR_OMP_CANCELLATION )
+!$  CASE( GALAHAD_error_omp_env )
 !$     msg = 'SLBLT CPU code requires OMP cancellation to be enabled'
-    CASE( SLBLT_ERROR_NO_METIS )
+    CASE( GALAHAD_unavailable_option )
        msg = 'MeTiS is not available'
 
 !  warnings
@@ -10509,7 +10500,7 @@
     CASE( SLBLT_WARNING_MISSING_DIAGONAL )
        msg = 'one or more diagonal entries is missing'
     CASE( SLBLT_WARNING_MISS_DIAG_OORDUP )
-       msg = 'one or more diagonal entries is missing and out-of-range and/or &
+       msg = 'one or more diagonal entries is missing and out-of-range and/or  &
             &duplicate entries detected'
     CASE( SLBLT_WARNING_ANALYSIS_SINGULAR )
        msg = 'Matrix found to be structually singular'
@@ -10544,23 +10535,23 @@
 
     CHARACTER( LEN = 200 ) :: msg
 
-    IF ( this%flag == SLBLT_SUCCESS ) RETURN ! Nothing to print
+    IF ( this%status == GALAHAD_ok ) RETURN ! Nothing to print
     IF ( control%print_level < 0 ) RETURN ! No printing
 
 !  warning
 
-    IF ( this%flag > SLBLT_SUCCESS ) THEN
-      IF ( control%unit_warning < 0 ) RETURN ! printing supressed
-      WRITE( control%unit_warning,'( / 3A, I0 )' ) ' Warning from ',           &
-           TRIM( context ), '. Warning flag = ', this%flag
+    IF ( this%status > GALAHAD_ok ) THEN
+      IF ( control%warning < 0 ) RETURN ! printing supressed
+      WRITE( control%warning,'( / 3A, I0 )' ) ' Warning from ',                &
+           TRIM( context ), '. Warning flag = ', this%status
       msg = this%flag_to_character( )
-      WRITE ( control%unit_warning, '( a )' ) msg
+      WRITE ( control%warning, '( a )' ) msg
     ELSE
-      IF ( control%unit_error < 0 ) RETURN ! printing supressed
-      WRITE( control%unit_error,'( / 3A, I0 )' ) ' Error return from ',        &
-           TRIM( context ), '. Error flag = ', this%flag
+      IF ( control%error < 0 ) RETURN ! printing supressed
+      WRITE( control%error,'( / 3A, I0 )' ) ' Error return from ',             &
+           TRIM( context ), '. Error flag = ', this%status
       msg = this%flag_to_character( )
-      WRITE( control%unit_error, '( A )' ) msg
+      WRITE( control%error, '( A )' ) msg
     END IF
     RETURN
 
@@ -10580,16 +10571,16 @@
     CLASS( SLBLT_inform_type ), INTENT( INOUT ) :: this
     CLASS( SLBLT_inform_type ), INTENT( IN ) :: other
 
-    IF ( this%flag < 0 .OR. other%flag < 0 ) THEN
+    IF ( this%status < 0 .OR. other%status < 0 ) THEN
 
 !  an error is present
 
-      this%flag = MIN( this%flag, other%flag )
+      this%status = MIN( this%status, other%status )
     ELSE
 
 !  otherwise only success if both are zero
 
-      this%flag = MAX( this%flag, other%flag )
+      this%status = MAX( this%status, other%status )
     END IF
     this%matrix_dup = this%matrix_dup + other%matrix_dup
     this%matrix_missing_diag = this%matrix_missing_diag +                      &
@@ -10605,7 +10596,7 @@
     this%num_neg = this%num_neg + other%num_neg
     this%num_sup = this%num_sup + other%num_sup
     this%num_two = this%num_two + other%num_two
-    IF ( other%stat /= 0 ) this%stat = other%stat
+    IF ( other%alloc_status /= 0 ) this%alloc_status = other%alloc_status
 ! FIXME: %auction ???
     this%not_first_pass = this%not_first_pass + other%not_first_pass
     this%not_second_pass = this%not_second_pass + other%not_second_pass

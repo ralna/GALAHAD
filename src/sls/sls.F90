@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -2237,13 +2237,13 @@
      TYPE ( SLBLT_control_type ), INTENT( INOUT ) :: control_slblt
 
      IF ( control%print_level_solver > 0 ) THEN
-       control_slblt%unit_error = control%error
-       control_slblt%unit_warning = control%warning
-       control_slblt%unit_diagnostics = control%out
+       control_slblt%error = control%error
+       control_slblt%warning = control%warning
+       control_slblt%out = control%out
      ELSE
-       control_slblt%unit_error = - 1
-       control_slblt%unit_warning = - 1
-       control_slblt%unit_diagnostics = - 1
+       control_slblt%error = - 1
+       control_slblt%warning = - 1
+       control_slblt%out = - 1
      END IF
      control_slblt%print_level = control%print_level_solver
      control_slblt%nemin = control%node_amalgamation
@@ -2256,23 +2256,23 @@
      ELSE
        control_slblt%scaling = 0
      END IF
-     control_slblt%small = control%absolute_pivot_tolerance
+     control_slblt%absolute_pivot_tolerance = control%absolute_pivot_tolerance
 !    control_slblt%presolve = 0
 !    control_slblt%consist_tol = control%consistency_tolerance
      IF ( control%pivot_control == 2 ) THEN
-       control_slblt%u = 0.0_rp_
+       control_slblt%relative_pivot_tolerance = 0.0_rp_
 !      control_slblt%presolve = 1
        control_slblt%action = .TRUE.
      ELSE IF ( control%pivot_control == 3 ) THEN
-       control_slblt%u = 0.0_rp_
+       control_slblt%relative_pivot_tolerance = 0.0_rp_
 !      control_slblt%action = .TRUE.
 !      control_slblt%presolve = 1
        control_slblt%action = .FALSE.
      ELSE IF ( control%pivot_control == 4 ) THEN
-       control_slblt%u = 0.0_rp_
+       control_slblt%relative_pivot_tolerance = 0.0_rp_
        control_slblt%action = .TRUE.
      ELSE
-       control_slblt%u = control%relative_pivot_tolerance
+       control_slblt%relative_pivot_tolerance = control%relative_pivot_tolerance
        control_slblt%action = .TRUE.
      END IF
 !    IF ( control%multiple_rhs ) control_slblt%presolve = 1
@@ -2680,7 +2680,7 @@
      TYPE ( SLBLT_inform_type ), INTENT( IN ) :: slblt_inform
 
      inform%slblt_inform = slblt_inform
-     inform%status = slblt_inform%flag
+     inform%status = slblt_inform%status
      SELECT CASE( inform%status )
      CASE ( 0 : )
        inform%status = GALAHAD_ok
@@ -2695,14 +2695,16 @@
        inform%flops_elimination = slblt_inform%num_flops
        inform%max_front_size  = slblt_inform%maxfront
        inform%max_depth_assembly_tree = slblt_inform%maxdepth
-     CASE ( - 50  )
+     CASE ( GALAHAD_error_allocate )
        inform%status = GALAHAD_error_allocate
-       inform%alloc_status = slblt_inform%stat
-     CASE( - 1, - 2, - 3, - 4, - 7, - 10, - 11, - 12, - 13, - 14 )
+       inform%alloc_status = slblt_inform%alloc_status
+       inform%bad_alloc = slblt_inform%bad_alloc
+     CASE( GALAHAD_error_call_order, GALAHAD_error_restrictions,               &
+           GALAHAD_error_optional, GALAHAD_error_factorization_type )
        inform%status = GALAHAD_error_restrictions
-     CASE ( - 8, - 9, - 15 )
+     CASE ( GALAHAD_error_permutation, GALAHAD_error_bad_scaling )
        inform%status = GALAHAD_error_permutation
-     CASE ( - 5, - 6  )
+     CASE ( GALAHAD_error_singular, GALAHAD_error_inertia )
        inform%status = GALAHAD_error_inertia
      CASE ( GALAHAD_unavailable_option  )
        inform%status = GALAHAD_unavailable_option

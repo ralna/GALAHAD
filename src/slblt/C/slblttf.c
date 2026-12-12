@@ -44,20 +44,20 @@ int main(void) {
    // perform analysis and factorization with data checking
    bool check = true;
    slblt_analyse(check, n, NULL, ptr, row, NULL, &akeep, &control, &inform);
-   if(inform.flag<0) {
+   if(inform.status<0) {
       slblt_free(&akeep, &fkeep);
       exit(1);
    }
    slblt_factor(posdef, NULL, NULL, val, NULL, akeep, &fkeep, &control,
                 &inform);
-   if(inform.flag<0) {
+   if(inform.status<0) {
       slblt_free( &akeep, &fkeep );
       exit(1);
    }
 
    // solve
    slblt_solve1(0, x, akeep, fkeep, &control, &inform);
-   if(inform.flag<0) {
+   if(inform.status<0) {
       slblt_free(&akeep, &fkeep);
       exit(1);
    }

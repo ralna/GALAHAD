@@ -1,6 +1,6 @@
 //* \file galahad_slblt.h */
 /**
- * \version   GALAHAD 5.3 - 2025-08-25 AT 14:10 GMT
+ * \version   GALAHAD 5.6 - 2026-12-12 AT 12:53 GMT
  */
 
 #ifdef __cplusplus
@@ -28,9 +28,9 @@ extern "C" {
 struct slblt_control_type {
    ipc_ array_base; // Not in Fortran type
    ipc_ print_level;
-   ipc_ unit_diagnostics;
-   ipc_ unit_error;
-   ipc_ unit_warning;
+   ipc_ out;
+   ipc_ error;
+   ipc_ warning;
    ipc_ ordering;
    ipc_ nemin;
    bool ignore_numa;
@@ -40,8 +40,8 @@ struct slblt_control_type {
    ipc_ block_size;
    bool action;
    ipc_ pivot_method;
-   rpc_ small;
-   rpc_ u;
+   rpc_ absolute_pivot_tolerance;
+   rpc_ relative_pivot_tolerance;
    struct nodend_control_type nodend_control;
    rpc_ multiplier;
    real_sp_ min_loadbalance;
@@ -50,7 +50,7 @@ struct slblt_control_type {
 };
 
 struct slblt_inform_type {
-   ipc_ flag;
+   ipc_ status;
    ipc_ matrix_dup;
    ipc_ matrix_missing_diag;
    ipc_ matrix_outrange;
@@ -64,7 +64,8 @@ struct slblt_inform_type {
    ipc_ num_neg;
    ipc_ num_sup;
    ipc_ num_two;
-   ipc_ stat;
+   ipc_ alloc_status;
+   char bad_alloc[81];
    struct nodend_inform_type nodend_inform;
    ipc_ not_first_pass;
    ipc_ not_second_pass;

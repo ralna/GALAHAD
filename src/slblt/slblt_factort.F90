@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 !
 ! Unit tests for the pure-Fortran SLBLT kernels (GALAHAD_SLBLT_factor_precision),
 ! templated over precision/integer via the usual _precision mechanism. Two levels:
@@ -11,7 +11,7 @@
 
    PROGRAM GALAHAD_SLBLT_factor_test_program
    USE GALAHAD_KINDS_precision, ONLY : ip_, rp_
-   USE GALAHAD_SLBLT_factor_precision, ONLY : SLBLT_dense_multifrontal_node,   &
+   USE GALAHAD_SLBLT_precision, ONLY : SLBLT_dense_multifrontal_node,          &
         SLBLT_subtree_contrib_type, SLBLT_factor_subtree_delay,                &
         SLBLT_extract_contrib, SLBLT_subtree_solve_fwd_delay,                  &
         SLBLT_subtree_solve_diag_delay, SLBLT_subtree_solve_bwd_delay,         &

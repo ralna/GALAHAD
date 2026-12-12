@@ -70,7 +70,7 @@ sls_inform_type structure
           ma86_info::ma86_info{T,INT}
           ma87_info::ma87_info{T,INT}
           ma97_info::ma97_info{T,INT}
-          slblt_inform::slblt_inform_type{INT}
+          slblt_inform::slblt_inform_type{T,INT}
           nodend_inform::nodend_inform_type{INT}
           mc61_info::NTuple{10,INT}
           mc61_rinfo::NTuple{15,T}

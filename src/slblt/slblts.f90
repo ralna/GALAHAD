@@ -27,23 +27,23 @@
     CALL SLBLT_analyse( .FALSE., n, PTR, ROW, akeep, control, inform,          &
                         val = VAL, order = ORDER )
     DEALLOCATE( ORDER )
-    IF ( inform%flag < 0 ) THEN
+    IF ( inform%status < 0 ) THEN
       WRITE( 6, "( ' Failure of SLBLT_analyse with flag = ', I0 )" )           &
-        inform%flag
+        inform%status
       STOP
     END IF
 !  factorize
     CALL SLBLT_factor( .FALSE., VAL, akeep, fkeep, control, inform,            &
                        ptr = PTR, row = ROW )
-    IF ( inform%flag < 0 ) THEN
+    IF ( inform%status < 0 ) THEN
       WRITE( 6, '( A, I0 )' )                                                  &
-           ' Failure of SLBLT_factor with flag = ', inform%flag
+           ' Failure of SLBLT_factor with flag = ', inform%status
       STOP
     END IF
 !  solve using iterative refinement and ask for high relative accuracy
     X = B
     CALL SLBLT_solve( X, akeep, fkeep, control, inform )
-    IF ( inform%flag == 0 ) WRITE( 6, "( ' Solution is', /, ( 5F12.8 ) )" ) X
+    IF ( inform%status == 0 ) WRITE( 6, "( ' Solution is', /, ( 5F12.8 ) )" ) X
     CALL SLBLT_free(akeep, fkeep, flag )
     DEALLOCATE( VAL, ROW, PTR, X, B )
     STOP

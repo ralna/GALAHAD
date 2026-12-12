@@ -40,20 +40,20 @@ function test_slblt(::Type{T}, ::Type{INT}) where {T,INT}
   # perform analysis and factorization with data checking
   check = true
   slblt_analyse(T, INT, check, n, C_NULL, ptr, row, C_NULL, akeep, control, inform)
-  if inform[].flag < 0
+  if inform[].status < 0
     slblt_free(T, INT, akeep, fkeep)
     error("[SLBLT] The analysis failed!")
   end
   slblt_factor(T, INT, posdef, C_NULL, C_NULL, val, C_NULL, akeep[], fkeep, control,
                      inform)
-  if inform[].flag < 0
+  if inform[].status < 0
     slblt_free(T, INT, akeep, fkeep)
     error("[SLBLT] The factorization failed!")
   end
 
   # solve
   slblt_solve1(T, INT, INT(0), x, akeep[], fkeep[], control, inform)
-  if inform[].flag < 0
+  if inform[].status < 0
     slblt_free(T, INT, akeep, fkeep)
     error("[SLBLT] The solve failed!")
   end

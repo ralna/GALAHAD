@@ -413,6 +413,8 @@ See {\tt http://galahad.rl.ac.uk/galahad-www/cou.html} for full details.}}
 \newcommand{\galerrahunordered}{-53}
 \newcommand{\galerryunallocated}{-54}
 \newcommand{\galerrzunallocated}{-55}
+\newcommand{\galerrsingular}{-58}
+\newcommand{\galerrfactorizationtype}{-59}
 \newcommand{\galerrscale}{-61}
 \newcommand{\galerrpresolve}{-62}
 \newcommand{\galerrqpa}{-63}

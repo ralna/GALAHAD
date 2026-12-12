@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-27 AT 13:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 
@@ -7,15 +7,14 @@
    USE GALAHAD_SLBLT_precision, ONLY: SLBLT_analyse, SLBLT_analyse_coord,      &
      SLBLT_factor, SLBLT_solve, SLBLT_enquire_posdef, SLBLT_enquire_indef,     &
      SLBLT_alter, SLBLT_free, SLBLT_control_type, SLBLT_inform_type,           &
-     SLBLT_akeep_type, SLBLT_fkeep_type,                                       &
-     SLBLT_SUCCESS, SLBLT_ERROR_CALL_SEQUENCE, SLBLT_ERROR_A_N_OOR,            &
-     SLBLT_ERROR_A_PTR, SLBLT_ERROR_A_ALL_OOR, SLBLT_ERROR_SINGULAR,           &
-     SLBLT_ERROR_NOT_POS_DEF, SLBLT_ERROR_PTR_ROW, SLBLT_ERROR_ORDER,          &
-     SLBLT_ERROR_VAL, SLBLT_ERROR_X_SIZE, SLBLT_ERROR_JOB_OOR,                 &
-     SLBLT_ERROR_NOT_LLT, SLBLT_ERROR_NOT_LDLT, SLBLT_ERROR_NO_SAVED_SCALING,  &
-     SLBLT_ERROR_NO_METIS, SLBLT_WARNING_IDX_OOR, SLBLT_WARNING_DUP_IDX,       &
-     SLBLT_WARNING_DUP_AND_OOR, SLBLT_WARNING_FACT_SINGULAR,                   &
-     SLBLT_WARNING_MATCH_ORD_NO_SCALE
+     SLBLT_akeep_type, SLBLT_fkeep_type, SLBLT_WARNING_IDX_OOR,                &
+     SLBLT_WARNING_DUP_IDX, SLBLT_WARNING_DUP_AND_OOR,                         &
+     SLBLT_WARNING_FACT_SINGULAR, SLBLT_WARNING_MATCH_ORD_NO_SCALE
+   USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_call_order,            &
+     GALAHAD_error_restrictions, GALAHAD_error_singular,                       &
+     GALAHAD_error_inertia, GALAHAD_error_optional,                            &
+     GALAHAD_error_permutation, GALAHAD_error_factorization_type,              &
+     GALAHAD_error_bad_scaling, GALAHAD_unavailable_option
    IMPLICIT NONE
 
 
@@ -77,9 +76,9 @@
        CALL SLBLT_analyse( .FALSE., n, PTR, ROW, akeep, control, inform,       &
                            val = VAL )
      END IF
-     IF ( inform%flag < 0 ) THEN
+     IF ( inform%status < 0 ) THEN
        WRITE( 6, "( '  fail in analyse, status = ', i0 )",                     &
-              advance = 'no' ) inform%flag
+              advance = 'no' ) inform%status
        WRITE( 6, "( '' )" )
        CYCLE
      END IF
@@ -89,9 +88,9 @@
 !    WRITE(6,*) ' factorize '
      CALL SLBLT_factor( .FALSE., VAL, akeep, fkeep, control, inform,           &
                         ptr = PTR, row = ROW )
-     IF ( inform%flag < 0 ) THEN
+     IF ( inform%status < 0 ) THEN
        WRITE( 6, "( '  fail in factorize, status = ', I0 )",                   &
-              advance = 'no' ) inform%flag
+              advance = 'no' ) inform%status
        WRITE( 6, "( '' )" )
        CYCLE
      END IF
@@ -102,7 +101,7 @@
      X = RHS
      CALL SLBLT_solve( X, akeep, fkeep, control, inform )
 !    WRITE(6,"( ' X = ', 5ES10.2 )" ) X( 1 : n )
-!    WRITE(6,*) ' status - ', inform%flag
+!    WRITE(6,*) ' status - ', inform%status
 
      IF ( MAXVAL( ABS( X( 1 : n ) - SOL( 1: n ) ) )                            &
              <= EPSILON( 1.0_rp_ ) ** 0.5 ) THEN
@@ -117,7 +116,7 @@
      X2( : , 1 ) = RHS ; X2( : , 2 ) = RHS
      CALL SLBLT_solve( 2_ip_, X2, n, akeep, fkeep, control, inform )
 
-!    WRITE(6,*) ' status - ', inform%flag
+!    WRITE(6,*) ' status - ', inform%status
      IF ( MAXVAL( ABS( X2( 1 : n, 1 ) - SOL( 1 : n ) ) )                       &
              <= EPSILON( 1.0_rp_ ) ** 0.5 .AND.                                &
           MAXVAL( ABS( X2( 1 : n, 2 ) - SOL( 1 : n ) ) )                       &
@@ -132,7 +131,7 @@
      X = RHS
 !    WRITE(6,*) ' L '
      CALL SLBLT_solve( X, akeep, fkeep, control, inform, job = 1_ip_ )
-     IF (inform%flag /= 0 ) THEN
+     IF (inform%status /= 0 ) THEN
        WRITE( 6, "( '    fail ' )", advance = 'no' )
        WRITE( 6, "( '' )" )
        CYCLE
@@ -245,7 +244,7 @@
      CALL case_subtree_delay_3x3( )
      CALL case_subtree_partition( )
 
-     WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )         &
+     WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )          &
        npass, nfail
      IF ( nfail /= 0 ) THEN
        WRITE( 6, "( '  slblt edge-case tests FAILED' )" )
@@ -292,9 +291,9 @@
    SUBROUTINE quiet( control )
    TYPE( SLBLT_control_type ), INTENT( INOUT ) :: control
    control%print_level = - 1
-   control%unit_error = - 1
-   control%unit_warning = - 1
-   control%unit_diagnostics = - 1
+   control%error = - 1
+   control%warning = - 1
+   control%out = - 1
    END SUBROUTINE quiet
 
 !  y = A x, A symmetric, lower triangle held by columns in (ptr,row,val);
@@ -383,7 +382,7 @@
    REAL( rp_ ), ALLOCATABLE, INTENT( OUT ) :: val( : )
    INTEGER( ip_ ) :: j
    INTEGER( i8_ ) :: k
-   ALLOCATE( ptr( n + 1 ), row( MAX( 2 * n - 1, 1 ) ),                        &
+   ALLOCATE( ptr( n + 1 ), row( MAX( 2 * n - 1, 1 ) ),                         &
              val( MAX( 2 * n - 1, 1 ) ) )
    k = 1
    DO j = 1, n
@@ -440,8 +439,8 @@
 !  is negative); otherwise any non-negative flag is accepted. The solve is
 !  checked for 1 and for 3 right-hand sides (the latter with ldx > n)
 
-   SUBROUTINE full_solve( label, n, ptr, row, val, control, posdef, check,    &
-                          order, scale, etol, expected_flag_factor,          &
+   SUBROUTINE full_solve( label, n, ptr, row, val, control, posdef, check,     &
+                          order, scale, etol, expected_flag_factor,            &
                           inform_out, finite_only )
    CHARACTER( * ), INTENT( IN ) :: label
    INTEGER( ip_ ), INTENT( IN ) :: n
@@ -483,12 +482,12 @@
                          val = val )
    END IF
    IF ( PRESENT( inform_out ) ) inform_out = inform
-   IF ( inform%flag == SLBLT_ERROR_NO_METIS ) THEN
+   IF ( inform%status == GALAHAD_unavailable_option ) THEN
      CALL report( .TRUE., label // ' (METIS unavailable, skipped)' )
      GO TO 900
    END IF
-   IF ( inform%flag < 0 ) THEN
-     WRITE( buf, "( ' (analyse flag ', I0, ')' )" ) inform%flag
+   IF ( inform%status < 0 ) THEN
+     WRITE( buf, "( ' (analyse flag ', I0, ')' )" ) inform%status
      CALL report( .FALSE., label // TRIM( buf ) )
      GO TO 900
    END IF
@@ -504,9 +503,9 @@
    END IF
    IF ( PRESENT( inform_out ) ) inform_out = inform
    IF ( PRESENT( expected_flag_factor ) ) THEN
-     IF ( inform%flag /= expected_flag_factor ) THEN
+     IF ( inform%status /= expected_flag_factor ) THEN
        WRITE( buf, "( ' (factor flag ', I0, ', expected ', I0, ')' )" )        &
-         inform%flag, expected_flag_factor
+         inform%status, expected_flag_factor
        CALL report( .FALSE., label // TRIM( buf ) )
        GO TO 900
      END IF
@@ -514,8 +513,8 @@
        CALL report( .TRUE., label )
        GO TO 900
      END IF
-   ELSE IF ( inform%flag < 0 ) THEN
-     WRITE( buf, "( ' (factor flag ', I0, ')' )" ) inform%flag
+   ELSE IF ( inform%status < 0 ) THEN
+     WRITE( buf, "( ' (factor flag ', I0, ')' )" ) inform%status
      CALL report( .FALSE., label // TRIM( buf ) )
      GO TO 900
    END IF
@@ -524,8 +523,8 @@
 
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   IF ( inform%flag < 0 ) THEN
-     WRITE( buf, "( ' (solve flag ', I0, ')' )" ) inform%flag
+   IF ( inform%status < 0 ) THEN
+     WRITE( buf, "( ' (solve flag ', I0, ')' )" ) inform%status
      CALL report( .FALSE., label // TRIM( buf ) )
      GO TO 900
    END IF
@@ -540,7 +539,7 @@
    xm = bm
    CALL SLBLT_solve( 3_ip_, xm, ldx, akeep, fkeep, control, inform )
    bem = zero
-   IF ( inform%flag >= 0 ) THEN
+   IF ( inform%status >= 0 ) THEN
      DO j = 1, 3
        bem = MAX( bem, backward_error( n, ptr, row, val, xm( 1 : n, j ),       &
                                        bm( 1 : n, j ) ) )
@@ -578,22 +577,25 @@
    REAL( rp_ ) :: val( 1 ) = (/ one /), x( 1 )
    CALL quiet( control )
    CALL SLBLT_analyse( .TRUE., - 1_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_N_OOR, 'analyse n = -1' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'analyse n = -1' )
    CALL SLBLT_analyse( .FALSE., - HUGE( 1_ip_ ), ptr, row, akeep, control,     &
                        inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_N_OOR, 'analyse n = -HUGE' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'analyse n = -HUGE' )
    CALL SLBLT_analyse_coord( - 5_ip_, 1_long_, row, row, akeep, control,       &
                              inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_N_OOR, 'analyse_coord n = -5' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'analyse_coord n = -5' )
 
 !  factor and solve must refuse to work after a failed analyse
 
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'factor after failed analyse' )
    x = one
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag < 0, 'solve after failed analyse' )
+   CALL report( inform%status < 0, 'solve after failed analyse' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_n_negative
 
@@ -607,26 +609,26 @@
    REAL( rp_ ) :: val( 1 ) = (/ one /), x( 1 ), x2( 1, 2 )
    CALL quiet( control )
    CALL SLBLT_analyse( .TRUE., 0_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'analyse n = 0 (check)' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'analyse n = 0 (check)' )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'factor n = 0 indefinite' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'factor n = 0 indefinite' )
    CALL report( inform%matrix_rank == 0, 'factor n = 0 gives rank 0' )
    x = 42.0_rp_
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag == SLBLT_SUCCESS .AND. x( 1 ) == 42.0_rp_,         &
+   CALL report( inform%status == GALAHAD_ok .AND. x( 1 ) == 42.0_rp_,          &
                 'solve n = 0 leaves x untouched' )
    x2 = 7.0_rp_
    CALL SLBLT_solve( 2_ip_, x2, 1_ip_, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'solve n = 0, nrhs = 2' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'solve n = 0, nrhs = 2' )
    CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'factor n = 0 posdef' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'factor n = 0 posdef' )
    CALL SLBLT_free( akeep, fkeep, flag )
    CALL report_flag( flag, 0_ip_, 'free after n = 0' )
 
 !  coordinate analyse with n = 0 and ne = 0
 
    CALL SLBLT_analyse_coord( 0_ip_, 0_long_, row, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'analyse_coord n = 0, ne = 0' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'analyse_coord n = 0, ne = 0' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_n_zero
 
@@ -643,13 +645,14 @@
    CALL quiet( control )
    control%ordering = - 1
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'ordering = -1' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = -1' )
    control%ordering = 3
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'ordering = 3' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = 3' )
    control%ordering = HUGE( 1_ip_ )
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'ordering = HUGE' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'ordering = HUGE' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_bad_ordering_value
 
@@ -666,29 +669,34 @@
    CALL quiet( control )
    control%ordering = 0
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'ordering = 0, no order' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = 0,  &
+                     no order' )
    order = (/ 1, 2, 2, 4, 5 /)
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,        &
                        order = order )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'order with duplicate' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'order with duplicate' )
    order = (/ 1, 2, 3, 4, 6 /)
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,        &
                        order = order )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'order entry > n' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'order entry > n' )
    order = (/ 0, 2, 3, 4, 5 /)
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,        &
                        order = order )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'order entry = 0' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'order entry = 0' )
    short = (/ 1, 2, 3 /)
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,        &
                        order = short )
-   CALL report_flag( inform%flag, SLBLT_ERROR_ORDER, 'order shorter than n' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'order shorter than n' )
 
 !  negative entries are allowed (their absolute values are used)
 
    order = (/ - 5, 4, - 3, 2, - 1 /)
    CALL SLBLT_free( akeep, fkeep, flag )
-   CALL full_solve( 'order with negative entries accepted', 5_ip_, ptr, row,  &
+   CALL full_solve( 'order with negative entries accepted', 5_ip_, ptr, row,   &
                     val, control, .FALSE., .TRUE., order = order )
    END SUBROUTINE case_bad_user_order
 
@@ -705,7 +713,8 @@
    CALL quiet( control )
    control%ordering = 2
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_VAL, 'ordering = 2 without val' )
+   CALL report_flag( inform%status, GALAHAD_error_optional,                    &
+                     'ordering = 2 without val' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_ordering2_no_val
 
@@ -719,10 +728,11 @@
    CALL quiet( control )
    ptr = (/ 1_i8_, 3_i8_, 2_i8_, 4_i8_ /)      ! decreasing
    CALL SLBLT_analyse( .TRUE., 3_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_PTR, 'decreasing ptr' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'decreasing ptr' )
    ptr = (/ 0_i8_, 1_i8_, 2_i8_, 3_i8_ /)      ! ptr(1) /= 1
    CALL SLBLT_analyse( .TRUE., 3_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_PTR, 'ptr(1) = 0' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions, 'ptr(1) = 0' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_bad_ptr
 
@@ -753,13 +763,13 @@
    row = (/ 1, 2, 99, 2, 3, 3, 0 /)
    val = (/ 4.0_rp_, one, 1.0E+3_rp_, 4.0_rp_, one, 4.0_rp_, 5.0_rp_ /)
    CALL SLBLT_analyse( .TRUE., 3_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_WARNING_IDX_OOR,                       &
+   CALL report_flag( inform%status, SLBLT_WARNING_IDX_OOR,                     &
                      'out-of-range rows: warning' )
    CALL report( inform%matrix_outrange == 2, 'out-of-range rows counted' )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 3_ip_, ptrc, rowc, valc, x, b ) <= tol,        &
                 'out-of-range rows: entries ignored in solve' )
 
@@ -769,12 +779,13 @@
    row = (/ 1, 2, 2, 2, 3, 3, 0 /)
    val = (/ 4.0_rp_, 0.25_rp_, 0.75_rp_, 4.0_rp_, one, 4.0_rp_, zero /)
    CALL SLBLT_analyse( .TRUE., 3_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_WARNING_DUP_IDX, 'duplicates: warning' )
+   CALL report_flag( inform%status, SLBLT_WARNING_DUP_IDX,                     &
+                     'duplicates: warning' )
    CALL report( inform%matrix_dup == 1, 'duplicates counted' )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 3_ip_, ptrc, rowc, valc, x, b ) <= tol,        &
                 'duplicates: summed in solve' )
 
@@ -784,12 +795,12 @@
    row = (/ 1, 2, 2, 2, 3, - 4, 3 /)
    val = (/ 4.0_rp_, 0.5_rp_, 0.5_rp_, 4.0_rp_, one, 9.0_rp_, 4.0_rp_ /)
    CALL SLBLT_analyse( .TRUE., 3_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_WARNING_DUP_AND_OOR,                   &
+   CALL report_flag( inform%status, SLBLT_WARNING_DUP_AND_OOR,                 &
                      'duplicates and out-of-range: warning' )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 3_ip_, ptrc, rowc, valc, x, b ) <= tol,        &
                 'duplicates and out-of-range: solve' )
    CALL SLBLT_free( akeep, fkeep, flag )
@@ -804,7 +815,7 @@
    INTEGER( ip_ ) :: row( 2 ) = (/ 7, - 1 /), flag
    CALL quiet( control )
    CALL SLBLT_analyse( .TRUE., 2_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_A_ALL_OOR,                       &
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
                      'all entries out of range' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_all_oor
@@ -822,23 +833,23 @@
    CALL tridiag( 5_ip_, 4.0_rp_, one, .FALSE., ptr, row, val )
    CALL quiet( control )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'factor before analyse' )
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
    x = one
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'solve before factor' )
    CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv,   &
                              d = d )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'enquire_indef before factor' )
    CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, d( 1, : ) )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'enquire_posdef before factor' )
    d = one
    CALL SLBLT_alter( d, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_CALL_SEQUENCE,                   &
+   CALL report_flag( inform%status, GALAHAD_error_call_order,                  &
                      'alter before factor' )
 
 !  free twice must be harmless
@@ -861,10 +872,10 @@
    CALL quiet( control )
    CALL SLBLT_analyse( .FALSE., 5_ip_, ptr, row, akeep, control, inform )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_PTR_ROW,                         &
+   CALL report_flag( inform%status, GALAHAD_error_optional,                    &
                      'check = .false. and factor without ptr/row' )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform, ptr = ptr )
-   CALL report_flag( inform%flag, SLBLT_ERROR_PTR_ROW,                         &
+   CALL report_flag( inform%status, GALAHAD_error_optional,                    &
                      'check = .false. and factor without row' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_nocheck_needs_ptr_row
@@ -884,23 +895,30 @@
    CALL quiet( control )
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_SUCCESS, 'indefinite tridiag factor' )
+   CALL report_flag( inform%status, GALAHAD_ok, 'indefinite tridiag factor' )
    x = one
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 0_ip_ )
-   CALL report_flag( inform%flag, SLBLT_ERROR_JOB_OOR, 'solve job = 0' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve job = 0' )
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 5_ip_ )
-   CALL report_flag( inform%flag, SLBLT_ERROR_JOB_OOR, 'solve job = 5' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve job = 5' )
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = - HUGE( 1_ip_ ) )
-   CALL report_flag( inform%flag, SLBLT_ERROR_JOB_OOR, 'solve job = -HUGE' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve job = -HUGE' )
    x4 = one
    CALL SLBLT_solve( x4, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_X_SIZE, 'solve with size(x) < n' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve with size(x) < n' )
    CALL SLBLT_solve( 0_ip_, xm, 5_ip_, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_X_SIZE, 'solve nrhs = 0' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve nrhs = 0' )
    CALL SLBLT_solve( - 1_ip_, xm, 5_ip_, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_X_SIZE, 'solve nrhs = -1' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve nrhs = -1' )
    CALL SLBLT_solve( 1_ip_, xm, 4_ip_, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_X_SIZE, 'solve ldx = n - 1' )
+   CALL report_flag( inform%status, GALAHAD_error_restrictions,                &
+                     'solve ldx = n - 1' )
 
 !  partial solves: 1 then 2 then 3, and 1 then 4, must equal a full solve
 
@@ -910,13 +928,13 @@
    DO job = 1, 3
      CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = job )
    END DO
-   CALL report( inform%flag == 0 .AND.                                         &
+   CALL report( inform%status == 0 .AND.                                       &
                 backward_error( 5_ip_, ptr, row, val, x, b ) <= tol,           &
                 'partial solves job = 1, 2, 3' )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 1_ip_ )
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 4_ip_ )
-   CALL report( inform%flag == 0 .AND.                                         &
+   CALL report( inform%status == 0 .AND.                                       &
                 backward_error( 5_ip_, ptr, row, val, x, b ) <= tol,           &
                 'partial solves job = 1, 4' )
 
@@ -929,14 +947,14 @@
      x = one
      CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = job )
      WRITE( lab, "( 'posdef solve job = ', I0, ' rejected' )" ) job
-     CALL report_flag( inform%flag, SLBLT_ERROR_JOB_OOR, TRIM( lab ) )
+     CALL report_flag( inform%status, GALAHAD_error_restrictions, TRIM( lab ) )
    END DO
    CALL make_solution( 5_ip_, xs )
    CALL symv( 5_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 1_ip_ )
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 3_ip_ )
-   CALL report( inform%flag == 0 .AND.                                         &
+   CALL report( inform%status == 0 .AND.                                       &
                 backward_error( 5_ip_, ptr, row, val, x, b ) <= tol,           &
                 'posdef partial solves job = 1, 3' )
    CALL SLBLT_free( akeep, fkeep, flag )
@@ -979,20 +997,20 @@
        WRITE( lab, "( 'posdef partial solves, scaling = ', I0, ', ', A )" )    &
          scalings( is ), TRIM( MERGE( 'one subtree', 'split tree ', ii == 1 ) )
        CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
-       IF ( ii == 2 .AND. is == 1 )                                           &
+       IF ( ii == 2 .AND. is == 1 )                                            &
          CALL report( inform%nparts > 1, TRIM( lab ) // ': tree is split' )
        CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
-       ok = inform%flag == 0
+       ok = inform%status == 0
 
 !  full solve, and job = 1 alone
 
        x = b
        CALL SLBLT_solve( nrhs, x, n, akeep, fkeep, control, inform )
-       ok = ok .AND. inform%flag == 0
+       ok = ok .AND. inform%status == 0
        y = b
        CALL SLBLT_solve( nrhs, y, n, akeep, fkeep, control, inform,            &
                          job = 1_ip_ )
-       ok = ok .AND. inform%flag == 0
+       ok = ok .AND. inform%status == 0
        DO r = 1, nrhs
          yy = DOT_PRODUCT( y( :, r ), y( :, r ) )
          bx = DOT_PRODUCT( b( :, r ), x( :, r ) )
@@ -1004,7 +1022,7 @@
 
        CALL SLBLT_solve( nrhs, y, n, akeep, fkeep, control, inform,            &
                          job = 3_ip_ )
-       ok = inform%flag == 0
+       ok = inform%status == 0
        DO r = 1, nrhs
          be = backward_error( n, ptr, row, val, y( :, r ), b( :, r ) )
          ok = ok .AND. be <= tol
@@ -1034,34 +1052,34 @@
    CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
    CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv,   &
                              d = d )
-   CALL report_flag( inform%flag, SLBLT_ERROR_NOT_LDLT,                        &
+   CALL report_flag( inform%status, GALAHAD_error_factorization_type,          &
                      'enquire_indef after posdef factor' )
    d = one
    CALL SLBLT_alter( d, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_NOT_LDLT,                        &
+   CALL report_flag( inform%status, GALAHAD_error_factorization_type,          &
                      'alter after posdef factor' )
    CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, dp )
-   CALL report( inform%flag == 0 .AND. ALL( dp > zero ),                       &
+   CALL report( inform%status == 0 .AND. ALL( dp > zero ),                     &
                 'enquire_posdef gives positive diagonal' )
 
 !  indefinite factorization: enquire_posdef must be rejected
 
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
    CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, dp )
-   CALL report_flag( inform%flag, SLBLT_ERROR_NOT_LLT,                         &
+   CALL report_flag( inform%status, GALAHAD_error_factorization_type,          &
                      'enquire_posdef after indefinite factor' )
 
 !  enquire then alter with the same D must leave the solution unchanged
 
    CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv,   &
                              d = d )
-   CALL report( inform%flag == 0, 'enquire_indef after indefinite factor' )
+   CALL report( inform%status == 0, 'enquire_indef after indefinite factor' )
    CALL SLBLT_alter( d, akeep, fkeep, control, inform )
    CALL make_solution( 5_ip_, xs )
    CALL symv( 5_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag == 0 .AND.                                         &
+   CALL report( inform%status == 0 .AND.                                       &
                 backward_error( 5_ip_, ptr, row, val, x, b ) <= tol,           &
                 'alter with unchanged D keeps solution' )
    CALL SLBLT_free( akeep, fkeep, flag )
@@ -1077,15 +1095,15 @@
    CALL quiet( control )
    control%scaling = 3                       ! needs ordering = 2
    control%ordering = 1
-   CALL full_solve( 'scaling = 3 without matching ordering', 6_ip_, ptr, row, &
+   CALL full_solve( 'scaling = 3 without matching ordering', 6_ip_, ptr, row,  &
                     val, control, .FALSE., .TRUE.,                             &
-                    expected_flag_factor = SLBLT_ERROR_NO_SAVED_SCALING )
+                    expected_flag_factor = GALAHAD_error_bad_scaling )
 
 !  ordering = 2 with scaling /= 3 raises a warning but still solves
 
    control%ordering = 2
    control%scaling = 0
-   CALL full_solve( 'ordering = 2 with scaling = 0 (warning 8)', 6_ip_, ptr,  &
+   CALL full_solve( 'ordering = 2 with scaling = 0 (warning 8)', 6_ip_, ptr,   &
                     row, val, control, .FALSE., .TRUE.,                        &
                     expected_flag_factor = SLBLT_WARNING_MATCH_ORD_NO_SCALE )
    END SUBROUTINE case_no_saved_scaling
@@ -1106,15 +1124,15 @@
    CALL quiet( control )
    control%ordering = 0
    val = - 3.0_rp_
-   CALL full_solve( 'n = 1, negative entry, indefinite', 1_ip_, ptr, row,     &
+   CALL full_solve( 'n = 1, negative entry, indefinite', 1_ip_, ptr, row,      &
                     val, control, .FALSE., .TRUE., order = (/ 1_ip_ /) )
    val = 2.0_rp_
-   CALL full_solve( 'n = 1, positive entry, posdef', 1_ip_, ptr, row,         &
+   CALL full_solve( 'n = 1, positive entry, posdef', 1_ip_, ptr, row,          &
                     val, control, .TRUE., .TRUE., order = (/ 1_ip_ /) )
    val = - 3.0_rp_
-   CALL full_solve( 'n = 1, negative entry, posdef rejected', 1_ip_, ptr,     &
+   CALL full_solve( 'n = 1, negative entry, posdef rejected', 1_ip_, ptr,      &
                     row, val, control, .TRUE., .TRUE., order = (/ 1_ip_ /),    &
-                    expected_flag_factor = SLBLT_ERROR_NOT_POS_DEF )
+                    expected_flag_factor = GALAHAD_error_inertia )
 
 !  inertia and D for n = 1
 
@@ -1154,19 +1172,19 @@
    control%action = .TRUE.
    CALL SLBLT_analyse( .TRUE., 6_ip_, ptr, row, akeep, control, inform )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_WARNING_FACT_SINGULAR,                 &
+   CALL report_flag( inform%status, SLBLT_WARNING_FACT_SINGULAR,               &
                      'singular Laplacian, action = .true.' )
    CALL report( inform%matrix_rank == 5, 'singular Laplacian rank = n - 1' )
    CALL make_solution( 6_ip_, xs )
    CALL symv( 6_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND. ALL( ABS( x ) <= HUGE( one ) ) .AND.    &
+   CALL report( inform%status >= 0 .AND. ALL( ABS( x ) <= HUGE( one ) ) .AND.  &
                 backward_error( 6_ip_, ptr, row, val, x, b ) <= tol,           &
                 'singular Laplacian, consistent rhs solved' )
    control%action = .FALSE.
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_SINGULAR,                        &
+   CALL report_flag( inform%status, GALAHAD_error_singular,                    &
                      'singular Laplacian, action = .false.' )
    CALL SLBLT_free( akeep, fkeep, flag )
 
@@ -1176,10 +1194,10 @@
    control%action = .TRUE.
    CALL SLBLT_analyse( .TRUE., 6_ip_, ptr, row, akeep, control, inform )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report( inform%flag == SLBLT_WARNING_FACT_SINGULAR .AND.               &
+   CALL report( inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.             &
                 inform%matrix_rank == 0, 'zero matrix: rank 0 warning' )
    CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
-   CALL report_flag( inform%flag, SLBLT_ERROR_NOT_POS_DEF,                     &
+   CALL report_flag( inform%status, GALAHAD_error_inertia,                     &
                      'zero matrix: posdef rejected' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_singular
@@ -1206,21 +1224,21 @@
    CALL SLBLT_analyse( .TRUE., 2_ip_, p2, r2, akeep, control, inform,          &
                        order = piv )
    CALL SLBLT_factor( .FALSE., v2, akeep, fkeep, control, inform )
-   CALL report( inform%flag == 0 .AND. inform%num_two == 1 .AND.               &
+   CALL report( inform%status == 0 .AND. inform%num_two == 1 .AND.             &
                 inform%num_neg == 1, '[0 1; 1 0]: one 2x2 pivot, inertia' )
    CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv,   &
                              d = d )
-   CALL report( inform%flag == 0 .AND. piv( 1 ) < 0 .AND. piv( 2 ) < 0,        &
+   CALL report( inform%status == 0 .AND. piv( 1 ) < 0 .AND. piv( 2 ) < 0,      &
                 '[0 1; 1 0]: piv_order flags a 2x2 block' )
    CALL SLBLT_free( akeep, fkeep, flag )
-   CALL full_solve( '[0 1; 1 0] solve', 2_ip_, p2, r2, v2, control,           &
+   CALL full_solve( '[0 1; 1 0] solve', 2_ip_, p2, r2, v2, control,            &
                     .FALSE., .TRUE., order = (/ 1_ip_, 2_ip_ /) )
 
 !  KKT system with 40 zero diagonals
 
    control%ordering = 1
    CALL kkt( 60_ip_, 40_ip_, ptr, row, val )
-   CALL full_solve( 'KKT 100x100 with zero (2,2) block', 100_ip_, ptr, row,   &
+   CALL full_solve( 'KKT 100x100 with zero (2,2) block', 100_ip_, ptr, row,    &
                     val, control, .FALSE., .TRUE., inform_out = inform )
    CALL report( inform%num_neg == 40, 'KKT inertia: 40 negative pivots' )
    END SUBROUTINE case_zero_diagonal_2x2
@@ -1242,27 +1260,28 @@
 
    CALL kkt( 30_ip_, 20_ip_, ptr, row, val )
    val = val * big
-   CALL full_solve( 'KKT scaled by HUGE**0.25', n, ptr, row, val, control,    &
+   CALL full_solve( 'KKT scaled by HUGE**0.25', n, ptr, row, val, control,     &
                     .FALSE., .TRUE. )
 
-!  uniformly tiny entries: smaller than control%small, so with the default
-!  small every pivot is treated as zero unless scaling is used, or small = 0
+!  uniformly tiny entries: smaller than control%absolute_pivot_tolerance,
+!  so with the default value every pivot is treated as zero unless scaling
+!  is used, or absolute_pivot_tolerance = 0
 
    CALL kkt( 30_ip_, 20_ip_, ptr, row, val )
    val = val * tiny_s
-   IF ( tiny_s < control%small ) THEN
+   IF ( tiny_s < control%absolute_pivot_tolerance ) THEN
      control%action = .FALSE.
-     CALL full_solve( 'KKT scaled by TINY**0.25, default small: singular',    &
+     CALL full_solve( 'KKT scaled by TINY**0.25, default small: singular',     &
                       n, ptr, row, val, control, .FALSE., .TRUE.,              &
-                      expected_flag_factor = SLBLT_ERROR_SINGULAR )
+                      expected_flag_factor = GALAHAD_error_singular )
      control%action = .TRUE.
    END IF
-   control%small = zero
-   CALL full_solve( 'KKT scaled by TINY**0.25, small = 0', n, ptr, row, val,  &
+   control%absolute_pivot_tolerance = zero
+   CALL full_solve( 'KKT scaled by TINY**0.25, small = 0', n, ptr, row, val,   &
                     control, .FALSE., .TRUE. )
-   control%small = 1.0E-20_rp_
+   control%absolute_pivot_tolerance = 1.0E-20_rp_
    control%scaling = 4
-   CALL full_solve( 'KKT scaled by TINY**0.25, equilibration scaling', n,     &
+   CALL full_solve( 'KKT scaled by TINY**0.25, equilibration scaling', n,      &
                     ptr, row, val, control, .FALSE., .TRUE. )
    control%scaling = 0
 
@@ -1277,7 +1296,7 @@
    END DO
    DO j = 1, 4, 3                            ! Hungarian and equilibration
      control%scaling = j
-     CALL full_solve( 'badly scaled tridiag, scaling = ' // CHAR( 48 + j ),   &
+     CALL full_solve( 'badly scaled tridiag, scaling = ' // CHAR( 48 + j ),    &
                       n, ptr, row, val, control, .FALSE., .TRUE. )
    END DO
    control%scaling = 0
@@ -1302,9 +1321,9 @@
    REAL( rp_ ), ALLOCATABLE :: val( : )
    CALL quiet( control )
    CALL tridiag( 20_ip_, 4.0_rp_, one, .TRUE., ptr, row, val )
-   CALL full_solve( 'indefinite matrix with posdef = .true. rejected',        &
+   CALL full_solve( 'indefinite matrix with posdef = .true. rejected',         &
                     20_ip_, ptr, row, val, control, .TRUE., .TRUE.,            &
-                    expected_flag_factor = SLBLT_ERROR_NOT_POS_DEF )
+                    expected_flag_factor = GALAHAD_error_inertia )
 
 !  positive semi-definite (singular) matrix with posdef = .true.
 
@@ -1314,10 +1333,10 @@
    CALL tridiag( 20_ip_, 2.0_rp_, - one, .FALSE., ptr, row, val )
    val( 1 ) = one ; val( SIZE( val ) ) = one
    control%ordering = 0
-   CALL full_solve( 'semidefinite matrix with posdef = .true. rejected',      &
+   CALL full_solve( 'semidefinite matrix with posdef = .true. rejected',       &
                     20_ip_, ptr, row, val, control, .TRUE., .TRUE.,            &
                     order = (/ ( i, i = 1, 20 ) /),                            &
-                    expected_flag_factor = SLBLT_ERROR_NOT_POS_DEF )
+                    expected_flag_factor = GALAHAD_error_inertia )
    END SUBROUTINE case_not_posdef
 
    SUBROUTINE case_large_n( )
@@ -1329,12 +1348,12 @@
    INTEGER( ip_ ), PARAMETER :: n = 100000
    CALL quiet( control )
    CALL tridiag( n, 4.0_rp_, - one, .FALSE., ptr, row, val )
-   CALL full_solve( 'n = 100000 SPD tridiag, posdef', n, ptr, row, val,       &
+   CALL full_solve( 'n = 100000 SPD tridiag, posdef', n, ptr, row, val,        &
                     control, .TRUE., .TRUE., inform_out = inform )
    CALL report( inform%num_neg == 0 .AND. inform%matrix_rank == n,             &
                 'n = 100000 SPD: rank n, no negative pivots' )
    CALL tridiag( n, 4.0_rp_, one, .TRUE., ptr, row, val )
-   CALL full_solve( 'n = 100000 indefinite tridiag, check = .false.', n,      &
+   CALL full_solve( 'n = 100000 indefinite tridiag, check = .false.', n,       &
                     ptr, row, val, control, .FALSE., .FALSE.,                  &
                     inform_out = inform )
    CALL report( inform%num_neg == n / 2, 'n = 100000 indefinite inertia' )
@@ -1360,9 +1379,9 @@
    a = (/ 4.0_rp_, one, 4.0_rp_, 0.5_rp_, 3.0_rp_, one, 7.0_rp_, 0.5_rp_ /)
    CALL SLBLT_analyse_coord( 3_ip_, 8_long_, irn, jcn, akeep, control, inform, &
                              val = a )
-   CALL report( inform%flag == SLBLT_WARNING_DUP_AND_OOR .OR.                  &
-                inform%flag == SLBLT_WARNING_DUP_IDX .OR.                      &
-                inform%flag == SLBLT_WARNING_IDX_OOR,                          &
+   CALL report( inform%status == SLBLT_WARNING_DUP_AND_OOR .OR.                &
+                inform%status == SLBLT_WARNING_DUP_IDX .OR.                    &
+                inform%status == SLBLT_WARNING_IDX_OOR,                        &
                 'analyse_coord flags dup/out-of-range' )
    CALL report( inform%matrix_outrange == 1, 'analyse_coord counts 1 oor' )
    CALL SLBLT_factor( .FALSE., a, akeep, fkeep, control, inform )
@@ -1371,7 +1390,7 @@
    CALL symv( 3_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 3_ip_, ptr, row, val, x, b ) <= tol,           &
                 'analyse_coord: upper entries mirrored, dups summed' )
    CALL SLBLT_free( akeep, fkeep, flag )
@@ -1400,7 +1419,7 @@
    CALL symv( 18_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 18_ip_, ptr, row, val, x, b ) <= tol,          &
                 '32-bit ptr analyse/factor, check = .false.' )
    CALL SLBLT_free( akeep, fkeep, flag )
@@ -1420,19 +1439,19 @@
    CALL kkt( 50_ip_, 30_ip_, ptr, row, val )
    control%ordering = 0
    order = (/ ( i, i = 1, 80 ) /)
-   CALL full_solve( 'ordering = 0, identity order', 80_ip_, ptr, row, val,    &
+   CALL full_solve( 'ordering = 0, identity order', 80_ip_, ptr, row, val,     &
                     control, .FALSE., .TRUE., order = order )
    order = (/ ( 81 - i, i = 1, 80 ) /)
-   CALL full_solve( 'ordering = 0, reversed order', 80_ip_, ptr, row, val,    &
+   CALL full_solve( 'ordering = 0, reversed order', 80_ip_, ptr, row, val,     &
                     control, .FALSE., .TRUE., order = order )
    control%ordering = 1
-   CALL full_solve( 'ordering = 1 (nested dissection)', 80_ip_, ptr, row,     &
+   CALL full_solve( 'ordering = 1 (nested dissection)', 80_ip_, ptr, row,      &
                     val, control, .FALSE., .TRUE. )
    control%ordering = 2
    control%scaling = 3
-   CALL full_solve( 'ordering = 2 (matching) + scaling = 3', 80_ip_, ptr,     &
+   CALL full_solve( 'ordering = 2 (matching) + scaling = 3', 80_ip_, ptr,      &
                     row, val, control, .FALSE., .TRUE. )
-   CALL full_solve( 'ordering = 2, check = .false.', 80_ip_, ptr, row, val,   &
+   CALL full_solve( 'ordering = 2, check = .false.', 80_ip_, ptr, row, val,    &
                     control, .FALSE., .FALSE. )
    END SUBROUTINE case_orderings
 
@@ -1450,7 +1469,7 @@
    DO k = 1, SIZE( nem )
      control%nemin = nem( k )
      WRITE( lab, "( 'nemin = ', I0 )" ) nem( k )
-     CALL full_solve( TRIM( lab ), 320_ip_, ptr, row, val, control,           &
+     CALL full_solve( TRIM( lab ), 320_ip_, ptr, row, val, control,            &
                       .FALSE., .TRUE. )
    END DO
    END SUBROUTINE case_nemin
@@ -1469,7 +1488,7 @@
    DO k = 1, SIZE( sc )
      control%scaling = sc( k )
      WRITE( lab, "( 'scaling = ', I0 )" ) sc( k )
-     CALL full_solve( TRIM( lab ), 80_ip_, ptr, row, val, control,            &
+     CALL full_solve( TRIM( lab ), 80_ip_, ptr, row, val, control,             &
                       .FALSE., .TRUE. )
    END DO
 
@@ -1477,24 +1496,24 @@
 
    control%scaling = 1
    scale = zero
-   CALL full_solve( 'scaling = 1 returns scale', 80_ip_, ptr, row, val,       &
+   CALL full_solve( 'scaling = 1 returns scale', 80_ip_, ptr, row, val,        &
                     control, .FALSE., .TRUE., scale = scale )
    CALL report( ALL( scale > zero ), 'returned Hungarian scaling positive' )
    control%scaling = 0
-   CALL full_solve( 'scaling = 0 with user scale', 80_ip_, ptr, row, val,     &
+   CALL full_solve( 'scaling = 0 with user scale', 80_ip_, ptr, row, val,      &
                     control, .FALSE., .TRUE., scale = scale )
 
 !  extreme (but exact power-of-2) user scaling
 
    scale = 2.0_rp_ ** ( MAXEXPONENT( one ) / 4 )
-   CALL full_solve( 'user scale = 2**(maxexponent/4)', 80_ip_, ptr, row,      &
+   CALL full_solve( 'user scale = 2**(maxexponent/4)', 80_ip_, ptr, row,       &
                     val, control, .FALSE., .TRUE., scale = scale )
 
 !  auction parameters at non-default values
 
    control%scaling = 2
    control%auction%max_iterations = 1
-   CALL full_solve( 'auction scaling, max_iterations = 1', 80_ip_, ptr, row,  &
+   CALL full_solve( 'auction scaling, max_iterations = 1', 80_ip_, ptr, row,   &
                     val, control, .FALSE., .TRUE. )
    END SUBROUTINE case_scalings
 
@@ -1514,21 +1533,21 @@
      DO fpm = 0, 3
        control%pivot_method = pm
        control%failed_pivot_method = fpm
-       WRITE( lab, "( 'pivot_method = ', I0, ', failed_pivot_method = ',     &
+       WRITE( lab, "( 'pivot_method = ', I0, ', failed_pivot_method = ',       &
       &               I0 )" ) pm, fpm
-       CALL full_solve( TRIM( lab ), n, ptr, row, val, control, .FALSE.,      &
+       CALL full_solve( TRIM( lab ), n, ptr, row, val, control, .FALSE.,       &
                         .TRUE., inform_out = inform )
-       IF ( inform%flag >= 0 ) THEN
+       IF ( inform%status >= 0 ) THEN
          IF ( inform%num_neg /= 200 ) CALL report( .FALSE.,                    &
            TRIM( lab ) // ' inertia' )
        END IF
      END DO
    END DO
    control%pivot_method = 0                   ! out of range values
-   CALL full_solve( 'pivot_method = 0', n, ptr, row, val, control, .FALSE.,   &
+   CALL full_solve( 'pivot_method = 0', n, ptr, row, val, control, .FALSE.,    &
                     .TRUE. )
    control%pivot_method = 99
-   CALL full_solve( 'pivot_method = 99', n, ptr, row, val, control, .FALSE.,  &
+   CALL full_solve( 'pivot_method = 99', n, ptr, row, val, control, .FALSE.,   &
                     .TRUE. )
    END SUBROUTINE case_pivot_methods
 
@@ -1553,11 +1572,11 @@
    CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
    control%nemin = 64
    CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
-   ok = inform%flag >= 0
+   ok = inform%status >= 0
    DO k = 1, 5
      control%failed_pivot_method = methods( k )
      CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-     ok = ok .AND. inform%flag >= 0
+     ok = ok .AND. inform%status >= 0
      delays( k ) = inform%num_delay
      second( k ) = inform%not_second_pass
    END DO
@@ -1586,7 +1605,7 @@
    DO pm = 1, 3, 2
      control%pivot_method = pm
      DO k = 1, SIZE( uu )
-       control%u = uu( k )
+       control%relative_pivot_tolerance = uu( k )
        WRITE( lab, "( 'pivot_method = ', I0, ', u = ', ES8.1 )" ) pm, uu( k )
        IF ( uu( k ) < 1.0E-5_rp_ ) THEN
 
@@ -1594,9 +1613,9 @@
 !  diagonally dominant indefinite matrix; on the KKT matrix, at least the
 !  solution must stay finite
 
-         CALL full_solve( TRIM( lab ) // ', diag dominant', 160_ip_, ptrd,    &
+         CALL full_solve( TRIM( lab ) // ', diag dominant', 160_ip_, ptrd,     &
                           rowd, vald, control, .FALSE., .TRUE. )
-         CALL full_solve( TRIM( lab ) // ', KKT finite result', 160_ip_, ptr, &
+         CALL full_solve( TRIM( lab ) // ', KKT finite result', 160_ip_, ptr,  &
                           row, val, control, .FALSE., .TRUE.,                  &
                           finite_only = .TRUE. )
        ELSE
@@ -1604,7 +1623,7 @@
 !  moderate and large u (u > 0.5 is replaced by 0.5): expect an accurate
 !  solution
 
-         CALL full_solve( TRIM( lab ) // ', KKT', 160_ip_, ptr, row, val,     &
+         CALL full_solve( TRIM( lab ) // ', KKT', 160_ip_, ptr, row, val,      &
                           control, .FALSE., .TRUE. )
        END IF
      END DO
@@ -1643,7 +1662,7 @@
    control%ordering = 0
    control%nemin = 1
    control%pivot_method = 3
-   control%u = 0.5_rp_
+   control%relative_pivot_tolerance = 0.5_rp_
    CALL symv( n, ptr, row, val, xs, b )
    DO k = 1, 3
      WRITE( lab, "( 'TPP emergency pivot 4x4, order ', 4I2 )" ) orders( :, k )
@@ -1651,12 +1670,12 @@
      CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform,          &
                          order = order )
      CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-     IF ( inform%flag /= SLBLT_SUCCESS ) THEN
-       CALL report_flag( inform%flag, SLBLT_SUCCESS, TRIM( lab ) )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       CALL report_flag( inform%status, GALAHAD_ok, TRIM( lab ) )
      ELSE
        x = b
        CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-       CALL report( inform%flag == 0 .AND. inform%num_neg == 1 .AND.           &
+       CALL report( inform%status == 0 .AND. inform%num_neg == 1 .AND.         &
                     MAXVAL( ABS( x - xs ) ) <= tol, TRIM( lab ) )
      END IF
      CALL SLBLT_free( akeep, fkeep, flag )
@@ -1679,19 +1698,19 @@
 
    CALL tridiag( 10_ip_, one, zero, .FALSE., ptr, row, val )
    val( 3 : SIZE( val ) : 4 ) = 1.0E-3_rp_
-   control%small = 1.0E-2_rp_
+   control%absolute_pivot_tolerance = 1.0E-2_rp_
    control%action = .TRUE.
    CALL SLBLT_analyse( .TRUE., 10_ip_, ptr, row, akeep, control, inform )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report( inform%flag == SLBLT_WARNING_FACT_SINGULAR .AND.               &
+   CALL report( inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.             &
                 inform%matrix_rank == 5, 'small = 1e-2 zeroes 1e-3 pivots' )
-   control%small = HUGE( one )
+   control%absolute_pivot_tolerance = HUGE( one )
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report( inform%flag == SLBLT_WARNING_FACT_SINGULAR .AND.               &
+   CALL report( inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.             &
                 inform%matrix_rank == 0, 'small = HUGE: all pivots zero' )
-   control%small = - one                     ! negative: behaves like 0
+   control%absolute_pivot_tolerance = - one ! negative: behaves like 0
    CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-   CALL report( inform%flag == 0 .AND. inform%matrix_rank == 10,               &
+   CALL report( inform%status == 0 .AND. inform%matrix_rank == 10,             &
                 'small < 0: full rank' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_small
@@ -1722,17 +1741,17 @@
    control%action = .TRUE.
    DO is = 1, 2
      DO pm = 1, 3
-       control%small = smalls( is )
+       control%absolute_pivot_tolerance = smalls( is )
        control%pivot_method = pm
-       WRITE( lab, "( 'zero matrix, small = ', F4.1, ', pivot_method = ',    &
+       WRITE( lab, "( 'zero matrix, small = ', F4.1, ', pivot_method = ',      &
       &               I0 )" ) smalls( is ), pm
        CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
        CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-       ok = inform%flag == SLBLT_WARNING_FACT_SINGULAR .AND.                   &
+       ok = inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.                 &
             inform%matrix_rank == 0
        x = one
        CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-       ok = ok .AND. inform%flag >= 0 .AND. ALL( x == zero )
+       ok = ok .AND. inform%status >= 0 .AND. ALL( x == zero )
        CALL report( ok, TRIM( lab ) )
        CALL SLBLT_free( akeep, fkeep, flag )
      END DO
@@ -1759,7 +1778,7 @@
      WRITE( lab, "( 'block_size = ', I0 )" ) bs( k )
      CALL full_solve( TRIM( lab ), n, ptr, row, val, control, .FALSE., .TRUE. )
      control%pivot_method = 1
-     CALL full_solve( TRIM( lab ) // ', aggressive APP', n, ptr, row, val,    &
+     CALL full_solve( TRIM( lab ) // ', aggressive APP', n, ptr, row, val,     &
                       control, .FALSE., .TRUE. )
      control%pivot_method = 2
    END DO
@@ -1767,17 +1786,17 @@
    CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
    n = 500
    control%small_subtree_threshold = 0
-   CALL full_solve( 'small_subtree_threshold = 0', n, ptr, row, val,          &
+   CALL full_solve( 'small_subtree_threshold = 0', n, ptr, row, val,           &
                     control, .FALSE., .TRUE. )
    control%small_subtree_threshold = HUGE( 1_long_ )
-   CALL full_solve( 'small_subtree_threshold = HUGE', n, ptr, row, val,       &
+   CALL full_solve( 'small_subtree_threshold = HUGE', n, ptr, row, val,        &
                     control, .FALSE., .TRUE. )
    control%small_subtree_threshold = 4 * 10 ** 6
    control%multiplier = 1.0_rp_
-   CALL full_solve( 'multiplier = 1.0', n, ptr, row, val, control, .FALSE.,   &
+   CALL full_solve( 'multiplier = 1.0', n, ptr, row, val, control, .FALSE.,    &
                     .TRUE. )
    control%multiplier = 10.0_rp_
-   CALL full_solve( 'multiplier = 10.0', n, ptr, row, val, control, .FALSE.,  &
+   CALL full_solve( 'multiplier = 10.0', n, ptr, row, val, control, .FALSE.,   &
                     .TRUE. )
    END SUBROUTINE case_blocking_and_threads
 
@@ -1801,11 +1820,11 @@
    DO lv = 1, SIZE( levels )
      OPEN( out, STATUS = 'SCRATCH' )
      control%print_level = levels( lv )
-     control%unit_diagnostics = out
-     control%unit_error = out
-     control%unit_warning = out
+     control%out = out
+     control%error = out
+     control%warning = out
      WRITE( lab, "( 'print_level = ', I0, ' to scratch unit' )" ) levels( lv )
-     CALL full_solve( TRIM( lab ), 30_ip_, ptr, row, val, control, .FALSE.,   &
+     CALL full_solve( TRIM( lab ), 30_ip_, ptr, row, val, control, .FALSE.,    &
                       .TRUE. )
      control%ordering = 7                     ! provoke an error message
      CALL SLBLT_analyse( .TRUE., 30_ip_, ptr, row, akeep, control, inform )
@@ -1837,10 +1856,10 @@
 !  negative units with high print level must not write anything / crash
 
    control%print_level = 3
-   control%unit_diagnostics = - 1
-   control%unit_error = - 1
-   control%unit_warning = - 1
-   CALL full_solve( 'print_level = 3 with negative units', 30_ip_, ptr, row,  &
+   control%out = - 1
+   control%error = - 1
+   control%warning = - 1
+   CALL full_solve( 'print_level = 3 with negative units', 30_ip_, ptr, row,   &
                     val, control, .FALSE., .TRUE. )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_printing
@@ -1864,16 +1883,16 @@
    ALLOCATE( v( SIZE( val ) ), x( n ), b( n ), xs( n ) )
    CALL make_solution( n, xs )
    CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
-   ok = inform%flag >= 0
+   ok = inform%status >= 0
    DO it = 1, 5
      v = val * REAL( it, rp_ )
      IF ( MOD( it, 2 ) == 0 ) v = - v
      CALL SLBLT_factor( .FALSE., v, akeep, fkeep, control, inform )
-     ok = ok .AND. inform%flag >= 0
+     ok = ok .AND. inform%status >= 0
      CALL symv( n, ptr, row, v, xs, b )
      x = b
      CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-     ok = ok .AND. inform%flag >= 0 .AND.                                      &
+     ok = ok .AND. inform%status >= 0 .AND.                                    &
           backward_error( n, ptr, row, v, x, b ) <= tol
    END DO
    CALL report( ok, 'refactorize 5 times with one analyse' )
@@ -1888,7 +1907,7 @@
    CALL symv( 17_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-   CALL report( inform%flag >= 0 .AND.                                         &
+   CALL report( inform%status >= 0 .AND.                                       &
                 backward_error( 17_ip_, ptr, row, val, x, b ) <= tol,          &
                 're-analyse used akeep with new matrix' )
 
@@ -1901,7 +1920,8 @@
    CALL symv( 17_ip_, ptr, row, val, xs, b )
    x = b
    CALL SLBLT_solve( x, akeep, fkeep, control, inform, job = 2_ip_ )
-   CALL report( inform%flag == 0, 'posdef then indefinite factor in one fkeep' )
+   CALL report( inform%status == 0,                                            &
+                'posdef then indefinite factor in one fkeep' )
    CALL SLBLT_free( akeep, fkeep, flag )
    CALL report_flag( flag, 0_ip_, 'final free' )
    END SUBROUTINE case_refactor_reuse
@@ -1917,7 +1937,7 @@
 !  r's node and eliminated with r as a 2x2 pivot. With the natural order,
 !  nemin = 1 and max_load_inbalance = 1.0 the tree is split so that z and r
 !  lie in different subtrees, and the delay has to be passed from the child
-!  subtree to its parent. This used to fail with SLBLT_ERROR_SINGULAR
+!  subtree to its parent. This used to fail with GALAHAD_error_singular
 
    SUBROUTINE case_subtree_delay_3x3( )
    INTEGER( ip_ ), PARAMETER :: n = 3
@@ -1954,13 +1974,13 @@
 
      IF ( k == 1 ) CALL report( nparts == 2, TRIM( lab ) // ': 2 subtrees' )
      CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
-     CALL report_flag( inform%flag, SLBLT_SUCCESS, TRIM( lab ) // ': factor' )
+     CALL report_flag( inform%status, GALAHAD_ok, TRIM( lab ) // ': factor' )
      CALL report( inform%num_delay == 1 .AND. inform%num_neg == 1 .AND.        &
                   inform%num_two == 1 .AND. inform%matrix_rank == n,           &
                   TRIM( lab ) // ': delays, inertia, rank' )
      x = b
      CALL SLBLT_solve( x, akeep, fkeep, control, inform )
-     CALL report( inform%flag == 0 .AND. MAXVAL( ABS( x - xs ) ) <= tol,       &
+     CALL report( inform%status == 0 .AND. MAXVAL( ABS( x - xs ) ) <= tol,     &
                   TRIM( lab ) // ': solution (1, 2, 3)' )
      CALL SLBLT_free( akeep, fkeep, flag )
    END DO
@@ -1979,11 +1999,11 @@
    n = 500
    control%nemin = 128
    control%max_load_inbalance = HUGE( 1.0 )
-   CALL full_solve( 'max_load_inbalance = HUGE', n, ptr, row, val, control,   &
+   CALL full_solve( 'max_load_inbalance = HUGE', n, ptr, row, val, control,    &
                     .FALSE., .TRUE. )
    control%max_load_inbalance = 1.2
    control%ignore_numa = .FALSE.
-   CALL full_solve( 'ignore_numa = .false.', n, ptr, row, val, control,       &
+   CALL full_solve( 'ignore_numa = .false.', n, ptr, row, val, control,        &
                     .FALSE., .TRUE. )
    control%ignore_numa = .TRUE.
 
@@ -1991,13 +2011,13 @@
 
    CALL tridiag( n, 4.0_rp_, - one, .FALSE., ptr, row, val )
    control%max_load_inbalance = 1.0
-   CALL full_solve( 'max_load_inbalance = 1.0, SPD', n, ptr, row, val,        &
+   CALL full_solve( 'max_load_inbalance = 1.0, SPD', n, ptr, row, val,         &
                     control, .TRUE., .TRUE. )
 
 !  KKT matrix split into several subtrees (delays cross subtree boundaries)
 
    CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
-   CALL full_solve( 'max_load_inbalance = 1.0, KKT', n, ptr, row, val,        &
+   CALL full_solve( 'max_load_inbalance = 1.0, KKT', n, ptr, row, val,         &
                     control, .FALSE., .TRUE. )
    END SUBROUTINE case_subtree_partition
 

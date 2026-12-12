@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 13:30 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -52,9 +52,9 @@
     TYPE, BIND( C ) :: slblt_control_type
        INTEGER ( KIND = ipc_ ) :: array_base
        INTEGER ( KIND = ipc_ ) :: print_level
-       INTEGER ( KIND = ipc_ ) :: unit_diagnostics
-       INTEGER ( KIND = ipc_ ) :: unit_error
-       INTEGER ( KIND = ipc_ ) :: unit_warning
+       INTEGER ( KIND = ipc_ ) :: out
+       INTEGER ( KIND = ipc_ ) :: error
+       INTEGER ( KIND = ipc_ ) :: warning
        INTEGER ( KIND = ipc_ ) :: ordering
        INTEGER ( KIND = ipc_ ) :: nemin
        LOGICAL ( KIND = C_BOOL ) :: ignore_numa
@@ -64,8 +64,8 @@
        INTEGER ( KIND = ipc_ ) :: block_size
        LOGICAL ( KIND = C_BOOL ) :: action
        INTEGER ( KIND = ipc_ ) :: pivot_method
-       REAL ( KIND = rpc_ ) :: small
-       REAL ( KIND = rpc_ ) :: u
+       REAL ( KIND = rpc_ ) :: absolute_pivot_tolerance
+       REAL ( KIND = rpc_ ) :: relative_pivot_tolerance
        TYPE ( nodend_control_type ) :: nodend_control
        REAL ( KIND = rpc_ ) :: multiplier
 !     type(auction_control) :: auction
@@ -75,7 +75,7 @@
     END TYPE slblt_control_type
 
     TYPE, BIND( C ) :: slblt_inform_type
-       INTEGER ( KIND = ipc_ ) :: flag
+       INTEGER ( KIND = ipc_ ) :: status
        INTEGER ( KIND = ipc_ ) :: matrix_dup
        INTEGER ( KIND = ipc_ ) :: matrix_missing_diag
        INTEGER ( KIND = ipc_ ) :: matrix_outrange
@@ -89,7 +89,8 @@
        INTEGER ( KIND = ipc_ ) :: num_neg
        INTEGER ( KIND = ipc_ ) :: num_sup
        INTEGER ( KIND = ipc_ ) :: num_two
-       INTEGER ( KIND = ipc_ ) :: stat
+       INTEGER ( KIND = ipc_ ) :: alloc_status
+       CHARACTER ( KIND = C_CHAR ), DIMENSION( 81 ) :: bad_alloc
 !    type(auction_inform) :: auction
        TYPE ( nodend_inform_type ) :: nodend_inform
        INTEGER ( KIND = ipc_ ) :: not_first_pass
@@ -114,9 +115,9 @@
 
     cindexed = ccontrol%array_base == 0
     fcontrol%print_level = ccontrol%print_level
-    fcontrol%unit_diagnostics = ccontrol%unit_diagnostics
-    fcontrol%unit_error = ccontrol%unit_error
-    fcontrol%unit_warning = ccontrol%unit_warning
+    fcontrol%out = ccontrol%out
+    fcontrol%error = ccontrol%error
+    fcontrol%warning = ccontrol%warning
     fcontrol%ordering = ccontrol%ordering
     fcontrol%nemin = ccontrol%nemin
     fcontrol%ignore_numa = ccontrol%ignore_numa
@@ -126,8 +127,8 @@
     fcontrol%block_size = ccontrol%block_size
     fcontrol%action = ccontrol%action
     fcontrol%pivot_method = ccontrol%pivot_method
-    fcontrol%small = ccontrol%small
-    fcontrol%u = ccontrol%u
+    fcontrol%absolute_pivot_tolerance = ccontrol%absolute_pivot_tolerance
+    fcontrol%relative_pivot_tolerance = ccontrol%relative_pivot_tolerance
     CALL copy_nodend_control_in( ccontrol%nodend_control,                      &
                                  fcontrol%nodend_control )
     fcontrol%multiplier = ccontrol%multiplier
@@ -142,8 +143,9 @@
     SUBROUTINE copy_inform_out( finform, cinform )
     TYPE ( f_slblt_inform_type ), INTENT( IN ) :: finform
     TYPE ( slblt_inform_type ), INTENT( OUT ) :: cinform
+    INTEGER ( KIND = ip_ ) :: i, l
 
-    cinform%flag = finform%flag
+    cinform%status = finform%status
     cinform%matrix_dup = finform%matrix_dup
     cinform%matrix_missing_diag = finform%matrix_missing_diag
     cinform%matrix_outrange = finform%matrix_outrange
@@ -157,7 +159,12 @@
     cinform%num_neg = finform%num_neg
     cinform%num_sup = finform%num_sup
     cinform%num_two = finform%num_two
-    cinform%stat = finform%stat
+    cinform%alloc_status = finform%alloc_status
+    l = LEN( finform%bad_alloc )
+    DO i = 1, l
+      cinform%bad_alloc( i ) = finform%bad_alloc( i : i )
+    END DO
+    cinform%bad_alloc( l + 1 ) = C_NULL_CHAR
     CALL copy_nodend_inform_out( finform%nodend_inform, cinform%nodend_inform )
     cinform%not_first_pass = finform%not_first_pass
     cinform%not_second_pass = finform%not_second_pass
@@ -187,9 +194,9 @@
 
   ccontrol%array_base              = 0 ! C
   ccontrol%print_level             = default_control%print_level
-  ccontrol%unit_diagnostics        = default_control%unit_diagnostics
-  ccontrol%unit_error              = default_control%unit_error
-  ccontrol%unit_warning            = default_control%unit_warning
+  ccontrol%out                     = default_control%out
+  ccontrol%error                   = default_control%error
+  ccontrol%warning                 = default_control%warning
   ccontrol%ordering                = default_control%ordering
   ccontrol%nemin                   = default_control%nemin
   ccontrol%ignore_numa             = default_control%ignore_numa
@@ -199,8 +206,10 @@
   ccontrol%block_size          = default_control%block_size
   ccontrol%action                  = default_control%action
   ccontrol%pivot_method            = default_control%pivot_method
-  ccontrol%small                   = default_control%small
-  ccontrol%u                       = default_control%u
+  ccontrol%absolute_pivot_tolerance                                            &
+    = default_control%absolute_pivot_tolerance
+  ccontrol%relative_pivot_tolerance                                            &
+    = default_control%relative_pivot_tolerance
   CALL copy_nodend_control_out( default_control%nodend_control,                &
                                 ccontrol%nodend_control )
   ccontrol%multiplier              = default_control%multiplier
@@ -329,7 +338,7 @@ close(99)
 !  C interface to fortrans sids_analyse with 32-bit pointers
 !  ---------------------------------------------------------
 
-  SUBROUTINE slblt_analyse_ptr32( ccheck, n, corder, cptr, crow, cval, &
+  SUBROUTINE slblt_analyse_ptr32( ccheck, n, corder, cptr, crow, cval,         &
                                         cakeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE
@@ -443,7 +452,7 @@ close(99)
 !  C interface to fortrans sids_analyse_coord
 !  ------------------------------------------
 
-  SUBROUTINE slblt_analyse_coord( n, corder, ne, crow, ccol, cval,     &
+  SUBROUTINE slblt_analyse_coord( n, corder, ne, crow, ccol, cval,             &
                                           cakeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE
@@ -554,7 +563,7 @@ close(99)
 !  C interface to fortran slblt_factor
 !  -----------------------------------
 
-  SUBROUTINE slblt_factor( cposdef, cptr, crow, val, cscale, cakeep,          &
+  SUBROUTINE slblt_factor( cposdef, cptr, crow, val, cscale, cakeep,           &
                            cfkeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE

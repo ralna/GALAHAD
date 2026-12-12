@@ -3,9 +3,9 @@ export slblt_control_type
 struct slblt_control_type{T,INT}
   array_base::INT
   print_level::INT
-  unit_diagnostics::INT
-  unit_error::INT
-  unit_warning::INT
+  out::INT
+  error::INT
+  warning::INT
   ordering::INT
   nemin::INT
   ignore_numa::Bool
@@ -15,8 +15,8 @@ struct slblt_control_type{T,INT}
   block_size::INT
   action::Bool
   pivot_method::INT
-  small::T
-  u::T
+  absolute_pivot_tolerance::T
+  relative_pivot_tolerance::T
   nodend_control::nodend_control_type{INT}
   multiplier::T
   min_loadbalance::Float32
@@ -26,7 +26,7 @@ end
 export slblt_inform_type
 
 struct slblt_inform_type{T,INT}
-  flag::INT
+  status::INT
   matrix_dup::INT
   matrix_missing_diag::INT
   matrix_outrange::INT
@@ -40,7 +40,8 @@ struct slblt_inform_type{T,INT}
   num_neg::INT
   num_sup::INT
   num_two::INT
-  stat::INT
+  alloc_status::INT
+  bad_alloc::NTuple{81,Cchar}
   nodend_inform::nodend_inform_type{T,INT}
   not_first_pass::INT
   not_second_pass::INT

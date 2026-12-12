@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:38 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 
@@ -877,7 +877,7 @@
            WRITE( data%control%error,                                          &
            "( A, '   **  Error return ', I0, ' from SLS_analyse' )")           &
           prefix, inform%SLS_inform%status
-!       write(6,*) ' slblt flag ', inform%SLS_inform%slblt_inform%flag
+!       write(6,*) ' slblt flag ', inform%SLS_inform%slblt_inform%status
         inform%status = GALAHAD_error_analysis ; RETURN
       END IF
 

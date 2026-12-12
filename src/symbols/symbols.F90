@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-03 AT 13:31 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 
@@ -173,6 +173,10 @@
                               GALAHAD_error_norm_unknown = - 56
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_metis_memory = - 57
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_singular = - 58
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_factorization_type = - 59
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_scale = - 61
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
@@ -780,7 +784,7 @@
      CASE( GALAHAD_error_omp_env )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   the environment variables OMP_CANCELLATION and/or', /, A,    &
-      &       '   OMP_PROC_BIND have not been set to TRUE' )" ) &
+      &       '   OMP_PROC_BIND have not been set to TRUE' )" )                &
          prefix, routine, prefix, prefix
      CASE( GALAHAD_error_reformat )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
@@ -801,6 +805,14 @@
      CASE( GALAHAD_error_norm_unknown )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   The specified norm is unknown' )" )                          &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_singular )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   the matrix is singular' )" )                                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_factorization_type )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   the request does not match the factorization type' )" )      &
          prefix, routine, prefix
      CASE( GALAHAD_error_scale )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
@@ -876,7 +888,7 @@
          prefix, routine, prefix
      CASE( GALAHAD_error_optional )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
-      &       '   missing optional argument' )" )     &
+      &       '   missing optional argument' )" )                              &
          prefix, routine, prefix
      CASE( GALAHAD_error_max_evaluations )
        WRITE( out, "( /, A,  ' Warning return from ', A, ' -', /, A,           &
