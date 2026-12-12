@@ -2243,6 +2243,7 @@ struct slblt_control_type_s {
     int64_t small_subtree_threshold;
     int32_t block_size;
     bool action;
+    bool posdef;
     int32_t pivot_method;
     float absolute_pivot_tolerance;
     float relative_pivot_tolerance;
@@ -2266,6 +2267,7 @@ struct slblt_control_type_s_64 {
     int64_t small_subtree_threshold;
     int64_t block_size;
     bool action;
+    bool posdef;
     int64_t pivot_method;
     float absolute_pivot_tolerance;
     float relative_pivot_tolerance;
@@ -2351,6 +2353,24 @@ void slblt_enquire_indef_s(void *akeep, void *fkeep, struct slblt_control_type_s
 void slblt_enquire_indef_s_64(void *akeep, void *fkeep, struct slblt_control_type_s_64 *control, struct slblt_inform_type_s_64 *inform, int64_t *piv_order, float *d);
 void slblt_alter_s(float *d, void *akeep, void *fkeep, struct slblt_control_type_s *control, struct slblt_inform_type_s *inform);
 void slblt_alter_s_64(float *d, void *akeep, void *fkeep, struct slblt_control_type_s_64 *control, struct slblt_inform_type_s_64 *inform);
+void slblt_initialize_s(void **data, struct slblt_control_type_s *control, int32_t *status);
+void slblt_initialize_s_64(void **data, struct slblt_control_type_s_64 *control, int64_t *status);
+void slblt_read_specfile_s(struct slblt_control_type_s *control, char *specfile);
+void slblt_read_specfile_s_64(struct slblt_control_type_s_64 *control, char *specfile);
+void slblt_analyse_matrix_s(struct slblt_control_type_s *control, void **data, int32_t *status, int32_t n, char *type, int32_t ne, int32_t *row, int32_t *col, int32_t *ptr);
+void slblt_analyse_matrix_s_64(struct slblt_control_type_s_64 *control, void **data, int64_t *status, int64_t n, char *type, int64_t ne, int64_t *row, int64_t *col, int64_t *ptr);
+void slblt_reset_control_s(struct slblt_control_type_s *control, void **data, int32_t *status);
+void slblt_reset_control_s_64(struct slblt_control_type_s_64 *control, void **data, int64_t *status);
+void slblt_factorize_matrix_s(void **data, int32_t *status, int32_t ne, float *val);
+void slblt_factorize_matrix_s_64(void **data, int64_t *status, int64_t ne, float *val);
+void slblt_solve_system_s(void **data, int32_t *status, int32_t n, float *sol);
+void slblt_solve_system_s_64(void **data, int64_t *status, int64_t n, float *sol);
+void slblt_partial_solve_system_s(char *part, void **data, int32_t *status, int32_t n, float *sol);
+void slblt_partial_solve_system_s_64(char *part, void **data, int64_t *status, int64_t n, float *sol);
+void slblt_information_s(void **data, struct slblt_inform_type_s *inform, int32_t *status);
+void slblt_information_s_64(void **data, struct slblt_inform_type_s_64 *inform, int64_t *status);
+void slblt_terminate_s(void **data, struct slblt_control_type_s *control, struct slblt_inform_type_s *inform);
+void slblt_terminate_s_64(void **data, struct slblt_control_type_s_64 *control, struct slblt_inform_type_s_64 *inform);
 
 // C interface for SLS
 struct sls_control_type_s {

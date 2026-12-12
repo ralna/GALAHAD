@@ -8,7 +8,7 @@ sls_inform_type structure
 	:hidden:
 
 	struct_hsl_types.rst
-	struct_slblt_types.rst
+	struct_slblt_inform_type.rst
 
 .. ref-code-block:: julia
 	:class: doxyrest-overview-code-block

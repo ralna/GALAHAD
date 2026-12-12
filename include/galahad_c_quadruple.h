@@ -2243,6 +2243,7 @@ struct slblt_control_type_q {
     int64_t small_subtree_threshold;
     int32_t block_size;
     bool action;
+    bool posdef;
     int32_t pivot_method;
     __float128 absolute_pivot_tolerance;
     __float128 relative_pivot_tolerance;
@@ -2266,6 +2267,7 @@ struct slblt_control_type_q_64 {
     int64_t small_subtree_threshold;
     int64_t block_size;
     bool action;
+    bool posdef;
     int64_t pivot_method;
     __float128 absolute_pivot_tolerance;
     __float128 relative_pivot_tolerance;
@@ -2351,6 +2353,24 @@ void slblt_enquire_indef_q(void *akeep, void *fkeep, struct slblt_control_type_q
 void slblt_enquire_indef_q_64(void *akeep, void *fkeep, struct slblt_control_type_q_64 *control, struct slblt_inform_type_q_64 *inform, int64_t *piv_order, __float128 *d);
 void slblt_alter_q(__float128 *d, void *akeep, void *fkeep, struct slblt_control_type_q *control, struct slblt_inform_type_q *inform);
 void slblt_alter_q_64(__float128 *d, void *akeep, void *fkeep, struct slblt_control_type_q_64 *control, struct slblt_inform_type_q_64 *inform);
+void slblt_initialize_q(void **data, struct slblt_control_type_q *control, int32_t *status);
+void slblt_initialize_q_64(void **data, struct slblt_control_type_q_64 *control, int64_t *status);
+void slblt_read_specfile_q(struct slblt_control_type_q *control, char *specfile);
+void slblt_read_specfile_q_64(struct slblt_control_type_q_64 *control, char *specfile);
+void slblt_analyse_matrix_q(struct slblt_control_type_q *control, void **data, int32_t *status, int32_t n, char *type, int32_t ne, int32_t *row, int32_t *col, int32_t *ptr);
+void slblt_analyse_matrix_q_64(struct slblt_control_type_q_64 *control, void **data, int64_t *status, int64_t n, char *type, int64_t ne, int64_t *row, int64_t *col, int64_t *ptr);
+void slblt_reset_control_q(struct slblt_control_type_q *control, void **data, int32_t *status);
+void slblt_reset_control_q_64(struct slblt_control_type_q_64 *control, void **data, int64_t *status);
+void slblt_factorize_matrix_q(void **data, int32_t *status, int32_t ne, __float128 *val);
+void slblt_factorize_matrix_q_64(void **data, int64_t *status, int64_t ne, __float128 *val);
+void slblt_solve_system_q(void **data, int32_t *status, int32_t n, __float128 *sol);
+void slblt_solve_system_q_64(void **data, int64_t *status, int64_t n, __float128 *sol);
+void slblt_partial_solve_system_q(char *part, void **data, int32_t *status, int32_t n, __float128 *sol);
+void slblt_partial_solve_system_q_64(char *part, void **data, int64_t *status, int64_t n, __float128 *sol);
+void slblt_information_q(void **data, struct slblt_inform_type_q *inform, int32_t *status);
+void slblt_information_q_64(void **data, struct slblt_inform_type_q_64 *inform, int64_t *status);
+void slblt_terminate_q(void **data, struct slblt_control_type_q *control, struct slblt_inform_type_q *inform);
+void slblt_terminate_q_64(void **data, struct slblt_control_type_q_64 *control, struct slblt_inform_type_q_64 *inform);
 
 // C interface for SLS
 struct sls_control_type_q {

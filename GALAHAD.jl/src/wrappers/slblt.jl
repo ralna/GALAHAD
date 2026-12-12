@@ -14,6 +14,7 @@ struct slblt_control_type{T,INT}
   small_subtree_threshold::Int64
   block_size::INT
   action::Bool
+  posdef::Bool
   pivot_method::INT
   absolute_pivot_tolerance::T
   relative_pivot_tolerance::T
@@ -932,4 +933,469 @@ function slblt_alter(::Type{Float128}, ::Type{Int64}, d, akeep, fkeep, control,
                                                                                   Int64}},
                                                   inform::Ptr{slblt_inform_type{Float128,
                                                                                 Int64}})::Cvoid
+end
+
+export slblt_initialize
+
+function slblt_initialize(::Type{Float32}, ::Type{Int32}, data, control, status)
+  @ccall libgalahad_single.slblt_initialize_s(data::Ptr{Ptr{Cvoid}},
+                                              control::Ptr{slblt_control_type{Float32,
+                                                                              Int32}},
+                                              status::Ptr{Int32})::Cvoid
+  new_control = @set control[].array_base = Int32(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+function slblt_initialize(::Type{Float32}, ::Type{Int64}, data, control, status)
+  @ccall libgalahad_single_64.slblt_initialize_s_64(data::Ptr{Ptr{Cvoid}},
+                                                    control::Ptr{slblt_control_type{Float32,
+                                                                                    Int64}},
+                                                    status::Ptr{Int64})::Cvoid
+  new_control = @set control[].array_base = Int64(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+function slblt_initialize(::Type{Float64}, ::Type{Int32}, data, control, status)
+  @ccall libgalahad_double.slblt_initialize(data::Ptr{Ptr{Cvoid}},
+                                            control::Ptr{slblt_control_type{Float64,
+                                                                            Int32}},
+                                            status::Ptr{Int32})::Cvoid
+  new_control = @set control[].array_base = Int32(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+function slblt_initialize(::Type{Float64}, ::Type{Int64}, data, control, status)
+  @ccall libgalahad_double_64.slblt_initialize_64(data::Ptr{Ptr{Cvoid}},
+                                                  control::Ptr{slblt_control_type{Float64,
+                                                                                  Int64}},
+                                                  status::Ptr{Int64})::Cvoid
+  new_control = @set control[].array_base = Int64(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+function slblt_initialize(::Type{Float128}, ::Type{Int32}, data, control, status)
+  @ccall libgalahad_quadruple.slblt_initialize_q(data::Ptr{Ptr{Cvoid}},
+                                                 control::Ptr{slblt_control_type{Float128,
+                                                                                 Int32}},
+                                                 status::Ptr{Int32})::Cvoid
+  new_control = @set control[].array_base = Int32(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+function slblt_initialize(::Type{Float128}, ::Type{Int64}, data, control, status)
+  @ccall libgalahad_quadruple_64.slblt_initialize_q_64(data::Ptr{Ptr{Cvoid}},
+                                                       control::Ptr{slblt_control_type{Float128,
+                                                                                       Int64}},
+                                                       status::Ptr{Int64})::Cvoid
+  new_control = @set control[].array_base = Int64(1)
+  control[] = new_control[]
+  return Cvoid
+end
+
+export slblt_read_specfile
+
+function slblt_read_specfile(::Type{Float32}, ::Type{Int32}, control, specfile)
+  @ccall libgalahad_single.slblt_read_specfile_s(control::Ptr{slblt_control_type{Float32,
+                                                                                 Int32}},
+                                                 specfile::Ptr{Cchar})::Cvoid
+end
+
+function slblt_read_specfile(::Type{Float32}, ::Type{Int64}, control, specfile)
+  @ccall libgalahad_single_64.slblt_read_specfile_s_64(control::Ptr{slblt_control_type{Float32,
+                                                                                       Int64}},
+                                                       specfile::Ptr{Cchar})::Cvoid
+end
+
+function slblt_read_specfile(::Type{Float64}, ::Type{Int32}, control, specfile)
+  @ccall libgalahad_double.slblt_read_specfile(control::Ptr{slblt_control_type{Float64,
+                                                                               Int32}},
+                                               specfile::Ptr{Cchar})::Cvoid
+end
+
+function slblt_read_specfile(::Type{Float64}, ::Type{Int64}, control, specfile)
+  @ccall libgalahad_double_64.slblt_read_specfile_64(control::Ptr{slblt_control_type{Float64,
+                                                                                     Int64}},
+                                                     specfile::Ptr{Cchar})::Cvoid
+end
+
+function slblt_read_specfile(::Type{Float128}, ::Type{Int32}, control, specfile)
+  @ccall libgalahad_quadruple.slblt_read_specfile_q(control::Ptr{slblt_control_type{Float128,
+                                                                                    Int32}},
+                                                    specfile::Ptr{Cchar})::Cvoid
+end
+
+function slblt_read_specfile(::Type{Float128}, ::Type{Int64}, control, specfile)
+  @ccall libgalahad_quadruple_64.slblt_read_specfile_q_64(control::Ptr{slblt_control_type{Float128,
+                                                                                          Int64}},
+                                                          specfile::Ptr{Cchar})::Cvoid
+end
+
+export slblt_analyse_matrix
+
+function slblt_analyse_matrix(::Type{Float32}, ::Type{Int32}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_single.slblt_analyse_matrix_s(control::Ptr{slblt_control_type{Float32,
+                                                                                  Int32}},
+                                                  data::Ptr{Ptr{Cvoid}},
+                                                  status::Ptr{Int32}, n::Int32,
+                                                  type::Ptr{Cchar}, ne::Int32,
+                                                  row::Ptr{Int32},
+                                                  col::Ptr{Int32},
+                                                  ptr::Ptr{Int32})::Cvoid
+end
+
+function slblt_analyse_matrix(::Type{Float32}, ::Type{Int64}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_single_64.slblt_analyse_matrix_s_64(control::Ptr{slblt_control_type{Float32,
+                                                                                        Int64}},
+                                                        data::Ptr{Ptr{Cvoid}},
+                                                        status::Ptr{Int64},
+                                                        n::Int64,
+                                                        type::Ptr{Cchar},
+                                                        ne::Int64,
+                                                        row::Ptr{Int64},
+                                                        col::Ptr{Int64},
+                                                        ptr::Ptr{Int64})::Cvoid
+end
+
+function slblt_analyse_matrix(::Type{Float64}, ::Type{Int32}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_double.slblt_analyse_matrix(control::Ptr{slblt_control_type{Float64,
+                                                                                Int32}},
+                                                data::Ptr{Ptr{Cvoid}},
+                                                status::Ptr{Int32}, n::Int32,
+                                                type::Ptr{Cchar}, ne::Int32,
+                                                row::Ptr{Int32}, col::Ptr{Int32},
+                                                ptr::Ptr{Int32})::Cvoid
+end
+
+function slblt_analyse_matrix(::Type{Float64}, ::Type{Int64}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_double_64.slblt_analyse_matrix_64(control::Ptr{slblt_control_type{Float64,
+                                                                                      Int64}},
+                                                      data::Ptr{Ptr{Cvoid}},
+                                                      status::Ptr{Int64},
+                                                      n::Int64, type::Ptr{Cchar},
+                                                      ne::Int64, row::Ptr{Int64},
+                                                      col::Ptr{Int64},
+                                                      ptr::Ptr{Int64})::Cvoid
+end
+
+function slblt_analyse_matrix(::Type{Float128}, ::Type{Int32}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_quadruple.slblt_analyse_matrix_q(control::Ptr{slblt_control_type{Float128,
+                                                                                     Int32}},
+                                                     data::Ptr{Ptr{Cvoid}},
+                                                     status::Ptr{Int32}, n::Int32,
+                                                     type::Ptr{Cchar}, ne::Int32,
+                                                     row::Ptr{Int32},
+                                                     col::Ptr{Int32},
+                                                     ptr::Ptr{Int32})::Cvoid
+end
+
+function slblt_analyse_matrix(::Type{Float128}, ::Type{Int64}, control, data,
+                              status, n, type, ne, row, col, ptr)
+  @ccall libgalahad_quadruple_64.slblt_analyse_matrix_q_64(control::Ptr{slblt_control_type{Float128,
+                                                                                           Int64}},
+                                                           data::Ptr{Ptr{Cvoid}},
+                                                           status::Ptr{Int64},
+                                                           n::Int64,
+                                                           type::Ptr{Cchar},
+                                                           ne::Int64,
+                                                           row::Ptr{Int64},
+                                                           col::Ptr{Int64},
+                                                           ptr::Ptr{Int64})::Cvoid
+end
+
+export slblt_reset_control
+
+function slblt_reset_control(::Type{Float32}, ::Type{Int32}, control, data,
+                             status)
+  @ccall libgalahad_single.slblt_reset_control_s(control::Ptr{slblt_control_type{Float32,
+                                                                                 Int32}},
+                                                 data::Ptr{Ptr{Cvoid}},
+                                                 status::Ptr{Int32})::Cvoid
+end
+
+function slblt_reset_control(::Type{Float32}, ::Type{Int64}, control, data,
+                             status)
+  @ccall libgalahad_single_64.slblt_reset_control_s_64(control::Ptr{slblt_control_type{Float32,
+                                                                                       Int64}},
+                                                       data::Ptr{Ptr{Cvoid}},
+                                                       status::Ptr{Int64})::Cvoid
+end
+
+function slblt_reset_control(::Type{Float64}, ::Type{Int32}, control, data,
+                             status)
+  @ccall libgalahad_double.slblt_reset_control(control::Ptr{slblt_control_type{Float64,
+                                                                               Int32}},
+                                               data::Ptr{Ptr{Cvoid}},
+                                               status::Ptr{Int32})::Cvoid
+end
+
+function slblt_reset_control(::Type{Float64}, ::Type{Int64}, control, data,
+                             status)
+  @ccall libgalahad_double_64.slblt_reset_control_64(control::Ptr{slblt_control_type{Float64,
+                                                                                     Int64}},
+                                                     data::Ptr{Ptr{Cvoid}},
+                                                     status::Ptr{Int64})::Cvoid
+end
+
+function slblt_reset_control(::Type{Float128}, ::Type{Int32}, control, data,
+                             status)
+  @ccall libgalahad_quadruple.slblt_reset_control_q(control::Ptr{slblt_control_type{Float128,
+                                                                                    Int32}},
+                                                    data::Ptr{Ptr{Cvoid}},
+                                                    status::Ptr{Int32})::Cvoid
+end
+
+function slblt_reset_control(::Type{Float128}, ::Type{Int64}, control, data,
+                             status)
+  @ccall libgalahad_quadruple_64.slblt_reset_control_q_64(control::Ptr{slblt_control_type{Float128,
+                                                                                          Int64}},
+                                                          data::Ptr{Ptr{Cvoid}},
+                                                          status::Ptr{Int64})::Cvoid
+end
+
+export slblt_factorize_matrix
+
+function slblt_factorize_matrix(::Type{Float32}, ::Type{Int32}, data, status, ne,
+                                val)
+  @ccall libgalahad_single.slblt_factorize_matrix_s(data::Ptr{Ptr{Cvoid}},
+                                                    status::Ptr{Int32}, ne::Int32,
+                                                    val::Ptr{Float32})::Cvoid
+end
+
+function slblt_factorize_matrix(::Type{Float32}, ::Type{Int64}, data, status, ne,
+                                val)
+  @ccall libgalahad_single_64.slblt_factorize_matrix_s_64(data::Ptr{Ptr{Cvoid}},
+                                                          status::Ptr{Int64},
+                                                          ne::Int64,
+                                                          val::Ptr{Float32})::Cvoid
+end
+
+function slblt_factorize_matrix(::Type{Float64}, ::Type{Int32}, data, status, ne,
+                                val)
+  @ccall libgalahad_double.slblt_factorize_matrix(data::Ptr{Ptr{Cvoid}},
+                                                  status::Ptr{Int32}, ne::Int32,
+                                                  val::Ptr{Float64})::Cvoid
+end
+
+function slblt_factorize_matrix(::Type{Float64}, ::Type{Int64}, data, status, ne,
+                                val)
+  @ccall libgalahad_double_64.slblt_factorize_matrix_64(data::Ptr{Ptr{Cvoid}},
+                                                        status::Ptr{Int64},
+                                                        ne::Int64,
+                                                        val::Ptr{Float64})::Cvoid
+end
+
+function slblt_factorize_matrix(::Type{Float128}, ::Type{Int32}, data, status, ne,
+                                val)
+  @ccall libgalahad_quadruple.slblt_factorize_matrix_q(data::Ptr{Ptr{Cvoid}},
+                                                       status::Ptr{Int32},
+                                                       ne::Int32,
+                                                       val::Ptr{Float128})::Cvoid
+end
+
+function slblt_factorize_matrix(::Type{Float128}, ::Type{Int64}, data, status, ne,
+                                val)
+  @ccall libgalahad_quadruple_64.slblt_factorize_matrix_q_64(data::Ptr{Ptr{Cvoid}},
+                                                             status::Ptr{Int64},
+                                                             ne::Int64,
+                                                             val::Ptr{Float128})::Cvoid
+end
+
+export slblt_solve_system
+
+function slblt_solve_system(::Type{Float32}, ::Type{Int32}, data, status, n, sol)
+  @ccall libgalahad_single.slblt_solve_system_s(data::Ptr{Ptr{Cvoid}},
+                                                status::Ptr{Int32}, n::Int32,
+                                                sol::Ptr{Float32})::Cvoid
+end
+
+function slblt_solve_system(::Type{Float32}, ::Type{Int64}, data, status, n, sol)
+  @ccall libgalahad_single_64.slblt_solve_system_s_64(data::Ptr{Ptr{Cvoid}},
+                                                      status::Ptr{Int64},
+                                                      n::Int64,
+                                                      sol::Ptr{Float32})::Cvoid
+end
+
+function slblt_solve_system(::Type{Float64}, ::Type{Int32}, data, status, n, sol)
+  @ccall libgalahad_double.slblt_solve_system(data::Ptr{Ptr{Cvoid}},
+                                              status::Ptr{Int32}, n::Int32,
+                                              sol::Ptr{Float64})::Cvoid
+end
+
+function slblt_solve_system(::Type{Float64}, ::Type{Int64}, data, status, n, sol)
+  @ccall libgalahad_double_64.slblt_solve_system_64(data::Ptr{Ptr{Cvoid}},
+                                                    status::Ptr{Int64}, n::Int64,
+                                                    sol::Ptr{Float64})::Cvoid
+end
+
+function slblt_solve_system(::Type{Float128}, ::Type{Int32}, data, status, n, sol)
+  @ccall libgalahad_quadruple.slblt_solve_system_q(data::Ptr{Ptr{Cvoid}},
+                                                   status::Ptr{Int32}, n::Int32,
+                                                   sol::Ptr{Float128})::Cvoid
+end
+
+function slblt_solve_system(::Type{Float128}, ::Type{Int64}, data, status, n, sol)
+  @ccall libgalahad_quadruple_64.slblt_solve_system_q_64(data::Ptr{Ptr{Cvoid}},
+                                                         status::Ptr{Int64},
+                                                         n::Int64,
+                                                         sol::Ptr{Float128})::Cvoid
+end
+
+export slblt_partial_solve_system
+
+function slblt_partial_solve_system(::Type{Float32}, ::Type{Int32}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_single.slblt_partial_solve_system_s(part::Ptr{Cchar},
+                                                        data::Ptr{Ptr{Cvoid}},
+                                                        status::Ptr{Int32},
+                                                        n::Int32,
+                                                        sol::Ptr{Float32})::Cvoid
+end
+
+function slblt_partial_solve_system(::Type{Float32}, ::Type{Int64}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_single_64.slblt_partial_solve_system_s_64(part::Ptr{Cchar},
+                                                              data::Ptr{Ptr{Cvoid}},
+                                                              status::Ptr{Int64},
+                                                              n::Int64,
+                                                              sol::Ptr{Float32})::Cvoid
+end
+
+function slblt_partial_solve_system(::Type{Float64}, ::Type{Int32}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_double.slblt_partial_solve_system(part::Ptr{Cchar},
+                                                      data::Ptr{Ptr{Cvoid}},
+                                                      status::Ptr{Int32},
+                                                      n::Int32,
+                                                      sol::Ptr{Float64})::Cvoid
+end
+
+function slblt_partial_solve_system(::Type{Float64}, ::Type{Int64}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_double_64.slblt_partial_solve_system_64(part::Ptr{Cchar},
+                                                            data::Ptr{Ptr{Cvoid}},
+                                                            status::Ptr{Int64},
+                                                            n::Int64,
+                                                            sol::Ptr{Float64})::Cvoid
+end
+
+function slblt_partial_solve_system(::Type{Float128}, ::Type{Int32}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_quadruple.slblt_partial_solve_system_q(part::Ptr{Cchar},
+                                                           data::Ptr{Ptr{Cvoid}},
+                                                           status::Ptr{Int32},
+                                                           n::Int32,
+                                                           sol::Ptr{Float128})::Cvoid
+end
+
+function slblt_partial_solve_system(::Type{Float128}, ::Type{Int64}, part, data,
+                                    status, n, sol)
+  @ccall libgalahad_quadruple_64.slblt_partial_solve_system_q_64(part::Ptr{Cchar},
+                                                                 data::Ptr{Ptr{Cvoid}},
+                                                                 status::Ptr{Int64},
+                                                                 n::Int64,
+                                                                 sol::Ptr{Float128})::Cvoid
+end
+
+export slblt_information
+
+function slblt_information(::Type{Float32}, ::Type{Int32}, data, inform, status)
+  @ccall libgalahad_single.slblt_information_s(data::Ptr{Ptr{Cvoid}},
+                                               inform::Ptr{slblt_inform_type{Float32,
+                                                                             Int32}},
+                                               status::Ptr{Int32})::Cvoid
+end
+
+function slblt_information(::Type{Float32}, ::Type{Int64}, data, inform, status)
+  @ccall libgalahad_single_64.slblt_information_s_64(data::Ptr{Ptr{Cvoid}},
+                                                     inform::Ptr{slblt_inform_type{Float32,
+                                                                                   Int64}},
+                                                     status::Ptr{Int64})::Cvoid
+end
+
+function slblt_information(::Type{Float64}, ::Type{Int32}, data, inform, status)
+  @ccall libgalahad_double.slblt_information(data::Ptr{Ptr{Cvoid}},
+                                             inform::Ptr{slblt_inform_type{Float64,
+                                                                           Int32}},
+                                             status::Ptr{Int32})::Cvoid
+end
+
+function slblt_information(::Type{Float64}, ::Type{Int64}, data, inform, status)
+  @ccall libgalahad_double_64.slblt_information_64(data::Ptr{Ptr{Cvoid}},
+                                                   inform::Ptr{slblt_inform_type{Float64,
+                                                                                 Int64}},
+                                                   status::Ptr{Int64})::Cvoid
+end
+
+function slblt_information(::Type{Float128}, ::Type{Int32}, data, inform, status)
+  @ccall libgalahad_quadruple.slblt_information_q(data::Ptr{Ptr{Cvoid}},
+                                                  inform::Ptr{slblt_inform_type{Float128,
+                                                                                Int32}},
+                                                  status::Ptr{Int32})::Cvoid
+end
+
+function slblt_information(::Type{Float128}, ::Type{Int64}, data, inform, status)
+  @ccall libgalahad_quadruple_64.slblt_information_q_64(data::Ptr{Ptr{Cvoid}},
+                                                        inform::Ptr{slblt_inform_type{Float128,
+                                                                                      Int64}},
+                                                        status::Ptr{Int64})::Cvoid
+end
+
+export slblt_terminate
+
+function slblt_terminate(::Type{Float32}, ::Type{Int32}, data, control, inform)
+  @ccall libgalahad_single.slblt_terminate_s(data::Ptr{Ptr{Cvoid}},
+                                             control::Ptr{slblt_control_type{Float32,
+                                                                             Int32}},
+                                             inform::Ptr{slblt_inform_type{Float32,
+                                                                           Int32}})::Cvoid
+end
+
+function slblt_terminate(::Type{Float32}, ::Type{Int64}, data, control, inform)
+  @ccall libgalahad_single_64.slblt_terminate_s_64(data::Ptr{Ptr{Cvoid}},
+                                                   control::Ptr{slblt_control_type{Float32,
+                                                                                   Int64}},
+                                                   inform::Ptr{slblt_inform_type{Float32,
+                                                                                 Int64}})::Cvoid
+end
+
+function slblt_terminate(::Type{Float64}, ::Type{Int32}, data, control, inform)
+  @ccall libgalahad_double.slblt_terminate(data::Ptr{Ptr{Cvoid}},
+                                           control::Ptr{slblt_control_type{Float64,
+                                                                           Int32}},
+                                           inform::Ptr{slblt_inform_type{Float64,
+                                                                         Int32}})::Cvoid
+end
+
+function slblt_terminate(::Type{Float64}, ::Type{Int64}, data, control, inform)
+  @ccall libgalahad_double_64.slblt_terminate_64(data::Ptr{Ptr{Cvoid}},
+                                                 control::Ptr{slblt_control_type{Float64,
+                                                                                 Int64}},
+                                                 inform::Ptr{slblt_inform_type{Float64,
+                                                                               Int64}})::Cvoid
+end
+
+function slblt_terminate(::Type{Float128}, ::Type{Int32}, data, control, inform)
+  @ccall libgalahad_quadruple.slblt_terminate_q(data::Ptr{Ptr{Cvoid}},
+                                                control::Ptr{slblt_control_type{Float128,
+                                                                                Int32}},
+                                                inform::Ptr{slblt_inform_type{Float128,
+                                                                              Int32}})::Cvoid
+end
+
+function slblt_terminate(::Type{Float128}, ::Type{Int64}, data, control, inform)
+  @ccall libgalahad_quadruple_64.slblt_terminate_q_64(data::Ptr{Ptr{Cvoid}},
+                                                      control::Ptr{slblt_control_type{Float128,
+                                                                                      Int64}},
+                                                      inform::Ptr{slblt_inform_type{Float128,
+                                                                                    Int64}})::Cvoid
 end

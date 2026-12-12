@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 14:55 GMT.
 
 #include "galahad_modules.h"
 
@@ -2151,8 +2151,9 @@
      a( i, i ) = REAL( i + 1, rp_ )
    END DO
    CALL fill_smt( 'DIAGONAL', a, matrix )
+   control%posdef = .TRUE.
    CALL SLBLT_analyse( matrix, data, control, inform )
-   CALL SLBLT_factorize( matrix, data, control, inform, posdef = .TRUE. )
+   CALL SLBLT_factorize( matrix, data, control, inform )
    b = dense_symv( a, xs )
    x = b
    CALL SLBLT_solve( matrix, x, data, control, inform )
@@ -2171,8 +2172,9 @@
      IF ( i < nh ) a( i + 1, i ) = - one
    END DO
    CALL fill_smt( 'SPARSE_BY_ROWS', a, matrix )
+   control%posdef = .TRUE.
    CALL SLBLT_analyse( matrix, data, control, inform )
-   CALL SLBLT_factorize( matrix, data, control, inform, posdef = .TRUE. )
+   CALL SLBLT_factorize( matrix, data, control, inform )
    b = dense_symv( a, xs )
    x = b
    CALL SLBLT_part_solve( 'S', x, data, control, inform )

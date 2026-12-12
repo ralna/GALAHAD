@@ -453,11 +453,11 @@ is a scalar variable of type \longinteger, that gives the maximum number of
 flops in a subtree treated as a single task (see Section~\ref{galmethod}).
 The default is {\tt small\_subtree\_threshold = 4.OE6}.
 
-\itt{cpu\_block\_size}
+\itt{block\_size}
 is a scalar variable of type \integer,
 that gives the block size to use for parallelization of large nodes on 
 CPU resources.
-The default is {\tt cpu\_block\_size = 256}.
+The default is {\tt block\_size = 256}.
 
 \itt{action}
 is a scalar variable of type default \logical, that specifies whether to
@@ -465,6 +465,15 @@ continue factorization of singular matrix
 on discovery of zero pivot if it is \true\ (a warning is issued), or to
 abort if it is \false.
 The default is {\tt action = \true}.
+
+\itt{posdef}
+is a scalar variable of type default \logical, that should be set \true\
+if $\bmA$ is believed to be positive definite, in which case
+{\tt \packagename\_factorize} seeks a Cholesky ($\bmL \bmL^T$)
+factorization, and \false\ if an $\bmL \bmB \bmL^T$ factorization is
+required. It is not used by the low-level {\tt \packagename\_factor},
+whose argument {\tt posdef} plays the same role.
+The default is {\tt posdef = \false}.
 
 \itt{pivot\_method}
 is a scalar variable of type \integer, that specifies the 
@@ -736,7 +745,7 @@ to the desired position of the input row $i$ in the permuted matrix.
 Once it has been analysed, the matrix $\bmA$ may be factorized as follows:
 
 \hskip0.5in
-{\tt CALL \packagename\_factorize( matrix, data, control, inform[, posdef] )}
+{\tt CALL \packagename\_factorize( matrix, data, control, inform )}
 
 \begin{description}
 
@@ -756,20 +765,17 @@ It must have been initialized by a call to
 \itt{control} is scalar \intentin\ argument of type
 {\tt \packagename\_control\_type}. Its components control the action
 of the factorization phase, as explained in
-\S\ref{typecontrol}.
+\S\ref{typecontrol}. In particular, if {\tt control\%posdef} is \true,
+$\bmA$ is believed to be positive definite, and a Cholesky ($\bmL \bmL^T$)
+factorization will be sought; an error ({\tt inform\%status =}
+\galerrinertia) will be reported if $\bmA$ is found not to be so.
+Otherwise an $\bmL \bmB \bmL^T$ factorization will be computed.
 
 \itt{inform} is a scalar \intentinout\ argument of type
 {\tt \packagename\_inform\_type}
 (see \S\ref{typeinform}).
 A successful call is indicated when the  component {\tt status} has the value 0.
 For other return values of {\tt status}, see \S\ref{galerrors}.
-
-\itt{posdef} is an \optional\ scalar \intentin\ argument of type
-default \logical. If {\tt posdef} is \present\ and \true, $\bmA$ is
-believed to be positive definite, and a Cholesky ($\bmL \bmL^T$)
-factorization will be sought; an error ({\tt inform\%status =}
-\galerrinertia) will be reported if $\bmA$ is found not to be so.
-Otherwise an $\bmL \bmB \bmL^T$ factorization will be computed.
 
 \end{description}
 
@@ -1759,6 +1765,7 @@ that each affects are given in Table~\ref{specfile}.
 {\tt min-loadbalance} & {\tt \%min\_loadbalance} & {\tt real} \\
 {\tt ignore-numa} & {\tt \%ignore\_numa} & {\tt logical} \\
 {\tt action} & {\tt \%action} & {\tt logical} \\
+{\tt positive-definite} & {\tt \%posdef} & {\tt logical} \\
 \hline
 
 \ectable{\label{specfile}Specfile commands and associated

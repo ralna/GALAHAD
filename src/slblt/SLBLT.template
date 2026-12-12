@@ -16,3 +16,4 @@
 ! min-loadbalance                                   0.8
 ! ignore-numa                                       yes
 ! action                                            yes
+! positive-definite                                 no
