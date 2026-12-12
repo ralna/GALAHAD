@@ -1,3 +1,23 @@
+double free or corruption (fasttop)
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
   slblt double precision tests
 
   provided ordering
@@ -5,3 +25,63 @@
    ok        ok       ok  
 
   slblt tests completed
+  slblt edge-case tests, double precision
+
+ -- invalid arguments and call sequence --
+  ok   : analyse n = -1
+  ok   : analyse n = -HUGE
+  ok   : analyse_coord n = -5
+  ok   : factor after failed analyse
+  ok   : solve after failed analyse
+  ok   : analyse n = 0 (check)
+  ok   : factor n = 0 indefinite
+  ok   : factor n = 0 gives rank 0
+  ok   : solve n = 0 leaves x untouched
+  ok   : solve n = 0, nrhs = 2
+  ok   : factor n = 0 posdef
+  ok   : free after n = 0
+  ok   : analyse_coord n = 0, ne = 0
+  ok   : ordering = -1
+  ok   : ordering = 3
+  ok   : ordering = HUGE
+  ok   : ordering = 0, no order
+  ok   : order with duplicate
+  ok   : order entry > n
+  ok   : order entry = 0
+  ok   : order shorter than n
+malloc(): unaligned tcache chunk detected
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+#0  0xf9052e23e59 in ???
+#1  0xf9052e22e75 in ???
+#2  0xf905284532f in ???
+	at ./signal/../sysdeps/unix/sysv/linux/x86_64/libc_sigaction.c:0
+#3  0xf905289e8fc in __pthread_kill_implementation
+	at ./nptl/pthread_kill.c:44
+#4  0xf905289e8fc in __pthread_kill_internal
+	at ./nptl/pthread_kill.c:78
+#5  0xf905289e8fc in __GI___pthread_kill
+	at ./nptl/pthread_kill.c:89
+#6  0xf905284527d in __GI_raise
+	at ../sysdeps/posix/raise.c:26
+#7  0xf90528288fe in __GI_abort
+	at ./stdlib/abort.c:79
+#8  0xf90528297b5 in __libc_message_impl
+	at ../sysdeps/posix/libc_fatal.c:134
+#9  0xf90528a8dc4 in malloc_printerr
+	at ./malloc/malloc.c:5775
+#10  0xf90528ab0f9 in _int_free
+	at ./malloc/malloc.c:4607
+#11  0xf90528addf0 in __GI___libc_free
+	at ./malloc/malloc.c:3398
+#12  0xf90528addf0 in tcache_thread_shutdown
+	at ./malloc/malloc.c:3234
+#13  0xf90528addf0 in __malloc_arena_thread_freeres
+	at ./malloc/arena.c:897
+#14  0xf905289c664 in start_thread
+	at ./nptl/pthread_create.c:458
+#15  0xf9052929b0b in clone3
+	at ../sysdeps/unix/sysv/linux/x86_64/clone3.S:78
+#16  0xffffffffffffffff in ???

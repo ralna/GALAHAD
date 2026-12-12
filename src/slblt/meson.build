@@ -1,6 +1,4 @@
-libgalahad_src += files('slblt.F90', 'contrib_iface.F90',
-                        'types.F90', 'subtree.F90',
-                        'slblt_factor.F90', 'numeric_subtree.F90')
+libgalahad_src += files('slblt.F90')
 
 libgalahad_c_src += files('C/slblt_ciface.F90')
 

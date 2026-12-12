@@ -1,2 +1,22 @@
+double free or corruption (fasttop)
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
+double free or corruption (fasttop)
+
+Program received signal SIGABRT: Process abort signal.
+
+Backtrace for this error:
  Solution is
   1.00000000  2.00000000  3.00000000  4.00000000  5.00000000

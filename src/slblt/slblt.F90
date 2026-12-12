@@ -1,7 +1,9 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 15:30 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 08:50 GMT
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
+#include "galahad_blas.h"
+#include "galahad_lapack.h"
 
 !-*-*-*-*-*-*-*-*-  G A L A H A D _ S L B L T   M O D U L E  *-*-*-*-*-*-*-*-*-
 
@@ -10,8 +12,10 @@
 !  licence: BSD licence, see LICENCE file for details
 !  authors: Jonathan Hogg and Jennifer Scott
 !  Forked from SPRAL and extended for GALAHAD, Nick Gould, version 3.1, 2016
-!  Absorbed SLBLT_analyse, SLBLT_fkeep, SPRAL_CORE_ANALYSE
-!  & SPRAL_pgm modules, version 5.3, 2025
+!  Absorbed SSIDS_analyse, SSSIDS_fkeep, SPRAL_CORE_ANALYSE
+!   & SPRAL_pgm modules, version 5.3, 2025
+!  Replaced C++ components with Fortran, Alexis Montoison, version 5.6, 2026
+!  Absorbed all sub-modules and renamed SLBLT, 2026
 
   MODULE GALAHAD_SLBLT_precision
 
@@ -21,16 +25,21 @@
 !    |                                                            |
 !     ------------------------------------------------------------
 
-    USE, INTRINSIC :: iso_c_binding
+    USE, INTRINSIC :: ISO_C_BINDING
+    USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_VALUE, IEEE_POSITIVE_INF,    &
+                                            IEEE_IS_FINITE
 !$  USE omp_lib
-    USE GALAHAD_KINDS_precision
+    USE GALAHAD_KINDS_precision, ONLY : ip_, i4_, i8_, rp_, sp_, long_, ipc_,  &
+                                        C_IP_, C_RP_
     USE GALAHAD_TOPOLOGY, ONLY: TOPOLOGY_guess_topology, TOPOLOGY_numa_region
     USE GALAHAD_MU_precision, ONLY: MU_MATRIX_REAL_SYM_INDEF,                  &
                                     MU_MATRIX_REAL_SYM_PSDEF,                  &
                                     MU_convert_coord_to_cscl,                  &
                                     MU_clean_cscl_oop,                         &
                                     MU_apply_conversion_map
-    USE GALAHAD_MS_precision, ONLY: MS_auction_scale_sym,                      &
+    USE GALAHAD_MS_precision, ONLY: MS_auction_control_type,                   &
+                                    MS_auction_inform_type,                    &
+                                    MS_auction_scale_sym,                      &
                                     MS_equilib_scale_sym,                      &
                                     MS_hungarian_scale_sym,                    &
                                     MS_equilib_control_type,                   &
@@ -41,33 +50,831 @@
     USE GALAHAD_RB_precision, ONLY: RB_write_options, RB_write
     USE GALAHAD_NODEND_precision, ONLY: NODEND_half_order,                     &
                                         NODEND_control_type,                   &
-                                        NODEND_inform_type
-    USE GALAHAD_SLBLT_types_precision
-    USE GALAHAD_SLBLT_subtree_precision, ONLY: numeric_subtree_base,           &
-                                               symbolic_subtree_base
-    USE GALAHAD_SLBLT_numeric_subtree_precision, ONLY:                     &
-                                       construct_symbolic_subtree, &
-                                       numeric_subtree, free_contrib
+                                        NODEND_inform_type,                    &
+                                        NODEND_read_specfile
+    USE GALAHAD_SPACE_precision, ONLY: SPACE_resize_array,                     &
+                                       SPACE_dealloc_array,                    &
+                                       SPACE_dealloc_smt_type
+    USE GALAHAD_SMT_precision, ONLY: SMT_TYPE, SMT_GET, SMT_PUT
+    USE GALAHAD_SPECFILE_precision, ONLY: SPECFILE_item_type, SPECFILE_read,   &
+                                          SPECFILE_assign_value,               &
+                                          SPECFILE_assign_single,              &
+                                          SPECFILE_assign_long
 
-    IMPLICIT NONE
+    IMPLICIT NONE ( TYPE, EXTERNAL )
 
     PRIVATE
-    PUBLIC :: SLBLT_analyse, SLBLT_analyse_coord, SLBLT_factor, SLBLT_solve,   &
+    PUBLIC :: SLBLT_initialize, SLBLT_read_specfile, SLBLT_terminate,          &
+              SLBLT_analyse, SLBLT_analyse_coord, SLBLT_factor, SLBLT_solve,   &
               SLBLT_free, SLBLT_enquire_posdef, SLBLT_enquire_indef,           &
               SLBLT_alter, SLBLT_control_type, SLBLT_inform_type
+
+!  low-level kernels and types exposed for per-routine unit testing 
+!  (by slblt_factort)
+
+    PUBLIC :: SLBLT_dense_multifrontal_node, SLBLT_subtree_contrib_type,       &
+              SLBLT_factor_subtree_delay, SLBLT_extract_contrib,               &
+              SLBLT_subtree_solve_fwd_delay, SLBLT_subtree_solve_diag_delay,   &
+              SLBLT_subtree_solve_bwd_delay, SLBLT_calc_ld,                    &
+              SLBLT_ldlt_tpp_factor, SLBLT_ldlt_blocked_factor,                &
+              SLBLT_factor_node_indef, SLBLT_block_ldlt,                       &
+              SLBLT_ldlt_app_factor, SLBLT_assemble_expected,                  &
+              SLBLT_assemble_expected_contrib, SLBLT_ldlt_app_solve_fwd,       &
+              SLBLT_ldlt_app_solve_diag, SLBLT_ldlt_app_solve_bwd
+
 !----------------------
 !   P a r a m e t e r s
 !----------------------
 
     INTEGER( ip_ ), PARAMETER, PUBLIC :: DEBUG_PRINT_LEVEL = 9999
 
+!  extracted from SLBLT_TYPES module
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
+    REAL( rp_ ), PARAMETER, PUBLIC :: one = 1.0_rp_
+    REAL( rp_ ), PARAMETER, PUBLIC :: zero = 0.0_rp_
+
+!  success flag
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SUCCESS                 = 0
+
+!  error flags
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_CALL_SEQUENCE     = -1
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_N_OOR           = -2
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_PTR             = -3
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_A_ALL_OOR         = -4
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_SINGULAR          = -5
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_POS_DEF       = -6
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_PTR_ROW           = -7
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_ORDER             = -8
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_VAL               = -9
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_X_SIZE            = -10
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_JOB_OOR           = -11
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_LLT           = -13
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NOT_LDLT          = -14
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NO_SAVED_SCALING  = -15
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_ALLOCATION        = -50
+!$  INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_OMP_CANCELLATION  = -53
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_NO_METIS          = -97
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_UNIMPLEMENTED     = -98
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_ERROR_UNKNOWN           = -99
+
+!  warning flags
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_IDX_OOR            = 1
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_DUP_IDX            = 2
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_DUP_AND_OOR        = 3
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_MISSING_DIAGONAL   = 4
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_MISS_DIAG_OORDUP   = 5
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_ANALYSIS_SINGULAR  = 6
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_FACT_SINGULAR      = 7
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_MATCH_ORD_NO_SCALE = 8
+!$  INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_WARNING_OMP_PROC_BIND      = 50
+
+   ! solve job values
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SOLVE_JOB_ALL   = 0 !PLD(PL)^TX=B
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SOLVE_JOB_FWD   = 1 !PLX=B
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SOLVE_JOB_DIAG  = 2 !DX=B (indef)
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SOLVE_JOB_BWD   = 3 !(PL)^TX=B
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: SLBLT_SOLVE_JOB_DIAG_BWD= 4 !D(PL)^TX=B
+                                                                   ! (indef)
+! pivot-method codes selected by control%pivot_method
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: PIVOT_METHOD_APP_AGGRESIVE = 1
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: PIVOT_METHOD_APP_BLOCK     = 2
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: PIVOT_METHOD_TPP           = 3
+
+! failed-pivot-method codes selected by control%failed_pivot_method
+
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: FAILED_PIVOT_METHOD_TPP    = 1
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: FAILED_PIVOT_METHOD_PASS   = 2
+
+!  ----------------------------------
+!  extracted from SLBLT_factor module
+!  ----------------------------------
+
+!  factor-routine return codes (the `flag` argument); 0 = success
+
+    INTEGER( ip_ ), PARAMETER :: FLAG_SINGULAR = -1 ! singular pivot/indefinite
+    INTEGER( ip_ ), PARAMETER :: FLAG_OOM      = -2 ! allocation failure
+
+!  per-thread scratch reused across node tasks (avoids per-node allocation)
+
+   INTEGER( ip_ ), ALLOCATABLE :: tls_pmap( : )
+!  $omp threadprivate( tls_pmap )
+
 !  extracted from SPRAL_CORE_ANALYSE
-   
-    INTEGER( ip_ ), parameter :: minsz_ms = 16 ! minimum size to use merge sort
+
+    INTEGER( ip_ ), PARAMETER :: minsz_ms = 16 ! minimum size to use merge sort
+
+!-------------------------------------------------
+!  D e r i v e d   t y p e   d e f i n i t i o n s
+!-------------------------------------------------
+
+!  . . . . . . . . . . . . . . . . . . . . . . .
+!   control derived type with component defaults
+!  . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: SLBLT_control_type
+
+!  printing options
+
+!  Controls diagnostic printing. Possible values are:
+!   < 0: no printing.
+!   0: error and warning messages only.
+!   1: as 0 plus basic diagnostic printing.
+!   > 1: as 1 plus some more detailed diagnostic messages.
+!   > 9999: debug (absolutely everything - really don't use this)
+
+      INTEGER( ip_ ) :: print_level = 0
+
+!  unit number for diagnostic printing. No printing if unit_diagnostics < 0
+
+      INTEGER( ip_ ) :: unit_diagnostics = 6
+
+!  unit number for error messages. No printing if unit_error < 0
+
+      INTEGER( ip_ ) :: unit_error = 6
+
+!  unit number for warning messages. No printing if unit_warning < 0
+
+      INTEGER( ip_ ) :: unit_warning = 6
+
+!  options used slblt_analyse() and slblt_analyse_coord()
+
+!  controls choice of ordering
+!   0 Order must be supplied by user
+!   1 METIS ordering with default settings is used.
+!   2 Matching with METIS on compressed matrix.
+
+      INTEGER( ip_ ) :: ordering = 1
+
+!  minimum number of eliminations at a tree node for amalgamation not
+!  to be considered
+
+      INTEGER( ip_ ) :: nemin = nemin_default
+
+!  high level subtree splitting parameters
+
+!  If true, treat entire machine as single NUMA region for purposes of
+!  subtree allocation.
+
+      LOGICAL :: ignore_numa = .TRUE.
+
+!  Maximum permissible load inbalance when dividing tree into subtrees
+
+      REAL( sp_ ) :: max_load_inbalance = 1.2
+
+!  options used by slblt_factor() [both indef+posdef]
+
+!  controls use of scaling.
+!   <=0: user supplied ( or no ) scaling
+!     1: Matching-based scaling by Hungarian Algorithm (MC64-like)
+!     2: Matching-based scaling by Auction Algorithm
+!     3: Scaling generated during analyse phase for matching-based order
+!   >=4: Norm equilibriation algorithm (MC77-like)
+
+      INTEGER( ip_ ) :: scaling = 0
+
+!  CPU-specific
+
+!  flops below which we treat a subtree as small and use the single core kernel
+
+      INTEGER( long_ ) :: small_subtree_threshold = 4*10**6
+
+!  block size to use for task generation on larger nodes, with pivot methods
+!  1 and 2 (it is not used by method 3). Values smaller than 1 are replaced
+!  by 1. Warning: very small block sizes, such as 1, create a great many
+!  small tasks and can make the factorization very much slower; the default
+!  is a good choice, and values much below it are not recommended
+
+      INTEGER( ip_ ) :: block_size = 256
+
+!  options used by slblt_factor() with posdef=.false.
+
+!  used in indefinite case only. If true and the matrix is found to be
+!  singular, computation continues with a warning. Otherwise, terminates
+!  with error SLBLT_ERROR_SINGULAR
+
+      LOGICAL :: action = .TRUE.
+
+!  type of pivoting to use on CPU side:
+!   1 - A posteori pivoting, roll back entire front on pivot failure
+!   2 - A posteori pivoting, roll back on block column level for failure
+!       (the default)
+!   3 - Traditional threshold partial pivoting (serial, inefficient!)
+!  any other value is treated as 2
+
+      INTEGER( ip_ ) :: pivot_method = PIVOT_METHOD_APP_BLOCK
+
+!  minimum pivot size (absolute value of a pivot must be of size at least
+!  small to be accepted). Values smaller than TINY( 1.0_rp_ ), including zero
+!  and negative values, are replaced by TINY( 1.0_rp_ ), so that a zero
+!  pivot is never accepted
+
+      REAL( rp_ ) :: small = 1e-20_rp_
+
+!  relative pivot threshold used for stability. Any value in the range
+!  [EPSILON( 1.0_rp_ ), 0.5] may be used, with the understanding that very
+!  small values can cause large growth in the factors. Values smaller than
+!  EPSILON( 1.0_rp_ ), including zero and negative values, are replaced by
+!  EPSILON( 1.0_rp_ ), and values larger than 0.5 are replaced by 0.5
+
+      REAL( rp_ ) :: u = 0.01
+
+!  options to control node nested dissection ordering
+
+      TYPE ( NODEND_control_type ) :: nodend_control
+
+!  ** undocumented **
+
+! size to multiply expected memory size by when doing initial memory
+!  allocation to allow for delays
+
+      REAL( rp_ ) :: multiplier = 1.1
+
+!  auction algorithm parameters
+
+      TYPE( MS_auction_control_type ) :: auction
+
+!  minimum load balance required when finding level set use for multiple streams
+
+      REAL( sp_ ) :: min_loadbalance = 0.8
+
+!  filename to dump matrix in prior to factorization. No dump takes place
+!  if not allocated (the default)
+
+      CHARACTER( LEN = : ), ALLOCATABLE :: rb_dump
+
+!  what to do with failed pivots:
+!     <= 1  Attempt to eliminate with TPP pass
+!     >= 2  Pass straight to parent
+
+      INTEGER( ip_ ) :: failed_pivot_method = FAILED_PIVOT_METHOD_TPP
+
+    CONTAINS
+
+      PROCEDURE :: print_summary_analyse
+      PROCEDURE :: print_summary_factor
+
+    END TYPE SLBLT_control_type
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!   inform derived type with component defaults (extracted from SSIDS_inform)
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+!  data type for information returned by code,
+
+    TYPE, PUBLIC :: SLBLT_inform_type
+
+!  takes one of the enumerated flag values:
+!    SLBLT_SUCCESS
+!    SLBLT_ERROR_XXX
+!    SLBLT_WARNING_XXX
+
+      INTEGER( ip_ ) :: flag = SLBLT_SUCCESS
+
+!  the number of duplicated entries
+
+      INTEGER( ip_ ) :: matrix_dup = 0
+
+!  the number of missing diagonal entries
+
+      INTEGER( ip_ ) :: matrix_missing_diag = 0
+
+!  the number of out-of-range entries
+
+      INTEGER( ip_ ) :: matrix_outrange = 0
+
+!  the rank of A (analyse=structral, factorize=actual)
+
+      INTEGER( ip_ ) :: matrix_rank = 0
+
+!  the maximum depth of tree
+
+      INTEGER( ip_ ) :: maxdepth = 0
+
+!  the maximum front size
+
+      INTEGER( ip_ ) :: maxfront = 0
+
+!  the maximum supernode size
+
+      INTEGER( ip_ ) :: maxsupernode = 0
+
+!  the number of delayed variables
+
+      INTEGER( ip_ ) :: num_delay = 0
+
+!  the number of entries in factors
+
+      INTEGER( long_ ) :: num_factor = 0_long_
+
+!  the number of floating point operations
+
+      INTEGER( long_ ) :: num_flops = 0_long_
+
+!  the number of negative pivots
+
+      INTEGER( ip_ ) :: num_neg = 0
+
+!  the number of supernodes
+
+      INTEGER( ip_ ) :: num_sup = 0
+
+!  the number of 2x2 pivots used by factorization
+
+      INTEGER( ip_ ) :: num_two = 0
+
+!  the stat parameter
+
+      INTEGER( ip_ ) :: stat = 0
+
+!  information from the auction
+
+      TYPE( MS_auction_inform_type ) :: auction
+
+!  information from the nested dissection
+
+      TYPE( NODEND_inform_type ) :: nodend_inform
+
+!  ** undocumented **
+
+      INTEGER( ip_ ) :: not_first_pass = 0
+      INTEGER( ip_ ) :: not_second_pass = 0
+      INTEGER( ip_ ) :: nparts = 0
+      INTEGER( long_ ) :: flops = 0
+!     CHARACTER( C_CHAR ) :: unused( 76 )
+
+    CONTAINS
+
+      PROCEDURE :: flag_to_character
+      PROCEDURE :: print_flag
+      PROCEDURE :: reduce
+
+    END TYPE SLBLT_inform_type
+
+!  caches user OpenMP ICV values for later restoration
+
+    TYPE :: omp_settings
+      LOGICAL :: dynamic
+      INTEGER( KIND = ip_ ) :: max_active_levels
+    END TYPE omp_settings
+
+!  ------------------------------------------------------------
+!  extracted from SLBLT_types and SLBLT_numeric_subtree modules
+!  ------------------------------------------------------------
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  per-node symbolic template (built once at analyse time)
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE :: node_symb_type
+      INTEGER( ip_ ) :: symb_ncol = 0, symb_nrow = 0, parent = 0
+      INTEGER( ip_ ), ALLOCATABLE :: rlist( : ) ! global rows
+      INTEGER( long_ ), ALLOCATABLE :: a_src( : ) ! src index into aval
+      INTEGER( ip_ ), ALLOCATABLE :: a_ai( : ), a_aj( : ) ! symbolic front (r,c)
+      INTEGER( ip_ ), ALLOCATABLE :: contribs( : ) ! local foreign contrib ids
+    END TYPE node_symb_type
+
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+!  abstract base class type for symbolic subtrees
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+!
+!  the symbolic subtrees encode the information from the analyse phase
+!  necessary to generate a numeric factorization in the subsequent
+!  factorization phases, which call the factor() entry
+!
+!  a subtree may have child subtrees that hang off it. At factorization
+!  time, multifrontal contribution blocks from all children will be supplied.
+!  Each subtree must in turn generate a contribution block if it is not a
+!  root subtree
+
+    TYPE, PUBLIC, ABSTRACT :: symbolic_subtree_base
+    CONTAINS
+
+!  perform numeric factorization, returning a subclass of numeric_subtree_base
+!  representing this.
+
+      PROCEDURE( factor_iface ), DEFERRED :: factor
+
+!  free associated memory/resources
+
+      PROCEDURE( symbolic_cleanup_iface ), DEFERRED :: cleanup
+    END TYPE symbolic_subtree_base
+
+    TYPE, EXTENDS( symbolic_subtree_base ) :: symbolic_subtree
+      INTEGER( ip_ ) :: n = 0, nnodes = 0
+      TYPE( node_symb_type ), ALLOCATABLE :: nodes( : )
+    CONTAINS
+      PROCEDURE :: factor
+      PROCEDURE :: cleanup => symbolic_cleanup
+    END TYPE symbolic_subtree
+
+!  . . . . . . . . . . . . . . . . . . . . . . .
+!  abstract base class type for numeric subtrees
+!  . . . . . . . . . . . . . . . . . . . . . . .
+
+!  the numeric subtree represents the numeric factorization of a subtree and
+!  is returned from the corresponding factor() call of a Symbolic subtree
+
+    TYPE, PUBLIC, ABSTRACT :: numeric_subtree_base
+    CONTAINS
+
+!  return contribution block from this subtree to parent. Behaviour is
+!  undefined if called on a root subtree. Routine will spinlock with
+!  taskyield if factorization is still ongoing.
+
+      PROCEDURE( get_contrib_iface ), DEFERRED :: get_contrib
+
+!  perform forward solve.
+
+      PROCEDURE( solve_proc_iface ), DEFERRED :: solve_fwd
+
+!  perform diagonal solve.
+
+      PROCEDURE( solve_proc_iface ), DEFERRED :: solve_diag
+
+!  perform combined diagonal and backward solve.
+
+      PROCEDURE( solve_proc_iface ), DEFERRED :: solve_diag_bwd
+
+!  perform backward solve.
+
+      PROCEDURE( solve_proc_iface ), DEFERRED :: solve_bwd
+
+!  multiply by D^{-1/2} for a positive-definite factor stored as L D L^T with
+!  unit L, so that partial solves use the Cholesky factor L D^{1/2}
+
+      PROCEDURE( solve_proc_iface ), DEFERRED :: solve_sqrt_diag
+
+!  free associated memory/resources
+
+      PROCEDURE( numeric_cleanup_iface ), DEFERRED :: cleanup
+    END TYPE numeric_subtree_base
+
+    TYPE, EXTENDS( numeric_subtree_base ) :: numeric_subtree
+      LOGICAL :: posdef = .FALSE.
+      INTEGER ( ip_ ) :: n = 0, nnodes = 0
+      TYPE ( symbolic_subtree ), POINTER :: symbolic => NULL()
+      TYPE ( SLBLT_dense_multifrontal_node ), ALLOCATABLE :: fnode( : )
+    CONTAINS
+      PROCEDURE :: get_contrib
+      PROCEDURE :: solve_fwd
+      PROCEDURE :: solve_diag
+      PROCEDURE :: solve_diag_bwd
+      PROCEDURE :: solve_bwd
+      PROCEDURE :: solve_sqrt_diag
+      PROCEDURE :: enquire_posdef => numeric_enquire_posdef
+      PROCEDURE :: enquire_indef => numeric_enquire_indef
+      PROCEDURE :: alter => numeric_alter
+      PROCEDURE :: cleanup => numeric_cleanup
+    END TYPE numeric_subtree
+
+!  note: below smalloc etc. types can't be in galahad_slblt_alloc module as
+!  they are used as components of later datatypes
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  type for custom allocator. Used to aggregate many small allocations by
+!  doing a single big allocation and chopping it up.
+!  Note: Only supports freeall operation, not individual frees
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: smalloc_type
+      REAL( rp_ ), dimension( : ), allocatable :: rmem ! real memory
+      INTEGER( long_ ) :: rmem_size ! needed as size(rmem,kind=long) is f2003
+      INTEGER( long_ ) :: rhead = 0 ! last location containing useful info
+
+!  in rmem
+
+      INTEGER( ip_ ), dimension( : ), allocatable :: imem ! integer memory
+      INTEGER( long_ ) :: imem_size ! needed as size(imem,kind=long) is f2003
+      INTEGER( long_ ) :: ihead = 0 ! last location containing useful info
+
+!  in imem
+
+      TYPE( smalloc_type ), pointer :: next_alloc => null()
+      TYPE( smalloc_type ), pointer :: top_real => null() ! Last page where
+        ! real allocation was successful
+      TYPE( smalloc_type ), pointer :: top_int => null() ! Last page where
+        ! integer allocation was successful
+!$    INTEGER( omp_lock_kind ) :: lock
+    END TYPE smalloc_type
+
+!  . . . . . . . . . . . . . . .
+!  stack memory allocation type
+!  . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: stack_mem_type
+      REAL( rp_ ), DIMENSION( : ), allocatable :: mem ! real memory
+      INTEGER( long_ ) :: mem_size ! needed as size( mem,kind=long ) is f2003
+      INTEGER( long_ ) :: head = 0 ! last location containing useful info
+      TYPE( stack_mem_type ), POINTER :: below => NULL() ! next stack frame down
+    END TYPE stack_mem_type
+
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+!  data type for storing each node of the factors
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: node_type
+      INTEGER( ip_ ) :: nelim
+      INTEGER( ip_ ) :: ndelay
+      INTEGER( long_ ) :: rdptr ! entry into ( rebuilt ) rlist_direct
+      INTEGER( ip_ ) :: ncpdb ! #contrib. to parent's diag. block
+
+!  values in factors will also include unneeded data for any columns delayed
+!  from this node
+
+      REAL( rp_ ), DIMENSION( : ), POINTER :: lcol
+
+!  permutation of columns at this node: perm(i) is column index in expected
+!  global elimination order that is actually eliminated at local elimination
+!  index i. Assuming no delays or permutation this will be
+!  sptr(node):sptr(node+1)-1. Following components are used to index directly
+!  into contiguous arrays lcol and perm without taking performance hit
+!  for passing pointers
+
+      INTEGER( ip_ ), DIMENSION( : ), pointer :: perm
+      TYPE( smalloc_type ), POINTER :: rsmptr, ismptr
+      INTEGER( long_ ) :: rsmsa, ismsa
+    END TYPE node_type
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  data type for temporary stack data that is only needed transiently during
+!  the factorise phase. Each instance represents a "page" of memory
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: stack_type
+      REAL( rp_ ), DIMENSION( : ), POINTER :: val => NULL( ) ! generated element
+      ! Following components allow us to pass contiguous array val without
+      ! taking performance hit for passing pointers
+      TYPE( stack_mem_type ), POINTER :: stptr => NULL( )
+      INTEGER( long_ ) :: stsa
+    END TYPE stack_type
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  data type for per-thread stats. This is amalgamated after end of parallel
+!  section to get info parameters of same name
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: thread_stats
+      INTEGER( ip_ ) :: flag = SLBLT_SUCCESS
+      INTEGER( ip_ ) :: st = 0
+      INTEGER( ip_ ) :: maxfront = 0 ! Maximum front size
+      INTEGER( ip_ ) :: maxsupernode = 0 ! Maximum supernode size
+      INTEGER( long_ ) :: num_factor = 0_long_ ! # entries in factors
+      INTEGER( long_ ) :: num_flops = 0_long_ ! # floating point operations
+      INTEGER( ip_ ) :: num_delay = 0 ! # delayed variables
+      INTEGER( ip_ ) :: num_neg = 0 ! # negative pivots
+      INTEGER( ip_ ) :: num_two = 0 ! # 2x2 pivots
+      INTEGER( ip_ ) :: num_zero = 0 ! # zero pivots
+    END TYPE thread_stats
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  this type is used to pass buf around for each thread such that it can
+!  be reallocated independantly
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: real_ptr_type
+      REAL( rp_ ), POINTER :: chkptr => NULL( )
+      REAL( rp_ ), DIMENSION( : ), ALLOCATABLE :: val
+    END TYPE real_ptr_type
+
+!  ----------------------------------
+!  extracted from SLBLT_factor module
+!  ----------------------------------
+
+    TYPE SLBLT_subtree_contrib_type
+      INTEGER( ip_ ) :: cn = 0
+      INTEGER( ip_ ) :: ndelay = 0
+      INTEGER( ip_ ), ALLOCATABLE :: rlist( : )
+      INTEGER( ip_ ), ALLOCATABLE :: delay_perm( : )
+      REAL( rp_ ), ALLOCATABLE :: val( : , : )
+      REAL( rp_ ), ALLOCATABLE :: delay_val( : , : )
+    END TYPE SLBLT_subtree_contrib_type
+
+    TYPE SLBLT_dense_multifrontal_node
+      INTEGER( ip_ ) :: symb_ncol = 0, symb_nrow = 0, parent = 0
+      INTEGER( ip_ ) :: ndelay_in = 0, ncol = 0, nrow = 0, ldl = 0
+      INTEGER( ip_ ) :: nelim = 0, ndelay_out = 0
+      INTEGER( ip_ ) :: nfirst = 0, nsecond = 0 ! cols not elim by 1st/2nd pass
+      INTEGER( ip_ ), ALLOCATABLE :: rlist(:), perm( : )
+      REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : ), contrib( : , : )
+      INTEGER( ip_ ), ALLOCATABLE :: ai( : ), aj( : )
+      REAL( rp_ ), ALLOCATABLE :: av( : )
+      INTEGER( ip_ ), ALLOCATABLE :: contribs( : )
+    END TYPE SLBLT_dense_multifrontal_node
+
+!  -----------------------------------
+!  extracted from SSIDS_contrib module
+!  -----------------------------------
+
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  this type represents a contribution block being passed between two
+!  subtrees. It exists in CPU memory and provides a cleanup routine
+!  (the CPU path, as only CPU subtrees exist).
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: contrib_type
+      LOGICAL :: ready = .FALSE.
+      INTEGER( ip_ ) :: n ! size of block
+      REAL( C_RP_ ), DIMENSION( : ), POINTER :: val => NULL( ) ! nxn lwr tri.
+      INTEGER( C_IP_ ) :: ldval
+      INTEGER( C_IP_ ), DIMENSION( : ), POINTER :: rlist => NULL( ) ! row list
+      INTEGER( ip_ ) :: ndelay
+      INTEGER( C_IP_ ), DIMENSION( : ), POINTER :: delay_perm => NULL( )
+      REAL( C_RP_ ), DIMENSION( : ), POINTER :: delay_val => NULL( )
+      INTEGER( ip_ ) :: lddelay
+
+!  the following is used by the CPU cleanup routine
+
+      LOGICAL( C_BOOL ) :: posdef
+    END TYPE contrib_type
+
+!  --------------------------
+!  extracted from SSIDS_akeep
+!  --------------------------
+
+!  . . . . . . . . . . . . . . . . . . . . . . .
+!  type for the pointer to the symbolic subtree
+!  . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE symbolic_subtree_ptr
+      INTEGER( ip_ ) :: exec_loc
+      CLASS( symbolic_subtree_base ), POINTER :: ptr => null( )
+    END TYPE symbolic_subtree_ptr
+
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+!  type for information generated in analyse phase
+!  . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: SLBLT_akeep_type
+
+!  copy of check as input to analyse phase
+
+      LOGICAL :: check
+
+!  dimension of matrix
+
+      INTEGER( ip_ ) :: n
+
+!  number of nodes in assembly tree
+
+      INTEGER( ip_ ) :: nnodes = - 1
+
+!  subtree partition
+
+      INTEGER( ip_ ) :: nparts
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: part
+      TYPE( symbolic_subtree_ptr ), DIMENSION( : ), ALLOCATABLE :: subtree
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: contrib_ptr
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: contrib_idx
+
+!  inverse of pivot order that is passed to factorize phase
+
+      INTEGER( ipc_ ), DIMENSION( : ), ALLOCATABLE :: invp
+
+!  map from A to factors. For nodes i, the entries
+!  nlist(1:2,nptr(i):nptr(i+1)-1) define a relationship:
+!  nodes( node )%lcol(nlist( 2,j )) = val(nlist(1,j))
+
+      INTEGER( long_ ), DIMENSION( :,: ), ALLOCATABLE :: nlist
+
+!  entries into nlist for nodes of the assembly tree. Has length nnodes+1
+
+      INTEGER( long_ ), DIMENSION( : ), ALLOCATABLE :: nptr
+
+!  rlist(rptr(i):rptr(i+1)-1) contains the row indices for node i of the
+!  assembly tree. At each node, the list is in elimination order.
+!  Allocated within basic_analyse in slblt
+
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: rlist
+
+!  pointers into rlist for nodes of assembly tree. Has length nnodes+1.
+!  Allocated within basic_analyse in slblt
+
+      INTEGER( long_ ), DIMENSION( : ), ALLOCATABLE :: rptr
+
+!  sparent(i) is the parent of node i in assembly tree. sparent(i)=nnodes+1 if
+!  i is a  root. The parent is always numbered higher than each of its children.
+!  Allocated within basic_analyse in slblt
+
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: sparent
+
+!  (super)node pointers. Supernode i consists of sptr(i) through sptr(i+1)-1.
+!  Allocated within basic_analyse in slblt
+
+      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: sptr
+
+!  the following components are for cleaned up matrix data. LOWER triangle
+!  only. We have to retain these for factorize phase as used if the user wants
+!  to do scaling. These components are NOT used if check is set to .false.
+!  on call to slblt_analyse
+
+      INTEGER( long_ ), ALLOCATABLE :: ptr( : ) ! column pointers
+      INTEGER( ip_ ), ALLOCATABLE :: row( : ) ! row indices
+      INTEGER( long_ ) :: lmap ! length of map
+      INTEGER( long_ ), ALLOCATABLE :: map( : ) ! map from old A to cleaned A
+
+!  scaling from matching-based ordering
+
+      REAL( rp_ ), DIMENSION( : ), ALLOCATABLE :: scaling
+
+!  machine topology
+
+     TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE :: topology
+
+!  inform at end of analyse phase
+
+      TYPE( slblt_inform_type ) :: inform
+
+    CONTAINS
+
+      PROCEDURE, PASS( akeep ) :: free => free_akeep
+
+!  finalizer: release symbolic subtrees on deallocation/reset/scope-exit
+
+      FINAL :: final_akeep
+
+    END TYPE SLBLT_akeep_type
+
+!  --------------------------
+!  extracted from SSIDS_fkeep
+!  --------------------------
+
+    TYPE numeric_subtree_ptr
+      CLASS( numeric_subtree_base ), POINTER :: ptr => NULL( )
+    END TYPE numeric_subtree_ptr
+
+!  . . . . . . . . . . . . . . . . . . . . . .
+!  type for data generated in factorise phase
+!  . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: SLBLT_fkeep_type
+
+!  stores scaling for each entry ( in original matrix order )
+
+      REAL( KIND = rp_ ), DIMENSION( : ), ALLOCATABLE :: scaling
+      LOGICAL :: pos_def ! set to true if user indicates matrix pos. definite
+
+!  factored subtrees
+
+      TYPE( numeric_subtree_ptr ), DIMENSION( : ), ALLOCATABLE :: subtree
+
+!  copy of inform on exit from factorize
+
+      TYPE( slblt_inform_type ) :: inform
+
+    CONTAINS
+
+!  do actual factorization
+
+      PROCEDURE, PASS( fkeep ) :: inner_factor => inner_factor
+
+!  do actual solve
+
+      PROCEDURE, PASS( fkeep ) :: inner_solve => inner_solve
+      PROCEDURE, PASS( fkeep ) :: enquire_posdef => enquire_posdef
+      PROCEDURE, PASS( fkeep ) :: enquire_indef => enquire_indef
+      PROCEDURE, PASS( fkeep ) :: alter => alter ! Alter D values
+      PROCEDURE, PASS( fkeep ) :: free => free_fkeep ! Frees memory
+
+!  finalizer: release numeric subtrees on deallocation/reset/scope-exit
+
+      FINAL :: final_fkeep
+    END TYPE SLBLT_fkeep_type
+
+!  . . . . . . . . . .
+!   data derived types
+!  . . . . . . . . . .
+
+    TYPE, PUBLIC :: SLBLT_data_type
+       PRIVATE
+       TYPE( SLBLT_akeep_type ) :: akeep
+       TYPE( SLBLT_fkeep_type ) :: fkeep
+    END TYPE SLBLT_data_type
+
+    TYPE, PUBLIC :: SLBLT_full_data_type
+       LOGICAL :: f_indexing = .TRUE.
+       TYPE ( SLBLT_data_type ) :: SLBLT_data
+       TYPE ( SLBLT_control_type ) :: SLBLT_control
+       TYPE ( SLBLT_inform_type ) :: SLBLT_inform
+       TYPE ( SMT_type ) :: matrix
+    END TYPE SLBLT_full_data_type
 
 !----------------------
 !   I n t e r f a c e s
 !----------------------
+
+    INTERFACE SLBLT_initialize
+      MODULE PROCEDURE SLBLT_initialize, SLBLT_full_initialize
+    END INTERFACE SLBLT_initialize
+
+    INTERFACE SLBLT_terminate
+      MODULE PROCEDURE SLBLT_terminate, SLBLT_full_terminate
+    END INTERFACE SLBLT_terminate
 
 !  analyse phase, CSC-lower input
 
@@ -121,167 +928,468 @@
       MODULE PROCEDURE slblt_alter_precision
     END INTERFACE SLBLT_alter
 
-!  extracted from slblt_analyse
+!  extracted from SSIDS_analyse
 
     INTERFACE print_atree
       MODULE PROCEDURE print_atree, print_atree_part
     END INTERFACE print_atree
 
-!-------------------------------------------------
-!  D e r i v e d   t y p e   d e f i n i t i o n s
-!-------------------------------------------------
+!  ------------------------------------------------------------------
+!  extracted from SLBLT_subtree and SLBLT_numeric_subtree and modules
+!  ------------------------------------------------------------------
 
-    TYPE :: omp_settings ! CACHES user OpenMP ICV values for later restoration
-      LOGICAL :: dynamic
-      INTEGER( KIND = ip_ ) :: max_active_levels
-    END TYPE omp_settings
+    ABSTRACT INTERFACE
+      FUNCTION factor_iface( this, posdef, aval, child_contrib, control,       &
+                             inform, scaling )
 
-!  -------------------------
-!  extracts from SLBLT_akeep
-!  -------------------------
+!  perform numeric factorization, returning a subclass of numeric_subtree_base
+!  representing this. Arguments:
+!    this    Instance pointer.
+!    posdef  Perform Cholesky-like unpivoted factorization if true.
+!    aval    Value component of CSC datatype for original matrix A.
+!    child_contrib Array of contribution blocks from children.
+!    control User-supplied options.
+!    inform  Information/statistics to be returned to user.
+!    scaling  Scaling to be applied (if present).
 
-    TYPE symbolic_subtree_ptr
-      INTEGER( ip_ ) :: exec_loc
-      CLASS( symbolic_subtree_base ), POINTER :: ptr => null( )
-    END TYPE symbolic_subtree_ptr
+      IMPORT symbolic_subtree_base, numeric_subtree_base, rp_
+      IMPORT SLBLT_inform_type, SLBLT_control_type
+      IMPORT contrib_type
+      IMPLICIT NONE
+      CLASS( numeric_subtree_base ), POINTER :: factor_iface
+      CLASS( symbolic_subtree_base ), TARGET, INTENT( INOUT ) :: this
+      LOGICAL, INTENT( IN ) :: posdef
+      REAL( rp_ ), dimension(*), target, intent(in) :: aval
+      TYPE( contrib_type ), DIMENSION( : ), TARGET,                            &
+         INTENT( INOUT ) :: child_contrib
+      TYPE( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE( SLBLT_inform_type) , INTENT( INOUT ) :: inform
+      REAL( rp_), DIMENSION( * ), TARGET, OPTIONAL, INTENT( IN ) :: scaling
+      END FUNCTION factor_iface
 
-!  type for information generated in analyse phase
+      SUBROUTINE symbolic_cleanup_iface( this )
 
-    TYPE, PUBLIC :: SLBLT_akeep_type
+!  free associated memory/resources
+!   this Instance pointer
 
-!  copy of check as input to analyse phase
+      IMPORT symbolic_subtree_base
+      IMPLICIT NONE
+      CLASS( symbolic_subtree_base ), INTENT( INOUT ) :: this
+      END SUBROUTINE symbolic_cleanup_iface
 
-      LOGICAL :: check
+      FUNCTION get_contrib_iface( this )
 
-!  dimension of matrix
+!  return contribution block from this subtree to parent.
+!  Behaviour is undefined if called on a root subtree.
+!  Routine will spinlock with taskyield if factorization is still ongoing.
+!  Arguments:
+!   this Instance pointer
 
-      INTEGER( ip_ ) :: n
+      IMPORT contrib_type, numeric_subtree_base
+      IMPLICIT NONE
+      TYPE( contrib_type ) :: get_contrib_iface
+      CLASS( numeric_subtree_base ), INTENT( IN ) :: this
+      END FUNCTION get_contrib_iface
 
-!  number of nodes in assembly tree
+      SUBROUTINE solve_proc_iface( this, nrhs, x, ldx, inform )
 
-      INTEGER( ip_ ) :: nnodes = - 1
+!  performs an in-place solve with x. Arguments:
+!   this Instance pointer.
+!   nrhs Number of right-hand sides.
+!   x Right-hand side on entry, solution on return.
+!   ldx Leading dimension of x.
+!   inform Information/statistics to be returned to user.
 
-!  subtree partition
+      IMPORT numeric_subtree_base, slblt_inform_type, ip_, rp_
+      IMPLICIT NONE
+      CLASS( numeric_subtree_base ), INTENT( INOUT ) :: this
+      INTEGER( ip_ ), INTENT( IN ) :: nrhs
+      REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+      INTEGER( ip_), intent(in) :: ldx
+      TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+      END SUBROUTINE solve_proc_iface
 
-      INTEGER( ip_ ) :: nparts
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: part
-      TYPE( symbolic_subtree_ptr ), DIMENSION( : ), ALLOCATABLE :: subtree
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: contrib_ptr
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: contrib_idx
+      SUBROUTINE numeric_cleanup_iface( this )
 
-!  inverse of pivot order that is passed to factorize phase
+!  free associated memory/resources. Arguments:
+!   this Instance pointer.
 
-      INTEGER( ipc_ ), DIMENSION( : ), ALLOCATABLE :: invp
-
-!  map from A to factors. For nodes i, the entries 
-!  nlist(1:2,nptr(i):nptr(i+1)-1) define a relationship:
-!  nodes( node )%lcol(nlist( 2,j )) = val(nlist(1,j))
-
-      INTEGER( long_ ), DIMENSION( :,: ), ALLOCATABLE :: nlist
-
-!  entries into nlist for nodes of the assembly tree. Has length nnodes+1
-
-      INTEGER( long_ ), DIMENSION( : ), ALLOCATABLE :: nptr
-
-!  rlist(rptr(i):rptr(i+1)-1) contains the row indices for node i of the 
-!  assembly tree. At each node, the list is in elimination order.
-!  Allocated within basic_analyse in slblt
-
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: rlist 
-
-!  pointers into rlist for nodes of assembly tree. Has length nnodes+1.
-!  Allocated within basic_analyse in slblt
-
-      INTEGER( long_ ), DIMENSION( : ), ALLOCATABLE :: rptr
-
-!  sparent(i) is the parent of node i in assembly tree. sparent(i)=nnodes+1 if 
-!  i is a  root. The parent is always numbered higher than each of its children.
-!  Allocated within basic_analyse in slblt
-
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: sparent 
-
-!  (super)node pointers. Supernode i consists of sptr(i) through sptr(i+1)-1.
-!  Allocated within basic_analyse in slblt
-
-      INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE :: sptr
-
-!  the following components are for cleaned up matrix data. LOWER triangle 
-!  only. We have to retain these for factorize phase as used if the user wants
-!  to do scaling. These components are NOT used if check is set to .false.
-!  on call to slblt_analyse
-
-      INTEGER( long_ ), ALLOCATABLE :: ptr( : ) ! column pointers
-      INTEGER( ip_ ), ALLOCATABLE :: row( : ) ! row indices
-      INTEGER( long_ ) :: lmap ! length of map
-      INTEGER( long_ ), ALLOCATABLE :: map( : ) ! map from old A to cleaned A
-
-!  scaling from matching-based ordering
-
-      REAL( rp_ ), DIMENSION( : ), ALLOCATABLE :: scaling
-
-!  machine topology
-
-     TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE :: topology
-
-!  inform at end of analyse phase
-
-      TYPE( slblt_inform_type ) :: inform
-
-    CONTAINS
-
-      PROCEDURE, PASS( akeep ) :: free => free_akeep
-
-!  finalizer: release symbolic subtrees on deallocation/reset/scope-exit
-
-      FINAL :: final_akeep
-
-    END TYPE SLBLT_akeep_type
-
-!  -------------------------
-!  extracts from SLBLT_fkeep
-!  -------------------------
-
-     TYPE numeric_subtree_ptr
-       CLASS( numeric_subtree_base ), POINTER :: ptr => NULL( )
-     END TYPE numeric_subtree_ptr
-
-!  type for data generated in factorise phase
-
-     TYPE, PUBLIC :: SLBLT_fkeep_type
-
-!  stores scaling for each entry ( in original matrix order )
-
-       REAL( KIND = rp_ ), DIMENSION( : ), ALLOCATABLE :: scaling
-       LOGICAL :: pos_def ! set to true if user indicates matrix pos. definite
-
-!  factored subtrees
-
-       TYPE( numeric_subtree_ptr ), DIMENSION( : ), ALLOCATABLE :: subtree
-
-!  copy of inform on exit from factorize
-
-       TYPE( slblt_inform_type ) :: inform
-
-     CONTAINS
-
-!  do actual factorization
-
-       PROCEDURE, PASS( fkeep ) :: inner_factor => inner_factor 
-
-!  do actual solve
-
-       PROCEDURE, PASS( fkeep ) :: inner_solve => inner_solve 
-       PROCEDURE, PASS( fkeep ) :: enquire_posdef => enquire_posdef
-       PROCEDURE, PASS( fkeep ) :: enquire_indef => enquire_indef
-       PROCEDURE, PASS( fkeep ) :: alter => alter ! Alter D values
-       PROCEDURE, PASS( fkeep ) :: free => free_fkeep ! Frees memory
-
-!  finalizer: release numeric subtrees on deallocation/reset/scope-exit
-
-       FINAL :: final_fkeep
-     END TYPE SLBLT_fkeep_type
+      IMPORT numeric_subtree_base
+      IMPLICIT none
+      CLASS( numeric_subtree_base ), INTENT( INOUT ) :: this
+      END SUBROUTINE numeric_cleanup_iface
+    END INTERFACE
 
   CONTAINS
+
+!-*-*-*-*-*-   S B L S  _ I N I T I A L I Z E   S U B R O U T I N E   -*-*-*-*-*
+
+      SUBROUTINE SLBLT_initialize( data, control, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+!
+!  Default control data for SLBLT. This routine should be called before
+!  SLBLT_solve
+!
+!  --------------------------------------------------------------------
+!
+!  Arguments:
+!
+!  data     private internal data
+!  control  a structure containing control information. See preamble
+!  inform   a structure containing output information. See preamble
+!
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+      TYPE ( SLBLT_control_type ), INTENT( OUT ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( OUT ) :: inform
+
+      inform%flag = 0
+!     inform%flag = GALAHAD_ok
+      RETURN
+
+!  End of SLBLT_initialize
+
+      END SUBROUTINE SLBLT_initialize
+
+!- G A L A H A D -  S B L S _ F U L L _ I N I T I A L I Z E  S U B R O U T I N E
+
+     SUBROUTINE SLBLT_full_initialize( data, control, inform )
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!   Provide default values for SLBLT controls
+
+!   Arguments:
+
+!   data     private internal data
+!   control  a structure containing control information. See preamble
+!   inform   a structure containing output information. See preamble
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( SLBLT_full_data_type ), INTENT( INOUT ) :: data
+     TYPE ( SLBLT_control_type ), INTENT( OUT ) :: control
+     TYPE ( SLBLT_inform_type ), INTENT( OUT ) :: inform
+
+     CALL SLBLT_initialize( data%slblt_data, control, inform )
+
+     RETURN
+
+!  End of subroutine SLBLT_full_initialize
+
+     END SUBROUTINE SLBLT_full_initialize
+
+!-*-*-*-   S B L S _ R E A D _ S P E C F I L E  S U B R O U T I N E   -*-*-*-
+
+      SUBROUTINE SLBLT_read_specfile( control, device, alt_specname )
+
+!  Reads the content of a specification file, and performs the assignment of
+!  values associated with given keywords to the corresponding control parameters
+
+!  The defauly values as given by SLBLT_initialize could (roughly)
+!  have been set as:
+
+! BEGIN SLBLT SPECIFICATIONS (DEFAULT)
+!  output-line-prefix                                ""
+!  print-level                                       0
+!  unit-diagnostics                                  6
+!  unit-error                                        6
+!  unit-warning                                      6
+!  ordering                                          1
+!  nemin                                             32
+!  scaling                                           0
+!  small-subtree-threshold                           4000000
+!  block-size                                        256
+!  pivot-method                                      2
+!  failed-pivot-method                               1
+!  max-load-inbalance                                1.2
+!  small                                             1.0D-20
+!  u                                                 0.01
+!  multiplier                                        1.1
+!  min-loadbalance                                   0.8
+!  ignore-numa                                       T
+!  action                                            T
+! END SLBLT SPECIFICATIONS
+
+!  Dummy arguments
+
+      TYPE ( SLBLT_control_type ), INTENT( INOUT ) :: control
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: device
+      CHARACTER( LEN = * ), OPTIONAL :: alt_specname
+
+!  Programming: Nick Gould and Ph. Toint, January 2002.
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ), PARAMETER :: print_level = 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: unit_diagnostics = print_level + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: unit_error = unit_diagnostics + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: unit_warning = unit_error + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: ordering = unit_warning + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: nemin = ordering + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: scaling = nemin + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: small_subtree_threshold = scaling + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: block_size                          &
+                                             = small_subtree_threshold + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: pivot_method = block_size + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
+                                             = pivot_method + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: max_load_inbalance                  &
+                                             = failed_pivot_method + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: small = max_load_inbalance + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: u = small + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: multiplier = u + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: min_loadbalance = multiplier + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: ignore_numa = min_loadbalance + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: action = ignore_numa + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = action + 1
+      CHARACTER( LEN = 5 ), PARAMETER :: specname = 'SLBLT'
+      TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
+
+!  Define the keywords
+
+      spec%keyword = ''
+
+!  Integer key-words
+
+      spec( print_level )%keyword = 'print-level'            
+      spec( unit_diagnostics )%keyword = 'unit-diagnostics'       
+      spec( unit_error )%keyword = 'unit-error'             
+      spec( unit_warning )%keyword = 'unit-warning'           
+      spec( ordering )%keyword = 'ordering'               
+      spec( nemin )%keyword = 'nemin'                  
+      spec( scaling )%keyword = 'scaling'                
+      spec( small_subtree_threshold )%keyword = 'small-subtree-threshold'
+      spec( block_size )%keyword = 'block-size'             
+      spec( pivot_method )%keyword = 'pivot-method'           
+      spec( failed_pivot_method )%keyword = 'failed-pivot-method'    
+
+!  Real key-words
+
+      spec( max_load_inbalance )%keyword = 'max-load-inbalance'     
+      spec( small )%keyword = 'small'                  
+      spec( u )%keyword = 'u'                      
+      spec( multiplier )%keyword = 'multiplier'             
+      spec( min_loadbalance )%keyword = 'min-loadbalance'        
+
+!  Logical key-words
+
+      spec( ignore_numa )%keyword = 'ignore-numa'            
+      spec( action )%keyword = 'action'                 
+
+!  Character key-words
+
+!  Read the specfile
+
+      IF ( PRESENT( alt_specname ) ) THEN
+        CALL SPECFILE_read( device, alt_specname, spec, lspec, control%unit_error )
+      ELSE
+        CALL SPECFILE_read( device, specname, spec, lspec, control%unit_error )
+      END IF
+
+!  Interpret the result
+
+!  Set integer values
+
+      CALL SPECFILE_assign_value( spec( print_level ),                         &
+                                  control%print_level,                         &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( unit_diagnostics ),                    &
+                                  control%unit_diagnostics,                    &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( unit_error ),                          &
+                                  control%unit_error,                          &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( unit_warning ),                        &
+                                  control%unit_warning,                        &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( ordering ),                            &
+                                  control%ordering,                            &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( nemin ),                               &
+                                  control%nemin,                               &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( scaling ),                             &
+                                  control%scaling,                             &
+                                  control%unit_error )
+      CALL SPECFILE_assign_long ( spec( small_subtree_threshold ),             &
+                                  control%small_subtree_threshold,             &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( block_size ),                          &
+                                  control%block_size,                          &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( pivot_method ),                        &
+                                  control%pivot_method,                        &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( failed_pivot_method ),                 &
+                                  control%failed_pivot_method,                 &
+                                  control%unit_error )
+
+!  Set real values
+
+      CALL SPECFILE_assign_single( spec( max_load_inbalance ),                 &
+                                   control%max_load_inbalance,                 &
+                                   control%unit_error )
+      CALL SPECFILE_assign_value( spec( small ),                               &
+                                  control%small,                               &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( u ),                                   &
+                                  control%u,                                   &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( multiplier ),                          &
+                                  control%multiplier,                          &
+                                  control%unit_error )
+      CALL SPECFILE_assign_single( spec( min_loadbalance ),                    &
+                                   control%min_loadbalance,                    &
+                                   control%unit_error )
+
+!  Set logical values
+
+      CALL SPECFILE_assign_value( spec( ignore_numa ),                         &
+                                  control%ignore_numa,                         &
+                                  control%unit_error )
+      CALL SPECFILE_assign_value( spec( action ),                              &
+                                  control%action,                              &
+                                  control%unit_error )
+
+!  Set charcter values
+
+!  Read the specfile for NODEND
+
+      IF ( PRESENT( alt_specname ) ) THEN
+        CALL NODEND_read_specfile( control%nodend_control, device,             &
+                              alt_specname = TRIM( alt_specname ) // '-NODEND' )
+      ELSE
+        CALL NODEND_read_specfile( control%nodend_control, device )
+      END IF
+
+      RETURN
+
+      END SUBROUTINE SLBLT_read_specfile
+
+!-*-*-*-*-*-   S B L S _ T E R M I N A T E   S U B R O U T I N E   -*-*-*-*-*
+
+      SUBROUTINE SLBLT_terminate( data, control, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!      ..............................................
+!      .                                            .
+!      .  Deallocate internal arrays at the end     .
+!      .  of the computation                        .
+!      .                                            .
+!      ..............................................
+
+!  Arguments:
+!  =========
+!
+!   data    see Subroutine SLBLT_initialize
+!   control see Subroutine SLBLT_initialize
+!   inform  see Subroutine SLBLT_solve
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+      TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+      TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+      TYPE ( SLBLT_data_type ), INTENT( INOUT ) :: data
+
+!  Local variables
+
+!     CHARACTER ( LEN = 80 ) :: array_name
+
+!  Deallocate all remaining allocated arrays
+
+!      array_name = 'slblt: G'
+!      CALL SPACE_dealloc_array( data%G,                                       &
+!         inform%flag, inform%stat, array_name = array_name,                   &
+!         bad_alloc = inform%bad_alloc, out = control%unit_error )
+!      IF ( control%deallocate_error_fatal .AND.                               &
+!           inform%flag /= GALAHAD_ok ) RETURN
+
+      RETURN
+
+!  End of subroutine SLBLT_terminate
+
+      END SUBROUTINE SLBLT_terminate
+
+! -  G A L A H A D -  S B L S _ f u l l _ t e r m i n a t e  S U B R O U T I N E
+
+     SUBROUTINE SLBLT_full_terminate( data, control, inform )
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!   Deallocate all private storage
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( SLBLT_full_data_type ), INTENT( INOUT ) :: data
+     TYPE ( SLBLT_control_type ), INTENT( IN ) :: control
+     TYPE ( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+
+!-----------------------------------------------
+!   L o c a l   V a r i a b l e s
+!-----------------------------------------------
+
+     CHARACTER ( LEN = 80 ) :: array_name
+
+!  deallocate workspace
+
+     CALL SLBLT_terminate( data%slblt_data, control, inform )
+
+!  deallocate any internal problem arrays
+
+     array_name = 'slblt: data%matrix%ptr'
+     CALL SPACE_dealloc_array( data%matrix%ptr,                                     &
+        inform%flag, inform%stat, array_name = array_name,           &
+        out = control%unit_error )
+!       bad_alloc = inform%bad_alloc, out = control%unit_error )
+!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+
+     array_name = 'slblt: data%matrix%row'
+     CALL SPACE_dealloc_array( data%matrix%row,                                     &
+        inform%flag, inform%stat, array_name = array_name,           &
+        out = control%unit_error )
+!       bad_alloc = inform%bad_alloc, out = control%unit_error )
+!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+
+     array_name = 'slblt: data%matrix%col'
+     CALL SPACE_dealloc_array( data%matrix%col,                                     &
+        inform%flag, inform%stat, array_name = array_name,           &
+        out = control%unit_error )
+!       bad_alloc = inform%bad_alloc, out = control%unit_error )
+!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+
+     array_name = 'slblt: data%matrix%val'
+     CALL SPACE_dealloc_array( data%matrix%val,                                     &
+        inform%flag, inform%stat, array_name = array_name,           &
+        out = control%unit_error )
+!       bad_alloc = inform%bad_alloc, out = control%unit_error )
+!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+
+     array_name = 'slblt: data%matrix%type'
+     CALL SPACE_dealloc_array( data%matrix%type,                                    &
+        inform%flag, inform%stat, array_name = array_name,           &
+        out = control%unit_error )
+!       bad_alloc = inform%bad_alloc, out = control%unit_error )
+!     IF ( control%deallocate_error_fatal .AND. inform%flag /= 0 ) RETURN
+
+     RETURN
+
+!  End of subroutine SLBLT_full_terminate
+
+     END SUBROUTINE SLBLT_full_terminate
 
 !-*-*-  G A L A H A D - S L B L T _ analyse_ptr32  S U B R O U T I N E  -*-*-
 
@@ -301,7 +1409,8 @@
     TYPE( SLBLT_inform_type ), INTENT( OUT ) :: inform
     INTEGER( KIND = ip_ ), OPTIONAL, INTENT( INOUT ) :: order( : )
     REAL( KIND = rp_ ), OPTIONAL, INTENT( IN ) :: val( : )
-    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: topology
+    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL,                    &
+                                                  INTENT( IN ) :: topology
 
 !  local variables
 
@@ -382,7 +1491,8 @@
 
 !  optionally Specify machine topology to work with
 
-    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: topology
+    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL,                    &
+                                  INTENT( IN ) :: topology
 
 !  local variables
 
@@ -397,7 +1507,7 @@
 !  col ptrs and row indices for the expanded matrix
 
     INTEGER( KIND = long_ ), DIMENSION( : ), ALLOCATABLE :: ptr2
-    INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: row2  
+    INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: row2
 
 !  The following are only used for matching-based orderings
 !  cleaned values if val is present and checking is required
@@ -499,7 +1609,7 @@
         RETURN
       END IF
 
-!  check whether warning needs to be raised. Note: same numbering of 
+!  check whether warning needs to be raised. Note: same numbering of
 !  positive flags as in matrix_util
 
       IF ( mu_flag > 0 ) THEN
@@ -553,8 +1663,8 @@
                                 control%nodend_control, inform%nodend_inform )
         st = inform%nodend_inform%alloc_status
 
-        !  only an error from the ordering replaces the current flag, so that any
-        !  warning raised while cleaning the matrix is preserved
+!  only an error from the ordering replaces the current flag, so that any
+!  warning raised while cleaning the matrix is preserved
 
         IF ( inform%nodend_inform%status < 0 ) THEN
           inform%flag = inform%nodend_inform%status
@@ -566,8 +1676,8 @@
                                 control%nodend_control, inform%nodend_inform )
         st = inform%nodend_inform%alloc_status
 
-        !  only an error from the ordering replaces the current flag, so that any
-        !  warning raised while cleaning the matrix is preserved
+!  only an error from the ordering replaces the current flag, so that any
+!  warning raised while cleaning the matrix is preserved
 
         IF ( inform%nodend_inform%status < 0 ) THEN
           inform%flag = inform%nodend_inform%status
@@ -664,8 +1774,8 @@
 !  parameters tell us to ignore.
 
     IMPLICIT NONE
-    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE,                       &
-                                            INTENT( INOUT ) :: topology
+    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE,                 &
+                                                  INTENT( INOUT ) :: topology
     TYPE( slblt_control_type ), INTENT( IN ) :: control
     INTEGER( KIND = ip_ ), INTENT( OUT ) :: st
 
@@ -736,7 +1846,7 @@
 
     TYPE( SLBLT_inform_type ), INTENT( OUT ) :: inform
 
-!  Must be present and set on entry if control%ordering = 0. If  i is used to 
+!  Must be present and set on entry if control%ordering = 0. If  i is used to
 !  index a variable, order(i) must hold its position in the pivot sequence.
 !  If i is not used to index a variable, order(i) must be set to zero.
 !  On exit, holds the pivot order to be used by factorization
@@ -744,14 +1854,15 @@
     INTEGER( KIND = ip_ ), INTENT( INOUT ), OPTIONAL  :: order( : )
 
 !  must be present if a matching-based elimination ordering is required
-!  (control%ordering = 2). If present, val(k) must hold value of entry in 
+!  (control%ordering = 2). If present, val(k) must hold value of entry in
 !  row(k) and col(k)
 
     REAL( KIND = rp_ ), OPTIONAL, INTENT( IN ) :: val( : )
 
 !  user specified topology
 
-    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: topology
+    TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), OPTIONAL,                    &
+                                                  INTENT( IN ) :: topology
 
 !  local variables
 
@@ -964,7 +2075,7 @@
       IF ( st /= 0 ) GO TO 490
     END IF
 
-!  we now have the expanded structure held using ptr2, row2, proceed to the 
+!  we now have the expanded structure held using ptr2, row2, proceed to the
 !  analyse phase
 
     CALL analyse_phase( n, akeep%ptr, akeep%row, ptr2, row2, order2,           &
@@ -1045,7 +2156,7 @@
     TYPE( SLBLT_inform_type ), INTENT( OUT ) :: inform
 
 !  used to hold row and column scaling factors. Must be set on entry if
-!  control%scaling <= 0.  Note: has to be assumed shape, not assumed size 
+!  control%scaling <= 0.  Note: has to be assumed shape, not assumed size
 !  or fixed size to work around funny compiler bug
 
     REAL( KIND = rp_ ), DIMENSION( : ), OPTIONAL, INTENT( INOUT ) :: scale
@@ -1056,7 +2167,7 @@
     INTEGER( KIND = i8_ ), DIMENSION( akeep%n + 1 ), OPTIONAL,                 &
                                                      INTENT( IN ) :: ptr
 
-!  must be present if, on call to analyse phase, check = .false., and must be 
+!  must be present if, on call to analyse phase, check = .false., and must be
 !  unchanged  since that call
 
     INTEGER( KIND = ip_ ), DIMENSION( * ), OPTIONAL, INTENT( IN ) :: row
@@ -1392,7 +2503,7 @@
 
     IF ( control%print_level >= 1 .AND. control%unit_diagnostics >= 0 ) THEN
       WRITE( control%unit_diagnostics,'( / A )' )                              &
-           ' Completed factorisation with:'                                    
+           ' Completed factorisation with:'
       WRITE( control%unit_diagnostics,                                         &
         '( A, 3( / A, I12 ), 2( / A, ES12.4 ), 5( / A, I12 ) )' )              &
         ' information parameters ( inform% ) :',                               &
@@ -1483,8 +2594,8 @@
     INTEGER( KIND = ip_ ), INTENT( IN ) :: nrhs
     INTEGER( KIND = ip_ ), INTENT( IN ) :: ldx
 
-!  on entry, x must be set so that if i has been used to index a variable, 
-!  x(i,j) is the corresponding component of the right-hand side for the jth 
+!  on entry, x must be set so that if i has been used to index a variable,
+!  x(i,j) is the corresponding component of the right-hand side for the jth
 !  system (j = 1,2,..., nrhs). On exit, if i has been used to index a variable,
 !  x( i,j ) holds solution for variable i to system j
 
@@ -1504,7 +2615,7 @@
 !  job = 4 : diag and backsubs (D(PL)^TX = B) (indefinite case only)
 !  job absent: complete solve performed
 
-    INTEGER( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: job 
+    INTEGER( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: job
 
 !  local variables
 
@@ -1575,7 +2686,7 @@
     END IF
 
 !  copy previous phases' inform data from akeep and fkeep
- 
+
     inform = fkeep%inform
 
 !  set local_job
@@ -1719,7 +2830,7 @@
       IF ( MOD( COUNT( piv_order( : akeep%n ) < 0 ), 2 ) == 0 ) THEN
         DO i = 1, akeep%n
           po = piv_order( i )
-          IF ( po >= 0 ) THEN 
+          IF ( po >= 0 ) THEN
             piv_order( i ) = po + 1
           ELSE
             piv_order( i ) = po - 1
@@ -1897,7 +3008,7 @@
     END SUBROUTINE pop_omp_settings
 
 !   ============================================================================
-!   =================== extracted from SLBLT_ANALYSE module ====================
+!   =================== extracted from SSIDS_ANALYSE module ====================
 !   ============================================================================
 
 !- G A L A H A D -  S L B L T _ a n a l y s e _ p h a s e  S U B R O U T I N E -
@@ -1907,7 +3018,7 @@
 
 !  calls core analyse & builds data strucutres
 
-!  this routine requires the LOWER and UPPER triangular parts of A to be held 
+!  this routine requires the LOWER and UPPER triangular parts of A to be held
 !  in CSC format using ptr2 and row2  and lower triangular part held using ptr
 !  and row
 !
@@ -1918,7 +3029,7 @@
 
 !  col pointers (lower triangle)
 
-    INTEGER( long_ ), INTENT( IN ) :: ptr( n + 1 ) 
+    INTEGER( long_ ), INTENT( IN ) :: ptr( n + 1 )
 
 !  row indices (lower triangle)
 
@@ -1926,11 +3037,11 @@
 
 !  col pointers (whole matrix)
 
-    INTEGER( long_ ), INTENT( IN ) :: ptr2( n + 1 ) 
+    INTEGER( long_ ), INTENT( IN ) :: ptr2( n + 1 )
 
 !  row indices (whole matrix)
 
-    INTEGER( ip_ ), INTENT( IN ) :: row2( ptr2( n + 1 ) - 1 ) 
+    INTEGER( ip_ ), INTENT( IN ) :: row2( ptr2( n + 1 ) - 1 )
 
 !   On exit, holds the pivot order to be used by factorization.
 
@@ -2049,7 +3160,7 @@
 
     to_launch = SIZE( akeep%topology )
 
-!$omp parallel proc_bind( spread ) num_threads( to_launch ) default( shared ) &
+!$omp parallel proc_bind( spread ) num_threads( to_launch ) default( shared )  &
 !$omp    private( i, numa_region, thread_num )
     thread_num = 0
 !$  thread_num = omp_get_thread_num( )
@@ -2068,10 +3179,10 @@
 
 !  all subtrees run on CPU NUMA regions
 
-      akeep%subtree( i )%ptr => construct_symbolic_subtree(      &
-        akeep%n, akeep%part( i ), akeep%part( i + 1 ), akeep%sptr,           &
-        akeep%sparent, akeep%rptr, akeep%rlist, akeep%nptr, akeep%nlist,     &
-        contrib_dest( akeep%contrib_ptr( i ) :                              &
+      akeep%subtree( i )%ptr => construct_symbolic_subtree(                   &
+        akeep%n, akeep%part( i ), akeep%part( i + 1 ), akeep%sptr,            &
+        akeep%sparent, akeep%rptr, akeep%rlist, akeep%nptr, akeep%nlist,      &
+        contrib_dest( akeep%contrib_ptr( i ) :                                &
                       akeep%contrib_ptr( i + 1 ) - 1 ), control )
     END DO
 !$omp end parallel
@@ -2115,8 +3226,8 @@
 
 !  check order is a valid permutation
 
-!  this routine requires the LOWER triangular part of A to be held in CSC 
-!  format. The user has supplied a pivot order and this routine checks it 
+!  this routine requires the LOWER triangular part of A to be held in CSC
+!  format. The user has supplied a pivot order and this routine checks it
 !  is OK and returns an error if not. Also sets perm, invp.
 
     IMPLICIT none
@@ -2461,7 +3572,7 @@
         "[find_subtree_partition] load_balance = ", best_load_balance
 
 !  consolidate adjacent non-children nodes into same part and regn exec_alloc
-!print  * 
+!print  *
 !print  * , "pre merge", part( 1 : nparts + 1 )
 !print  * , "exec_loc ", exec_loc( 1 : nparts )
 
@@ -2773,7 +3884,7 @@
 !   nparts - number of parts: normally increased by one on return
 !   part - part i consists of nodes part( i ):part( i + 1 )
 !   flops - number of floating points in subtree rooted at each node
-!   size_order - lists parts in decreasing order of flops, i.e. 
+!   size_order - lists parts in decreasing order of flops, i.e.
 !                size_order( 1 ) is the largest part
 
     IMPLICIT none
@@ -2794,7 +3905,7 @@
 
 ! exit if node i belongs in position j
 
-        IF ( iflops > flops( part( j + 1 ) - 1 ) ) EXIT 
+        IF ( iflops > flops( part( j + 1 ) - 1 ) ) EXIT
       END DO
       size_order( j + 1 : i ) = size_order( j : i - 1 )
       size_order( j ) = i
@@ -3159,11 +4270,11 @@
 
 !  supernode pointers
 
-    INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE, INTENT( OUT ) :: sptr 
+    INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE, INTENT( OUT ) :: sptr
 
 !  assembly tree
 
-    INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE, INTENT( OUT ) :: sparent 
+    INTEGER( ip_ ), DIMENSION( : ), ALLOCATABLE, INTENT( OUT ) :: sparent
 
 !  pointers to rlist
 
@@ -3250,7 +4361,7 @@
     IF ( st /= 0 ) GO TO 490
 
     IF ( n /= realn ) info = SLBLT_WARNING_ANALYSIS_SINGULAR
-                             
+
 !  determine column counts
 
     ALLOCATE( cc( n + 1 ), STAT = st )
@@ -3558,8 +4669,8 @@
 !  this subroutine determines column counts given the elimination tree and
 !  pattern of the matrix PAP^T
 !
-!  the algorithm is a specialisation of that given by Gilbert, Ng and Peyton 
-!  [1] to only determine column counts. It is also described in Section 4.4 
+!  the algorithm is a specialisation of that given by Gilbert, Ng and Peyton
+!  [1] to only determine column counts. It is also described in Section 4.4
 !  "Row counts" of [2]
 !
 !  The essential technique is to determine the net number of entries introduced
@@ -3604,9 +4715,9 @@
     INTEGER( ip_ ), DIMENSION( n ), INTENT( IN ) :: parent
 
 !  on exit, cc(i) is the number of entries in the lower triangular part of
-!  L (includes diagonal) for the column containing pivot i. For most of the 
-!  routine however, it is used as a work space to track the net number of 
-!  entries appearing for the first time at node i of the elimination tree 
+!  L (includes diagonal) for the column containing pivot i. For most of the
+!  routine however, it is used as a work space to track the net number of
+!  entries appearing for the first time at node i of the elimination tree
 !  (this may be negative)
 
     INTEGER( ip_ ), DIMENSION( n + 1 ), INTENT( OUT ) :: cc
@@ -3771,12 +4882,12 @@
 
     INTEGER( ip_ ), DIMENSION( n ), INTENT( IN ) :: parent
 
-!  cc(i) is the column count of supernode i, including elements eliminated 
+!  cc(i) is the column count of supernode i, including elements eliminated
 !  at supernode i
 
     INTEGER( ip_ ), DIMENSION( n ), INTENT( IN ) :: cc
 
-!  on exit contains a  permutation from pivot order to a new pivot order 
+!  on exit contains a  permutation from pivot order to a new pivot order
 !  with contigous  supernodes
 
     INTEGER( ip_ ), DIMENSION( n ), INTENT( OUT ) :: sperm
@@ -4071,7 +5182,7 @@
     CALL sort_by_val_ms( n - mid, idx( mid + 1 : n ), val, st )
     IF ( st /= 0 ) RETURN
 
-!  merge two half lists, taking a copy of the first half list so we don't 
+!  merge two half lists, taking a copy of the first half list so we don't
 !  overwrite it
 
     ALLOCATE( work( mid ), STAT = st )
@@ -4452,7 +5563,4207 @@
     END SUBROUTINE apply_perm
 
 !   ============================================================================
-!   =================== extracted from SLBLT_AKEEP module ======================
+!   ================== extracted from SLBLT_factor module ======================
+!   ============================================================================
+
+!  pure-Fortran SLBLT factor/solve kernels + a serial multifrontal driver,
+!
+!  contents:
+!  * SLBLT_calc_ld, SLBLT_ldlt_tpp_factor (+ helpers) - dense block LDL^T (TPP)
+!  * SLBLT_block_ldlt (+ helpers)                     - Bunch-Kaufman full block
+!  * SLBLT_ldlt_app_factor (+ helpers)                - a-posteriori pivoted
+!                                                       (APP) blocked LDL^T
+!  * SLBLT_factor_node_indef                          - node factor + contrib
+!                                                       (APP if nb<n, else TPP)
+!  * SLBLT_assemble_expected/assemble_expected_contrib - child ->
+!                                                          parent assembly
+!  * SLBLT_ldlt_app_solve_fwd/diag/bwd                - per-node solves
+!  * SLBLT_dense_multifrontal_node, SLBLT_subtree_contrib_typetype
+!                                                     - multifrontal state
+!  * SLBLT_factor_subtree_delay                       - factor including
+!                                                        delayed pivots +
+!                                                       foreign child_contrib
+!  * SLBLT_subtree_solve_fwd/diag/bwd_delay           - tree solves (multi-RHS)
+!  * SLBLT_extract_contrib                            - produce a child_contrib
+!
+
+!-*-*-*-*-*-*-  S L B L T _ c a l c _ l d   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_calc_ld( op_t, m, n, l, ldl, d, ld, ldld )
+
+!  Dummy arguments
+
+      LOGICAL, INTENT( IN ) :: op_t
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, ldl, ldld
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( OUT ), DIMENSION( ldld, * ) :: ld
+
+!  Local variables
+
+      INTEGER( ip_ ) :: col, row
+      REAL( rp_ ) :: d11, d21, d22, det, a1, a2
+
+      col = 0
+      DO WHILE ( col < n )
+        IF ( col + 1 == n .OR. IEEE_IS_FINITE( d( 2 * col + 3 ) ) ) THEN
+          d11 = d( 2 * col + 1 )
+          IF ( d11 /= zero ) d11 = one / d11
+          IF ( .NOT. op_t ) THEN
+            !$omp simd
+            DO row = 0, m - 1
+              ld( row + 1, col + 1 ) = d11 * l( row + 1, col + 1 )
+            END DO
+          ELSE
+            DO row = 0, m - 1
+              ld( row + 1, col + 1 ) = d11 * l( col + 1, row + 1 )
+            END DO
+          END IF
+          col = col + 1
+        ELSE
+          d11 = d( 2 * col + 1 )
+          d21 = d( 2 * col + 2 )
+          d22 = d( 2 * col + 4 )
+          det = d11 * d22 - d21 * d21
+          d11 = d11 / det
+          d21 = d21 / det
+          d22 = d22 / det
+          DO row = 0, m - 1
+            IF ( .NOT. op_t ) THEN
+              a1 = l( row + 1, col + 1 )
+              a2 = l( row + 1, col + 2 )
+            ELSE
+              a1 = l( col + 1, row + 1 )
+              a2 = l( col + 2, row + 1 )
+            END IF
+            ld( row + 1, col + 1 ) = d22 * a1 - d21 * a2
+            ld( row + 1, col + 2 ) = -d21 * a1 + d11 * a2
+          END DO
+          col = col + 2
+        END IF
+      END DO
+
+!  End of subroutine SLBLT_calc_ld
+
+    END SUBROUTINE SLBLT_calc_ld
+
+! ============================ ldlt_tpp ================================
+
+!-*-*-*-*-*-*-  c h e c k _ c o l _ s m a l l   F U N C T I O N  -*-*-*-*-*-*-*-
+
+    LOGICAL FUNCTION check_col_small( idx, from, to, a, lda, small )
+
+!  -- returns true if all entries in a column are less than small in abs value
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: idx, from, to, lda
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ) :: small
+
+!  Local variables
+
+      INTEGER( ip_ ) :: c, r
+
+      check_col_small = .TRUE.
+      DO c = from, idx - 1
+        check_col_small = check_col_small                                      &
+                          .AND. ( ABS( a( idx + 1, c + 1 ) ) < small )
+      END DO
+      DO r = idx, to - 1
+        check_col_small = check_col_small                                      &
+                          .AND. ( ABS( a( r + 1, idx + 1 ) ) < small )
+      END DO
+
+!  End of function check_col_small
+
+    END FUNCTION check_col_small
+
+!-*-*-*-*-*-  f i n d _ r o w _ a b s _ m a x   F U N C T I O N  -*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION find_row_abs_max( from, to, prow, a,               &
+                                              lda ) RESULT( best_idx )
+
+!  -- returns the column index of largest entry in row starting at a
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: from, to, prow, lda
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: idx
+      REAL( rp_ ) :: best_val
+
+      IF ( from >= to ) THEN
+        best_idx = -1
+        RETURN
+      END IF
+      best_idx = from
+      best_val = ABS( a( prow + 1, from + 1 ) )
+      DO idx = from + 1, to - 1
+        IF ( ABS( a( prow + 1, idx + 1 ) ) > best_val ) THEN
+          best_idx = idx
+          best_val = ABS( a( prow + 1, idx + 1 ) )
+        END IF
+      END DO
+
+!  End of function find_row_abs_max
+
+    END FUNCTION find_row_abs_max
+
+!-*-*-*-*-*-*-*-*-  s w a p _ c o l s   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE swap_cols( col1i, col2i, m, perm, a, lda, nleft, aleft, ldleft )
+
+!  -- perform a symmetric swap of col1 and col2 in the lower triangle
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: col1i, col2i, m, lda, nleft, ldleft
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldleft, * ) :: aleft
+
+!  Local variables
+
+      INTEGER( ip_ ) :: col1, col2, c, i, r, itmp
+      REAL( rp_ ) :: rtmp
+
+!  return if no swap is needed
+
+      IF ( col1i == col2i ) RETURN
+      col1 = MIN( col1i, col2i )
+      col2 = MAX( col1i, col2i )
+
+!  swap permutation entries
+
+      itmp = perm( col1 + 1 )
+      perm( col1 + 1 ) = perm( col2 + 1 )
+      perm( col2 + 1 ) = itmp
+
+!  swap aleft(col1, :) and aleft(col2, :)
+
+      DO c = 0, nleft - 1
+        rtmp = aleft( col1 + 1, c + 1 )
+        aleft( col1 + 1, c + 1 ) = aleft( col2 + 1, c + 1 )
+        aleft( col2 + 1, c + 1 ) = rtmp
+      END DO
+
+!  swap a(col1, 0:col1-1) and a(col2, 0:col1-1)
+
+      DO c = 0, col1 - 1
+        rtmp = a( col1 + 1, c + 1 )
+        a( col1 + 1, c + 1 ) = a( col2 + 1, c + 1 )
+        a( col2 + 1, c + 1 ) = rtmp
+      END DO
+
+!  swap a(col1+1:col2-1, col1) and a(col2, col1+1:col2-1)
+
+      DO i = col1 + 1, col2 - 1
+        rtmp = a( i + 1, col1 + 1 )
+        a( i + 1, col1 + 1 ) = a( col2 + 1, i + 1 )
+        a( col2 + 1, i + 1 ) = rtmp
+      END DO
+
+!  swap a(col2+1:m, col1) and a(col2+1:m, col2)
+
+      DO r = col2 + 1, m - 1
+        rtmp = a( r + 1, col1 + 1 )
+        a( r + 1, col1 + 1 ) = a( r + 1, col2 + 1 )
+        a( r + 1, col2 + 1 ) = rtmp
+      END DO
+
+!  swap a(col1, col1) and a(col2, col2)
+
+      rtmp = a( col1 + 1, col1 + 1 )
+      a( col1 + 1, col1 + 1 ) = a( col2 + 1, col2 + 1 )
+      a( col2 + 1, col2 + 1 ) = rtmp
+
+!  End of subroutine swap_cols
+
+    END SUBROUTINE swap_cols
+
+!-*-*-  f i n d _ r c _ a b s _ m a x _ e x c l u d e   F U N C T I O N  -*-*-*-
+
+    REAL( rp_ ) FUNCTION find_rc_abs_max_exclude( col, nelim, m, a, lda,       &
+                                                  exclude ) RESULT( best )
+
+!  -- returns the absolute value of the largest unelimited entry in
+!  row/column not in position exclude or on the diagonal
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: col, nelim, m, lda, exclude
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: c, r
+
+      best = zero
+      DO c = nelim, col - 1
+        IF ( c == exclude ) CYCLE
+        best = MAX( best, ABS( a( col + 1, c + 1 ) ) )
+      END DO
+      DO r = col + 1, m - 1
+        IF ( r == exclude ) CYCLE
+        best = MAX( best, ABS( a( r + 1, col + 1 ) ) )
+      END DO
+
+!  End of function find_rc_abs_max_exclude
+
+    END FUNCTION find_rc_abs_max_exclude
+
+!-*-*-*-*-*-*-*-*-*-  t e s t _ 2 x 2   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-
+
+    LOGICAL FUNCTION test_2x2( t, p, maxt, maxp, a, lda, u, small, d,          &
+                               nelim ) RESULT( ok )
+
+!  return true if (t,p) is a good 2x2 pivot, false otherwise
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: t, p, lda, nelim
+      REAL( rp_ ), INTENT( IN ) :: maxt, maxp, u, small
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      REAL( rp_ ) :: a11, a21, a22, detpiv, detpiv0, detpiv1, detscale
+      REAL( rp_ ) :: maxpiv, x1, x2
+
+!  check there is a non-zero in the pivot block (NB: We know t < p)
+
+      a11 = a( t + 1, t + 1 )
+      a21 = a( p + 1, t + 1 )
+      a22 = a( p + 1, p + 1 )
+      maxpiv = MAX( ABS( a11 ), ABS( a21 ), ABS( a22 ) )
+      ok = .FALSE.
+      IF ( maxpiv < small ) RETURN
+
+!  ensure non-singular and not afflicted by cancellation
+
+      detscale = one / maxpiv
+      detpiv0 = ( a11 * detscale ) * a22
+      detpiv1 = ( a21 * detscale ) * a21
+      detpiv = detpiv0 - detpiv1
+      IF ( ABS( detpiv ) < MAX( small,                                         &
+           MAX( ABS( detpiv0 / 2 ), ABS( detpiv1 / 2 ) ) ) )                   &
+        RETURN
+
+!  finally apply the threshold pivot check
+
+      d( 2 * nelim + 1 ) = ( a22 * detscale ) / detpiv
+      d( 2 * nelim + 2 ) = ( -a21 * detscale ) / detpiv
+      d( 2 * nelim + 3 ) = IEEE_VALUE( one, IEEE_POSITIVE_INF )
+      d( 2 * nelim + 4 ) = ( a11 * detscale ) / detpiv
+      IF ( MAX( maxt, maxp ) < small ) THEN
+        ok = .TRUE.
+        RETURN
+      END IF
+      x1 = ABS( d( 2 * nelim + 1 ) ) * maxt + ABS( d( 2 * nelim + 2 ) ) * maxp
+      x2 = ABS( d( 2 * nelim + 2 ) ) * maxt + ABS( d( 2 * nelim + 4 ) ) * maxp
+      IF ( u * MAX( x1, x2 ) < one ) ok = .TRUE.
+
+!  End of function test_2x2
+
+    END FUNCTION test_2x2
+
+!-*-*-*-*-*-*-*-*-  a p p l y _ 2 x 2   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE apply_2x2( nelim, m, a, lda, ld, ldld, d )
+
+!  -- apply the 2x2 pivot to rest of block colum
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nelim, m, lda, ldld
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldld, * ) :: ld
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      INTEGER( ip_ ) :: r
+      REAL( rp_ ) :: d11, d21, d22
+
+!  set the diagonal block to the identity
+
+      a( nelim + 1, nelim + 1 ) = one
+      a( nelim + 2, nelim + 1 ) = zero
+      a( nelim + 2, nelim + 2 ) = one
+
+!  extract the values of D^-1
+
+      d11 = d( 2 * nelim + 1 )
+      d21 = d( 2 * nelim + 2 )
+      d22 = d( 2 * nelim + 4 )
+
+!  divide through, preserving a copy in ld
+
+      !$omp simd
+      DO r = nelim + 2, m - 1
+        ld( r + 1, 1 ) = a( r + 1, nelim + 1 )
+        ld( r + 1, 2 ) = a( r + 1, nelim + 2 )
+        a( r + 1, nelim + 1 ) = d11 * ld( r + 1, 1 ) + d21 * ld( r + 1, 2 )
+        a( r + 1, nelim + 2 ) = d21 * ld( r + 1, 1 ) + d22 * ld( r + 1, 2 )
+      END DO
+
+!  End of subroutine apply_2x2
+
+    END SUBROUTINE apply_2x2
+
+!-*-*-*-*-*-*-*-*-  a p p l y _ 1 x 1   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE apply_1x1( nelim, m, a, lda, ld, ldld, d )
+
+!  -- apply the 1x1 pivot to the rest of the block column
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nelim, m, lda, ldld
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldld, * ) :: ld
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      INTEGER( ip_ ) :: r
+      REAL( rp_ ) :: d11
+
+!  set the diagonal block to the identity
+
+      a( nelim + 1, nelim + 1 ) = one
+
+!  extract the values of D^-1
+
+      d11 = d( 2 * nelim + 1 )
+
+!  divide through, preserving a copy in ld
+
+      !$omp simd
+      DO r = nelim + 1, m - 1
+        ld( r + 1, 1 ) = a( r + 1, nelim + 1 )
+        a( r + 1, nelim + 1 ) = d11 * a( r + 1, nelim + 1 )
+      END DO
+
+!  End of subroutine apply_1x1
+
+    END SUBROUTINE apply_1x1
+
+!-*-*-*-*-*-*-*-*-  z e r o _ c o l   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE zero_col( col, m, a, lda )
+
+!  -- sets a column to zero
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: col, m, lda
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: r
+
+      DO r = col, m - 1
+        a( r + 1, col + 1 ) = zero
+      END DO
+
+!  End of subroutine zero_col
+
+    END SUBROUTINE zero_col
+
+!-*-*-*-  S L B L T _ l d l t _ t p p _ f a c t o r   F U N C T I O N  -*-*-*-*-
+
+    FUNCTION SLBLT_ldlt_tpp_factor( m, n, perm, a, lda, d, ld, ldld, action,   &
+                                    u, small, nleft, aleft, ldleft,            &
+                                    flag ) RESULT( nelim )
+
+!  -- a simple LDL^T factorization with threshold partial pivoting.
+!  This is intended for finishing off small matrices, not for performance
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldld, nleft, ldleft
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldld, * ) :: ld
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldleft, * ) :: aleft
+      LOGICAL, INTENT( IN ) :: action
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+      INTEGER( ip_ ) :: nelim
+
+!  Local variables
+
+      INTEGER( ip_ ) :: p, t
+      REAL( rp_ ) :: maxt, maxp
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+!  nelim is the number of eliminated variables
+
+      nelim = 0
+      flag = 0
+      DO WHILE ( nelim < n )
+
+!  need to check if col nelim is zero now or it gets missed
+
+        IF ( check_col_small( nelim, nelim, m, a, lda, small ) ) THEN
+
+!  record a zero pivot
+
+          IF ( .NOT. action ) THEN
+            flag = flag_singular
+            RETURN ! singular, action=.FALSE., abort
+          END IF
+          CALL swap_cols( nelim, nelim, m, perm, a, lda, nleft, aleft, ldleft )
+          CALL zero_col( nelim, m, a, lda )
+          d( 2 * nelim + 1 ) = zero
+          d( 2 * nelim + 2 ) = zero
+          nelim = nelim + 1
+          CYCLE
+        END IF
+
+!  p is the index of current candidate pivot [starts at col 2]
+
+        DO p = nelim + 1, n - 1
+
+!  check if column p is effectively zero
+
+          IF ( check_col_small( p, nelim, m, a, lda, small ) ) THEN
+
+!  record a zero pivot
+
+            IF ( .NOT. action ) THEN
+              flag = flag_singular
+              RETURN ! singular, action=.FALSE., abort
+            END IF
+            CALL swap_cols( p, nelim, m, perm, a, lda, nleft, aleft, ldleft )
+            CALL zero_col( nelim, m, a, lda )
+            d( 2 * nelim + 1 ) = zero
+            d( 2 * nelim + 2 ) = zero
+            nelim = nelim + 1
+            EXIT
+          END IF
+
+!  find a column index t of largest entry in |a(p, nelim+1:p-1)|
+
+          t = find_row_abs_max( nelim, p, p, a, lda )
+
+!  try (t,p) as a 2x2 pivot
+
+          maxt = find_rc_abs_max_exclude( t, nelim, m, a, lda, p )
+          maxp = find_rc_abs_max_exclude( p, nelim, m, a, lda, t )
+          IF ( test_2x2( t, p, maxt, maxp, a, lda, u, small, d, nelim ) ) THEN
+!write(6,*) "2x2 pivot"
+            CALL swap_cols( t, nelim, m, perm, a, lda, nleft, aleft, ldleft )
+            CALL swap_cols( p, nelim + 1, m, perm, a, lda, nleft, aleft,       &
+                            ldleft )
+            CALL apply_2x2( nelim, m, a, lda, ld, ldld, d )
+
+!  update the trailing block, if any; when it is empty, a(nelim+3,.) may lie
+!  beyond the array, so DGEMM is skipped
+
+            IF ( m - nelim - 2 > 0 .AND. n - nelim - 2 > 0 )                   &
+              CALL DGEMM( 'N', 'T', m - nelim - 2, n - nelim - 2, 2_ip_, -one, &
+                          a( nelim + 3, nelim + 1 ), lda, ld( nelim + 3, 1 ),  &
+                          ldld, one, a( nelim + 3, nelim + 3 ), lda )
+            nelim = nelim + 2
+            EXIT
+          END IF
+
+!  try p as a 1x1 pivot
+
+          maxp = MAX( maxp, ABS( a( p + 1, t + 1 ) ) )
+          IF ( ABS( a( p + 1, p + 1 ) ) >= u * maxp ) THEN
+!write(6,*) "1x1 pivot"
+            CALL swap_cols( p, nelim, m, perm, a, lda, nleft, aleft, ldleft )
+            d( 2 * nelim + 1 ) = one / a( nelim + 1, nelim + 1 )
+            d( 2 * nelim + 2 ) = zero
+            CALL apply_1x1( nelim, m, a, lda, ld, ldld, d )
+
+!  update the trailing block, if any (see the 2x2 case above)
+
+            IF ( m - nelim - 1 > 0 .AND. n - nelim - 1 > 0 )                   &
+              CALL DGEMM( 'N', 'T', m - nelim - 1, n - nelim - 1, 1_ip_, -one, &
+                          a( nelim + 2, nelim + 1 ), lda, ld( nelim + 2, 1 ),  &
+                          ldld, one, a( nelim + 2, nelim + 2 ), lda )
+            nelim = nelim + 1
+            EXIT
+          END IF
+        END DO
+
+!  the pivot search failed. Try a 1x1 pivot on p=nelim as the last resort
+!  (recall, we started at p=nelim+1)
+
+        IF ( p >= n ) THEN
+          p = nelim
+          maxp = find_rc_abs_max_exclude( p, nelim, m, a, lda, -1_ip_ )
+          IF ( ABS( a( p + 1, p + 1 ) ) >= u * maxp ) THEN
+!write(6,*) "1x1 emergency pivot"
+            CALL swap_cols( p, nelim, m, perm, a, lda, nleft, aleft, ldleft )
+            d( 2 * nelim + 1 ) = one / a( nelim + 1, nelim + 1 )
+            d( 2 * nelim + 2 ) = zero
+            CALL apply_1x1( nelim, m, a, lda, ld, ldld, d )
+
+!  update the trailing block exactly as for the 1x1 pivot above. The guard
+!  skips the (empty) update for the last column, where a(nelim+2,.) would lie
+!  beyond the array if m = lda
+
+            IF ( nelim < n - 1 )                                               &
+              CALL DGEMM( 'N', 'T', m - nelim - 1, n - nelim - 1, 1_ip_, -one, &
+                          a( nelim + 2, nelim + 1 ), lda, ld( nelim + 2, 1 ),  &
+                          ldld, one, a( nelim + 2, nelim + 2 ), lda )
+            nelim = nelim + 1
+          ELSE
+
+!  that didn't work either. No more pivots to be found
+
+            EXIT
+          END IF
+        END IF
+      END DO
+
+!  End of function SLBLT_ldlt_tpp_factor
+
+    END FUNCTION SLBLT_ldlt_tpp_factor
+
+! ========================= ldlt_blocked ==============================
+
+!-*-*-*-*-*-*-*-  SLBLT_ldlt_blocked_factor   F U N C T I O N  -*-*-*-*-*-*-*-*-
+
+    FUNCTION SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,       &
+                                        action, nb, flag ) RESULT( nelim )
+
+!  Blocked RIGHT-looking LDL^T-TPP with intra-front OpenMP parallelism --
+!  the practical core of the block LDL^T. Each block column (width nb) is
+!  factored by ldlt_tpp (identical threshold pivoting), then the INDEPENDENT
+!  trailing block-column updates are run as !$omp tasks, so a single large
+!  front is factored in parallel. The tasks bind to the enclosing team
+!  (the tree DAG in SLBLT_factor_subtree_delay) so they compose without
+!  oversubscription; with no enclosing parallel region they run serially.
+!  A delayed pivot finishes the tail with a full ldlt_tpp (delays match the
+!  unblocked kernel). nb >= n reduces to a single unblocked call.
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, nb
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( IN ) :: action
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+      INTEGER( ip_ ) :: nelim
+
+!  Local variables
+
+      INTEGER( ip_ ) :: ps, pe, kf, nrem, js, je
+      REAL( rp_ ), ALLOCATABLE :: ldw( :, : )
+
+      nelim = 0
+      flag = 0
+      ps = 0
+      DO WHILE ( ps < n )
+        pe = MIN( ps + nb, n )
+
+!  factor the tall panel [ps:m, ps:pe] (up to date -- right-looking)
+
+        ALLOCATE( ldw( m - ps, 2 ) )
+        kf = SLBLT_ldlt_tpp_factor( m - ps, pe - ps, perm( ps + 1 ),           &
+                                    a( ps + 1, ps + 1 ), lda, d( 2 * ps + 1 ), &
+                                    ldw, m - ps, action, u, small, ps,         &
+                                    a( ps + 1, 1 ), lda, flag )
+        DEALLOCATE( ldw )
+        nelim = nelim + kf
+        IF ( flag /= 0 ) RETURN
+        IF ( kf < pe - ps ) THEN
+
+!  delayed pivot: bring the untouched trailing up to date, finish tail
+
+          IF ( pe < n ) THEN
+            nrem = n - pe
+            CALL update_trailing_block( m, ps, pe, n, a, lda, d, nelim )
+            ALLOCATE( ldw( m - nelim, 2 ) )
+            kf = SLBLT_ldlt_tpp_factor( m - nelim, n - nelim,                  &
+                                        perm( nelim + 1 ),                     &
+                                        a( nelim + 1, nelim + 1 ), lda,        &
+                                        d( 2 * nelim + 1 ), ldw, m - nelim,    &
+                                        action, u, small, nelim,               &
+                                        a( nelim + 1, 1 ), lda, flag )
+            DEALLOCATE( ldw )
+            nelim = nelim + kf
+          END IF
+          RETURN
+        END IF
+
+!  right-looking: update each trailing block column [pe,n) independently
+
+        DO js = pe, n - 1, nb
+          je = MIN( js + nb, n )
+          !$omp task default( shared ) firstprivate( js, je ) if ( n - pe > nb )
+          CALL update_trailing_block( m, ps, js, je, a, lda, d, nelim )
+          !$omp end task
+        END DO
+        !$omp taskwait
+        ps = pe
+      END DO
+
+!  End of function SLBLT_ldlt_blocked_factor
+
+    END FUNCTION SLBLT_ldlt_blocked_factor
+
+!-*-*-  u p d a t e _ t r a i l i n g _ b l o c k   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE update_trailing_block( m, ps0, cs, ce, a, lda, d, nelim )
+
+!  Trailing update of block column [cs,ce) by the pivots [ps0,nelim):
+!  a[cs:m, cs:ce] -= L[cs:m, ps0:nelim] * D * L[cs:ce, ps0:nelim]^T.
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, ps0, cs, ce, lda, nelim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      INTEGER( ip_ ) :: k, cw
+      REAL( rp_ ), ALLOCATABLE :: ld2( :, : )
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+      k = nelim - ps0
+      IF ( k <= 0 ) RETURN
+      cw = ce - cs
+      ALLOCATE( ld2( cw, k ) )
+      CALL SLBLT_calc_ld( .FALSE., cw, k, a( cs + 1, ps0 + 1 ), lda,           &
+                          d( 2 * ps0 + 1 ), ld2, cw )
+      CALL DGEMM( 'N', 'T', m - cs, cw, k, -one, a( cs + 1, ps0 + 1 ), lda,    &
+                  ld2, cw, one, a( cs + 1, cs + 1 ), lda )
+      DEALLOCATE( ld2 )
+
+!  End of subroutine update_trailing_block
+
+    END SUBROUTINE update_trailing_block
+
+! ===================== SLBLT_block_ldlt + a-posteriori pivoted (APP) =========
+!====================== SLBLT_block_ldlt (validated) ==========================
+
+!-*-*-*-*-*-  b k _ f i n d _ m a x l o c   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE bk_find_maxloc( from, a, lda, bs, bestv, rloc, cloc )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: from, lda, bs
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( OUT ) :: bestv
+      INTEGER( ip_ ), INTENT( OUT ) :: rloc, cloc
+
+!  Local variables
+
+      INTEGER( ip_ ) :: c, r
+      REAL( rp_ ) :: bv, cmax
+
+!  per-column max reduction (vectorisable) + scalar locate of the first row
+!  achieving it; identical (c,r) tie-break to the scalar double loop.
+
+      bv = -one
+      rloc = bs
+      cloc = bs
+      DO c = from, bs - 1
+        cmax = -one
+        !$omp simd reduction( max : cmax )
+        DO r = c, bs - 1
+          cmax = MAX( cmax, ABS( a( r + 1, c + 1 ) ) )
+        END DO
+        IF ( cmax > bv ) THEN
+          DO r = c, bs - 1
+            IF ( ABS( a( r + 1, c + 1 ) ) == cmax ) THEN
+              bv = cmax
+              rloc = r
+              cloc = c
+              EXIT
+            END IF
+          END DO
+        END IF
+      END DO
+      IF ( cloc < bs .AND. rloc < bs ) THEN
+        bestv = a( rloc + 1, cloc + 1 )
+      ELSE
+        bestv = zero
+      END IF
+
+!  End of subroutine bk_find_maxloc
+
+    END SUBROUTINE bk_find_maxloc
+
+!-*-*-*-*-*-*-*-*-  b k _ t e s t _ 2 x 2   F U N C T I O N  -*-*-*-*-*-*-*-*-*-
+
+    LOGICAL FUNCTION bk_test_2x2( a11, a21, a22, detpiv, detscale ) RESULT( ok )
+
+!  Dummy arguments
+
+      REAL( rp_ ), INTENT( IN ) :: a11, a21, a22
+      REAL( rp_ ), INTENT( OUT ) :: detpiv, detscale
+
+      detscale = one / ABS( a21 )
+      detpiv = ( a11 * detscale ) * a22 - ABS( a21 )
+      ok = ( ABS( detpiv ) >= ABS( a21 ) / 2.0_rp_ )
+
+!  End of function bk_test_2x2
+
+    END FUNCTION bk_test_2x2
+
+!-*-*-*-*-*-*-  b k _ s w a p _ c o l s   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE bk_swap_cols( idx1i, idx2i, n, a, lda, ldwork, bs, perm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: idx1i, idx2i, n, lda, bs
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( bs, * ) :: ldwork
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+
+!  Local variables
+
+      INTEGER( ip_ ) :: idx1, idx2, c, i, r, it
+      REAL( rp_ ) :: t
+
+      IF ( idx1i == idx2i ) RETURN
+      idx1 = MIN( idx1i, idx2i )
+      idx2 = MAX( idx1i, idx2i )
+      it = perm( idx1 + 1 )
+      perm( idx1 + 1 ) = perm( idx2 + 1 )
+      perm( idx2 + 1 ) = it
+      DO c = 0, idx1 - 1
+        t = ldwork( idx1 + 1, c + 1 )
+        ldwork( idx1 + 1, c + 1 ) = ldwork( idx2 + 1, c + 1 )
+        ldwork( idx2 + 1, c + 1 ) = t
+      END DO
+      DO c = 0, idx1 - 1
+        t = a( idx1 + 1, c + 1 )
+        a( idx1 + 1, c + 1 ) = a( idx2 + 1, c + 1 )
+        a( idx2 + 1, c + 1 ) = t
+      END DO
+      DO i = idx1 + 1, idx2 - 1
+        t = a( i + 1, idx1 + 1 )
+        a( i + 1, idx1 + 1 ) = a( idx2 + 1, i + 1 )
+        a( idx2 + 1, i + 1 ) = t
+      END DO
+      t = a( idx1 + 1, idx1 + 1 )
+      a( idx1 + 1, idx1 + 1 ) = a( idx2 + 1, idx2 + 1 )
+      a( idx2 + 1, idx2 + 1 ) = t
+      DO r = idx2 + 1, n - 1
+        t = a( r + 1, idx1 + 1 )
+        a( r + 1, idx1 + 1 ) = a( r + 1, idx2 + 1 )
+        a( r + 1, idx2 + 1 ) = t
+      END DO
+
+!  End of subroutine bk_swap_cols
+
+    END SUBROUTINE bk_swap_cols
+
+!-*-*-*-*-*-*-  b k _ u p d a t e _ 1 x 1   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE bk_update_1x1( p, a, lda, ldw, bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: p, lda, bs
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( bs, * ) :: ldw
+
+!  Local variables
+
+      INTEGER( ip_ ) :: c, r
+
+      DO c = p + 1, bs - 1
+        !$omp simd
+        DO r = c, bs - 1
+          a( r + 1, c + 1 ) = a( r + 1, c + 1 ) - ldw( c + 1, p + 1 )          &
+                                 * a( r + 1, p + 1 )
+        END DO
+      END DO
+
+!  End of subroutine bk_update_1x1
+
+    END SUBROUTINE bk_update_1x1
+
+!-*-*-*-*-*-*-  b k _ u p d a t e _ 2 x 2   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE bk_update_2x2( p, a, lda, ldw, bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: p, lda, bs
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( bs, * ) :: ldw
+
+!  Local variables
+
+      INTEGER( ip_ ) :: c, r
+
+      DO c = p + 2, bs - 1
+        !$omp simd
+        DO r = c, bs - 1
+          a( r + 1, c + 1 ) = a( r + 1, c + 1 ) - ldw( c + 1, p + 1 )          &
+                                 * a( r + 1, p + 1 ) - ldw( c + 1, p + 2 )     &
+                                 * a( r + 1, p + 2 )
+        END DO
+      END DO
+
+!  End of subroutine bk_update_2x2
+
+    END SUBROUTINE bk_update_2x2
+
+!-*-*-*-*-  S L B L T _ b l o c k _ l d l t   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE SLBLT_block_ldlt( from, perm, a, lda, d, ldwork, action, u,     &
+                                 small, lperm, bs, flag )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: from, lda, bs
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm, lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( bs, * ) :: ldwork
+      LOGICAL, INTENT( IN ) :: action
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+
+!  Local variables
+
+      INTEGER( ip_ ) :: p, t, m, r, it, pivsiz
+      REAL( rp_ ) :: bestv, a11, a21, a22, detscale, detpiv, d11, d21, d22
+
+      flag = 0
+      p = from
+      DO WHILE ( p < bs )
+        CALL bk_find_maxloc( p, a, lda, bs, bestv, t, m )
+
+!  the remaining block is (effectively) zero. bestv == 0 must be caught
+!  even when small <= 0: it includes the case where bk_find_maxloc finds
+!  no candidate and returns t = m = bs, an index beyond the block whose
+!  use would corrupt perm, lperm and the next block's data
+
+        IF ( ABS( bestv ) < small .OR. bestv == zero ) THEN
+          IF ( .NOT. action ) THEN
+            flag = flag_singular
+            RETURN ! singular pivot, action=.FALSE., abort
+          END IF
+          DO WHILE ( p < bs )
+            d( 2 * p + 1 ) = zero
+            d( 2 * p + 2 ) = zero
+            DO r = p, bs - 1
+              a( r + 1, p + 1 ) = zero
+            END DO
+            DO r = p, bs - 1
+              ldwork( r + 1, p + 1 ) = zero
+            END DO
+            p = p + 1
+          END DO
+          EXIT
+        END IF
+        pivsiz = 0
+        IF ( t == m ) THEN
+          a11 = a( t + 1, t + 1 )
+          pivsiz = 1
+        ELSE
+          a11 = a( m + 1, m + 1 )
+          a22 = a( t + 1, t + 1 )
+          a21 = a( t + 1, m + 1 )
+          IF ( bk_test_2x2( a11, a21, a22, detpiv, detscale ) ) THEN
+            pivsiz = 2
+          ELSE
+            IF ( ABS( a11 ) > ABS( a22 ) ) THEN
+              pivsiz = 1
+              t = m
+              IF ( ABS( a11 / a21 ) < u ) pivsiz = 0
+            ELSE
+              pivsiz = 1
+              a11 = a22
+              m = t
+              IF ( ABS( a22 / a21 ) < u ) pivsiz = 0
+            END IF
+          END IF
+        END IF
+        IF ( pivsiz == 0 ) THEN
+          flag = flag_singular
+          RETURN
+        ELSE IF ( pivsiz == 1 ) THEN
+          d11 = one / a11
+          CALL bk_swap_cols( p, t, bs, a, lda, ldwork, bs, perm )
+          it = lperm( p + 1 )
+          lperm( p + 1 ) = lperm( t + 1 )
+          lperm( t + 1 ) = it
+          DO r = p + 1, bs - 1
+            ldwork( r + 1, p + 1 ) = a( r + 1, p + 1 )
+            a( r + 1, p + 1 ) = a( r + 1, p + 1 ) * d11
+          END DO
+          CALL bk_update_1x1( p, a, lda, ldwork, bs )
+          d( 2 * p + 1 ) = d11
+          d( 2 * p + 2 ) = zero
+          a( p + 1, p + 1 ) = one
+        ELSE
+          CALL bk_swap_cols( p, m, bs, a, lda, ldwork, bs, perm )
+          it = lperm( p + 1 )
+          lperm( p + 1 ) = lperm( m + 1 )
+          lperm( m + 1 ) = it
+          CALL bk_swap_cols( p + 1, t, bs, a, lda, ldwork, bs, perm )
+          it = lperm( p + 2 )
+          lperm( p + 2 ) = lperm( t + 1 )
+          lperm( t + 1 ) = it
+          d11 = ( a22 * detscale ) / detpiv
+          d22 = ( a11 * detscale ) / detpiv
+          d21 = ( -a21 * detscale ) / detpiv
+          DO r = p + 2, bs - 1
+            ldwork( r + 1, p + 1 ) = a( r + 1, p + 1 )
+            ldwork( r + 1, p + 2 ) = a( r + 1, p + 2 )
+            a( r + 1, p + 1 ) = d11 * ldwork( r + 1, p + 1 ) + d21             &
+                                * ldwork( r + 1, p + 2 )
+            a( r + 1, p + 2 ) = d21 * ldwork( r + 1, p + 1 ) + d22             &
+                                * ldwork( r + 1, p + 2 )
+          END DO
+          CALL bk_update_2x2( p, a, lda, ldwork, bs )
+          d( 2 * p + 1 ) = d11
+          d( 2 * p + 2 ) = d21
+          d( 2 * p + 3 ) = IEEE_VALUE( one, IEEE_POSITIVE_INF )
+          d( 2 * p + 4 ) = d22
+          a( p + 1, p + 1 ) = one
+          a( p + 2, p + 1 ) = zero
+          a( p + 2, p + 2 ) = one
+        END IF
+        p = p + pivsiz
+      END DO
+
+!  End of subroutine SLBLT_block_ldlt
+
+    END SUBROUTINE SLBLT_block_ldlt
+
+!====================== apply_pivot / check_threshold ===================
+
+!-*-*-*-*-*-  a p p _ a p p l y _ p i v o t   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE app_apply_pivot( op_t, m, n, ifrom, diag, ldd, d, small, a, lda )
+
+!  Faithful port of apply_pivot<OP_N/OP_T> (ldlt_app.cxx). diag is the
+!  (permuted, factored) diagonal block base; d its packed inverse pivots.
+!  Performs solve with diagonal block L_{21} = A_{21} L_{11}^{-T} D_1^{-1}.
+!  Designed for below diagonal. NB: d stores (inverted) pivots as follows:
+!  2x2 ( a b ) stored as d = [ a b Inf c ]
+!  ( b c )
+!  1x1  ( a ) stored as d = [ a 0.0 ]
+!  1x1  ( 0 ) stored as d = [ 0.0 0.0 ]
+
+!  Dummy arguments
+
+      LOGICAL, INTENT( IN ) :: op_t ! (apply the transpose)
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, ifrom, ldd, lda
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldd, * ) :: diag
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: small
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j
+      REAL( rp_ ) :: d11, d21, d22, a1, a2, v
+
+!  external procedures
+
+      EXTERNAL :: DTRSM
+
+!  perform solve L_11^-T
+
+      IF ( .NOT. op_t ) THEN
+        IF ( ifrom > m .OR. m <= 0 .OR. n <= 0 ) RETURN
+        CALL DTRSM( 'R', 'L', 'T', 'U', m, n, one, diag, ldd, a, lda )
+
+!  perform solve L_21 D^-1
+
+        i = 0
+        DO WHILE ( i < n )
+          IF ( i + 1 == n .OR. IEEE_IS_FINITE( d( 2 * i + 3 ) ) ) THEN
+            d11 = d( 2 * i + 1 )
+
+!  1x1 pivot
+
+            IF ( d11 == zero ) THEN ! handle zero pivots carefully
+              DO j = 1, m
+                v = a( j, i + 1 )
+                IF ( ABS( v ) < small ) THEN
+                  a( j, i + 1 ) = zero
+                ELSE
+                  a( j, i + 1 ) = IEEE_VALUE( one, IEEE_POSITIVE_INF ) * v
+                END IF
+              END DO
+            ELSE ! non-zero pivot, apply in normal fashion
+              DO j = 1, m
+                a( j, i + 1 ) = a( j, i + 1 ) * d11
+              END DO
+            END IF
+            i = i + 1
+
+!  2x2 pivot
+
+          ELSE
+            d11 = d( 2 * i + 1 )
+            d21 = d( 2 * i + 2 )
+            d22 = d( 2 * i + 4 )
+            DO j = 1, m
+              a1 = a( j, i + 1 )
+              a2 = a( j, i + 2 )
+              a( j, i + 1 ) = d11 * a1 + d21 * a2
+              a( j, i + 2 ) = d21 * a1 + d22 * a2
+            END DO
+            i = i + 2
+          END IF
+        END DO
+
+!  Perform solve L_11^-1
+
+      ELSE
+        IF ( ifrom > n .OR. m <= 0 .OR. n - ifrom <= 0 ) RETURN
+        CALL DTRSM( 'L', 'L', 'N', 'U', m, n - ifrom, one, diag, ldd,          &
+                    a( 1, ifrom + 1 ), lda )
+
+!  perform solve D^-T L_21^T
+
+        i = 0
+        DO WHILE ( i < m )
+          IF ( i + 1 == m .OR. IEEE_IS_FINITE( d( 2 * i + 3 ) ) ) THEN
+            d11 = d( 2 * i + 1 )
+
+!  1x1 pivot
+
+            IF ( d11 == zero ) THEN ! handle zero pivots carefully
+              DO j = ifrom, n - 1
+                v = a( i + 1, j + 1 )
+                IF ( ABS( v ) < small ) THEN
+                  a( i + 1, j + 1 ) = zero
+                ELSE
+                  a( i + 1, j + 1 ) = IEEE_VALUE( one, IEEE_POSITIVE_INF ) * v
+                END IF
+              END DO
+            ELSE ! non-zero pivot, apply in normal fashion
+              DO j = ifrom, n - 1
+                a( i + 1, j + 1 ) = a( i + 1, j + 1 ) * d11
+              END DO
+            END IF
+            i = i + 1
+
+!  2x2 pivot
+
+          ELSE
+            d11 = d( 2 * i + 1 )
+            d21 = d( 2 * i + 2 )
+            d22 = d( 2 * i + 4 )
+            DO j = ifrom, n - 1
+              a1 = a( i + 1, j + 1 )
+              a2 = a( i + 2, j + 1 )
+              a( i + 1, j + 1 ) = d11 * a1 + d21 * a2
+              a( i + 2, j + 1 ) = d21 * a1 + d22 * a2
+            END DO
+            i = i + 2
+          END IF
+        END DO
+      END IF
+
+!  End of subroutine app_apply_pivot
+
+    END SUBROUTINE app_apply_pivot
+
+!-*-*-*-*-  a p p _ c h e c k _ t h r e s h o l d   F U N C T I O N  -*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION app_check_threshold( op_t, rfrom, rto, cfrom, cto, &
+                                                 u, a,                         &
+                                                 lda ) RESULT( least_fail )
+
+!  Dummy arguments
+
+      LOGICAL, INTENT( IN ) :: op_t
+      INTEGER( ip_ ), INTENT( IN ) :: rfrom, rto, cfrom, cto, lda
+      REAL( rp_ ), INTENT( IN ) :: u
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j
+      LOGICAL :: brk
+
+      IF ( .NOT. op_t ) THEN
+        least_fail = cto
+      ELSE
+        least_fail = rto
+      END IF
+      DO j = cfrom, cto - 1
+        brk = .FALSE.
+        DO i = rfrom, rto - 1
+          IF ( ABS( a( i + 1, j + 1 ) ) > one / u ) THEN
+            IF ( .NOT. op_t ) THEN
+              least_fail = j
+              RETURN
+            ELSE
+              least_fail = MIN( least_fail, i )
+              brk = .TRUE.
+              EXIT
+            END IF
+          END IF
+        END DO
+        IF ( brk ) CYCLE
+      END DO
+
+!  End of function app_check_threshold
+
+    END FUNCTION app_check_threshold
+
+!====================== the serial APP driver ===========================
+
+!-*-*-*-  S L B L T _ l d l t _ a p p _ f a c t o r   F U N C T I O N  -*-*-*-*-
+
+    RECURSIVE FUNCTION SLBLT_ldlt_app_factor( m, n, perm, a, lda, d, u, small, &
+                                              action, bs, flag, use_tasks,     &
+                                              aggressive ) RESULT( num_elim )
+
+!  Drop-in replacement for SLBLT_ldlt_blocked_factor: factor the m x n panel
+!  a(lda,*)
+!  (n fully-summed cols, rows n+1..m are contribution rows) with a-posteriori
+!  pivoting at block size bs (= INNER_BLOCK_SIZE). On exit a holds the packed
+!  factorization: eliminated cols [1,nelim] contiguous with unit-L; failed
+!  (delayed) cols [nelim+1,n] hold the Schur complement; d packed inverse
+!  pivots; perm the (block) permutation.
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, bs
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( IN ) :: action
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+      LOGICAL, INTENT( IN ), OPTIONAL :: use_tasks, aggressive
+      INTEGER( ip_ ) :: num_elim
+
+!  Local variables
+
+      INTEGER( ip_ ), PARAMETER :: inner = 32 ! inner block size
+
+!  (block_ldlt granularity)
+
+      LOGICAL :: lut, aggr
+      INTEGER( ip_ ) :: nblk, mblk, iblk, jblk, next_elim, i, j, nc
+      INTEGER( ip_ ) :: nfail, ldc, from_blk, nu, uflag, ast
+      INTEGER( ip_ ), ALLOCATABLE :: cnelim( : ), cdoff( : ), cnpass( : ),     &
+                                     lperm( :, : )
+      INTEGER( ip_ ), ALLOCATABLE :: fperm( : ), perm_copy( : ), up2d( :, : )
+      LOGICAL, ALLOCATABLE :: cfirst( : )
+      REAL( rp_ ), ALLOCATABLE :: bcopy( :, : ), fdiag( :, : ), frect( :, : )
+      INTEGER( ip_ ) :: insert, finsert, jf, jins, iins, ifl
+      LOGICAL :: aborted
+
+      flag = 0
+      lut = .TRUE.
+      IF ( PRESENT( use_tasks ) ) lut = use_tasks
+      aggr = .FALSE.
+      IF ( PRESENT( aggressive ) ) aggr = aggressive
+      nblk = ( n - 1 ) / bs + 1
+      mblk = ( m - 1 ) / bs + 1
+      ALLOCATE( cnelim( 0 : nblk - 1 ), cdoff( 0 : nblk - 1 ),                 &
+                cnpass( 0 : nblk - 1 ) )
+      ALLOCATE( cfirst( 0 : nblk - 1 ) )
+      ALLOCATE( lperm( bs, 0 : nblk - 1 ) )
+      ALLOCATE( bcopy( m, n ), STAT = ast ) ! O(m*n) -- guard against OOM
+      IF ( ast /= 0 ) THEN
+        flag = flag_oom
+        num_elim = -1
+        DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm )
+        RETURN
+      END IF
+      bcopy = zero
+      cnelim = 0
+      cdoff = 0
+      cnpass = 0
+      cfirst = .FALSE.
+      next_elim = 0
+      from_blk = 0
+      aborted = .FALSE.
+
+!  ---- aggressive (APP_AGGRESSIVE): optimistic unpivoted attempt first ----
+!  The app_aggressive branch: try an unpivoted pass; on
+!  success we are done; on a pivoting failure, roll back and resume the
+!  careful pivoted pass from the first not-fully-accepted block column.
+
+      IF ( aggr ) THEN
+        bcopy( 1 : m, 1 : n ) = a( 1 : m, 1 : n ) ! full backup for restore
+        ALLOCATE( perm_copy( n ) )
+        perm_copy( 1 : n ) = perm( 1 : n )
+        ALLOCATE( up2d( 0 : mblk - 1, 0 : nblk - 1 ) )
+        up2d = -1
+
+!  run the optimistic elimination
+
+        CALL run_unpivoted( m, n, perm, a, lda, d, u, small, action, bs,       &
+                            inner, aggr, mblk, nblk, cnelim, cnpass, cfirst,   &
+                            cdoff, lperm, up2d, lut, nu, uflag )
+        IF ( uflag /= 0 .OR. nu < 0 ) THEN
+          flag = MERGE( flag_oom, flag_singular, uflag == flag_oom )
+          num_elim = -1
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy, perm_copy,  &
+                      up2d )
+          RETURN
+        END IF
+        IF ( nu >= n ) THEN
+
+!  optimistic pass fully succeeded -- no failed columns, no compaction
+
+          num_elim = nu
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy, perm_copy,  &
+                      up2d )
+          RETURN
+        END IF
+
+!  partial failure: roll back and resume pivoted from block nelim_blk
+
+        from_blk = nu / bs
+        CALL restore_unpiv( from_blk, m, n, perm, a, lda, d, bs, mblk, nblk,   &
+                            cnelim, cdoff, lperm, bcopy, up2d, perm_copy )
+        next_elim = from_blk * bs
+        DEALLOCATE( perm_copy, up2d )
+      END IF
+
+!  Parallel a-posteriori pivoted elimination (port of run_elim_pivoted); the
+!  OpenMP task DAG lives in run_pivoted. Aggressive resumes at from_blk.
+
+      CALL run_pivoted( m, n, perm, a, lda, d, u, small, action, bs, inner,    &
+                        from_blk, mblk, nblk, cnelim, cnpass, cfirst, cdoff,   &
+                        lperm, bcopy, next_elim, lut, flag )
+      IF ( flag /= 0 ) THEN
+        num_elim = -1
+        DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+        RETURN
+      END IF
+      num_elim = next_elim
+
+!  ================= post-elimination compaction ==================
+
+      IF ( num_elim < n ) THEN
+        nfail = n - num_elim
+
+!  ---- move_back: build failed perm, compact eliminated perm ----
+
+        ALLOCATE( fperm( nfail + 1 ) )
+        fperm = 0 ! +1: safe base addr for empty tail
+        insert = 0
+        finsert = 0
+        DO jblk = 0, nblk - 1
+          nc = MIN( bs, n - jblk * bs )
+          CALL move_back( nc, cnelim( jblk ), perm( jblk * bs + 1 ),           &
+                          perm( insert + 1 ), fperm( finsert + 1 ) )
+          insert = insert + cnelim( jblk )
+          finsert = finsert + ( nc - cnelim( jblk ) )
+        END DO
+        DO i = 1, nfail
+          perm( num_elim + i ) = fperm( i )
+        END DO
+
+!  ---- copy_failed: extract failed diag+rect into temp buffers ----
+
+        ldc = nfail
+        ALLOCATE( fdiag( nfail, n ),                                           &
+                  frect( MAX( m - n, 1 ), MAX( nfail, 1 ) ), STAT = ast )
+        IF ( ast /= 0 ) THEN ! OOM in the compaction buffers
+          flag = flag_oom
+          num_elim = -1
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+          IF ( ALLOCATED( fperm ) ) DEALLOCATE( fperm )
+          RETURN
+        END IF
+
+!  extract failed entriues of a
+
+        fdiag = zero
+        frect = zero
+        jf = 0
+        jins = 0
+        DO jblk = 0, nblk - 1
+          ifl = jf
+          iins = jins
+
+!  diagonal part
+
+          DO iblk = jblk, nblk - 1
+            CALL copy_failed_diag( iblk, jblk, blk_ncol( iblk, n, bs ),        &
+                                   blk_ncol( jblk, n, bs ), cnelim( iblk ),    &
+                                   cnelim( jblk ), a, lda, fdiag, ldc,         &
+                                   num_elim, nfail, jins, ifl, iins, jf, bs )
+            iins = iins + cnelim( iblk )
+            ifl = ifl + ( blk_ncol( iblk, n, bs ) - cnelim( iblk ) )
+          END DO
+
+!  rectangular part (rows >= n)
+
+          IF ( m > n ) THEN
+            CALL copy_failed_rect( jblk, cnelim( jblk ),                       &
+                                   blk_ncol( jblk, n, bs ), a, lda, frect,     &
+                                   m - n, jf, n, m, bs )
+          END IF
+          jf = jf + ( blk_ncol( jblk, n, bs ) - cnelim( jblk ) )
+          jins = jins + cnelim( jblk )
+        END DO
+
+!  ---- move_up: compact eliminated columns' data ----
+
+        jins = 0
+        DO jblk = 0, nblk - 1
+          iins = jins
+          DO iblk = jblk, nblk - 1
+            CALL move_up_diag( iblk, jblk, cnelim( iblk ), cnelim( jblk ), a,  &
+                               lda, iins, jins, bs )
+            iins = iins + cnelim( iblk )
+          END DO
+
+!  rect rows [n,m)
+
+          CALL move_up_rect_all( jblk, cnelim( jblk ), a, lda, jins, n, m, bs )
+          jins = jins + cnelim( jblk )
+        END DO
+
+!  ---- store failed entries back ----
+
+        DO j = 0, n - 1
+          DO i = MAX( j, num_elim ), n - 1
+            a( i + 1, j + 1 ) = fdiag( i - num_elim + 1, j + 1 )
+          END DO
+        END DO
+        DO j = 0, nfail - 1
+          DO i = 0, m - n - 1
+            a( n + i + 1, num_elim + j + 1 ) = frect( i + 1, j + 1 )
+          END DO
+        END DO
+        DEALLOCATE( fperm, fdiag, frect )
+      END IF
+      DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+
+!  End of function SLBLT_ldlt_app_factor
+
+    END FUNCTION SLBLT_ldlt_app_factor
+
+!-*-*-*-*-*-*-*-  r u n _ p i v o t e d   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    RECURSIVE SUBROUTINE run_pivoted( m, n, perm, a, lda, d, u, small, action, &
+                                      bs, inner, from_blk, mblk, nblk, cnelim, &
+                                      cnpass, cfirst, cdoff, lperm, bcopy,     &
+                                      next_elim, lut, flag )
+
+!  Parallel a-posteriori pivoted elimination (port of run_elim_pivoted): each
+!  step is an OpenMP task; block-element depend() clauses form the DAG, so the
+!  result is BIT-IDENTICAL to serial (with no OpenMP the directives collapse
+!  to serial). APP_AGGRESSIVE resumes at from_blk after a rolled-back
+!  optimistic unpivoted pass; otherwise from_blk = 0. flag returns 0 /
+!  FLAG_SINGULAR / FLAG_OOM; next_elim accumulates the eliminated-pivot count
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, bs, inner, from_blk, mblk, nblk
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      INTEGER( ip_ ), INTENT( INOUT ) :: next_elim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( m, * ) :: bcopy
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( IN ) :: action, lut
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( 0 : * ) :: cnelim, cnpass,   &
+          cdoff
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( bs, 0 : * ) :: lperm
+      LOGICAL, INTENT( INOUT ), DIMENSION( 0 : * ) :: cfirst
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+
+!  Local variables
+
+      INTEGER( ip_ ) :: blk, iblk, jblk, adr, adc
+      INTEGER( ip_ ) :: tnc, tnr, tdoff, tnelim, tlflag, tk, tbp, tnp
+      REAL( rp_ ) :: td11, td21, adum( 1, 1 )
+      LOGICAL :: tfin, aborted
+      REAL( rp_ ), ALLOCATABLE :: tldw( :, : )
+
+      flag = 0
+      aborted = .FALSE.
+      !$omp taskgroup
+      DO blk = from_blk, nblk - 1
+
+!  ---- factor diagonal ----
+
+        !$omp task if ( lut ) default( shared ) firstprivate( blk )            &
+        !$omp   private( tnc, tnr, tdoff, tnelim, tldw, tlflag, tk )           &
+        !$omp   depend( inout : a( blk * bs + 1, blk * bs + 1 ) )              &
+        !$omp   depend( inout : perm( blk * bs + 1 ) )
+        IF ( .NOT. aborted ) THEN
+          tnc = MIN( bs, n - blk * bs )
+          tnr = MIN( bs, m - blk * bs )
+          tdoff = 2 * next_elim
+          cdoff( blk ) = tdoff
+          CALL bkp_create( blk, blk, a, lda, bcopy, m, bs, m, n )
+          DO tk = 1, tnc
+            lperm( tk, blk ) = tk - 1
+          END DO
+          IF ( bs > inner ) THEN
+
+!  recurse: factor the diagonal block with the inner APP (block_ldlt on
+!  INNER-blocks + BLAS-3), inner runs serially. Outer keeps wide blocks
+!  so the apply/update GEMMs are bs-wide.
+
+            tnelim = SLBLT_ldlt_app_factor( tnr, tnc, lperm( 1, blk ),         &
+                                            a( blk * bs + 1, blk * bs + 1 ),   &
+                                            lda, d( tdoff + 1 ), u, small,     &
+                                            action, inner, tlflag, .FALSE. )
+            IF ( tlflag /= 0 ) THEN
+              !$omp atomic write
+              aborted = .TRUE.
+
+!  keep OOM(2) vs abort(1)
+
+              flag = MERGE( flag_oom, flag_singular, tlflag == flag_oom )
+            ELSE
+              CALL permute_blkperm( perm, blk, bs, tnc, lperm( 1, blk ) )
+            END IF
+          ELSE IF ( tnc < bs ) THEN
+!  +2 rows: benign tail-DGEMM base addr
+            ALLOCATE( tldw( tnr + 2, 2 ) )
+            tnelim = SLBLT_ldlt_tpp_factor( tnr, tnc, lperm( 1, blk ),         &
+                                            a( blk * bs + 1, blk * bs + 1 ),   &
+                                            lda, d( tdoff + 1 ), tldw,         &
+                                            tnr + 2, action, u, small, 0_ip_,  &
+                                            adum, 1_ip_, tlflag )
+            DEALLOCATE( tldw )
+            IF ( tlflag /= 0 ) THEN ! singular (flag<0) with action=.FALSE.
+              !$omp atomic write
+              aborted = .TRUE.
+              flag = flag_singular
+            ELSE
+              CALL permute_blkperm( perm, blk, bs, tnc, lperm( 1, blk ) )
+            END IF
+          ELSE
+            ALLOCATE( tldw( bs, bs ) )
+            CALL SLBLT_block_ldlt( 0_ip_, perm( blk * bs + 1 ),                &
+                                   a( blk * bs + 1, blk * bs + 1 ), lda,       &
+                                   d( tdoff + 1 ), tldw, action, u, small,     &
+                                   lperm( 1, blk ), bs, tlflag )
+            DEALLOCATE( tldw )
+            tnelim = bs
+            IF ( tlflag /= 0 ) THEN ! singular (flag<0) with action=.FALSE.
+              !$omp atomic write
+              aborted = .TRUE.
+              flag = flag_singular
+            END IF
+          END IF
+          cnelim( blk ) = tnelim ! raw block nelim (apply phase)
+          cnpass( blk ) = tnelim ! init_passed(nelim)
+        END IF
+        !$omp end task
+
+!  ---- apply pivot to eliminated ROW (left blocks jblk<blk) ----
+
+        DO jblk = 0, blk - 1
+          !$omp task if ( lut ) default( shared ) firstprivate( blk, jblk )    &
+          !$omp   private( tbp, tnc )                                          &
+          !$omp   depend( in : a( blk * bs + 1, blk * bs + 1 ) )               &
+          !$omp   depend( inout : a( blk * bs + 1, jblk * bs + 1 ) )           &
+          !$omp   depend( in : perm( blk * bs + 1 ) )
+          IF ( .NOT. aborted ) THEN
+            tnc = MIN( bs, n - blk * bs )
+            CALL bkp_rperm( blk, jblk, a, lda, bcopy, m, bs, n,                &
+                            lperm( 1, blk ), tnc )
+            tbp = apply_T( blk, jblk, a, lda, d, cdoff, cnelim, m, n, bs,      &
+                           small, u )
+            !$omp atomic update
+            cnpass( blk ) = MIN( cnpass( blk ), tbp )
+          END IF
+          !$omp end task
+        END DO
+
+!  ---- apply pivot to eliminated COL (below blocks iblk>blk) ----
+
+        DO iblk = blk + 1, mblk - 1
+          !$omp task if ( lut ) default( shared ) firstprivate( blk, iblk )    &
+          !$omp   private( tbp ) depend( in : a( blk * bs + 1,                 &
+          !$omp   blk * bs + 1 ) ) depend( inout : a( iblk * bs + 1,           &
+          !$omp   blk * bs + 1 ) ) depend( in : perm( blk * bs + 1 ) )
+          IF ( .NOT. aborted ) THEN
+            CALL bkp_cperm( iblk, blk, a, lda, bcopy, m, bs, n,                &
+                            lperm( 1, blk ) )
+            tbp = apply_N( iblk, blk, a, lda, d, cdoff, cnelim, m, n, bs,      &
+                           small, u )
+            !$omp atomic update
+            cnpass( blk ) = MIN( cnpass( blk ), tbp )
+          END IF
+          !$omp end task
+        END DO
+
+!  ---- adjust: avoid split 2x2, finalise nelim/next_elim ----
+
+        !$omp task if ( lut ) default( shared ) firstprivate( blk )            &
+        !$omp   private( tnp, td11, td21, tfin )                               &
+        !$omp   depend( inout : perm( blk * bs + 1 ) )
+        IF ( .NOT. aborted ) THEN
+          tnp = cnpass( blk )
+          IF ( tnp > 0 ) THEN
+            td11 = d( cdoff( blk ) + 2 * ( tnp - 1 ) + 1 )
+            td21 = d( cdoff( blk ) + 2 * ( tnp - 1 ) + 2 )
+            tfin = IEEE_IS_FINITE( td11 )
+            IF ( tfin .AND. td21 /= zero ) tnp = tnp - 1
+          END IF
+          cfirst( blk ) = ( next_elim == 0 .AND. tnp > 0 )
+          next_elim = next_elim + tnp
+          cnelim( blk ) = tnp
+        END IF
+        !$omp end task
+
+!  ---- update trailing (left of elim col) ----
+
+        DO jblk = 0, blk - 1
+          DO iblk = jblk, mblk - 1
+            IF ( blk < iblk ) THEN ! isrc dependency element (lower half)
+              adr = iblk * bs + 1
+              adc = blk * bs + 1
+            ELSE
+              adr = blk * bs + 1
+              adc = iblk * bs + 1
+            END IF
+            !$omp task if ( lut ) default( shared )                            &
+            !$omp   firstprivate( blk, jblk, iblk )                            &
+            !$omp   depend( inout : a( iblk * bs + 1, jblk * bs + 1 ) )        &
+            !$omp   depend( in : perm( blk * bs + 1 ) )                        &
+            !$omp   depend( in : a( blk * bs + 1, jblk * bs + 1 ) )            &
+            !$omp   depend( in : a( adr, adc ) )
+            IF ( .NOT. aborted ) THEN
+              CALL restore_if_req( iblk, jblk, blk, a, lda, bcopy, m, bs, n,   &
+                                   cnelim, lperm )
+              CALL update_left( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m,  &
+                                n, bs )
+            END IF
+            !$omp end task
+          END DO
+        END DO
+
+!  ---- update trailing (right of / at elim col) ----
+
+        DO jblk = blk, nblk - 1
+          DO iblk = jblk, mblk - 1
+            !$omp task if ( lut ) default( shared )                            &
+            !$omp   firstprivate( blk, jblk, iblk )                            &
+            !$omp   depend( inout : a( iblk * bs + 1, jblk * bs + 1 ) )        &
+            !$omp   depend( in : perm( blk * bs + 1 ) )                        &
+            !$omp   depend( in : a( iblk * bs + 1, blk * bs + 1 ) )            &
+            !$omp   depend( in : a( jblk * bs + 1, blk * bs + 1 ) )
+            IF ( .NOT. aborted ) THEN
+              CALL restore_if_req( iblk, jblk, blk, a, lda, bcopy, m, bs, n,   &
+                                   cnelim, lperm )
+              CALL update_right( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m, &
+                                 n, bs )
+            END IF
+            !$omp end task
+          END DO
+        END DO
+      END DO
+      !$omp end taskgroup
+
+!  End of subroutine run_pivoted
+
+    END SUBROUTINE run_pivoted
+
+!-*-*-*-*-*-*-*-*-*-  b l k _ n c o l   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION blk_ncol( blk, n, bs ) RESULT( r )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: blk, n, bs
+
+      r = MIN( bs, n - blk * bs )
+
+!  End of function blk_ncol
+
+    END FUNCTION blk_ncol
+
+!-*-*-*-*-*-*-*-*-*-  b l k _ n r o w   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION blk_nrow( blk, m, bs ) RESULT( r )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: blk, m, bs
+
+      r = MIN( bs, m - blk * bs )
+
+!  End of function blk_nrow
+
+    END FUNCTION blk_nrow
+
+!-*-*-*-*-*-  p e r m u t e _ b l k p e r m   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE permute_blkperm( perm, blk, bs, nc, lperm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      INTEGER( ip_ ), INTENT( IN ) :: blk, bs, nc
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, tmp( bs )
+
+      DO i = 1, nc
+        tmp( i ) = perm( blk * bs + lperm( i ) + 1 )
+      END DO
+      DO i = 1, nc
+        perm( blk * bs + i ) = tmp( i )
+      END DO
+
+!  End of subroutine permute_blkperm
+
+    END SUBROUTINE permute_blkperm
+
+!-*-*-*-*-*-*-*-  b k p _ c r e a t e   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE bkp_create( iblk, jblk, a, lda, bcopy, ldb, bs, m, n )
+
+!------------------ backup / restore ------------------
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, m, n
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, nr, nco
+
+      nr = blk_nrow( iblk, m, bs )
+      nco = blk_ncol( jblk, n, bs )
+      DO j = 1, nco
+        DO i = 1, nr
+          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
+                                                  jblk * bs + j )
+        END DO
+      END DO
+
+!  End of subroutine bkp_create
+
+    END SUBROUTINE bkp_create
+
+!-*-*-*-*-*-*-*-*-  b k p _ r p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE bkp_rperm( iblk, jblk, a, lda, bcopy, ldb, bs, n, lperm, nperm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, n, nperm
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, r, nr, nco
+
+      nr = blk_nrow( iblk, ldb, bs ) ! ldb passed as m
+      nco = blk_ncol( jblk, n, bs )
+      DO j = 1, nco
+        DO i = 1, nperm
+          r = lperm( i ) + 1
+          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + r,            &
+                                                  jblk * bs + j )
+        END DO
+        DO i = nperm + 1, nr
+          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
+                                                  jblk * bs + j )
+        END DO
+      END DO
+      DO j = 1, nco
+        DO i = 1, nperm
+          a( iblk * bs + i, jblk * bs + j ) = bcopy( iblk * bs + i,            &
+                                              jblk * bs + j )
+        END DO
+      END DO
+
+!  End of subroutine bkp_rperm
+
+    END SUBROUTINE bkp_rperm
+
+!-*-*-*-*-*-*-*-*-  b k p _ c p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE bkp_cperm( iblk, jblk, a, lda, bcopy, ldb, bs, n, lperm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, nr, nco
+
+      nr = blk_nrow( iblk, ldb, bs )
+      nco = blk_ncol( jblk, n, bs )
+      DO j = 1, nco
+        c = lperm( j ) + 1
+        DO i = 1, nr
+          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
+                                                  jblk * bs + c )
+        END DO
+      END DO
+      DO j = 1, nco
+        DO i = 1, nr
+          a( iblk * bs + i, jblk * bs + j ) = bcopy( iblk * bs + i,            &
+                                              jblk * bs + j )
+        END DO
+      END DO
+
+!  End of subroutine bkp_cperm
+
+    END SUBROUTINE bkp_cperm
+
+!-*-*-*-*-  b k p _ r e s t o r e _ p a r t   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE bkp_restore_part( iblk, jblk, rfrom, cfrom, a, lda, bcopy, ldb, &
+                                 bs, n )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, rfrom, cfrom, lda, ldb, bs, n
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, nr, nco
+
+      nr = blk_nrow( iblk, ldb, bs )
+      nco = blk_ncol( jblk, n, bs )
+      DO j = cfrom, nco - 1
+        DO i = rfrom, nr - 1
+          a( iblk * bs + i + 1,                                                &
+              jblk * bs + j + 1 ) = bcopy( iblk * bs + i + 1,                  &
+              jblk * bs + j + 1 )
+        END DO
+      END DO
+
+!  End of subroutine bkp_restore_part
+
+    END SUBROUTINE bkp_restore_part
+
+!-*-*-*-*-*-  b k p _ r e s t o r e _ s y m   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE bkp_restore_sym( iblk, jblk, from, a, lda, bcopy, ldb, bs, n,   &
+                                lperm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, from, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, r, nr, nco
+
+      nr = blk_nrow( iblk, ldb, bs )
+      nco = blk_ncol( jblk, n, bs )
+      DO j = from, nco - 1
+        c = lperm( j + 1 )
+        DO i = from, nco - 1
+          r = lperm( i + 1 )
+          IF ( r > c ) THEN
+            a( iblk * bs + i + 1,                                              &
+                jblk * bs + j + 1 ) = bcopy( iblk * bs + r + 1,                &
+                jblk * bs + c + 1 )
+          ELSE
+            a( iblk * bs + i + 1,                                              &
+                jblk * bs + j + 1 ) = bcopy( iblk * bs + c + 1,                &
+                jblk * bs + r + 1 )
+          END IF
+        END DO
+        DO i = nco, nr - 1
+          a( iblk * bs + i + 1,                                                &
+              jblk * bs + j + 1 ) = bcopy( iblk * bs + i + 1,                  &
+              jblk * bs + c + 1 )
+        END DO
+      END DO
+
+!  End of subroutine bkp_restore_sym
+
+    END SUBROUTINE bkp_restore_sym
+
+!-*-*-*-*-*-  r e s t o r e _ i f _ r e q   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE restore_if_req( iblk, jblk, elim, a, lda, bcopy, ldb, bs, n,    &
+                               cnelim, lperm )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, elim, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cnelim
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( bs, 0 : * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+
+!  Local variables
+
+      INTEGER( ip_ ) :: rfrom
+
+      IF ( iblk == elim .AND. jblk == elim ) THEN
+        IF ( cnelim( iblk ) < blk_ncol( iblk, n, bs ) )                        &
+          CALL bkp_restore_sym( iblk, jblk, cnelim( iblk ), a, lda, bcopy,     &
+                                ldb, bs, n, lperm( 1, iblk ) )
+      ELSE IF ( iblk == elim ) THEN
+        IF ( cnelim( iblk ) < blk_nrow( iblk, ldb, bs ) )                      &
+          CALL bkp_restore_part( iblk, jblk, cnelim( iblk ), cnelim( jblk ),   &
+                                 a, lda, bcopy, ldb, bs, n )
+      ELSE IF ( jblk == elim ) THEN
+        IF ( cnelim( jblk ) < blk_ncol( jblk, n, bs ) ) THEN
+          rfrom = 0
+          IF ( iblk <= elim ) rfrom = cnelim( iblk )
+          CALL bkp_restore_part( iblk, jblk, rfrom, cnelim( jblk ), a, lda,    &
+                                 bcopy, ldb, bs, n )
+        END IF
+      END IF
+
+!  End of subroutine restore_if_req
+
+    END SUBROUTINE restore_if_req
+
+!-*-*-*-*-*-*-*-*-*-*-  a p p l y _ T   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION apply_T( blk, jblk, a, lda, d, cdoff, cnelim, m,   &
+                                     n, bs, small, u ) RESULT( res )
+
+!------------------ apply_pivot_app (T / N) ------------------
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: blk, jblk, lda, m, n, bs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cdoff, cnelim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: small, u
+
+!  Local variables
+
+      INTEGER( ip_ ) :: nc
+
+      nc = blk_ncol( jblk, n, bs )
+
+!  ApplyT: diag = block(blk,blk), aval = block(blk,jblk)
+
+      CALL app_apply_pivot( .TRUE., cnelim( blk ), nc, cnelim( jblk ),         &
+                            a( blk * bs + 1, blk * bs + 1 ), lda,              &
+                            d( cdoff( blk ) + 1 ), small,                      &
+                            a( blk * bs + 1, jblk * bs + 1 ), lda )
+      res = app_check_threshold( .TRUE., 0_ip_, cnelim( blk ), cnelim( jblk ), &
+                                 nc, u, a( blk * bs + 1, jblk * bs + 1 ), lda )
+
+!  End of function apply_T
+
+    END FUNCTION apply_T
+
+!-*-*-*-*-*-*-*-*-*-*-  a p p l y _ N   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION apply_N( iblk, blk, a, lda, d, cdoff, cnelim, m,   &
+                                     n, bs, small, u ) RESULT( res )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, blk, lda, m, n, bs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cdoff, cnelim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: small, u
+
+!  Local variables
+
+      INTEGER( ip_ ) :: nr
+
+      nr = blk_nrow( iblk, m, bs )
+
+!  ApplyN: diag = block(blk,blk), aval = block(iblk,blk)
+
+      CALL app_apply_pivot( .FALSE., nr, cnelim( blk ), 0_ip_,                 &
+                            a( blk * bs + 1, blk * bs + 1 ), lda,              &
+                            d( cdoff( blk ) + 1 ), small,                      &
+                            a( iblk * bs + 1, blk * bs + 1 ), lda )
+      res = app_check_threshold( .FALSE., 0_ip_, nr, 0_ip_, cnelim( blk ), u,  &
+                                 a( iblk * bs + 1, blk * bs + 1 ), lda )
+
+!  End of function apply_N
+
+    END FUNCTION apply_N
+
+!-*-*-*-*-*-*-  u p d a t e _ r i g h t   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE update_right( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m, n,  &
+                             bs )
+
+!------------------ update (right / left) ------------------
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, blk, lda, m, n, bs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cdoff, cnelim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      INTEGER( ip_ ) :: rfrom, cfrom, nr, nco, ke, ldld
+      REAL( rp_ ), ALLOCATABLE :: ld( :, : )
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+      ke = cnelim( blk )
+      IF ( ke == 0 ) RETURN
+      nr = blk_nrow( iblk, m, bs )
+      nco = blk_ncol( jblk, n, bs )
+      rfrom = 0
+      IF ( iblk <= blk ) rfrom = cnelim( iblk )
+      cfrom = 0
+      IF ( jblk <= blk ) cfrom = cnelim( jblk )
+      IF ( nr - rfrom <= 0 .OR. nco - cfrom <= 0 ) RETURN
+      ldld = nr
+      ALLOCATE( ld( MAX( nr, 1 ), MAX( ke, 1 ) ) )
+
+!  isrc = (iblk,blk) rows [rfrom,nr); calcLD OP_N
+
+      CALL SLBLT_calc_ld( .FALSE., nr - rfrom, ke,                             &
+                          a( iblk * bs + rfrom + 1, blk * bs + 1 ), lda,       &
+                          d( cdoff( blk ) + 1 ), ld( rfrom + 1, 1 ), ldld )
+
+!  jsrc = (jblk,blk) rows [cfrom,nco)
+
+      CALL DGEMM( 'N', 'T', nr - rfrom, nco - cfrom, ke, -one,                 &
+                  ld( rfrom + 1, 1 ), ldld,                                    &
+                  a( jblk * bs + cfrom + 1, blk * bs + 1 ), lda, one,          &
+                  a( iblk * bs + rfrom + 1, jblk * bs + cfrom + 1 ), lda )
+      DEALLOCATE( ld )
+
+!  End of subroutine update_right
+
+    END SUBROUTINE update_right
+
+!-*-*-*-*-*-*-*-  u p d a t e _ l e f t   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE update_left( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m, n,   &
+                            bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, blk, lda, m, n, bs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cdoff, cnelim
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      INTEGER( ip_ ) :: rfrom, cfrom, nr, nco, ke, ldld, isrc_r, isrc_c
+      REAL( rp_ ), ALLOCATABLE :: ld( :, : )
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+      ke = cnelim( blk )
+      IF ( ke == 0 ) RETURN
+      nr = blk_nrow( iblk, m, bs )
+      nco = blk_ncol( jblk, n, bs )
+      rfrom = 0
+      IF ( iblk <= blk ) rfrom = cnelim( iblk )
+      cfrom = 0
+      IF ( jblk <= blk ) cfrom = cnelim( jblk )
+      IF ( nr - rfrom <= 0 .OR. nco - cfrom <= 0 ) RETURN
+      ldld = nr
+      ALLOCATE( ld( MAX( nr, 1 ), MAX( ke, 1 ) ) )
+      IF ( blk <= iblk ) THEN
+        isrc_r = iblk
+        isrc_c = blk
+
+!  isrc.j_ == elim_col -> calcLD OP_N, isrc.aval_[rfrom] (row offset)
+
+        CALL SLBLT_calc_ld( .FALSE., nr - rfrom, ke,                           &
+                            a( isrc_r * bs + rfrom + 1, isrc_c * bs + 1 ),     &
+                            lda, d( cdoff( blk ) + 1 ), ld( rfrom + 1, 1 ),    &
+                            ldld )
+      ELSE
+        isrc_r = blk
+        isrc_c = iblk
+
+!  isrc.j_ != elim_col -> calcLD OP_T, isrc.aval_[rfrom*lda] (col offset)
+
+        CALL SLBLT_calc_ld( .TRUE., nr - rfrom, ke,                            &
+                            a( isrc_r * bs + 1, isrc_c * bs + rfrom + 1 ),     &
+                            lda, d( cdoff( blk ) + 1 ), ld( rfrom + 1, 1 ),    &
+                            ldld )
+      END IF
+
+!  jsrc = (blk,jblk), col offset cfrom
+
+      CALL DGEMM( 'N', 'N', nr - rfrom, nco - cfrom, ke, -one,                 &
+                  ld( rfrom + 1, 1 ), ldld,                                    &
+                  a( blk * bs + 1, jblk * bs + cfrom + 1 ), lda, one,          &
+                  a( iblk * bs + rfrom + 1, jblk * bs + cfrom + 1 ), lda )
+      DEALLOCATE( ld )
+
+!  End of subroutine update_left
+
+    END SUBROUTINE update_left
+
+!-*-*-*-*-*-*-*-*-  m o v e _ b a c k   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE move_back( nc, nelim, perm, elim_perm, failed_perm )
+
+!------------------ compaction: move_back / copy_failed / move_up ------
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nc, nelim
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: perm
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: elim_perm, failed_perm
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i
+
+!  perm and elim_perm may overlap (elim_perm points earlier into same array)
+
+      DO i = 1, nelim
+        elim_perm( i ) = perm( i )
+      END DO
+      DO i = nelim + 1, nc
+        failed_perm( i - nelim ) = perm( i )
+      END DO
+
+!  End of subroutine move_back
+
+    END SUBROUTINE move_back
+
+!-*-*-*-*-  c o p y _ f a i l e d _ d i a g   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE copy_failed_diag( iblk, jblk, mib, njb, inelim, jnelim, a, lda, &
+                                 fdiag, ldc, num_elim, nfail, jins, ifl, iins, &
+                                 jf, bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, mib, njb, inelim, jnelim, lda
+      INTEGER( ip_ ), INTENT( IN ) :: ldc, num_elim, nfail, jins, ifl, iins,   &
+                                      jf, bs
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldc, * ) :: fdiag
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, iout, jout, r0, c0
+
+      r0 = iblk * bs
+      c0 = jblk * bs
+
+!  rows: failed rows (i>=inelim), elim cols (j<jnelim) ->
+!  rout @ (jins col, ifl row)
+
+      DO j = 0, jnelim - 1
+        iout = 0
+        DO i = inelim, mib - 1
+          fdiag( ifl + iout + 1, jins + j + 1 ) = a( r0 + i + 1, c0 + j + 1 )
+          iout = iout + 1
+        END DO
+      END DO
+
+!  cols^T (only if off-diagonal block): elim rows (i<inelim),
+!  failed cols (j>=jnelim)
+
+      IF ( iblk /= jblk ) THEN
+        jout = 0
+        DO j = jnelim, njb - 1
+          DO i = 0, inelim - 1
+            fdiag( jf + jout + 1, iins + i + 1 ) = a( r0 + i + 1, c0 + j + 1 )
+          END DO
+          jout = jout + 1
+        END DO
+      END IF
+
+!  failed x failed intersection -> dout @ (num_elim+jf col, ifl row)
+
+      jout = 0
+      DO j = jnelim, njb - 1
+        iout = 0
+        DO i = inelim, mib - 1
+          fdiag( ifl + iout + 1, num_elim + jf + jout + 1 ) = a( r0 + i + 1,   &
+              c0 + j + 1 )
+          iout = iout + 1
+        END DO
+        jout = jout + 1
+      END DO
+
+!  End of subroutine copy_failed_diag
+
+    END SUBROUTINE copy_failed_diag
+
+!-*-*-*-*-  c o p y _ f a i l e d _ r e c t   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE copy_failed_rect( jblk, jnelim, njb, a, lda, frect, ldr, jf, n, &
+                                 m, bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: jblk, jnelim, njb, lda, ldr, jf, n, m, bs
+      REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldr, * ) :: frect
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j, i, jout, c0
+
+      c0 = jblk * bs
+      jout = 0
+      DO j = jnelim, njb - 1
+        DO i = 0, m - n - 1
+          frect( i + 1, jf + jout + 1 ) = a( n + i + 1, c0 + j + 1 )
+        END DO
+        jout = jout + 1
+      END DO
+
+!  End of subroutine copy_failed_rect
+
+    END SUBROUTINE copy_failed_rect
+
+!-*-*-*-*-*-*-  m o v e _ u p _ d i a g   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE move_up_diag( iblk, jblk, inelim, jnelim, a, lda, iins, jins,   &
+                             bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, inelim, jnelim, lda, iins,   &
+                                      jins, bs
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, r0, c0
+
+      r0 = iblk * bs
+      c0 = jblk * bs
+      IF ( iins == r0 .AND. jins == c0 ) RETURN
+      DO j = 0, jnelim - 1
+        DO i = 0, inelim - 1
+          a( iins + i + 1, jins + j + 1 ) = a( r0 + i + 1, c0 + j + 1 )
+        END DO
+      END DO
+
+!  End of subroutine move_up_diag
+
+    END SUBROUTINE move_up_diag
+
+!-*-*-*-*-  m o v e _ u p _ r e c t _ a l l   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE move_up_rect_all( jblk, jnelim, a, lda, jins, n, m, bs )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: jblk, jnelim, lda, jins, n, m, bs
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c0
+
+      c0 = jblk * bs
+      IF ( jins == c0 ) RETURN
+      DO j = 0, jnelim - 1
+        DO i = n, m - 1
+          a( i + 1, jins + j + 1 ) = a( i + 1, c0 + j + 1 )
+        END DO
+      END DO
+
+!  End of subroutine move_up_rect_all
+
+    END SUBROUTINE move_up_rect_all
+
+!====================== unpivoted (aggressive) path ====================
+
+!-*-*-*-*-*-*-*-  a p p l y _ r p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE apply_rperm( iblk, jblk, a, lda, bs, m, n, lperm )
+
+!  Apply the diagonal block's row permutation lperm to the first ncol(iblk)
+!  rows of block (iblk,jblk), no backup (used in the optimistic unpivoted pass)
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j, i, r, nco, np
+      REAL( rp_ ), ALLOCATABLE :: lw( :, : )
+
+      nco = blk_ncol( jblk, n, bs )
+      np = blk_ncol( iblk, n, bs )
+      ALLOCATE( lw( MAX( np, 1 ), MAX( nco, 1 ) ) )
+      DO j = 1, nco
+        DO i = 1, np
+          r = lperm( i ) + 1
+          lw( i, j ) = a( iblk * bs + r, jblk * bs + j )
+        END DO
+      END DO
+      DO j = 1, nco
+        DO i = 1, np
+          a( iblk * bs + i, jblk * bs + j ) = lw( i, j )
+        END DO
+      END DO
+      DEALLOCATE( lw )
+
+!  End of subroutine apply_rperm
+
+    END SUBROUTINE apply_rperm
+
+!-*-*-*-*-*-*-*-  a p p l y _ c p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE apply_cperm( iblk, jblk, a, lda, bs, m, n, lperm )
+
+!  Apply the diagonal block's column permutation lperm to block (iblk,jblk).
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j, i, c, nco, nr
+      REAL( rp_ ), ALLOCATABLE :: lw( :, : )
+
+      nco = blk_ncol( jblk, n, bs )
+      nr = blk_nrow( iblk, m, bs )
+      ALLOCATE( lw( MAX( nr, 1 ), MAX( nco, 1 ) ) )
+      DO j = 1, nco
+        c = lperm( j ) + 1
+        DO i = 1, nr
+          lw( i, j ) = a( iblk * bs + i, jblk * bs + c )
+        END DO
+      END DO
+      DO j = 1, nco
+        DO i = 1, nr
+          a( iblk * bs + i, jblk * bs + j ) = lw( i, j )
+        END DO
+      END DO
+      DEALLOCATE( lw )
+
+!  End of subroutine apply_cperm
+
+    END SUBROUTINE apply_cperm
+
+!-*-*-*-*-*-  a p p l y _ i n v _ r p e r m   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE apply_inv_rperm( iblk, jblk, a, lda, bs, m, n, lperm )
+
+!  Inverse of apply_rperm (undo a failed row permutation on recovery).
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j, i, r, nco, np
+      REAL( rp_ ), ALLOCATABLE :: lw( :, : )
+
+      nco = blk_ncol( jblk, n, bs )
+      np = blk_ncol( iblk, n, bs )
+      ALLOCATE( lw( MAX( np, 1 ), MAX( nco, 1 ) ) )
+      DO j = 1, nco
+        DO i = 1, np
+          r = lperm( i ) + 1
+          lw( r, j ) = a( iblk * bs + i, jblk * bs + j )
+        END DO
+      END DO
+      DO j = 1, nco
+        DO i = 1, np
+          a( iblk * bs + i, jblk * bs + j ) = lw( i, j )
+        END DO
+      END DO
+      DEALLOCATE( lw )
+
+!  End of subroutine apply_inv_rperm
+
+    END SUBROUTINE apply_inv_rperm
+
+!-*-*-*-*-*-*-*-  c a l c _ n e l i m _ u p   F U N C T I O N  -*-*-*-*-*-*-*-*-
+
+    INTEGER( ip_ ) FUNCTION calc_nelim_up( m, bs, mblk, nblk, cnpass,          &
+                                           cnelim ) RESULT( res )
+
+!  Number of columns in the accepted leading prefix of fully-passed block cols.
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, bs, mblk, nblk
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cnpass, cnelim
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j
+
+      res = 0
+      DO j = 0, nblk - 1
+        IF ( cnpass( j ) == mblk - j ) THEN
+          res = res + cnelim( j )
+        ELSE
+          EXIT
+        END IF
+      END DO
+
+!  End of function calc_nelim_up
+
+    END FUNCTION calc_nelim_up
+
+!-*-*-*-*-*-*-  r u n _ u n p i v o t e d   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    RECURSIVE SUBROUTINE run_unpivoted( m, n, perm, a, lda, d, u, small,       &
+                                        action, bs, inner, aggr, mblk, nblk,   &
+                                        cnelim, cnpass, cfirst, cdoff, lperm,  &
+                                        up2d, lut, num_elim, flag )
+
+!  Optimistic unpivoted factorization (port of run_elim_unpivoted_notasks):
+!  assume every pivot passes; abort at the first block column that does not
+!  fully eliminate or whose below-block fails the a-posteriori test. Records
+!  per-block progress in up2d for restore(). Serial. A full backup of a into
+!  bcopy must be taken by the caller beforehand.
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, bs, inner, mblk, nblk
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( IN ) :: action, aggr, lut
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( 0 : * ) :: cnelim, cnpass,   &
+          cdoff
+      LOGICAL, INTENT( INOUT ), DIMENSION( 0 : * ) :: cfirst
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( bs, 0 : * ) :: lperm
+      INTEGER( ip_ ), INTENT( INOUT ),                                         &
+          DIMENSION( 0 : mblk - 1, 0 : nblk - 1 ) :: up2d
+      INTEGER( ip_ ), INTENT( OUT ) :: num_elim, flag
+
+!  Local variables
+
+      INTEGER( ip_ ) :: blk, jblk, iblk, next_elim, i
+      INTEGER( ip_ ) :: tnc, tnr, tdoff, tnelim, tbp, tlflag
+      LOGICAL :: aborted, la
+      REAL( rp_ ) :: adum( 1, 1 )
+      REAL( rp_ ), ALLOCATABLE :: tldw( :, : )
+
+!  Task-parallel optimistic unpivoted pass (port of run_elim_unpivoted). The
+!  full backup lives in bcopy (taken by the caller), so tasks never back up.
+!  Dependencies are purely on the a-blocks (no adjust / no perm token); each
+!  task records its progress in up2d and bails out if another task has
+!  already signalled abort. With lut=.false. (or no OpenMP) every task is
+!  undeferred and this runs in the exact serial order of
+!  run_elim_unpivoted_notasks.
+
+      flag = 0
+      next_elim = 0
+      aborted = .FALSE.
+      !$omp taskgroup
+      DO blk = 0, nblk - 1
+
+!  --- factor diagonal block ---
+
+        !$omp task if ( lut ) default( shared ) firstprivate( blk )            &
+        !$omp   private( tnc, tnr, tdoff, tnelim, tldw, tlflag, i, la )        &
+        !$omp   depend( inout : a( blk * bs + 1, blk * bs + 1 ) )
+        !$omp atomic read
+        la = aborted
+        IF ( .NOT. la ) THEN
+          tnc = blk_ncol( blk, n, bs )
+          tnr = blk_nrow( blk, m, bs )
+          tdoff = 2 * next_elim
+          cdoff( blk ) = tdoff
+          DO i = 1, tnc
+            lperm( i, blk ) = i - 1
+          END DO
+          up2d( blk, blk ) = blk
+          tlflag = 0
+          IF ( bs > inner ) THEN
+            tnelim = SLBLT_ldlt_app_factor( tnr, tnc, lperm( 1, blk ),         &
+                                            a( blk * bs + 1, blk * bs + 1 ),   &
+                                            lda, d( tdoff + 1 ), u, small,     &
+                                            action, inner, tlflag, .FALSE.,    &
+                                            aggr )
+            IF ( tlflag == 0 )                                                 &
+              CALL permute_blkperm( perm, blk, bs, tnc, lperm( 1, blk ) )
+          ELSE IF ( tnc < bs ) THEN
+            ALLOCATE( tldw( tnr + 2, 2 ) )
+            tnelim = SLBLT_ldlt_tpp_factor( tnr, tnc, lperm( 1, blk ),         &
+                                            a( blk * bs + 1, blk * bs + 1 ),   &
+                                            lda, d( tdoff + 1 ), tldw,         &
+                                            tnr + 2, action, u, small, 0_ip_,  &
+                                            adum, 1_ip_, tlflag )
+            DEALLOCATE( tldw )
+            IF ( tlflag == 0 )                                                 &
+              CALL permute_blkperm( perm, blk, bs, tnc, lperm( 1, blk ) )
+          ELSE
+            ALLOCATE( tldw( bs, bs ) )
+            CALL SLBLT_block_ldlt( 0_ip_, perm( blk * bs + 1 ),                &
+                                   a( blk * bs + 1, blk * bs + 1 ), lda,       &
+                                   d( tdoff + 1 ), tldw, action, u, small,     &
+                                   lperm( 1, blk ), bs, tlflag )
+            DEALLOCATE( tldw )
+            tnelim = bs
+          END IF
+          IF ( tlflag /= 0 ) THEN
+
+!  keep OOM(2) vs abort(1)
+
+            flag = MERGE( flag_oom, flag_singular, tlflag == flag_oom )
+            !$omp atomic write
+            aborted = .TRUE.
+          ELSE
+            cnelim( blk ) = tnelim
+            IF ( tnelim < tnc ) THEN
+              cnpass( blk ) = 0 ! diagonal not fully eliminated
+              !$omp atomic write
+              aborted = .TRUE.
+            ELSE
+              cfirst( blk ) = ( blk == 0 )
+              cnpass( blk ) = 1 ! init_passed(1): diagonal passed
+              next_elim = next_elim + tnelim
+            END IF
+          END IF
+        END IF
+        !$omp end task
+
+!  --- apply row perm to eliminated ROW blocks (jblk<blk) ---
+
+        DO jblk = 0, blk - 1
+          !$omp task if ( lut ) default( shared ) firstprivate( blk, jblk )    &
+          !$omp   private( la ) depend( in : a( blk * bs + 1, blk * bs + 1 ) ) &
+          !$omp   depend( inout : a( blk * bs + 1, jblk * bs + 1 ) )
+          !$omp atomic read
+          la = aborted
+          IF ( .NOT. la ) THEN
+            up2d( blk, jblk ) = blk
+            CALL apply_rperm( blk, jblk, a, lda, bs, m, n, lperm( 1, blk ) )
+          END IF
+          !$omp end task
+        END DO
+
+!  --- apply col perm + pivot to below blocks (iblk>blk), test threshold --
+
+        DO iblk = blk + 1, mblk - 1
+          !$omp task if ( lut ) default( shared ) firstprivate( blk, iblk )    &
+          !$omp   private( tbp, la ) depend( in : a( blk * bs + 1,             &
+          !$omp   blk * bs + 1 ) ) depend( inout : a( iblk * bs + 1,           &
+          !$omp   blk * bs + 1 ) )
+          !$omp atomic read
+          la = aborted
+          IF ( .NOT. la ) THEN
+            up2d( iblk, blk ) = blk
+            CALL apply_cperm( iblk, blk, a, lda, bs, m, n, lperm( 1, blk ) )
+            tbp = apply_N( iblk, blk, a, lda, d, cdoff, cnelim, m, n, bs,      &
+                           small, u )
+!  test_fail -> column not fully passed
+            IF ( tbp < cnelim( blk ) ) THEN
+              !$omp atomic write
+              aborted = .TRUE.
+            ELSE
+              !$omp atomic update
+              cnpass( blk ) = cnpass( blk ) + 1
+            END IF
+          END IF
+          !$omp end task
+        END DO
+
+!  --- update trailing columns [blk+1, nblk) (optimistic, no restore) ---
+
+        DO jblk = blk + 1, nblk - 1
+          DO iblk = jblk, mblk - 1
+            !$omp task if ( lut ) default( shared )                            &
+            !$omp   firstprivate( blk, jblk, iblk ) private( la )              &
+            !$omp   depend( inout : a( iblk * bs + 1, jblk * bs + 1 ) )        &
+            !$omp   depend( in : a( iblk * bs + 1, blk * bs + 1 ) )            &
+            !$omp   depend( in : a( jblk * bs + 1, blk * bs + 1 ) )
+            !$omp atomic read
+            la = aborted
+            IF ( .NOT. la ) THEN
+              up2d( iblk, jblk ) = blk
+              CALL update_right( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m, &
+                                 n, bs )
+            END IF
+            !$omp end task
+          END DO
+        END DO
+      END DO
+      !$omp end taskgroup
+      IF ( flag /= 0 ) THEN
+        num_elim = -1
+      ELSE
+        num_elim = calc_nelim_up( m, bs, mblk, nblk, cnpass, cnelim )
+      END IF
+
+!  End of subroutine run_unpivoted
+
+    END SUBROUTINE run_unpivoted
+
+!-*-*-*-*-*-*-  r e s t o r e _ u n p i v   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE restore_unpiv( nelim_blk, m, n, perm, a, lda, d, bs, mblk,      &
+                              nblk, cnelim, cdoff, lperm, bcopy, up2d,         &
+                              old_perm )
+
+!  Roll back the matrix after a failed optimistic pass to a state consistent
+!  with nelim_blk accepted block columns, ready for the careful pivoted pass to
+!  resume from block nelim_blk (port of restore(), serial).
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nelim_blk, m, n, lda, bs, mblk, nblk
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( IN ), DIMENSION( m, * ) :: bcopy
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cnelim, cdoff
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( bs, 0 : * ) :: lperm
+      INTEGER( ip_ ), INTENT( IN ),                                            &
+          DIMENSION( 0 : mblk - 1, 0 : nblk - 1 ) :: up2d
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: old_perm
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, jblk, iblk, kblk, progress
+
+!  1. restore permutation of the failed part
+
+      DO i = nelim_blk * bs, n - 1
+        perm( i + 1 ) = old_perm( i + 1 )
+      END DO
+
+!  2. undo failed row perms in accepted columns
+
+      DO jblk = 0, nelim_blk - 1
+        DO iblk = nelim_blk, nblk - 1
+          IF ( up2d( iblk, jblk ) >= nelim_blk )                               &
+            CALL apply_inv_rperm( iblk, jblk, a, lda, bs, m, n,                &
+                                  lperm( 1, iblk ) )
+        END DO
+      END DO
+
+!  3. failed columns: full reset of over-updated blocks + apply missing
+!  updates
+
+      DO jblk = nelim_blk, nblk - 1
+        DO iblk = jblk, mblk - 1
+          progress = up2d( iblk, jblk )
+          IF ( progress >= nelim_blk ) THEN
+            CALL bkp_restore_part( iblk, jblk, 0_ip_, 0_ip_, a, lda, bcopy, m, &
+                                   bs, n )
+            progress = -1
+          END IF
+          DO kblk = progress + 1, nelim_blk - 1
+            CALL update_right( iblk, jblk, kblk, a, lda, d, cdoff, cnelim, m,  &
+                               n, bs )
+          END DO
+        END DO
+      END DO
+
+!  End of subroutine restore_unpiv
+
+    END SUBROUTINE restore_unpiv
+
+!-*-*-*-*-*-*-  SLBLT_factor_node_indef   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_factor_node_indef( nrow, ncol, ndelay_in, a, lda, d,      &
+                                        perm, contrib, ldcontrib, action, u,   &
+                                        small, nb, posdef, nelim, ndelay_out,  &
+                                        failed_tpp, nfirst, nsecond, alloc_err )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nrow, ncol, ndelay_in, lda, ldcontrib, nb
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      LOGICAL, INTENT( IN ) :: action, posdef
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      INTEGER( ip_ ), INTENT( OUT ) :: nelim, ndelay_out
+      LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
+
+!  columns not eliminated by the 1st (APP)/2nd (TPP finish) pass, for stats
+
+      INTEGER( ip_ ), INTENT( OUT ), OPTIONAL :: nfirst, nsecond
+      LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_err ! .true. on OOM
+
+!  Local variables
+
+      INTEGER( ip_ ) :: m, n, flag, nbe, nelim2, ldld, nelim_app, st
+      LOGICAL :: ftpp, lfin
+      REAL( rp_ ), ALLOCATABLE :: ldblk( :, : ), ldw( :, : )
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+      m = nrow + ndelay_in
+      n = ncol + ndelay_in
+      IF ( PRESENT( nfirst ) ) nfirst = 0
+      IF ( PRESENT( nsecond ) ) nsecond = 0
+      IF ( PRESENT( alloc_err ) ) alloc_err = .FALSE.
+      IF ( posdef ) THEN
+
+!  Cholesky path (no pivoting, no delays); ndelay_in is always 0 here
+
+        CALL chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, flag )
+        IF ( flag == -2 ) THEN ! out of memory in the Cholesky contrib
+          IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
+          nelim = -1
+        ELSE IF ( flag < 0 ) THEN
+          nelim = -1 ! not positive definite (DPOTRF failed)
+        ELSE
+          nelim = n
+        END IF
+        ndelay_out = 0
+        RETURN
+      END IF
+
+!  failed_pivot_method: TPP (default) retries failed columns with ldlt_tpp
+
+      ftpp = .TRUE.
+      IF ( PRESENT( failed_tpp ) ) ftpp = failed_tpp
+      nbe = nb
+      IF ( nbe == 0 ) THEN
+
+!  TPP method (sentinel nb=0): single unblocked ldlt_tpp panel
+
+        nelim = SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,    &
+                                           action, n, flag )
+      ELSE IF ( nbe > 0 ) THEN
+
+!  APP_BLOCK: a-posteriori pivoted, outer block nbe (= block_size),
+!  inner block 32 via recursion, wide BLAS-3 updates.
+
+        nelim = SLBLT_ldlt_app_factor( m, n, perm, a, lda, d, u, small,        &
+                                       action, nbe, flag )
+      ELSE
+
+!  APP_AGGRESSIVE (nb<0): optimistic unpivoted-first at |nb|, falling
+!  back to the pivoted pass on any a-posteriori failure.
+
+        nelim = SLBLT_ldlt_app_factor( m, n, perm, a, lda, d, u, small,        &
+                                       action, -nbe, flag, aggressive = .TRUE. )
+      END IF
+      IF ( flag == flag_oom ) THEN ! out of memory inside SLBLT_ldlt_app_factor
+        IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
+        nelim = -1
+        ndelay_out = 0
+        RETURN
+      END IF
+!  singular pivot, action=.FALSE., abort
+      IF ( nelim < 0 .OR. flag < 0 ) THEN
+
+!  caller maps nelim<0 to ERROR_SINGULAR
+
+        nelim = -1
+        ndelay_out = 0
+        RETURN
+      END IF
+
+!  Finish off any APP-failed columns with TPP (port of the
+!  failed_pivot_method branch in cpu/factor.hxx): always at a root
+!  (m==n, no parent to delay to), and at every node when
+!  failed_pivot_method = TPP (the default). This reduces the number
+!  of delayed pivots and avoids spurious singularity.
+
+      nelim_app = nelim ! nelim after the first (APP) pass
+      lfin = .FALSE.
+      IF ( nbe /= 0 .AND. nelim < n .AND. ( m == n .OR. ftpp ) ) THEN
+        ldld = m - nelim + 2
+        ALLOCATE( ldw( ldld, 2 ), STAT = st )
+        IF ( st /= 0 ) THEN
+          IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
+          nelim = -1
+          ndelay_out = 0
+          RETURN
+        END IF
+        nelim2 = SLBLT_ldlt_tpp_factor( m - nelim, n - nelim,                  &
+                                        perm( nelim + 1 ),                     &
+                                        a( nelim + 1, nelim + 1 ), lda,        &
+                                        d( 2 * nelim + 1 ), ldw, ldld, action, &
+                                        u, small, nelim, a( nelim + 1, 1 ),    &
+                                        lda, flag )
+        DEALLOCATE( ldw )
+        IF ( flag < 0 ) THEN ! singular during TPP finish, action=.FALSE.
+          nelim = -1
+          ndelay_out = 0
+          RETURN
+        END IF
+        nelim = nelim + nelim2
+        lfin = .TRUE.
+      END IF
+
+!  not_first_pass / not_second_pass (as in cpu/factor.hxx): for TPP the tpp
+!  IS the first pass; for APP the first pass is the a-posteriori one and
+!  the (optional) TPP finish is the second.
+
+      IF ( PRESENT( nfirst ) ) THEN
+        IF ( nbe == 0 ) THEN
+          nfirst = n - nelim
+        ELSE
+          nfirst = n - nelim_app
+        END IF
+      END IF
+      IF ( PRESENT( nsecond ) ) THEN
+        IF ( nbe /= 0 .AND. lfin ) nsecond = n - nelim
+      END IF
+      IF ( m - n > 0 .AND. nelim > 0 ) THEN
+        ALLOCATE( ldblk( m - n, nelim ), STAT = st )
+        IF ( st /= 0 ) THEN
+          IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
+          nelim = -1
+          ndelay_out = 0
+          RETURN
+        END IF
+        CALL SLBLT_calc_ld( .FALSE., m - n, nelim, a( n + 1, 1 ), lda, d,      &
+                            ldblk, m - n )
+        CALL DGEMM( 'N', 'T', m - n, m - n, nelim, -one, a( n + 1, 1 ), lda,   &
+                    ldblk, m - n, zero, contrib, ldcontrib )
+        DEALLOCATE( ldblk )
+      END IF
+      ndelay_out = n - nelim
+
+!  End of subroutine SLBLT_factor_node_indef
+
+    END SUBROUTINE SLBLT_factor_node_indef
+
+!-*-*-*-*-  c h o l _ f a c t o r _ n o d e   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, flag )
+
+!  Cholesky (LL^T) node factor for positive-definite fronts, stored in the
+!  same unit-L + D^-1 layout as the indef path (L_chol column j divided by
+!  its diagonal, D_j = diag_j^2) so the assembly, solves and enquire are
+!  reused unchanged. No pivoting / no delays. flag<0 if the block is not SPD
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldcontrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+
+!  Local variables
+
+      INTEGER( ip_ ) :: j, i, info, m2
+      REAL( rp_ ) :: dj
+      REAL( rp_ ), ALLOCATABLE :: ldblk( :, : )
+
+!  external procedures
+
+      EXTERNAL :: DGEMM, DTRSM, DPOTRF
+
+      flag = 0
+      CALL DPOTRF( 'L', n, a, lda, info )
+      IF ( info /= 0 ) THEN
+        flag = flag_singular
+        RETURN
+      END IF
+      m2 = m - n
+      IF ( m2 > 0 )                                                            &
+        CALL DTRSM( 'R', 'L', 'T', 'N', m2, n, one, a, lda, a( n + 1, 1 ), lda )
+      DO j = 1, n
+        dj = a( j, j )
+        d( 2 * j - 1 ) = one / ( dj * dj )
+        d( 2 * j ) = zero
+        DO i = j, m
+          a( i, j ) = a( i, j ) / dj
+        END DO
+      END DO
+      IF ( m2 > 0 ) THEN
+        ALLOCATE( ldblk( m2, n ), STAT = info )
+        IF ( info /= 0 ) THEN
+          flag = flag_oom
+          RETURN
+        END IF ! out of memory
+        CALL SLBLT_calc_ld( .FALSE., m2, n, a( n + 1, 1 ), lda, d, ldblk, m2 )
+        CALL DGEMM( 'N', 'T', m2, m2, n, -one, a( n + 1, 1 ), lda, ldblk, m2,  &
+                    zero, contrib, ldcontrib )
+        DEALLOCATE( ldblk )
+      END IF
+
+!  End of subroutine chol_factor_node
+
+    END SUBROUTINE chol_factor_node
+
+! ============================ assemble ================================
+
+!-*-*-*-*-*-*-  SLBLT_assemble_expected   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_assemble_expected( from, to, cm, cache, contrib, ldc,     &
+                                        lcol, ldl, parent_ncol )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: from, to, cm, ldc, ldl, parent_ncol
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldc, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldl, * ) :: lcol
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c
+
+      DO i = from, to
+        c = cache( i )
+        IF ( c <= parent_ncol ) THEN
+          DO j = i, cm
+            lcol( cache( j ), c ) = lcol( cache( j ), c ) + contrib( j, i )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine SLBLT_assemble_expected
+
+    END SUBROUTINE SLBLT_assemble_expected
+
+!-*-*-*-*-  SLBLT_assemble_expected_contrib   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE SLBLT_assemble_expected_contrib( from, to, cm, cache, contrib,  &
+                                                ldc, pcontrib, ldp )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: from, to, cm, ldc, ldp
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldc, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldp, * ) :: pcontrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c
+
+      DO i = from, to
+        c = cache( i )
+        IF ( c >= 1 ) THEN
+          DO j = i, cm
+            IF ( cache( j ) >= 1 )                                             &
+              pcontrib( cache( j ), c ) = pcontrib( cache( j ), c )            &
+                                          + contrib( j, i )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine SLBLT_assemble_expected_contrib
+
+    END SUBROUTINE SLBLT_assemble_expected_contrib
+
+! ========================= ldlt_app solves ============================
+
+!-*-*-*-*-*-*-  SLBLT_ldlt_app_solve_fwd   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_ldlt_app_solve_fwd( m, n, l, ldl, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, ldl, nrhs, ldx
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  external procedures
+
+      EXTERNAL :: DGEMM, DGEMV, DTRSM, DTRSV
+
+      IF ( n <= 0 ) RETURN
+      IF ( nrhs == 1 ) THEN
+        CALL DTRSV( 'L', 'N', 'U', n, l( 1, 1 ), ldl, x( 1, 1 ), 1_ip_ )
+        IF ( m > n )                                                           &
+          CALL DGEMV( 'N', m - n, n, -one, l( n + 1, 1 ), ldl, x( 1, 1 ),      &
+                      1_ip_, one, x( n + 1, 1 ), 1_ip_ )
+      ELSE
+        CALL DTRSM( 'L', 'L', 'N', 'U', n, nrhs, one, l( 1, 1 ), ldl,          &
+                    x( 1, 1 ), ldx )
+        IF ( m > n )                                                           &
+          CALL DGEMM( 'N', 'N', m - n, nrhs, n, -one, l( n + 1, 1 ), ldl,      &
+                      x( 1, 1 ), ldx, one, x( n + 1, 1 ), ldx )
+      END IF
+
+!  End of subroutine SLBLT_ldlt_app_solve_fwd
+
+    END SUBROUTINE SLBLT_ldlt_app_solve_fwd
+
+!-*-*-*-*-*-*-  SLBLT_ldlt_app_solve_diag   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_ldlt_app_solve_diag( n, d, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: n, nrhs, ldx
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, r
+      REAL( rp_ ) :: d11, d21, d22, x1, x2
+      LOGICAL :: is_1x1
+
+      i = 0
+      DO WHILE ( i < n )
+
+!  IF (i+1 == n .OR. IEEE_IS_FINITE(d(2*i+3))) THEN ! replace this by ...
+
+        is_1x1 = i + 1 == n
+        IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE( d( 2 * i + 3 ) )
+        IF ( is_1x1 ) THEN
+          d11 = d( 2 * i + 1 )
+          DO r = 1, nrhs
+            x( i + 1, r ) = x( i + 1, r ) * d11
+          END DO
+          i = i + 1
+        ELSE
+          d11 = d( 2 * i + 1 )
+          d21 = d( 2 * i + 2 )
+          d22 = d( 2 * i + 4 )
+          DO r = 1, nrhs
+            x1 = x( i + 1, r )
+            x2 = x( i + 2, r )
+            x( i + 1, r ) = d11 * x1 + d21 * x2
+            x( i + 2, r ) = d21 * x1 + d22 * x2
+          END DO
+          i = i + 2
+        END IF
+      END DO
+
+!  End of subroutine SLBLT_ldlt_app_solve_diag
+
+    END SUBROUTINE SLBLT_ldlt_app_solve_diag
+
+!-*-*-*-*-*-*-  SLBLT_ldlt_app_solve_bwd   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_ldlt_app_solve_bwd( m, n, l, ldl, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, ldl, nrhs, ldx
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  external procedures
+
+      EXTERNAL :: DGEMM, DGEMV, DTRSM, DTRSV
+
+      IF ( n <= 0 ) RETURN
+      IF ( nrhs == 1 ) THEN
+        IF ( m > n )                                                           &
+          CALL DGEMV( 'T', m - n, n, -one, l( n + 1, 1 ), ldl, x( n + 1, 1 ),  &
+                      1_ip_, one, x( 1, 1 ), 1_ip_ )
+        CALL DTRSV( 'L', 'T', 'U', n, l( 1, 1 ), ldl, x( 1, 1 ), 1_ip_ )
+      ELSE
+        IF ( m > n )                                                           &
+          CALL DGEMM( 'T', 'N', n, nrhs, m - n, -one, l( n + 1, 1 ), ldl,      &
+                      x( n + 1, 1 ), ldx, one, x( 1, 1 ), ldx )
+        CALL DTRSM( 'L', 'L', 'T', 'U', n, nrhs, one, l( 1, 1 ), ldl,          &
+                    x( 1, 1 ), ldx )
+      END IF
+
+!  End of subroutine SLBLT_ldlt_app_solve_bwd
+
+    END SUBROUTINE SLBLT_ldlt_app_solve_bwd
+
+! ===================== multifrontal driver (delays) ===================
+
+!-*-*-*-*-*-  f a c t o r _ o n e _ n o d e   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
+                                posdef, node_ok, contribs, failed_tpp,         &
+                                node_aok )
+
+!  Factor one node: assemble children (+ foreign contribs), factor, form the
+!  Schur contribution. Uses a per-thread scratch pmap so it is
+!  safe to call concurrently on independent nodes. node_ok is .false. only if
+!  a root fails to eliminate all its columns.
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ),                  &
+          DIMENSION( : ) :: node
+      INTEGER( ip_ ), INTENT( IN ) :: p, nnodes, n, nb
+      LOGICAL, INTENT( IN ) :: action, posdef
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( OUT ) :: node_ok
+      TYPE( SLBLT_subtree_contrib_type ), INTENT( IN ), OPTIONAL,              &
+          DIMENSION( : ) :: contribs
+      LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
+      LOGICAL, INTENT( OUT ), OPTIONAL :: node_aok ! .false. on OOM
+
+!  Local variables
+
+      LOGICAL :: ftpp, aerr
+      INTEGER( ip_ ) :: c, i, j, s, k, cm, ncc, pcol, ccol, crow, pr, g
+      INTEGER( ip_ ) :: dcol, ndout, ci, st
+      INTEGER( ip_ ), ALLOCATABLE :: cache( : )
+      REAL( rp_ ) :: contrib_dummy( 1, 1 ), val
+
+      node_ok = .TRUE.
+      IF ( PRESENT( node_aok ) ) node_aok = .TRUE.
+      ftpp = .TRUE.
+      IF ( PRESENT( failed_tpp ) ) ftpp = failed_tpp
+      IF ( .NOT. ALLOCATED( tls_pmap ) ) THEN
+        ALLOCATE( tls_pmap( n ) )
+      ELSE IF ( SIZE( tls_pmap ) < n ) THEN
+        DEALLOCATE( tls_pmap )
+        ALLOCATE( tls_pmap( n ) )
+      END IF
+      ASSOCIATE ( nd => node( p ) )
+        nd%ndelay_in = 0
+        DO c = 1, nnodes
+          IF ( node( c )%parent == p )                                         &
+            nd%ndelay_in = nd%ndelay_in + node( c )%ndelay_out
+        END DO
+        IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
+          DO k = 1, SIZE( nd%contribs )
+            nd%ndelay_in = nd%ndelay_in + contribs( nd%contribs( k ) )%ndelay
+          END DO
+        END IF
+        nd%ncol = nd%symb_ncol + nd%ndelay_in
+        nd%nrow = nd%symb_nrow + nd%ndelay_in
+        nd%ldl = nd%nrow
+        cm = nd%symb_nrow - nd%symb_ncol
+
+!  guard the size-proportional (per-front) allocations against OOM
+
+        IF ( ALLOCATED( nd%lcol ) ) DEALLOCATE( nd%lcol )
+        ALLOCATE( nd%lcol( nd%ldl, nd%ncol ), STAT = st )
+        IF ( st == 0 ) THEN
+          IF ( ALLOCATED( nd%perm ) ) DEALLOCATE( nd%perm )
+          ALLOCATE( nd%perm( nd%ncol ), STAT = st )
+        END IF
+        IF ( st == 0 ) THEN
+          IF ( ALLOCATED( nd%d ) ) DEALLOCATE( nd%d )
+          ALLOCATE( nd%d( 2 * nd%ncol + 2 ), STAT = st )
+        END IF
+        IF ( st == 0 .AND. cm > 0 ) THEN
+          IF ( ALLOCATED( nd%contrib ) ) DEALLOCATE( nd%contrib )
+          ALLOCATE( nd%contrib( cm, cm ), STAT = st )
+        END IF
+        IF ( st /= 0 ) THEN ! out of memory forming this front
+          node_ok = .FALSE.
+          IF ( PRESENT( node_aok ) ) node_aok = .FALSE.
+          RETURN
+        END IF
+        nd%lcol = zero
+
+!  D is zeroed too: if the factorization of this node fails, the
+!  entries for its uneliminated columns are not computed, but the
+!  statistics gathered afterwards (accumulate_stats) read them
+
+        nd%d = zero
+        IF ( cm > 0 ) nd%contrib = zero
+        DO i = 1, nd%symb_ncol
+          nd%perm( i ) = nd%rlist( i )
+          tls_pmap( nd%rlist( i ) ) = i
+        END DO
+        DO i = nd%symb_ncol + 1, nd%symb_nrow
+          tls_pmap( nd%rlist( i ) ) = i + nd%ndelay_in
+        END DO
+        IF ( ALLOCATED( nd%av ) ) THEN
+          DO k = 1, SIZE( nd%av )
+            i = nd%ai( k )
+            IF ( i > nd%symb_ncol ) i = i + nd%ndelay_in
+            nd%lcol( i, nd%aj( k ) ) = nd%lcol( i, nd%aj( k ) ) + nd%av( k )
+          END DO
+        END IF
+        dcol = nd%symb_ncol
+        DO c = 1, nnodes
+          IF ( node( c )%parent /= p ) CYCLE
+          ASSOCIATE ( ch => node( c ) )
+            DO i = 0, ch%ndelay_out - 1
+              pcol = dcol + 1
+              ccol = ch%nelim + i + 1
+              nd%perm( pcol ) = ch%perm( ccol )
+              DO j = 0, ch%ndelay_out - 1 - i
+                nd%lcol( pcol + j, pcol ) = ch%lcol( ccol + j, ccol )
+              END DO
+              DO s = ch%symb_ncol + 1, ch%symb_nrow
+                g = ch%rlist( s )
+                crow = s + ch%ndelay_in
+                val = ch%lcol( crow, ccol )
+                pr = tls_pmap( g )
+                IF ( pr <= nd%ncol ) THEN
+                  nd%lcol( pcol, pr ) = nd%lcol( pcol, pr ) + val
+                ELSE
+                  nd%lcol( pr, pcol ) = nd%lcol( pr, pcol ) + val
+                END IF
+              END DO
+              dcol = dcol + 1
+            END DO
+            IF ( ch%symb_nrow - ch%symb_ncol > 0 ) THEN
+              CALL build_cache( ch, tls_pmap, cache )
+              CALL SLBLT_assemble_expected( 1_ip_,                             &
+                                            ch%symb_nrow - ch%symb_ncol,       &
+                                            ch%symb_nrow - ch%symb_ncol,       &
+                                            cache, ch%contrib,                 &
+                                            ch%symb_nrow - ch%symb_ncol,       &
+                                            nd%lcol, nd%ldl, nd%ncol )
+            END IF
+          END ASSOCIATE
+        END DO
+        IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
+          DO ci = 1, SIZE( nd%contribs )
+            ASSOCIATE ( ct => contribs( nd%contribs( ci ) ) )
+              DO i = 1, ct%ndelay
+                pcol = dcol + 1
+                nd%perm( pcol ) = ct%delay_perm( i )
+                DO j = i, ct%ndelay
+                  nd%lcol( pcol + ( j - i ), pcol ) = ct%delay_val( j, i )
+                END DO
+                DO k = 1, ct%cn
+                  pr = tls_pmap( ct%rlist( k ) )
+                  val = ct%delay_val( ct%ndelay + k, i )
+                  IF ( pr <= nd%ncol ) THEN
+                    nd%lcol( pcol, pr ) = nd%lcol( pcol, pr ) + val
+                  ELSE
+                    nd%lcol( pr, pcol ) = nd%lcol( pr, pcol ) + val
+                  END IF
+                END DO
+                dcol = dcol + 1
+              END DO
+              IF ( ct%cn > 0 ) THEN
+                IF ( ALLOCATED( cache ) ) DEALLOCATE( cache )
+                ALLOCATE( cache( ct%cn ) )
+                DO k = 1, ct%cn
+                  cache( k ) = tls_pmap( ct%rlist( k ) )
+                END DO
+                CALL SLBLT_assemble_expected( 1_ip_, ct%cn, ct%cn, cache,      &
+                                              ct%val, ct%cn, nd%lcol, nd%ldl,  &
+                                              nd%ncol )
+              END IF
+            END ASSOCIATE
+          END DO
+        END IF
+        ncc = cm
+        aerr = .FALSE.
+        IF ( ncc > 0 ) THEN
+          CALL SLBLT_factor_node_indef( nd%symb_nrow, nd%symb_ncol,            &
+                                        nd%ndelay_in, nd%lcol, nd%ldl, nd%d,   &
+                                        nd%perm, nd%contrib, ncc, action, u,   &
+                                        small, nb, posdef, nd%nelim, ndout,    &
+                                        failed_tpp = ftpp, nfirst = nd%nfirst, &
+                                        nsecond = nd%nsecond, alloc_err = aerr )
+        ELSE
+          CALL SLBLT_factor_node_indef( nd%symb_nrow, nd%symb_ncol,            &
+                                        nd%ndelay_in, nd%lcol, nd%ldl, nd%d,   &
+                                        nd%perm, contrib_dummy, 1_ip_, action, &
+                                        u, small, nb, posdef, nd%nelim, ndout, &
+                                        failed_tpp = ftpp, nfirst = nd%nfirst, &
+                                        nsecond = nd%nsecond, alloc_err = aerr )
+        END IF
+        IF ( aerr ) THEN ! out of memory during this node's factor
+          node_ok = .FALSE.
+          IF ( PRESENT( node_aok ) ) node_aok = .FALSE.
+          RETURN
+        END IF
+!  non-SPD (posdef) or singular (indef, action=F)
+        IF ( nd%nelim < 0 ) THEN
+          node_ok = .FALSE. ! -> ERROR_NOT_POS_DEF (posdef) / ERROR_SINGULAR
+          nd%nelim = nd%ncol ! keep downstream indexing sane
+        END IF
+        nd%ndelay_out = nd%ncol - nd%nelim
+
+!  delayed pivots can only be passed up if the node has an ancestor. A
+!  node with no parent in this subtree (parent == 0) may still be the
+!  root of a child subtree whose contribution, including any delays,
+!  goes to a parent subtree; it has rows beyond its own columns. Only
+!  a true root of the whole tree (no such rows) must not delay
+
+        IF ( nd%parent == 0 .AND. nd%symb_nrow == nd%symb_ncol                 &
+             .AND. nd%ndelay_out /= 0 )                                        &
+          node_ok = .FALSE.
+        IF ( ncc > 0 ) THEN
+          DO c = 1, nnodes
+            IF ( node( c )%parent /= p ) CYCLE
+            ASSOCIATE ( ch => node( c ) )
+              IF ( ch%symb_nrow - ch%symb_ncol > 0 ) THEN
+                CALL build_cache( ch, tls_pmap, cache )
+                DO k = 1, ch%symb_nrow - ch%symb_ncol
+                  cache( k ) = cache( k ) - nd%ncol
+                END DO
+                CALL SLBLT_assemble_expected_contrib( 1_ip_,                   &
+                    ch%symb_nrow - ch%symb_ncol, ch%symb_nrow - ch%symb_ncol,  &
+                    cache, ch%contrib, ch%symb_nrow - ch%symb_ncol,            &
+                    nd%contrib, ncc )
+              END IF
+            END ASSOCIATE
+          END DO
+          IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
+            DO ci = 1, SIZE( nd%contribs )
+              ASSOCIATE ( ct => contribs( nd%contribs( ci ) ) )
+                IF ( ct%cn > 0 ) THEN
+                  IF ( ALLOCATED( cache ) ) DEALLOCATE( cache )
+                  ALLOCATE( cache( ct%cn ) )
+                  DO k = 1, ct%cn
+                    cache( k ) = tls_pmap( ct%rlist( k ) ) - nd%ncol
+                  END DO
+                  CALL SLBLT_assemble_expected_contrib( 1_ip_, ct%cn, ct%cn,   &
+                      cache, ct%val, ct%cn, nd%contrib, ncc )
+                END IF
+              END ASSOCIATE
+            END DO
+          END IF
+        END IF
+      END ASSOCIATE
+
+!  End of subroutine factor_one_node
+
+    END SUBROUTINE factor_one_node
+
+!-*-*-*-*-*-*-  SLBLT_factor_subtree_delay   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_factor_subtree_delay( node, nnodes, n, action, u, small,  &
+                                           nb, posdef, ok, contribs,           &
+                                           small_subtree_threshold,            &
+                                           failed_tpp, alloc_ok )
+
+!  Factor the whole subtree with an OpenMP task DAG: one task per node, with
+!  dependencies encoding the elimination tree. A node's task writes its own
+!  sync slot and reads its parent's; since children are created before the
+!  parent (postorder) and read the parent's slot, the parent's write waits
+!  for all children (WAR) -- so a node runs as soon as its children are
+!  done, with no level barriers. Falls back to serial without OpenMP.
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ),                  &
+          DIMENSION( : ) :: node
+      INTEGER( ip_ ), INTENT( IN ) :: nnodes, n, nb
+      LOGICAL, INTENT( IN ) :: action, posdef
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      LOGICAL, INTENT( OUT ) :: ok
+      TYPE( SLBLT_subtree_contrib_type ), INTENT( IN ), OPTIONAL,              &
+          DIMENSION( : ) :: contribs
+      INTEGER( long_ ), INTENT( IN ), OPTIONAL :: small_subtree_threshold
+      LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
+      LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_ok ! .false. on OOM
+
+!  Local variables
+
+      LOGICAL :: ftpp, aok
+      INTEGER( ip_ ) :: p, pp, q, lop
+      INTEGER( ip_ ), ALLOCATABLE :: sync( : ), lo( : )
+      INTEGER( long_ ), ALLOCATABLE :: flops( : )
+      LOGICAL, ALLOCATABLE :: is_root( : ), skip_node( : )
+      INTEGER( long_ ) :: thresh, own
+      INTEGER( ip_ ) :: kk
+      LOGICAL :: nok, naok
+
+      ok = .TRUE.
+      aok = .TRUE.
+      ftpp = .TRUE.
+      IF ( PRESENT( failed_tpp ) ) ftpp = failed_tpp
+      IF ( nnodes <= 0 ) RETURN
+      ALLOCATE( sync( 0 : nnodes ) )
+      sync = 0 ! slot 0 = sentinel for roots
+
+!  ---- small leaf subtrees: group a complete leaf subtree whose flop count
+!  is below small_subtree_threshold and factor it in a single (serial) task
+!  for cache locality (port of SmallLeaf{Symbolic,Numeric}Subtree). The
+!  group task keeps the exact dependencies of its root node, and its
+!  members form a complete subtree, so children are always factored
+!  before parents.
+
+      ALLOCATE( is_root( nnodes ), skip_node( nnodes ) )
+      is_root = .FALSE.
+      skip_node = .FALSE.
+      thresh = 0_long_
+      IF ( PRESENT( small_subtree_threshold ) ) thresh = small_subtree_threshold
+      IF ( thresh > 0_long_ ) THEN
+        ALLOCATE( lo( nnodes ), flops( 0 : nnodes ) )
+        flops = 0_long_
+        DO p = 1, nnodes
+          lo( p ) = p
+        END DO
+        DO p = 1, nnodes
+          own = 0_long_
+          DO kk = 0, node( p )%symb_ncol - 1
+            own = own + INT( node( p )%symb_nrow - kk, long_ ) ** 2
+          END DO
+          flops( p ) = flops( p ) + own
+
+!  penalise nodes that receive a foreign subtree contribution (a
+!  parttree boundary),
+!  so a small-leaf group never crosses such a boundary
+
+          IF ( ALLOCATED( node( p )%contribs ) ) THEN
+            IF ( SIZE( node( p )%contribs ) > 0 )                              &
+              flops( p ) = flops( p ) + thresh
+          END IF
+          pp = node( p )%parent
+          IF ( pp >= 1 ) THEN
+            flops( pp ) = flops( pp ) + flops( p )
+            lo( pp ) = MIN( lo( pp ), lo( p ) )
+          END IF
+        END DO
+        DO p = 1, nnodes
+          pp = node( p )%parent
+          IF ( p > lo( p ) .AND. flops( p ) < thresh ) THEN
+            IF ( pp == 0 ) THEN
+              is_root( p ) = .TRUE.
+            ELSE IF ( flops( pp ) >= thresh ) THEN
+              is_root( p ) = .TRUE.
+            END IF
+            IF ( is_root( p ) ) THEN
+              DO q = lo( p ), p - 1
+                skip_node( q ) = .TRUE.
+              END DO
+            END IF
+          END IF
+        END DO
+      END IF
+      !$omp parallel default( shared ) private( p, pp, q, lop, nok, naok )
+      !$omp single
+      DO p = 1, nnodes
+        IF ( skip_node( p ) ) CYCLE ! folded into its group's root task
+        pp = node( p )%parent
+        IF ( is_root( p ) ) THEN
+          lop = lo( p )
+          !$omp task firstprivate( p, pp, lop ) private( q, nok, naok )        &
+          !$omp   default( shared ) depend( inout : sync( p ) )                &
+          !$omp   depend( in : sync( pp ) )
+          DO q = lop, p ! factor the whole leaf subtree
+            CALL factor_one_node( node, q, nnodes, n, action, u, small, nb,    &
+                                  posdef, nok, contribs, failed_tpp = ftpp,    &
+                                  node_aok = naok )
+            IF ( .NOT. nok ) THEN
+              !$omp atomic write
+              ok = .FALSE.
+            END IF
+            IF ( .NOT. naok ) THEN
+              !$omp atomic write
+              aok = .FALSE.
+            END IF
+          END DO
+          !$omp end task
+        ELSE
+          !$omp task firstprivate( p, pp ) private( nok, naok )                &
+          !$omp   default( shared ) depend( inout : sync( p ) )                &
+          !$omp   depend( in : sync( pp ) )
+          CALL factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
+                                posdef, nok, contribs, failed_tpp = ftpp,      &
+                                node_aok = naok )
+          IF ( .NOT. nok ) THEN
+            !$omp atomic write
+            ok = .FALSE.
+          END IF
+          IF ( .NOT. naok ) THEN
+            !$omp atomic write
+            aok = .FALSE.
+          END IF
+          !$omp end task
+        END IF
+      END DO
+      !$omp end single
+
+!  the implicit barrier at end single guarantees every task has completed,
+!  so each team thread can now free its own threadprivate scratch (tls_pmap
+!  persists past the region otherwise and leaks one copy per worker thread)
+
+      IF ( ALLOCATED( tls_pmap ) ) DEALLOCATE( tls_pmap )
+      !$omp end parallel
+      IF ( PRESENT( alloc_ok ) ) alloc_ok = aok
+      DEALLOCATE( sync, is_root, skip_node )
+      IF ( ALLOCATED( lo ) ) DEALLOCATE( lo, flops )
+
+!  End of subroutine SLBLT_factor_subtree_delay
+
+    END SUBROUTINE SLBLT_factor_subtree_delay
+
+!-*-*-  S L B L T _ e x t r a c t _ c o n t r i b   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE SLBLT_extract_contrib( nd, ct )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ) :: nd
+      TYPE( SLBLT_subtree_contrib_type ), INTENT( OUT ) :: ct
+
+!  Local variables
+
+      INTEGER( ip_ ) :: cm, i, j, k, lddelay, dc
+
+      cm = nd%symb_nrow - nd%symb_ncol
+      ct%cn = cm
+      ct%ndelay = nd%ndelay_out
+      IF ( cm > 0 ) THEN
+        ALLOCATE( ct%rlist( cm ) )
+        ct%rlist = nd%rlist( nd%symb_ncol + 1 : nd%symb_nrow )
+        ALLOCATE( ct%val( cm, cm ) )
+        ct%val = nd%contrib
+      END IF
+      IF ( ct%ndelay > 0 ) THEN
+        ALLOCATE( ct%delay_perm( ct%ndelay ) )
+        ct%delay_perm = nd%perm( nd%nelim + 1 : nd%ncol )
+        lddelay = ct%ndelay + cm
+        ALLOCATE( ct%delay_val( lddelay, ct%ndelay ) )
+        ct%delay_val = zero
+        DO i = 1, ct%ndelay
+          dc = nd%nelim + i
+          DO j = i, ct%ndelay
+            ct%delay_val( j, i ) = nd%lcol( nd%nelim + j, dc )
+          END DO
+          DO k = 1, cm
+            ct%delay_val( ct%ndelay + k, i ) = nd%lcol( nd%ncol + k, dc )
+          END DO
+        END DO
+      END IF
+
+!  End of subroutine SLBLT_extract_contrib
+
+    END SUBROUTINE SLBLT_extract_contrib
+
+!-*-*-*-*-*-*-*-  b u i l d _ c a c h e   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE build_cache( ch, pmap, cache )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ) :: ch
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( : ) :: pmap
+      INTEGER( ip_ ), ALLOCATABLE, INTENT( INOUT ), DIMENSION( : ) :: cache
+
+!  Local variables
+
+      INTEGER( ip_ ) :: kk, ncc
+
+      ncc = ch%symb_nrow - ch%symb_ncol
+      IF ( ALLOCATED( cache ) ) DEALLOCATE( cache )
+      ALLOCATE( cache( MAX( ncc, 1_ip_ ) ) )
+      DO kk = 1, ncc
+        cache( kk ) = pmap( ch%rlist( ch%symb_ncol + kk ) )
+      END DO
+
+!  End of subroutine build_cache
+
+    END SUBROUTINE build_cache
+
+! ===================== tree solves (per phase, multi-RHS) =============
+
+!-*-*-*-*-*-  SLBLT_subtree_solve_fwd_delay   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_subtree_solve_fwd_delay( node, nnodes, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ),                     &
+          DIMENSION( : ) :: node
+      INTEGER( ip_ ), INTENT( IN ) :: nnodes, nrhs, ldx
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  Local variables
+
+      INTEGER( ip_ ) :: p
+      INTEGER( ip_ ), ALLOCATABLE :: gl( : )
+      REAL( rp_ ), ALLOCATABLE :: xf( :, : )
+
+      DO p = 1, nnodes
+        CALL gl_of( node( p ), gl )
+        ALLOCATE( xf( node( p )%nrow, nrhs ) )
+        CALL gather( x, ldx, gl, node( p )%nrow, nrhs, xf )
+        CALL SLBLT_ldlt_app_solve_fwd( node( p )%nrow, node( p )%nelim,        &
+                                       node( p )%lcol, node( p )%ldl, nrhs,    &
+                                       xf, node( p )%nrow )
+        CALL scatter( x, ldx, gl, node( p )%nrow, nrhs, xf )
+        DEALLOCATE( xf, gl )
+      END DO
+
+!  End of subroutine SLBLT_subtree_solve_fwd_delay
+
+    END SUBROUTINE SLBLT_subtree_solve_fwd_delay
+
+!-*-*-*-*-*-  SLBLT_subtree_solve_diag_delay   S U B R O U T I N E  -*-*-*-*-*-
+
+    SUBROUTINE SLBLT_subtree_solve_diag_delay( node, nnodes, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ),                     &
+          DIMENSION( : ) :: node
+      INTEGER( ip_ ), INTENT( IN ) :: nnodes, nrhs, ldx
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  Local variables
+
+      INTEGER( ip_ ) :: p
+      INTEGER( ip_ ), ALLOCATABLE :: gl( : )
+      REAL( rp_ ), ALLOCATABLE :: xe( :, : )
+
+      DO p = 1, nnodes
+        IF ( node( p )%nelim <= 0 ) CYCLE
+        ALLOCATE( gl( node( p )%nelim ) )
+        gl = node( p )%perm( 1 : node( p )%nelim )
+        ALLOCATE( xe( node( p )%nelim, nrhs ) )
+        CALL gather( x, ldx, gl, node( p )%nelim, nrhs, xe )
+        CALL SLBLT_ldlt_app_solve_diag( node( p )%nelim, node( p )%d, nrhs,    &
+                                        xe, node( p )%nelim )
+        CALL scatter( x, ldx, gl, node( p )%nelim, nrhs, xe )
+        DEALLOCATE( xe, gl )
+      END DO
+
+!  End of subroutine SLBLT_subtree_solve_diag_delay
+
+    END SUBROUTINE SLBLT_subtree_solve_diag_delay
+
+!-*-*-*-*-*-  SLBLT_subtree_solve_bwd_delay   S U B R O U T I N E  -*-*-*-*-*-*-
+
+    SUBROUTINE SLBLT_subtree_solve_bwd_delay( node, nnodes, nrhs, x, ldx )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ),                     &
+          DIMENSION( : ) :: node
+      INTEGER( ip_ ), INTENT( IN ) :: nnodes, nrhs, ldx
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+
+!  Local variables
+
+      INTEGER( ip_ ) :: p
+      INTEGER( ip_ ), ALLOCATABLE :: gl( : )
+      REAL( rp_ ), ALLOCATABLE :: xf( :, : )
+
+      DO p = nnodes, 1, -1
+        CALL gl_of( node( p ), gl )
+        ALLOCATE( xf( node( p )%nrow, nrhs ) )
+        CALL gather( x, ldx, gl, node( p )%nrow, nrhs, xf )
+        CALL SLBLT_ldlt_app_solve_bwd( node( p )%nrow, node( p )%nelim,        &
+                                       node( p )%lcol, node( p )%ldl, nrhs,    &
+                                       xf, node( p )%nrow )
+        CALL scatter( x, ldx, gl, node( p )%nrow, nrhs, xf )
+        DEALLOCATE( xf, gl )
+      END DO
+
+!  End of subroutine SLBLT_subtree_solve_bwd_delay
+
+    END SUBROUTINE SLBLT_subtree_solve_bwd_delay
+
+!-*-*-*-*-*-*-*-*-*-*-  g l _ o f   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE gl_of( nd, gl )
+
+!  Dummy arguments
+
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( IN ) :: nd
+      INTEGER( ip_ ), ALLOCATABLE, INTENT( INOUT ), DIMENSION( : ) :: gl
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i
+
+      IF ( ALLOCATED( gl ) ) DEALLOCATE( gl )
+      ALLOCATE( gl( nd%nrow ) )
+      DO i = 1, nd%ncol
+        gl( i ) = nd%perm( i )
+      END DO
+      DO i = nd%ncol + 1, nd%nrow
+        gl( i ) = nd%rlist( i - nd%ndelay_in )
+      END DO
+
+!  End of subroutine gl_of
+
+    END SUBROUTINE gl_of
+
+!-*-*-*-*-*-*-*-*-*-  g a t h e r   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE gather( x, ldx, gl, m, nrhs, xf )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: ldx, m, nrhs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( : ) :: gl
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldx, * ) :: x
+      REAL( rp_ ), INTENT( OUT ), DIMENSION( m, nrhs ) :: xf
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, r
+
+      DO r = 1, nrhs
+        DO i = 1, m
+          xf( i, r ) = x( gl( i ), r )
+        END DO
+      END DO
+
+!  End of subroutine gather
+
+    END SUBROUTINE gather
+
+!-*-*-*-*-*-*-*-*-*-  s c a t t e r   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-*-
+
+    SUBROUTINE scatter( x, ldx, gl, m, nrhs, xf )
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: ldx, m, nrhs
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( : ) :: gl
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldx, * ) :: x
+      REAL( rp_ ), INTENT( IN ), DIMENSION( m, nrhs ) :: xf
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, r
+
+      DO r = 1, nrhs
+        DO i = 1, m
+          x( gl( i ), r ) = xf( i, r )
+        END DO
+      END DO
+
+!  End of subroutine scatter
+
+    END SUBROUTINE scatter
+
+
+!   ============================================================================
+!   ============= extracted from SLBLT_NUMERIC_SUBTREE module ==================
+!   ============================================================================
+
+!  pure-Fortran CPU subtree for SLBLT: an implementation of the abstract
+!  symbolic_subtree_base / numeric_subtree_base (see subtree.F90) that factors
+!  and solves entirely in Fortran, using the verified multifrontal driver in
+!  GALAHAD_SSIDS_factor_precision
+!
+!  it is a drop-in alternative to GALAHAD_SSIDS_numeric_subtree_precision.
+!  slblt.F90 selects it at analyse time when the environment variable
+!  GALAHAD_SLBLT_FORTRAN is set to 1.
+!
+!  Scope: serial LDL^T with threshold partial pivoting, delayed pivots and
+!  foreign child_contrib (all unit-tested standalone). No OpenMP tasking and no
+!  small-leaf-subtree specialisation (a performance optimisation, not needed for
+!  correctness).
+
+    FUNCTION construct_symbolic_subtree( n, sa, en, sptr, sparent, rptr,       &
+                                         rlist, nptr, nlist, contrib_idx,      &
+                                         control ) RESULT( this )
+    CLASS( symbolic_subtree ), POINTER :: this
+    INTEGER( ip_ ), INTENT( IN ) :: n, sa, en
+    INTEGER( ip_ ), DIMENSION( * ), INTENT( IN ) :: sptr, sparent, rlist
+    INTEGER( long_ ), DIMENSION( * ), INTENT( IN ) :: rptr, nptr
+    INTEGER( long_ ), DIMENSION( 2, * ), INTENT( IN ) :: nlist
+    INTEGER( ip_ ), DIMENSION( : ), INTENT( IN ) :: contrib_idx
+    CLASS( SLBLT_control_type ), INTENT( IN ) :: control
+    INTEGER( ip_ ) :: li, gi, ps, na, k, nrow, ci, tgt
+    INTEGER( long_ ) :: p0
+    NULLIFY( this )
+    ALLOCATE( this )
+    this%n = n
+    this%nnodes = en - sa
+    ALLOCATE( this%nodes( this%nnodes ) )
+    DO li = 1, this%nnodes
+      gi = sa + li - 1
+      ASSOCIATE( nd => this%nodes( li ) )
+      nd%symb_ncol = INT( sptr( gi + 1 ) - sptr( gi ), ip_ )
+      nrow = INT( rptr( gi + 1 ) - rptr( gi ), ip_ )
+      nd%symb_nrow = nrow
+      ALLOCATE( nd%rlist( nrow ) )
+      DO k = 1, nrow
+        nd%rlist( k ) = rlist( INT( rptr( gi ), ip_ ) + k - 1 )
+      END DO
+      ps = sparent( gi )
+      IF ( ps >= sa .AND. ps <= en - 1 ) THEN
+        nd%parent = ps - sa + 1
+      ELSE
+        nd%parent = 0
+      END IF
+      na = INT( nptr( gi + 1 ) - nptr( gi ), ip_ )
+      ALLOCATE( nd%a_src( na ), nd%a_ai( na ), nd%a_aj( na ) )
+      p0 = nptr( gi ) ! 1-based start into nlist columns
+      DO k = 1, na
+       nd%a_src( k ) = nlist( 1, p0 + k - 1 )
+       BLOCK
+         integer( long_ ) :: dest0
+         dest0 = nlist( 2, p0 + k - 1 ) - 1 ! 0-based front linear index
+         nd%a_aj( k ) = INT( dest0 / nrow, ip_ ) + 1
+         nd%a_ai( k ) = INT( MOD( dest0, INT( nrow, long_ ) ), ip_ ) + 1
+       END BLOCK
+      END DO
+      END ASSOCIATE
+    END DO
+
+!  record foreign contribution targets
+
+    DO ci = 1, SIZE( contrib_idx )
+      tgt = contrib_idx( ci ) - sa + 1
+      IF ( tgt >= 1 .AND. tgt <= this%nnodes )                                 &
+        CALL push( this%nodes( tgt )%contribs, INT( ci, ip_ ) )
+    END DO
+    END FUNCTION construct_symbolic_subtree
+
+    SUBROUTINE push( a, v )
+    INTEGER( ip_ ), ALLOCATABLE, INTENT( INOUT ) :: a( : )
+    INTEGER( ip_ ), INTENT( IN ) :: v
+    INTEGER( ip_ ), ALLOCATABLE :: tmp( : )
+    IF ( .NOT. ALLOCATED( a ) ) THEN
+       ALLOCATE( a( 1 ) ); a( 1 ) = v
+    ELSE
+       ALLOCATE( tmp( SIZE( a ) + 1 ) )
+       tmp( 1:SIZE( a ) ) = a; tmp( SIZE( a ) + 1 ) = v
+       CALL MOVE_ALLOC( tmp, a )
+    END IF
+    END SUBROUTINE push
+
+    SUBROUTINE symbolic_cleanup( this )
+    CLASS( symbolic_subtree ), INTENT( INOUT ) :: this
+    IF ( ALLOCATED( this%nodes ) ) DEALLOCATE( this%nodes )
+    END SUBROUTINE symbolic_cleanup
+
+!  free a contribution block produced by get_contrib (Fortran allocations).
+!  Frees the contribution block; called from contrib_iface
+
+    SUBROUTINE free_contrib( fcontrib )
+    TYPE( contrib_type ), INTENT( INOUT ) :: fcontrib
+    IF ( ASSOCIATED( fcontrib%val ) ) DEALLOCATE( fcontrib%val )
+    IF ( ASSOCIATED( fcontrib%rlist ) ) DEALLOCATE( fcontrib%rlist )
+    IF ( ASSOCIATED( fcontrib%delay_perm ) ) DEALLOCATE( fcontrib%delay_perm )
+    IF ( ASSOCIATED( fcontrib%delay_val ) ) DEALLOCATE( fcontrib%delay_val )
+    fcontrib%n = 0
+    END SUBROUTINE free_contrib
+
+    FUNCTION factor( this, posdef, aval, child_contrib, control, inform,       &
+                     scaling )
+
+!  factorize the matrix
+
+    CLASS( numeric_subtree_base ), POINTER :: factor
+    CLASS( symbolic_subtree ), TARGET, INTENT( INOUT ) :: this
+    LOGICAL, INTENT( IN ) :: posdef
+    REAL( rp_ ), DIMENSION( * ), TARGET, INTENT( IN ) :: aval
+    TYPE( contrib_type ), DIMENSION( : ), TARGET,                              &
+                          INTENT( INOUT ) :: child_contrib
+    TYPE( SLBLT_control_type ), INTENT( IN ) :: control
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    REAL( rp_ ), DIMENSION( * ), TARGET, OPTIONAL, INTENT( IN ) :: scaling
+    TYPE( numeric_subtree ), POINTER :: fac
+    TYPE( SLBLT_subtree_contrib_type ), ALLOCATABLE :: contribs(:)
+    INTEGER( ip_ ) :: li, k, na, st, nb
+    LOGICAL :: ok, aok
+    NULLIFY( factor )
+    ALLOCATE( fac, STAT = st ); IF ( st /= 0 ) GO TO 10
+    fac%symbolic => this
+    fac%n = this%n
+    fac%nnodes = this%nnodes
+    fac%posdef = posdef
+    ALLOCATE( fac%fnode( this%nnodes ), STAT = st ); IF ( st /= 0 ) GO TO 10
+
+!  build numeric nodes from the symbolic template + values of A
+
+    DO li = 1, this%nnodes
+      ASSOCIATE( t => this%nodes( li ), fn => fac%fnode( li ) )
+      fn%symb_ncol = t%symb_ncol
+      fn%symb_nrow = t%symb_nrow
+      fn%parent = t%parent
+      fn%rlist = t%rlist
+      na = SIZE( t%a_src )
+      ALLOCATE( fn%ai( na ), fn%aj( na ), fn%av( na ) )
+      fn%ai = t%a_ai; fn%aj = t%a_aj
+      IF ( PRESENT( scaling ) ) THEN
+        DO k = 1, na
+          fn%av( k )= scaling( t%rlist( t%a_ai( k ) ) ) * aval( t%a_src( k ) ) &
+                        * scaling( t%rlist( t%a_aj( k ) ) )
+        END DO
+      ELSE
+        DO k = 1, na
+          fn%av( k ) = aval( t%a_src( k ) )
+        END DO
+      END IF
+      IF ( ALLOCATED( t%contribs ) ) fn%contribs = t%contribs
+      END ASSOCIATE
+    END DO
+
+!  convert incoming child contributions
+
+      ALLOCATE( contribs( SIZE( child_contrib ) ), STAT = st )
+      IF ( st /= 0 ) GO TO 10
+      DO k = 1, SIZE( child_contrib )
+        CALL import_contrib( child_contrib( k ), contribs( k ) )
+      END DO
+
+!  pivot_method encoded in nb for factor_node_indef: nb=0 -> unblocked TPP;
+!  nb>0 -> APP_BLOCK at |nb| = block_size (default 256, inner 32 via
+!  recursion); nb<0 -> APP_AGGRESSIVE (optimistic unpivoted-first) at |nb|
+
+      IF ( control%pivot_method == PIVOT_METHOD_TPP ) THEN
+         nb = 0_ip_
+      ELSE IF ( control%pivot_method == PIVOT_METHOD_APP_AGGRESIVE ) THEN
+         nb = - MAX( 1_ip_, control%block_size )
+      ELSE
+         nb = MAX( 1_ip_, control%block_size )
+      END IF
+
+!  the pivot threshold u is restricted to [EPSILON, 0.5]; values outside
+!  this range are replaced by the nearer end point. The minimum pivot
+!  size small is at least TINY, so that exact zero pivots are always
+!  recognised (the kernels test ABS( pivot ) < small)
+
+      CALL SLBLT_factor_subtree_delay( fac%fnode, this%nnodes, this%n,         &
+        control%action, MIN( 0.5_rp_, MAX( control%u, EPSILON( 1.0_rp_ ) ) ),  &
+        MAX( control%small, TINY( 1.0_rp_ ) ), nb, posdef, ok, contribs,       &
+        small_subtree_threshold = control%small_subtree_threshold,             &
+        failed_tpp = control%failed_pivot_method <= FAILED_PIVOT_METHOD_TPP,   &
+        alloc_ok = aok )
+      IF ( .NOT. aok ) THEN
+        inform%flag = SLBLT_ERROR_ALLOCATION ! out of memory during factor
+      ELSE IF ( .NOT. ok ) THEN
+        IF ( posdef ) THEN
+          inform%flag = SLBLT_ERROR_NOT_POS_DEF
+        ELSE
+          inform%flag = SLBLT_ERROR_SINGULAR
+        END IF
+      END IF
+      CALL accumulate_stats( fac, inform )
+      factor => fac
+      RETURN
+ 10   CONTINUE
+      inform%flag = SLBLT_ERROR_ALLOCATION
+      inform%stat = st
+      IF ( ASSOCIATED( fac ) ) DEALLOCATE( fac )
+    END FUNCTION factor
+
+    SUBROUTINE accumulate_stats( fac, inform )
+
+!  populate inform statistics (pivot counts, rank, factor size) from the
+!  factored nodes
+
+    TYPE( numeric_subtree ), INTENT( IN ) :: fac
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    INTEGER( ip_ ) :: li, i, k, nneg, ntwo, ndel, nzero, nfst, nsnd
+    REAL( rp_ ) :: d11, d21, d22, det
+    LOGICAL :: is1x1
+    nneg = 0; ntwo = 0; ndel = 0; nzero = 0; nfst = 0; nsnd = 0
+    DO li = 1, fac%nnodes
+      ASSOCIATE( fn => fac%fnode( li ) )
+      ndel = ndel + fn%ndelay_out
+      nfst = nfst + fn%nfirst
+      nsnd = nsnd + fn%nsecond
+
+!  L factor entries and flops: column j (0-based) of the nelim eliminated
+!  columns has nrow-j sub/diagonal entries -> triangular count
+
+      inform%num_factor = inform%num_factor                                    &
+        + INT( fn%nelim, long_ ) * INT( fn%nrow, long_ )                       &
+        - ( INT( fn%nelim, long_ ) * INT( fn%nelim - 1, long_ ) ) / 2_long_
+      DO k = 0, fn%nelim - 1
+         inform%num_flops = inform%num_flops + INT( fn%nrow - k, long_ ) ** 2
+      END DO
+      i = 0
+      DO WHILE ( i < fn%nelim )
+        is1x1 = ( i + 1 == fn%nelim )
+        IF ( .NOT. is1x1 ) is1x1 = ieee_is_finite_local( fn%d( 2 * i  +3 ) )
+        IF ( is1x1 ) THEN
+          d11 = fn%d( 2 * i + 1 )
+          IF ( d11 == 0.0_rp_ ) THEN
+            nzero = nzero + 1
+          ELSE IF ( d11 < 0.0_rp_ ) THEN
+            nneg = nneg + 1
+          END IF
+          i = i + 1
+        ELSE
+          ntwo = ntwo + 1
+          d11 = fn%d( 2 * i + 1 ); d21 = fn%d( 2 * i + 2 )
+          d22 = fn%d( 2 * i + 4 )
+          det = d11 * d22 - d21 * d21 ! det of D^{-1} (same sign as det D)
+          IF ( det < 0.0_rp_ ) THEN
+             nneg = nneg + 1 ! indefinite 2x2: one negative
+          ELSE IF ( d11 + d22 < 0.0_rp_ ) THEN
+             nneg = nneg + 2 ! both negative (trace<0)
+          END IF
+          i = i + 2
+        END IF
+      END DO
+      END ASSOCIATE
+    END DO
+
+!  thread_inform is fresh (0); reduce() sums these into the global inform,
+!  whose matrix_rank starts at n (set by analyse) -- so subtract num_zero
+
+    inform%matrix_rank = inform%matrix_rank - nzero
+    inform%num_neg     = inform%num_neg   + nneg
+    inform%num_two     = inform%num_two   + ntwo
+    inform%num_delay   = inform%num_delay + ndel
+    inform%not_first_pass  = inform%not_first_pass  + nfst
+    inform%not_second_pass = inform%not_second_pass + nsnd
+    END SUBROUTINE accumulate_stats
+
+    SUBROUTINE import_contrib( c, ct )
+
+!  contrib_type (GALAHAD interchange) -> SLBLT_subtree_contrib_type
+!  (driver form)
+
+    TYPE( contrib_type ), INTENT( IN )  :: c
+    TYPE( SLBLT_subtree_contrib_type ), INTENT( OUT ) :: ct
+    INTEGER( ip_ ) :: i, j
+    ct%cn = c%n
+    ct%ndelay = c%ndelay
+    IF ( c%n > 0 ) THEN
+      ALLOCATE( ct%rlist( c%n ) ); ct%rlist = c%rlist( 1:c%n )
+      ALLOCATE( ct%val( c%n, c%n ) )
+      DO i = 1, c%n
+        DO j = 1, c%n
+          ct%val( j, i ) = c%val( ( i - 1 )*c%ldval + j )
+        END DO
+      END DO
+    END IF
+    IF ( c%ndelay > 0 ) THEN
+      ALLOCATE( ct%delay_perm( c%ndelay ) )
+      ct%delay_perm = c%delay_perm( 1:c%ndelay )
+      ALLOCATE( ct%delay_val( c%lddelay, c%ndelay ) )
+      DO i = 1, c%ndelay
+        DO j = 1, c%lddelay
+          ct%delay_val( j, i ) = c%delay_val( ( i - 1 ) * c%lddelay + j )
+        END DO
+      END DO
+    END IF
+    END SUBROUTINE import_contrib
+
+    SUBROUTINE numeric_cleanup( this )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    IF ( ALLOCATED( this%fnode ) ) DEALLOCATE( this%fnode )
+    NULLIFY( this%symbolic )
+    END SUBROUTINE numeric_cleanup
+
+    FUNCTION get_contrib( this )
+    TYPE( contrib_type ) :: get_contrib
+    CLASS( numeric_subtree ), INTENT( IN ) :: this
+    TYPE( SLBLT_subtree_contrib_type ) :: ct
+    INTEGER( ip_ ) :: root, li, i, j, cm
+    root = 0
+    DO li = 1, this%nnodes
+       IF ( this%fnode( li )%parent == 0 ) root = li
+    END DO
+    CALL SLBLT_extract_contrib( this%fnode( root ), ct )
+    cm = ct%cn
+    get_contrib%n = cm
+    get_contrib%ndelay = ct%ndelay
+    get_contrib%posdef = this%posdef
+    IF ( cm > 0 ) THEN
+      get_contrib%ldval = cm
+      ALLOCATE( get_contrib%val( cm*cm ) )
+      DO i = 1, cm
+        DO j = 1, cm
+          get_contrib%val( ( i - 1 ) * cm + j ) = ct%val( j, i )
+        END DO
+      END DO
+      ALLOCATE( get_contrib%rlist( cm ) ); get_contrib%rlist = ct%rlist
+    END IF
+    IF ( ct%ndelay > 0 ) THEN
+      get_contrib%lddelay = ct%ndelay + cm
+      ALLOCATE( get_contrib%delay_perm( ct%ndelay ) )
+      get_contrib%delay_perm = ct%delay_perm
+      ALLOCATE( get_contrib%delay_val( ( ct%ndelay + cm )*ct%ndelay ) )
+      DO i = 1, ct%ndelay
+        DO j = 1, ct%ndelay + cm
+          get_contrib%delay_val( ( i - 1 )*( ct%ndelay + cm ) + j )            &
+             = ct%delay_val( j, i )
+        END DO
+      END DO
+    ELSE
+      NULLIFY( get_contrib%delay_perm )
+      NULLIFY( get_contrib%delay_val )
+    END IF
+    END FUNCTION get_contrib
+
+    SUBROUTINE solve_fwd( this, nrhs, x, ldx, inform )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    INTEGER( ip_ ), INTENT( IN ) :: nrhs
+    REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+    INTEGER( ip_ ), INTENT( IN ) :: ldx
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    CALL SLBLT_subtree_solve_fwd_delay( this%fnode, this%nnodes, nrhs, x, ldx )
+    END SUBROUTINE solve_fwd
+
+    SUBROUTINE solve_diag( this, nrhs, x, ldx, inform )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    INTEGER( ip_ ), INTENT( IN ) :: nrhs
+    REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+    INTEGER( ip_ ), INTENT( IN ) :: ldx
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    CALL SLBLT_subtree_solve_diag_delay( this%fnode, this%nnodes, nrhs, x, ldx )
+    END SUBROUTINE solve_diag
+
+    SUBROUTINE solve_diag_bwd( this, nrhs, x, ldx, inform )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    INTEGER( ip_ ), INTENT( IN ) :: nrhs
+    REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+    INTEGER( ip_ ), INTENT( IN ) :: ldx
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    CALL SLBLT_subtree_solve_diag_delay( this%fnode, this%nnodes, nrhs, x, ldx )
+    CALL SLBLT_subtree_solve_bwd_delay( this%fnode, this%nnodes, nrhs, x, ldx )
+    END SUBROUTINE solve_diag_bwd
+
+    SUBROUTINE solve_bwd( this, nrhs, x, ldx, inform )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    INTEGER( ip_ ), INTENT( IN ) :: nrhs
+    REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+    INTEGER( ip_ ), INTENT( IN ) :: ldx
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    CALL SLBLT_subtree_solve_bwd_delay( this%fnode, this%nnodes, nrhs, x, ldx )
+    END SUBROUTINE solve_bwd
+
+    SUBROUTINE solve_sqrt_diag( this, nrhs, x, ldx, inform )
+
+!  positive-definite factors are stored as L D L^T with unit L, where
+!  d(2i-1) = 1 / L_ii^2 holds D^{-1} (see chol_factor_node). The Cholesky
+!  factor is L D^{1/2}, so a forward or backward partial solve with it
+!  needs an extra multiplication by D^{-1/2} = sqrt( d(2i-1) ), applied
+!  here to each eliminated variable (indexed through perm, as in the
+!  diagonal solve)
+
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    INTEGER( ip_ ), INTENT( IN ) :: nrhs
+    REAL( rp_ ), DIMENSION( * ), INTENT( INOUT ) :: x
+    INTEGER( ip_ ), INTENT( IN ) :: ldx
+    TYPE( SLBLT_inform_type ), INTENT( INOUT ) :: inform
+    INTEGER( ip_ ) :: li, i, r, k
+    REAL( rp_ ) :: s
+    DO li = 1, this%nnodes
+      ASSOCIATE( fn => this%fnode( li ) )
+      DO i = 1, fn%nelim
+        s = SQRT( fn%d( 2 * i - 1 ) )
+        k = fn%perm( i )
+        DO r = 0, nrhs - 1
+          x( r * ldx + k ) = s * x( r * ldx + k )
+        END DO
+      END DO
+      END ASSOCIATE
+    END DO
+    END SUBROUTINE solve_sqrt_diag
+
+    SUBROUTINE numeric_enquire_posdef( this, d )
+    CLASS( numeric_subtree ), INTENT( IN ) :: this
+    REAL( rp_ ), DIMENSION( * ), INTENT( OUT ) :: d
+    INTEGER( ip_ ) :: li, i, kk
+
+!  return the Cholesky diagonal L_ii, not the pivot L_ii^2.
+!  chol_factor_node stores d(2i-1) = 1/L_ii^2, so L_ii = sqrt( 1/d(2i-1) ).
+
+    kk = 0
+    DO li = 1, this%nnodes
+      ASSOCIATE( fn => this%fnode( li ) )
+      DO i = 1, fn%nelim
+        kk = kk + 1
+        IF ( fn%d( 2 * i - 1 ) /= 0.0_rp_ ) THEN
+          d( kk ) = SQRT( 1.0_rp_ / fn%d( 2 * i - 1 ) )
+        ELSE
+          d( kk ) = 0.0_rp_
+        END IF
+      END DO
+      END ASSOCIATE
+    END DO
+    END SUBROUTINE numeric_enquire_posdef
+
+    SUBROUTINE numeric_enquire_indef( this, piv_order, d )
+    CLASS( numeric_subtree ), INTENT( IN ) :: this
+    INTEGER( ip_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: piv_order
+    REAL( rp_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: d
+    INTEGER( ip_ ) :: li, i, piv, dk
+    LOGICAL :: is1x1
+    piv = 0; dk = 0
+    DO li = 1, this%nnodes
+      ASSOCIATE( fn => this%fnode( li ) )
+      i = 0
+      DO WHILE ( i < fn%nelim )
+        is1x1 = ( i + 1 == fn%nelim )
+        IF ( .NOT. is1x1 ) is1x1 = ieee_is_finite_local( fn%d( 2 * i + 3 ) )
+        IF ( is1x1 ) THEN
+          IF ( PRESENT( piv_order ) ) THEN
+            piv_order( fn%perm( i + 1 ) ) = piv; piv = piv + 1
+          END IF
+          IF ( PRESENT( d ) ) THEN
+            d( dk+1 ) = fn%d( 2 * i + 1 ); d( dk+2 ) = 0.0_rp_; dk = dk + 2
+          END IF
+          i = i + 1
+        ELSE
+          IF ( PRESENT( piv_order ) ) THEN
+            piv_order( fn%perm( i + 1 ) ) = -piv; piv = piv + 1
+            piv_order( fn%perm( i + 2 ) ) = -piv; piv = piv + 1
+          END IF
+          IF ( PRESENT( d ) ) THEN
+            d( dk + 1 ) = fn%d( 2 * i + 1 ); d( dk + 2 ) = fn%d( 2 * i + 2 )
+            d( dk + 3 ) = fn%d( 2 * i + 4 ); d( dk + 4 ) = 0.0_rp_; dk = dk + 4
+          END IF
+          i = i + 2
+        END IF
+      END DO
+      END ASSOCIATE
+    END DO
+    END SUBROUTINE numeric_enquire_indef
+
+    SUBROUTINE numeric_alter( this, d )
+    CLASS( numeric_subtree ), INTENT( INOUT ) :: this
+    REAL( rp_ ), DIMENSION( * ), INTENT( IN ) :: d
+    INTEGER( ip_ ) :: li, i, dk
+    LOGICAL :: is1x1
+    dk = 0
+    DO li = 1, this%nnodes
+      ASSOCIATE( fn => this%fnode( li ) )
+      i = 0
+      DO WHILE ( i < fn%nelim )
+        is1x1 = ( i + 1 == fn%nelim )
+        IF ( .NOT. is1x1 ) is1x1 = ieee_is_finite_local( fn%d( 2 * i + 3 ) )
+        IF ( is1x1 ) THEN
+          fn%d( 2 * i + 1 ) = d( dk + 1 ); dk = dk + 2
+          i = i + 1
+        ELSE
+          fn%d( 2 * i + 1 ) = d( dk + 1 ); fn%d( 2 * i + 2 ) = d( dk + 2 )
+          fn%d( 2 * i + 4 ) = d( dk + 3 ); dk = dk + 4
+          i = i + 2
+        END IF
+      END DO
+      END ASSOCIATE
+    END DO
+    END SUBROUTINE numeric_alter
+
+    LOGICAL FUNCTION ieee_is_finite_local( v ) RESULT( f )
+    USE, INTRINSIC :: ieee_arithmetic, ONLY : ieee_is_finite
+    REAL( rp_ ), INTENT( IN ) :: v
+    f = ieee_is_finite( v )
+    END FUNCTION ieee_is_finite_local
+
+!   ============================================================================
+!   =================== extracted from SSIDS_AKEEP module ======================
 !   ============================================================================
 !   ============= define slblt_akeep type and associated procedures ============
 !   ============================================================================
@@ -4528,7 +9839,7 @@
     END SUBROUTINE final_akeep
 
 !   ============================================================================
-!   =================== extracted from SLBLT_FKEEP module ======================
+!   =================== extracted from SSIDS_FKEEP module ======================
 !   ============================================================================
 !   ====== define slblt_fkeep type and associated procedures (CPU version) =====
 !   ============================================================================
@@ -4840,7 +10151,7 @@
 
      END SUBROUTINE inner_solve
 
-!-*-  G A L A H A D -  S L B L T _ enquire_posdef  S U B R O U T I N E  -*-
+!-*-*-  G A L A H A D -  S L B L T _ enquire_posdef  S U B R O U T I N E  -*-*-
 
      SUBROUTINE enquire_posdef( akeep, fkeep, d )
      TYPE( slblt_akeep_type ), INTENT( IN ) :: akeep
@@ -4850,7 +10161,7 @@
 !  local variables
 
      INTEGER( KIND = ip_ ) :: n, part, sa, en
-     
+
      n = akeep%n
 
 !  ensure d is not returned undefined
@@ -4870,7 +10181,7 @@
 
      END SUBROUTINE enquire_posdef
 
-!-*-  G A L A H A D -  S L B L T _  enquire_indef  S U B R O U T I N E  -*-
+!-*-*-  G A L A H A D -  S L B L T _  enquire_indef  S U B R O U T I N E  -*-*-
 
      SUBROUTINE enquire_indef( akeep, fkeep, inform, piv_order, d )
      TYPE( slblt_akeep_type ), INTENT( IN ) :: akeep
@@ -5032,6 +10343,278 @@
 
      END SUBROUTINE final_fkeep
 
+!   ============================================================================
+!   =================== extracted from SLBLT_TYPES module ======================
+!   ============================================================================
+
+!-  G A L A H A D -  S L B L T _ print _ summary _ analyse  S U B R O U T I N E
+
+    SUBROUTINE print_summary_analyse( this, context )
+
+!  Print summary of options used in analysis
+!   this Instance to summarise
+!   context Name of subroutine to use in printing
+
+    IMPLICIT none
+    CLASS( SLBLT_control_type ), INTENT( IN ) :: this
+    CHARACTER( len=* ), INTENT( IN ) :: context
+
+    INTEGER( ip_ ) :: mp
+
+    IF ( this%print_level < 1 .OR. this%unit_diagnostics < 0 ) RETURN
+    mp = this%unit_diagnostics
+    WRITE( mp,'( / 3A )' ) ' On entry to ', context, ':'
+    WRITE( mp, 200 ) ' control%print_level       =  ', this%print_level
+    WRITE( mp, 200 ) ' control%unit_diagnostics  =  ', this%unit_diagnostics
+    WRITE( mp, 200 ) ' control%unit_error        =  ', this%unit_error
+    WRITE( mp, 200 ) ' control%unit_warning      =  ', this%unit_warning
+    WRITE( mp, 200 ) ' control%nemin             =  ', this%nemin
+    WRITE( mp, 200 ) ' control%ordering          =  ', this%ordering
+    RETURN
+
+!  non-executable statement
+
+200 FORMAT( A, I0 )
+
+    END SUBROUTINE print_summary_analyse
+
+!-  G A L A H A D -  S L B L T _ print _ summary _ factor  S U B R O U T I N E -
+
+    SUBROUTINE print_summary_factor( this, posdef, context )
+
+!  Print summary of options used in factorization
+!   this Instance to summarise
+!   posdef True if positive-definite factorization to be performed,
+!   false for indefinite.
+!   context Name of subroutine to use in printing
+
+    IMPLICIT NONE
+    CLASS( SLBLT_control_type ), INTENT( IN ) :: this
+    LOGICAL, INTENT( IN ) :: posdef
+    CHARACTER( LEN = * ), INTENT( IN ) :: context
+
+    IF ( this%print_level < 1 .OR. this%unit_diagnostics < 0 ) RETURN
+    IF ( posdef  ) THEN
+       WRITE ( this%unit_diagnostics, 200 )                                    &
+            ' Entering ', TRIM( context ), ' with posdef = .true. and :'
+       WRITE ( this%unit_diagnostics, 210 )                                    &
+            ' options parameters (control%) :',                                &
+            ' print_level         Level of diagnostic printing           = ',  &
+            this%print_level,                                                  &
+            ' unit_diagnostics    Unit for diagnostics                   = ',  &
+            this%unit_diagnostics,                                             &
+            ' unit_error          Unit for errors                        = ',  &
+            this%unit_error,                                                   &
+            ' unit_warning        Unit for warnings                      = ',  &
+            this%unit_warning,                                                 &
+            ' scaling             Scaling control                        = ',  &
+            this%scaling
+    ELSE ! indefinite
+       WRITE ( this%unit_diagnostics, 200 )                                    &
+            ' Entering ', TRIM( context ), ' with posdef = .false. and :'
+       WRITE ( this%unit_diagnostics, 210 )                                    &
+            ' control parameters (control%) :',                                &
+            ' print_level         Level of diagnostic printing           = ',  &
+            this%print_level,                                                  &
+            ' unit_diagnostics    Unit for diagnostics                   = ',  &
+            this%unit_diagnostics,                                             &
+            ' unit_error          Unit for errors                        = ',  &
+            this%unit_error,                                                   &
+            ' unit_warning        Unit for warnings                      = ',  &
+            this%unit_warning,                                                 &
+            ' scaling             Scaling control                        = ',  &
+            this%scaling,                                                      &
+            ' small               Small pivot size                       = ',  &
+            this%small,                                                        &
+            ' u                   Initial relative pivot tolerance       = ',  &
+            this%u,                                                            &
+            ' multiplier          Multiplier for increasing array sizes  = ',  &
+            this%multiplier
+    END IF
+    RETURN
+
+!  non-executable statements
+
+200 FORMAT( //, 3A, I0, A )
+210 FORMAT( // A, 5( / A, I0  ), 5( / A, ES12.4 ) )
+    END SUBROUTINE print_summary_factor
+
+!-*-  G A L A H A D -  S L B L T _ flag _ to _ character  F U N C T I O N  -*-
+
+    FUNCTION flag_to_character(this) result( msg )
+
+!  returns a string representation
+!  member function inform%flagToCharacter
+
+    IMPLICIT NONE
+    CLASS( SLBLT_inform_type ), INTENT( IN ) :: this
+    CHARACTER( LEN = 200 ) :: msg ! return value
+
+    SELECT CASE( this%flag )
+
+!  success
+
+    CASE( SLBLT_SUCCESS )
+       msg = 'Success'
+
+!  errors
+    CASE( SLBLT_ERROR_CALL_SEQUENCE )
+       msg = 'Error in sequence of calls.'
+    CASE( SLBLT_ERROR_A_N_OOR )
+       msg = 'n or ne is out of range (or has changed)'
+    CASE( SLBLT_ERROR_A_PTR )
+       msg = 'Error in ptr'
+    CASE( SLBLT_ERROR_A_ALL_OOR )
+       msg = 'All entries in a column out-of-range (slblt_analyse) &
+            &or all entries out-of-range (slblt_analyse_coord)'
+    CASE( SLBLT_ERROR_SINGULAR )
+       msg = 'Matrix found to be singular'
+    CASE( SLBLT_ERROR_NOT_POS_DEF )
+       msg = 'Matrix is not positive-definite'
+    CASE( SLBLT_ERROR_PTR_ROW )
+       msg = 'ptr and row should be present'
+    CASE( SLBLT_ERROR_ORDER )
+       msg = 'Either control%ordering out of range or error in user-supplied  &
+            &elimination order'
+    CASE( SLBLT_ERROR_X_SIZE )
+       msg = 'Error in size of x or nrhs'
+    CASE( SLBLT_ERROR_JOB_OOR )
+       msg = 'job out of range'
+    CASE( SLBLT_ERROR_NOT_LLT )
+       msg = 'Not a LL^T factorization of a positive-definite matrix'
+    CASE( SLBLT_ERROR_NOT_LDLT )
+       msg = 'Not a LDL^T factorization of an indefinite matrix'
+    CASE( SLBLT_ERROR_ALLOCATION )
+       write ( msg,'( A,I6 )' ) 'Allocation error. stat parameter = ', this%stat
+    CASE( SLBLT_ERROR_VAL )
+       msg = 'Optional argument val not present when expected'
+    CASE( SLBLT_ERROR_NO_SAVED_SCALING )
+       msg = 'Requested use of scaling from matching-based &
+            &ordering but matching-based ordering not used'
+    CASE( SLBLT_ERROR_UNIMPLEMENTED )
+       msg = 'Functionality not yet implemented'
+!$  CASE( SLBLT_ERROR_OMP_CANCELLATION )
+!$     msg = 'SLBLT CPU code requires OMP cancellation to be enabled'
+    CASE( SLBLT_ERROR_NO_METIS )
+       msg = 'MeTiS is not available'
+
+!  warnings
+
+    CASE( SLBLT_WARNING_IDX_OOR )
+       msg = 'out-of-range indices detected'
+    CASE( SLBLT_WARNING_DUP_IDX )
+       msg = 'duplicate entries detected'
+    CASE( SLBLT_WARNING_DUP_AND_OOR )
+       msg = 'out-of-range indices detected and duplicate entries detected'
+    CASE( SLBLT_WARNING_MISSING_DIAGONAL )
+       msg = 'one or more diagonal entries is missing'
+    CASE( SLBLT_WARNING_MISS_DIAG_OORDUP )
+       msg = 'one or more diagonal entries is missing and out-of-range and/or &
+            &duplicate entries detected'
+    CASE( SLBLT_WARNING_ANALYSIS_SINGULAR )
+       msg = 'Matrix found to be structually singular'
+    CASE( SLBLT_WARNING_FACT_SINGULAR )
+       msg = 'Matrix found to be singular'
+    CASE( SLBLT_WARNING_MATCH_ORD_NO_SCALE )
+       msg = 'Matching-based ordering used but associated scaling ignored'
+!$  CASE( SLBLT_WARNING_OMP_PROC_BIND )
+!$     msg = 'OMP_PROC_BIND=false, this may reduce performance'
+    CASE DEFAULT
+       msg = 'SLBLT Internal Error'
+    END SELECT
+    RETURN
+
+    END FUNCTION flag_to_character
+
+!-*-  G A L A H A D -  S L B L T _ p r i n t _ f l a g  S U B R O U T I N E  -*-
+
+    SUBROUTINE print_flag( this, control, context )
+
+!  print out warning or error if flag is non-zero
+!   this     instance variable
+!   control  options to be used for printing
+!   context  name of routine to report error from
+
+    IMPLICIT none
+    CLASS(  SLBLT_inform_type ), INTENT( IN ) :: this
+    TYPE(  SLBLT_control_type ), INTENT( IN ) :: control
+    CHARACTER( LEN = * ), INTENT( IN ) :: context
+
+!  local variables
+
+    CHARACTER( LEN = 200 ) :: msg
+
+    IF ( this%flag == SLBLT_SUCCESS ) RETURN ! Nothing to print
+    IF ( control%print_level < 0 ) RETURN ! No printing
+
+!  warning
+
+    IF ( this%flag > SLBLT_SUCCESS ) THEN
+      IF ( control%unit_warning < 0 ) RETURN ! printing supressed
+      WRITE( control%unit_warning,'( / 3A, I0 )' ) ' Warning from ',           &
+           TRIM( context ), '. Warning flag = ', this%flag
+      msg = this%flag_to_character( )
+      WRITE ( control%unit_warning, '( a )' ) msg
+    ELSE
+      IF ( control%unit_error < 0 ) RETURN ! printing supressed
+      WRITE( control%unit_error,'( / 3A, I0 )' ) ' Error return from ',        &
+           TRIM( context ), '. Error flag = ', this%flag
+      msg = this%flag_to_character( )
+      WRITE( control%unit_error, '( A )' ) msg
+    END IF
+    RETURN
+
+    END SUBROUTINE print_flag
+
+!-*-*-*-  G A L A H A D -  S L B L T _ r e d u c e  S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE reduce( this, other )
+
+!  combine other's values into this object.
+!
+!  primarily intended for reducing inform objects after parallel execution.
+!   this  instance object
+!   other object to reduce values from
+
+    IMPLICIT NONE
+    CLASS( SLBLT_inform_type ), INTENT( INOUT ) :: this
+    CLASS( SLBLT_inform_type ), INTENT( IN ) :: other
+
+    IF ( this%flag < 0 .OR. other%flag < 0 ) THEN
+
+!  an error is present
+
+      this%flag = MIN( this%flag, other%flag )
+    ELSE
+
+!  otherwise only success if both are zero
+
+      this%flag = MAX( this%flag, other%flag )
+    END IF
+    this%matrix_dup = this%matrix_dup + other%matrix_dup
+    this%matrix_missing_diag = this%matrix_missing_diag +                      &
+         other%matrix_missing_diag
+    this%matrix_outrange = this%matrix_outrange + other%matrix_outrange
+    this%matrix_rank = this%matrix_rank + other%matrix_rank
+    this%maxdepth = max(this%maxdepth, other%maxdepth)
+    this%maxfront = max(this%maxfront, other%maxfront)
+    this%maxsupernode = max(this%maxsupernode, other%maxsupernode)
+    this%num_delay = this%num_delay + other%num_delay
+    this%num_factor = this%num_factor + other%num_factor
+    this%num_flops = this%num_flops + other%num_flops
+    this%num_neg = this%num_neg + other%num_neg
+    this%num_sup = this%num_sup + other%num_sup
+    this%num_two = this%num_two + other%num_two
+    IF ( other%stat /= 0 ) this%stat = other%stat
+! FIXME: %auction ???
+    this%not_first_pass = this%not_first_pass + other%not_first_pass
+    this%not_second_pass = this%not_second_pass + other%not_second_pass
+    this%nparts = this%nparts + other%nparts
+    this%flops = this%flops + other%flops
+    RETURN
+
+    END SUBROUTINE reduce
+
 !!$!   =========================================================================
 !!$!   ==================== extracted from SPRAL_PGM module ====================
 !!$!   =========================================================================
@@ -5040,7 +10623,7 @@
 !!$
 !!$!   write out a Portable Pixel Map (.ppm) file
 !!$!   values of the array bitmap(:,:) specify an index of the array color(:,:)
-!!$!   color(:,:n) should have size colours(3,ncolor) where ncolor is the 
+!!$!   color(:,:n) should have size colours(3,ncolor) where ncolor is the
 !!$!   maximum number of colors. For a given color i:
 !!$!   color( 1,i ) gives the red   component with value between 0 and 255
 !!$!   color( 2,i ) gives the green component with value between 0 and 255
@@ -5052,7 +10635,7 @@
 !!$
 !!$!  how many pixels  point occupies
 !!$
-!!$    INTEGER( ip_ ), OPTIONAL, INTENT( IN ) :: scale 
+!!$    INTEGER( ip_ ), OPTIONAL, INTENT( IN ) :: scale
 !!$    INTEGER( ip_ ) :: m, n, nlvl, i, j, c, s1, s2, scale2
 !!$
 !!$    scale2 = 1

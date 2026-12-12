@@ -4,8 +4,10 @@
 
    PROGRAM GALAHAD_SLBLT_test_program
    USE GALAHAD_KINDS_precision
-   USE GALAHAD_SLBLT_precision
-   USE GALAHAD_SLBLT_types_precision, ONLY :                                   &
+   USE GALAHAD_SLBLT_precision, ONLY: SLBLT_analyse, SLBLT_analyse_coord,      &
+     SLBLT_factor, SLBLT_solve, SLBLT_enquire_posdef, SLBLT_enquire_indef,     &
+     SLBLT_alter, SLBLT_free, SLBLT_control_type, SLBLT_inform_type,           &
+     SLBLT_akeep_type, SLBLT_fkeep_type,                                       &
      SLBLT_SUCCESS, SLBLT_ERROR_CALL_SEQUENCE, SLBLT_ERROR_A_N_OOR,            &
      SLBLT_ERROR_A_PTR, SLBLT_ERROR_A_ALL_OOR, SLBLT_ERROR_SINGULAR,           &
      SLBLT_ERROR_NOT_POS_DEF, SLBLT_ERROR_PTR_ROW, SLBLT_ERROR_ORDER,          &
@@ -15,6 +17,7 @@
      SLBLT_WARNING_DUP_AND_OOR, SLBLT_WARNING_FACT_SINGULAR,                   &
      SLBLT_WARNING_MATCH_ORD_NO_SCALE
    IMPLICIT NONE
+
 
 !  data for the edge-case tests (see SLBLT_edge_tests below)
 
