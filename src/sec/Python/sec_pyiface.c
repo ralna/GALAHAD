@@ -100,17 +100,17 @@ bool sec_update_control(struct sec_control_type *control,
 PyObject* sec_make_options_dict(const struct sec_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "h_initial",
+    GALAHAD_DICT_SET_NEW(py_options, "h_initial",
                          PyFloat_FromDouble(control->h_initial));
-    PyDict_SetItemString(py_options, "update_skip_tol",
+    GALAHAD_DICT_SET_NEW(py_options, "update_skip_tol",
                          PyFloat_FromDouble(control->update_skip_tol));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -122,7 +122,7 @@ PyObject* sec_make_options_dict(const struct sec_control_type *control){
 PyObject* sec_make_inform_dict(const struct sec_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
     return py_inform;
 }

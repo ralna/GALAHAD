@@ -176,39 +176,39 @@ bool fdc_update_control(struct fdc_control_type *control,
 PyObject* fdc_make_options_dict(const struct fdc_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "indmin",
+    GALAHAD_DICT_SET_NEW(py_options, "indmin",
                          PyLong_FromLong(control->indmin));
-    PyDict_SetItemString(py_options, "valmin",
+    GALAHAD_DICT_SET_NEW(py_options, "valmin",
                          PyLong_FromLong(control->valmin));
-    PyDict_SetItemString(py_options, "pivot_tol",
+    GALAHAD_DICT_SET_NEW(py_options, "pivot_tol",
                          PyFloat_FromDouble(control->pivot_tol));
-    PyDict_SetItemString(py_options, "zero_pivot",
+    GALAHAD_DICT_SET_NEW(py_options, "zero_pivot",
                          PyFloat_FromDouble(control->zero_pivot));
-    PyDict_SetItemString(py_options, "max_infeas",
+    GALAHAD_DICT_SET_NEW(py_options, "max_infeas",
                          PyFloat_FromDouble(control->max_infeas));
-    PyDict_SetItemString(py_options, "use_sls",
+    GALAHAD_DICT_SET_NEW(py_options, "use_sls",
                          PyBool_FromLong(control->use_sls));
-    PyDict_SetItemString(py_options, "scale",
+    GALAHAD_DICT_SET_NEW(py_options, "scale",
                          PyBool_FromLong(control->scale));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "symmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "symmetric_linear_solver",
                          PyUnicode_FromString(control->symmetric_linear_solver));
-    PyDict_SetItemString(py_options, "unsymmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "unsymmetric_linear_solver",
                          PyUnicode_FromString(control->unsymmetric_linear_solver));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
-    PyDict_SetItemString(py_options, "sls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "sls_options",
                          sls_make_options_dict(&control->sls_control));
-    PyDict_SetItemString(py_options, "uls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "uls_options",
                          uls_make_options_dict(&control->uls_control));
 
     return py_options;
@@ -221,17 +221,17 @@ static PyObject* fdc_make_time_dict(const struct fdc_time_type *time){
     PyObject *py_time = PyDict_New();
 
 // Set float/double time entries
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "analyse",
                          PyFloat_FromDouble(time->analyse));
-    PyDict_SetItemString(py_time, "factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "factorize",
                          PyFloat_FromDouble(time->factorize));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_analyse",
                          PyFloat_FromDouble(time->clock_analyse));
-    PyDict_SetItemString(py_time, "clock_factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_factorize",
                          PyFloat_FromDouble(time->clock_factorize));
 
      return py_time;
@@ -244,26 +244,26 @@ static PyObject* fdc_make_time_dict(const struct fdc_time_type *time){
 PyObject* fdc_make_inform_dict(const struct fdc_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "factorization_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_status",
                          PyLong_FromLong(inform->factorization_status));
-    PyDict_SetItemString(py_inform, "factorization_integer",
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_integer",
                          PyLong_FromLong(inform->factorization_integer));
-    PyDict_SetItemString(py_inform, "factorization_real",
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_real",
                          PyLong_FromLong(inform->factorization_real));
-    PyDict_SetItemString(py_inform, "non_negligible_pivot",
+    GALAHAD_DICT_SET_NEW(py_inform, "non_negligible_pivot",
                          PyFloat_FromDouble(inform->non_negligible_pivot));
-    PyDict_SetItemString(py_inform, "sls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "sls_inform",
                          sls_make_inform_dict(&inform->sls_inform));
-    PyDict_SetItemString(py_inform, "uls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "uls_inform",
                          uls_make_inform_dict(&inform->uls_inform));
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          fdc_make_time_dict(&inform->time));
 
     return py_inform;

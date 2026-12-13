@@ -185,45 +185,45 @@ bool glrt_update_control(struct glrt_control_type *control,
 PyObject* glrt_make_options_dict(const struct glrt_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "itmax",
+    GALAHAD_DICT_SET_NEW(py_options, "itmax",
                          PyLong_FromLong(control->itmax));
-    PyDict_SetItemString(py_options, "stopping_rule",
+    GALAHAD_DICT_SET_NEW(py_options, "stopping_rule",
                          PyLong_FromLong(control->stopping_rule));
-    PyDict_SetItemString(py_options, "freq",
+    GALAHAD_DICT_SET_NEW(py_options, "freq",
                          PyLong_FromLong(control->freq));
-    PyDict_SetItemString(py_options, "extra_vectors",
+    GALAHAD_DICT_SET_NEW(py_options, "extra_vectors",
                          PyLong_FromLong(control->extra_vectors));
-    PyDict_SetItemString(py_options, "ritz_printout_device",
+    GALAHAD_DICT_SET_NEW(py_options, "ritz_printout_device",
                          PyLong_FromLong(control->ritz_printout_device));
-    PyDict_SetItemString(py_options, "stop_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_relative",
                          PyFloat_FromDouble(control->stop_relative));
-    PyDict_SetItemString(py_options, "stop_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_absolute",
                          PyFloat_FromDouble(control->stop_absolute));
-    PyDict_SetItemString(py_options, "fraction_opt",
+    GALAHAD_DICT_SET_NEW(py_options, "fraction_opt",
                          PyFloat_FromDouble(control->fraction_opt));
-    PyDict_SetItemString(py_options, "rminvr_zero",
+    GALAHAD_DICT_SET_NEW(py_options, "rminvr_zero",
                          PyFloat_FromDouble(control->rminvr_zero));
-    PyDict_SetItemString(py_options, "f_0",
+    GALAHAD_DICT_SET_NEW(py_options, "f_0",
                          PyFloat_FromDouble(control->f_0));
-    PyDict_SetItemString(py_options, "unitm",
+    GALAHAD_DICT_SET_NEW(py_options, "unitm",
                          PyBool_FromLong(control->unitm));
-    PyDict_SetItemString(py_options, "impose_descent",
+    GALAHAD_DICT_SET_NEW(py_options, "impose_descent",
                          PyBool_FromLong(control->impose_descent));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "print_ritz_values",
+    GALAHAD_DICT_SET_NEW(py_options, "print_ritz_values",
                          PyBool_FromLong(control->print_ritz_values));
-    PyDict_SetItemString(py_options, "ritz_file_name",
+    GALAHAD_DICT_SET_NEW(py_options, "ritz_file_name",
                          PyUnicode_FromString(control->ritz_file_name));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
 
     return py_options;
@@ -244,29 +244,29 @@ PyObject* glrt_make_options_dict(const struct glrt_control_type *control){
 PyObject* glrt_make_inform_dict(const struct glrt_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "iter",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter",
                          PyLong_FromLong(inform->iter));
-    PyDict_SetItemString(py_inform, "iter_pass2",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter_pass2",
                          PyLong_FromLong(inform->iter_pass2));
-    PyDict_SetItemString(py_inform, "obj",
+    GALAHAD_DICT_SET_NEW(py_inform, "obj",
                          PyFloat_FromDouble(inform->obj));
-    PyDict_SetItemString(py_inform, "obj_regularized",
+    GALAHAD_DICT_SET_NEW(py_inform, "obj_regularized",
                          PyFloat_FromDouble(inform->obj_regularized));
-    PyDict_SetItemString(py_inform, "multiplier",
+    GALAHAD_DICT_SET_NEW(py_inform, "multiplier",
                          PyFloat_FromDouble(inform->multiplier));
-    PyDict_SetItemString(py_inform, "xpo_norm",
+    GALAHAD_DICT_SET_NEW(py_inform, "xpo_norm",
                          PyFloat_FromDouble(inform->xpo_norm));
-    PyDict_SetItemString(py_inform, "leftmost",
+    GALAHAD_DICT_SET_NEW(py_inform, "leftmost",
                          PyFloat_FromDouble(inform->leftmost));
-    PyDict_SetItemString(py_inform, "negative_curvature",
+    GALAHAD_DICT_SET_NEW(py_inform, "negative_curvature",
                          PyBool_FromLong(inform->negative_curvature));
-    PyDict_SetItemString(py_inform, "hard_case",
+    GALAHAD_DICT_SET_NEW(py_inform, "hard_case",
                          PyBool_FromLong(inform->hard_case));
 
     return py_inform;
