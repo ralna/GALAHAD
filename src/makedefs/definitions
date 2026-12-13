@@ -1,7 +1,7 @@
 #  Standard GALAHAD makefile definitions
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2026-06-30
+#  This version: 2026-12-13
 
 #  makefile shell
 
@@ -49,6 +49,18 @@ else
   HSL_PRECIS = d
   HSL_IPRECIS = i
   HSL_LPRECIS = l
+endif
+
+#  the BPMPD and BQPD libraries are only available for double-precision reals
+#  and 32-bit integers, and the NAG library only for double-precision reals,
+#  so use their dummy versions otherwise
+
+ifneq "$(HSL_PRECIS)" "d"
+  BPMPD = -lgalahad_bpmpd
+  BQPD = -lgalahad_bqpd
+  ifneq "$(HSL_PRECIS)" "d_64"
+    NAGLIB = -lgalahad_naglib
+  endif
 endif
 
 ifeq "$(BLASTYPE)" "reference"

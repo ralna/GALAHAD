@@ -150,6 +150,17 @@ libosqp = fc.find_library(libosqp_name, dirs : libosqp_path, required : false)
 libqpalm = fc.find_library(libqpalm_name, dirs : libqpalm_path, required : false)
 libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required : false)
 libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
+
+# The BPMPD and BQPD libraries are only available for double-precision reals
+# and 32-bit integers, and the NAG library only for double-precision reals
+# (NAG provides separate libraries for 32- and 64-bit integers). Their
+# interfaces pass real and integer data and COMMON blocks of GALAHAD's kinds,
+# so they are only linked with the double-precision library (and BPMPD and
+# BQPD not at all with 64-bit integers); the dummy versions are used otherwise
+if int64
+  libbpmpd = dependency('', required : false)
+  libbqpd = dependency('', required : false)
+endif
 libclarabel = fc.find_library(libclarabel_name, dirs : libclarabel_path, required : false)
 libosqp_modules = include_directories(get_option('libosqp_modules'))
 libqpalm_modules = include_directories(get_option('libqpalm_modules'))
@@ -213,7 +224,7 @@ endif
 
 libgalahad_single_deps = [libsmumps, libcutest_single, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
-                          libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm, libqpoases,
+                          libasl, libhighs, libosqp, libqpalm, libqpoases,
                           libscs, libclarabel]
 
 libgalahad_double_deps = [libdmumps, libcutest_double, libblas, liblapack,
