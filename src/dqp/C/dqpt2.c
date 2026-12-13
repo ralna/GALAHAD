@@ -80,7 +80,7 @@ int main(void) {
            inform.fdc_inform.sls_inform.ma97_info.flag);
 
 //    printf("fdc sls slblt %" d_ipc_ "\n",
-//           inform.fdc_inform.sls_inform.slblt_inform.flag);
+//           inform.fdc_inform.sls_inform.slblt_inform.status);
       printf("fdc sls mc61(0) %" d_ipc_ "\n", 
               inform.fdc_inform.sls_inform.mc61_info[0]);
       printf("fdc sls mc61(1) %" d_ipc_ "\n",

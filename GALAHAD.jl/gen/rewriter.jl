@@ -115,7 +115,10 @@ function rewrite!(path::String, name::String, optimized::Bool)
         # Set the option for 1-based indexing by default
         both_indexing_packages = ("ugo", "sils", "sha", "sec", "scu", "roots", "lstr", "lsrt", "lms", "lhs",
                                   "l2rt", "ir", "hash", "gltr", "gls", "glrt", "fit", "convert")
-        if endswith(fname, "initialize") && !(name in both_indexing_packages)
+        if endswith(fname, "initialize") && (name == "slblt")
+          # SLBLT selects the indexing with array_base (0 or 1) rather than f_indexing
+          end_routine = "  new_control = @set control[].array_base = one(control[].array_base)\n  control[] = new_control[]\n  return Cvoid\nend\n"
+        elseif endswith(fname, "initialize") && !(name in both_indexing_packages)
           end_routine = "  new_control = @set control[].f_indexing = true\n  control[] = new_control[]\n  return Cvoid\nend\n"
         else
           end_routine = "end\n"

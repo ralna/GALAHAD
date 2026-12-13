@@ -1,4 +1,4 @@
-// This version 2026-09-29 at 10:15 GMT
+// This version 2026-12-12 at 14:50 GMT
 
 #define NPY_NO_DEPRECATED_API NPY_1_20_API_VERSION
 
@@ -253,6 +253,17 @@ static inline bool check_error_codes(int status){
             ,2) < 0) // raise in module
                 return false; // warnings are errors (e.g. python -W error)
             return true; // warnings return true
+        case -58:
+            if(PyErr_WarnEx(PyExc_RuntimeWarning,
+            "the matrix is singular."
+            ,2) < 0) // raise in module
+                return false; // warnings are errors (e.g. python -W error)
+            return true; // warnings return true
+        case -59:
+            PyErr_SetString(PyExc_ValueError,
+            "the request does not match the type of factorization."
+            );
+            return false; // errors return false
         case -82:
             if(PyErr_WarnEx(PyExc_RuntimeWarning,
             "the user has forced termination of solver by removing the file"

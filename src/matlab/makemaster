@@ -69,6 +69,7 @@ MAT_L2RT = $(MAT_BASIC) $(MLG)(galahad_l2rt_matlab_types.o)
 MAT_ULS = $(MAT_BASIC) $(MLG)(galahad_uls_matlab_types.o)
 MAT_NODEND = $(MAT_BASIC) $(MLG)(galahad_nodend_matlab_types.o)
 MAT_SLS = $(MAT_NODEND) $(MLG)(galahad_sls_matlab_types.o)
+MAT_SLBLT = $(MAT_NODEND) $(MLG)(galahad_slblt_matlab_types.o)
 MAT_LMS = $(MAT_BASIC) $(MLG)(galahad_lms_matlab_types.o)
 MAT_SHA = $(MAT_BASIC) $(MLG)(galahad_sha_matlab_types.o)
 MAT_SCALE = $(MAT_BASIC) $(MLG)(galahad_scale_matlab_types.o)
@@ -157,7 +158,8 @@ USES_LSQP = galahad_lsqp.$(MEXEXT) galahad_qpb.$(MEXEXT)
 USES_LSRT = galahad_lsrt.$(MEXEXT)
 USES_LSTR = galahad_lstr.$(MEXEXT)
 USES_NLS = galahad_nls.$(MEXEXT)
-USES_NODEND = galahad_nodend.$(MEXEXT) galahad_sls.$(MEXEXT)
+USES_NODEND = galahad_nodend.$(MEXEXT) galahad_sls.$(MEXEXT) \
+              galahad_slblt.$(MEXEXT)
 USES_PRESOLVE = galahad_presolve.$(MEXEXT) galahad_qp.$(MEXEXT)
 USES_PSLS = galahad_psls.$(MEXEXT) galahad_arc.$(MEXEXT) galahad_nls.$(MEXEXT) \
             galahad_trb.$(MEXEXT) galahad_tru.$(MEXEXT)
@@ -178,6 +180,7 @@ USES_SHA = galahad_sha.$(MEXEXT) galahad_arc.$(MEXEXT) galahad_trb.$(MEXEXT) \
 USES_SILS = galahad_sils.$(MEXEXT)
 USES_SLLS = galahad_slls.$(MEXEXT)
 USES_SLLSB = galahad_sllsb.$(MEXEXT)
+USES_SLBLT = galahad_slblt.$(MEXEXT)
 USES_SLS = galahad_sls.$(MEXEXT) galahad_clls.$(MEXEXT) galahad_fdc.$(MEXEXT) \
            galahad_ir.$(MEXEXT) galahad_psls.$(MEXEXT) galahad_sbls.$(MEXEXT) \
            galahad_trek.$(MEXEXT) galahad_nrek.$(MEXEXT)
@@ -206,7 +209,7 @@ all: all_$(PRECIS)
 #	@printf ' %-21s\n' "GALAHAD: ($(PRECIS) $(SUCC_MATLAB)"
 all_single:
 	@printf ' %-21s\n' "$(PRECIS) $(NO_MATLAB)"
-all_double: basic_double sils sls sbls ssls bqp bqpb \
+all_double: basic_double sils sls slblt sbls ssls bqp bqpb \
             blls slls clls bllsb sllsb lpa lpb cqp dqp eqp \
             glrt gltr llst lsqp lsrt lstr l2rt nrek trek \
             qpa qpb qpc qp rqs trs wcp tru arc trb nls bnls snls \
@@ -695,6 +698,18 @@ galahad_sils.$(MEXEXT): galahad_sils.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_sils"
 	$(MEX) galahad_sils.F90 -output galahad_sils $(MEXFLAGS)
 	$(LN) -fs $(MEXOUTDIR)/galahad_sils.$(MEXEXT) .
+	@printf '[ OK ]\n'
+
+#  slblt
+
+slblt: $(MAT_SLBLT) galahad_slblt.$(MEXEXT)
+
+galahad_slblt.$(MEXEXT): galahad_slblt.F90
+	( cd ../slblt ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+                     slblt_silent PRECIS=double PWD=$(PWD)/../slblt )
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_slblt"
+	$(MEX) galahad_slblt.F90 -output galahad_slblt $(MEXFLAGS)
+	$(LN) -fs $(MEXOUTDIR)/galahad_slblt.$(MEXEXT) .
 	@printf '[ OK ]\n'
 
 #  sls
@@ -1706,6 +1721,23 @@ $(MLG)(galahad_sils_matlab_types.o): galahad_sils_matlab_types.F90
               $(OBJ)/galahad_sils_matlab_types.F90
 	$(MVMODS)
 	$(RM) $(USES_SILS)
+	@printf '[ OK ]\n'
+
+# slblt
+
+galahad_slblt_matlab_types.o: $(MLG)(galahad_slblt_matlab_types.o)
+
+$(MLG)(galahad_slblt_matlab_types.o): galahad_slblt_matlab_types.F90
+	( cd ../slblt ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+                     slblt_silent PRECIS=double PWD=$(PWD)/../slblt )
+	@printf ' %-9s %-15s\t' "Compiling" "galahad_slblt_matlab_types"
+	$(CP) galahad_slblt_matlab_types.F90 $(OBJ)/galahad_slblt_matlab_types.F90
+	cd $(OBJ) ; $(MEX) $(MFLAGS) -c galahad_slblt_matlab_types.F90
+	cd $(OBJ) ; $(MARR) galahad_slblt_matlab_types.o
+	$(RM) $(OBJ)/galahad_slblt_matlab_types.o \
+              $(OBJ)/galahad_slblt_matlab_types.F90
+	$(MVMODS)
+	$(RM) $(USES_SLBLT)
 	@printf '[ OK ]\n'
 
 # sls

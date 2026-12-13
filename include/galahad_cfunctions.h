@@ -3312,6 +3312,15 @@
 #define slblt_enquire_posdef slblt_enquire_posdef_s_64
 #define slblt_enquire_indef slblt_enquire_indef_s_64
 #define slblt_alter slblt_alter_s_64
+#define slblt_initialize slblt_initialize_s_64
+#define slblt_read_specfile slblt_read_specfile_s_64
+#define slblt_analyse_matrix slblt_analyse_matrix_s_64
+#define slblt_reset_control slblt_reset_control_s_64
+#define slblt_factorize_matrix slblt_factorize_matrix_s_64
+#define slblt_solve_system slblt_solve_system_s_64
+#define slblt_partial_solve_system slblt_partial_solve_system_s_64
+#define slblt_information slblt_information_s_64
+#define slblt_terminate slblt_terminate_s_64
 #define slblt_control_type slblt_control_type_s_64
 #define slblt_inform_type slblt_inform_type_s_64
 #elif REAL_128
@@ -3329,6 +3338,15 @@
 #define slblt_enquire_posdef slblt_enquire_posdef_q_64
 #define slblt_enquire_indef slblt_enquire_indef_q_64
 #define slblt_alter slblt_alter_q_64
+#define slblt_initialize slblt_initialize_q_64
+#define slblt_read_specfile slblt_read_specfile_q_64
+#define slblt_analyse_matrix slblt_analyse_matrix_q_64
+#define slblt_reset_control slblt_reset_control_q_64
+#define slblt_factorize_matrix slblt_factorize_matrix_q_64
+#define slblt_solve_system slblt_solve_system_q_64
+#define slblt_partial_solve_system slblt_partial_solve_system_q_64
+#define slblt_information slblt_information_q_64
+#define slblt_terminate slblt_terminate_q_64
 #define slblt_control_type slblt_control_type_q_64
 #define slblt_inform_type slblt_inform_type_q_64
 #else
@@ -3346,6 +3364,15 @@
 #define slblt_enquire_posdef slblt_enquire_posdef_64
 #define slblt_enquire_indef slblt_enquire_indef_64
 #define slblt_alter slblt_alter_64
+#define slblt_initialize slblt_initialize_64
+#define slblt_read_specfile slblt_read_specfile_64
+#define slblt_analyse_matrix slblt_analyse_matrix_64
+#define slblt_reset_control slblt_reset_control_64
+#define slblt_factorize_matrix slblt_factorize_matrix_64
+#define slblt_solve_system slblt_solve_system_64
+#define slblt_partial_solve_system slblt_partial_solve_system_64
+#define slblt_information slblt_information_64
+#define slblt_terminate slblt_terminate_64
 #define slblt_control_type slblt_control_type_64
 #define slblt_inform_type slblt_inform_type_64
 #endif
@@ -3365,6 +3392,15 @@
 #define slblt_enquire_posdef slblt_enquire_posdef_s
 #define slblt_enquire_indef slblt_enquire_indef_s
 #define slblt_alter slblt_alter_s
+#define slblt_initialize slblt_initialize_s
+#define slblt_read_specfile slblt_read_specfile_s
+#define slblt_analyse_matrix slblt_analyse_matrix_s
+#define slblt_reset_control slblt_reset_control_s
+#define slblt_factorize_matrix slblt_factorize_matrix_s
+#define slblt_solve_system slblt_solve_system_s
+#define slblt_partial_solve_system slblt_partial_solve_system_s
+#define slblt_information slblt_information_s
+#define slblt_terminate slblt_terminate_s
 #define slblt_control_type slblt_control_type_s
 #define slblt_inform_type slblt_inform_type_s
 #elif REAL_128
@@ -3382,6 +3418,15 @@
 #define slblt_enquire_posdef slblt_enquire_posdef_q
 #define slblt_enquire_indef slblt_enquire_indef_q
 #define slblt_alter slblt_alter_q
+#define slblt_initialize slblt_initialize_q
+#define slblt_read_specfile slblt_read_specfile_q
+#define slblt_analyse_matrix slblt_analyse_matrix_q
+#define slblt_reset_control slblt_reset_control_q
+#define slblt_factorize_matrix slblt_factorize_matrix_q
+#define slblt_solve_system slblt_solve_system_q
+#define slblt_partial_solve_system slblt_partial_solve_system_q
+#define slblt_information slblt_information_q
+#define slblt_terminate slblt_terminate_q
 #define slblt_control_type slblt_control_type_q
 #define slblt_inform_type galahad_slblt_inform_type_q
 #endif

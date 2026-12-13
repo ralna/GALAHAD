@@ -12,7 +12,7 @@ Linear Systems
 **Author:** `Jaroslav Fowkes <jaroslav.fowkes@stfc.ac.uk>`_ and `Nick Gould <nick.gould@stfc.ac.uk>`_
 
 GALAHAD [1]_ is a suite of open-source routines for large-scale continuous
-optimization.  Currently there are eight packages designed to provide 
+optimization.  Currently there are nine packages designed to provide 
 preconditioners and solve linear systems of equations.
 
 .. toctree::
@@ -21,6 +21,7 @@ preconditioners and solve linear systems of equations.
    :titlesonly:
 
    SLS - solve symmetric systems of linear equations (übersolver) <sls>
+   SLBLT - solve sparse symmetric systems of linear equations by a multifrontal method <slblt>
    ULS - solve unsymmetric systems of linear equations (übersolver) <uls>
    SSLS - solve block symmetric systems of linear equations <ssls>
    SBLS - precondition and solve block symmetric systems of linear equations <sbls>

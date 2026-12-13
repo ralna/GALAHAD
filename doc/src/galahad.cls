@@ -1083,6 +1083,8 @@ See {\tt https://www.galahad.rl.ac.uk/download/} for full details.}}
 \newcommand{\galerryunallocated}{-54}
 \newcommand{\galerrzunallocated}{-55}
 \newcommand{\galerrmetismemory}{-57}
+\newcommand{\galerrsingular}{-58}
+\newcommand{\galerrfactorizationtype}{-59}
 \newcommand{\galerrscale}{-61}
 \newcommand{\galerrpresolve}{-62}
 \newcommand{\galerrqpa}{-63}

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 13:30 GMT
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 16:25 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -36,11 +36,32 @@
                                         f_slblt_akeep_type                     &
                                           => SLBLT_akeep_type,                 &
                                         f_slblt_fkeep_type                     &
-                                          => SLBLT_fkeep_type
+                                          => SLBLT_fkeep_type,                 &
+                                        f_slblt_full_data_type                 &
+                                          => SLBLT_full_data_type,             &
+                                        f_slblt_initialize                     &
+                                          => SLBLT_initialize,                 &
+                                        f_slblt_read_specfile                  &
+                                          => SLBLT_read_specfile,              &
+                                        f_slblt_analyse_matrix                 &
+                                          => SLBLT_analyse_matrix,             &
+                                        f_slblt_reset_control                  &
+                                          => SLBLT_reset_control,              &
+                                        f_slblt_factorize_matrix               &
+                                          => SLBLT_factorize_matrix,           &
+                                        f_slblt_solve_system                   &
+                                          => SLBLT_solve_system,               &
+                                        f_slblt_partial_solve                  &
+                                          => SLBLT_partial_solve,              &
+                                        f_slblt_information                    &
+                                          => SLBLT_information,                &
+                                        f_slblt_terminate => SLBLT_terminate
+    USE GALAHAD_common_ciface
     USE GALAHAD_NODEND_precision_ciface, ONLY:                                 &
         nodend_inform_type, nodend_control_type,                               &
         copy_nodend_control_in => copy_control_in,                             &
         copy_nodend_control_out => copy_control_out,                           &
+        copy_nodend_inform_in => copy_inform_in,                               &
         copy_nodend_inform_out => copy_inform_out
 
     IMPLICIT NONE
@@ -52,9 +73,9 @@
     TYPE, BIND( C ) :: slblt_control_type
        INTEGER ( KIND = ipc_ ) :: array_base
        INTEGER ( KIND = ipc_ ) :: print_level
-       INTEGER ( KIND = ipc_ ) :: unit_diagnostics
-       INTEGER ( KIND = ipc_ ) :: unit_error
-       INTEGER ( KIND = ipc_ ) :: unit_warning
+       INTEGER ( KIND = ipc_ ) :: out
+       INTEGER ( KIND = ipc_ ) :: error
+       INTEGER ( KIND = ipc_ ) :: warning
        INTEGER ( KIND = ipc_ ) :: ordering
        INTEGER ( KIND = ipc_ ) :: nemin
        LOGICAL ( KIND = C_BOOL ) :: ignore_numa
@@ -63,9 +84,10 @@
        INTEGER ( KIND = longc_ ) :: small_subtree_threshold
        INTEGER ( KIND = ipc_ ) :: block_size
        LOGICAL ( KIND = C_BOOL ) :: action
+       LOGICAL ( KIND = C_BOOL ) :: posdef
        INTEGER ( KIND = ipc_ ) :: pivot_method
-       REAL ( KIND = rpc_ ) :: small
-       REAL ( KIND = rpc_ ) :: u
+       REAL ( KIND = rpc_ ) :: absolute_pivot_tolerance
+       REAL ( KIND = rpc_ ) :: relative_pivot_tolerance
        TYPE ( nodend_control_type ) :: nodend_control
        REAL ( KIND = rpc_ ) :: multiplier
 !     type(auction_control) :: auction
@@ -75,7 +97,7 @@
     END TYPE slblt_control_type
 
     TYPE, BIND( C ) :: slblt_inform_type
-       INTEGER ( KIND = ipc_ ) :: flag
+       INTEGER ( KIND = ipc_ ) :: status
        INTEGER ( KIND = ipc_ ) :: matrix_dup
        INTEGER ( KIND = ipc_ ) :: matrix_missing_diag
        INTEGER ( KIND = ipc_ ) :: matrix_outrange
@@ -89,7 +111,8 @@
        INTEGER ( KIND = ipc_ ) :: num_neg
        INTEGER ( KIND = ipc_ ) :: num_sup
        INTEGER ( KIND = ipc_ ) :: num_two
-       INTEGER ( KIND = ipc_ ) :: stat
+       INTEGER ( KIND = ipc_ ) :: alloc_status
+       CHARACTER ( KIND = C_CHAR ), DIMENSION( 81 ) :: bad_alloc
 !    type(auction_inform) :: auction
        TYPE ( nodend_inform_type ) :: nodend_inform
        INTEGER ( KIND = ipc_ ) :: not_first_pass
@@ -114,9 +137,9 @@
 
     cindexed = ccontrol%array_base == 0
     fcontrol%print_level = ccontrol%print_level
-    fcontrol%unit_diagnostics = ccontrol%unit_diagnostics
-    fcontrol%unit_error = ccontrol%unit_error
-    fcontrol%unit_warning = ccontrol%unit_warning
+    fcontrol%out = ccontrol%out
+    fcontrol%error = ccontrol%error
+    fcontrol%warning = ccontrol%warning
     fcontrol%ordering = ccontrol%ordering
     fcontrol%nemin = ccontrol%nemin
     fcontrol%ignore_numa = ccontrol%ignore_numa
@@ -125,9 +148,10 @@
     fcontrol%small_subtree_threshold = ccontrol%small_subtree_threshold
     fcontrol%block_size = ccontrol%block_size
     fcontrol%action = ccontrol%action
+    fcontrol%posdef = ccontrol%posdef
     fcontrol%pivot_method = ccontrol%pivot_method
-    fcontrol%small = ccontrol%small
-    fcontrol%u = ccontrol%u
+    fcontrol%absolute_pivot_tolerance = ccontrol%absolute_pivot_tolerance
+    fcontrol%relative_pivot_tolerance = ccontrol%relative_pivot_tolerance
     CALL copy_nodend_control_in( ccontrol%nodend_control,                      &
                                  fcontrol%nodend_control )
     fcontrol%multiplier = ccontrol%multiplier
@@ -137,13 +161,87 @@
 
     END SUBROUTINE copy_control_in
 
+!  copy fortran control parameters to C
+
+    SUBROUTINE copy_control_out( fcontrol, ccontrol, cindexed )
+    TYPE ( f_slblt_control_type ), INTENT( IN ) :: fcontrol
+    TYPE ( slblt_control_type ), INTENT( OUT ) :: ccontrol
+    LOGICAL, INTENT( IN ) :: cindexed
+
+    IF ( cindexed ) THEN
+      ccontrol%array_base = 0
+    ELSE
+      ccontrol%array_base = 1
+    END IF
+    ccontrol%print_level = fcontrol%print_level
+    ccontrol%out = fcontrol%out
+    ccontrol%error = fcontrol%error
+    ccontrol%warning = fcontrol%warning
+    ccontrol%ordering = fcontrol%ordering
+    ccontrol%nemin = fcontrol%nemin
+    ccontrol%ignore_numa = fcontrol%ignore_numa
+    ccontrol%max_load_inbalance = fcontrol%max_load_inbalance
+    ccontrol%scaling = fcontrol%scaling
+    ccontrol%small_subtree_threshold = fcontrol%small_subtree_threshold
+    ccontrol%block_size = fcontrol%block_size
+    ccontrol%action = fcontrol%action
+    ccontrol%posdef = fcontrol%posdef
+    ccontrol%pivot_method = fcontrol%pivot_method
+    ccontrol%absolute_pivot_tolerance = fcontrol%absolute_pivot_tolerance
+    ccontrol%relative_pivot_tolerance = fcontrol%relative_pivot_tolerance
+    CALL copy_nodend_control_out( fcontrol%nodend_control,                     &
+                                  ccontrol%nodend_control )
+    ccontrol%multiplier = fcontrol%multiplier
+    ccontrol%min_loadbalance = fcontrol%min_loadbalance
+    ccontrol%failed_pivot_method = fcontrol%failed_pivot_method
+    RETURN
+
+    END SUBROUTINE copy_control_out
+
+!  copy C information parameters to fortran
+
+    SUBROUTINE copy_inform_in( cinform, finform )
+    TYPE ( slblt_inform_type ), INTENT( IN ) :: cinform
+    TYPE ( f_slblt_inform_type ), INTENT( OUT ) :: finform
+    INTEGER ( KIND = ip_ ) :: i
+
+    finform%status = cinform%status
+    finform%matrix_dup = cinform%matrix_dup
+    finform%matrix_missing_diag = cinform%matrix_missing_diag
+    finform%matrix_outrange = cinform%matrix_outrange
+    finform%matrix_rank = cinform%matrix_rank
+    finform%maxdepth = cinform%maxdepth
+    finform%maxfront = cinform%maxfront
+    finform%maxsupernode = cinform%maxsupernode
+    finform%num_delay = cinform%num_delay
+    finform%num_factor = cinform%num_factor
+    finform%num_flops = cinform%num_flops
+    finform%num_neg = cinform%num_neg
+    finform%num_sup = cinform%num_sup
+    finform%num_two = cinform%num_two
+    finform%alloc_status = cinform%alloc_status
+    finform%bad_alloc = ' '
+    DO i = 1, LEN( finform%bad_alloc )
+      IF ( cinform%bad_alloc( i ) == C_NULL_CHAR ) EXIT
+      finform%bad_alloc( i : i ) = cinform%bad_alloc( i )
+    END DO
+    CALL copy_nodend_inform_in( cinform%nodend_inform, finform%nodend_inform )
+    finform%not_first_pass = cinform%not_first_pass
+    finform%not_second_pass = cinform%not_second_pass
+    finform%nparts = cinform%nparts
+    finform%flops = cinform%flops
+    RETURN
+
+    END SUBROUTINE copy_inform_in
+
 !  copy fortran information parameters to C
 
     SUBROUTINE copy_inform_out( finform, cinform )
     TYPE ( f_slblt_inform_type ), INTENT( IN ) :: finform
     TYPE ( slblt_inform_type ), INTENT( OUT ) :: cinform
+    INTEGER ( KIND = ip_ ) :: i, l
 
-    cinform%flag = finform%flag
+    cinform%status = finform%status
     cinform%matrix_dup = finform%matrix_dup
     cinform%matrix_missing_diag = finform%matrix_missing_diag
     cinform%matrix_outrange = finform%matrix_outrange
@@ -157,7 +255,12 @@
     cinform%num_neg = finform%num_neg
     cinform%num_sup = finform%num_sup
     cinform%num_two = finform%num_two
-    cinform%stat = finform%stat
+    cinform%alloc_status = finform%alloc_status
+    l = LEN( finform%bad_alloc )
+    DO i = 1, l
+      cinform%bad_alloc( i ) = finform%bad_alloc( i : i )
+    END DO
+    cinform%bad_alloc( l + 1 ) = C_NULL_CHAR
     CALL copy_nodend_inform_out( finform%nodend_inform, cinform%nodend_inform )
     cinform%not_first_pass = finform%not_first_pass
     cinform%not_second_pass = finform%not_second_pass
@@ -185,27 +288,11 @@
 
   TYPE ( f_slblt_control_type ) :: default_control
 
-  ccontrol%array_base              = 0 ! C
-  ccontrol%print_level             = default_control%print_level
-  ccontrol%unit_diagnostics        = default_control%unit_diagnostics
-  ccontrol%unit_error              = default_control%unit_error
-  ccontrol%unit_warning            = default_control%unit_warning
-  ccontrol%ordering                = default_control%ordering
-  ccontrol%nemin                   = default_control%nemin
-  ccontrol%ignore_numa             = default_control%ignore_numa
-  ccontrol%max_load_inbalance      = default_control%max_load_inbalance
-  ccontrol%scaling                 = default_control%scaling
-  ccontrol%small_subtree_threshold = default_control%small_subtree_threshold
-  ccontrol%block_size          = default_control%block_size
-  ccontrol%action                  = default_control%action
-  ccontrol%pivot_method            = default_control%pivot_method
-  ccontrol%small                   = default_control%small
-  ccontrol%u                       = default_control%u
-  CALL copy_nodend_control_out( default_control%nodend_control,                &
-                                ccontrol%nodend_control )
-  ccontrol%multiplier              = default_control%multiplier
-  ccontrol%min_loadbalance         = default_control%min_loadbalance
-  ccontrol%failed_pivot_method     = default_control%failed_pivot_method
+!  copy the default values out, with C (0-based) indexing
+
+  CALL copy_control_out( default_control, ccontrol, .TRUE. )
+  RETURN
+
   END SUBROUTINE slblt_default_control
 
 !  ------------------------------------
@@ -294,10 +381,6 @@
 
 !  call fortran routine
 
-write(99,*) ' n ', n
-write(99,*) ' fptr ', fptr( : n + 1 )
-write(99,*) ' frow ', frow( : fptr( n + 1 ) - 1 )
-close(99)
   IF ( ASSOCIATED( forder ) ) THEN
     IF ( ASSOCIATED( fval ) ) THEN
       CALL f_slblt_analyse( fcheck, n, fptr, frow, fakeep, fcontrol, finform,  &
@@ -329,7 +412,7 @@ close(99)
 !  C interface to fortrans sids_analyse with 32-bit pointers
 !  ---------------------------------------------------------
 
-  SUBROUTINE slblt_analyse_ptr32( ccheck, n, corder, cptr, crow, cval, &
+  SUBROUTINE slblt_analyse_ptr32( ccheck, n, corder, cptr, crow, cval,         &
                                         cakeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE
@@ -443,7 +526,7 @@ close(99)
 !  C interface to fortrans sids_analyse_coord
 !  ------------------------------------------
 
-  SUBROUTINE slblt_analyse_coord( n, corder, ne, crow, ccol, cval,     &
+  SUBROUTINE slblt_analyse_coord( n, corder, ne, crow, ccol, cval,             &
                                           cakeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE
@@ -554,7 +637,7 @@ close(99)
 !  C interface to fortran slblt_factor
 !  -----------------------------------
 
-  SUBROUTINE slblt_factor( cposdef, cptr, crow, val, cscale, cakeep,          &
+  SUBROUTINE slblt_factor( cposdef, cptr, crow, val, cscale, cakeep,           &
                            cfkeep, ccontrol, cinform ) BIND( C )
   USE GALAHAD_SLBLT_precision_ciface
   IMPLICIT NONE
@@ -630,7 +713,6 @@ close(99)
 
 !  call fortran routine
 
-write(99, "( ' before factor ' )" )
 
   IF ( ASSOCIATED( fptr ) .AND. ASSOCIATED( frow ) ) THEN
     IF ( ASSOCIATED( fscale ) ) THEN
@@ -648,8 +730,6 @@ write(99, "( ' before factor ' )" )
       CALL f_slblt_factor( fposdef, val, fakeep, ffkeep, fcontrol, finform )
     END IF
   END IF
-write(99, "( ' after factor ' )" )
-close(99)
 
 !  copy arguments out
 
@@ -1168,3 +1248,366 @@ close(99)
   CALL copy_inform_out( finform, cinform )
 
   END SUBROUTINE slblt_alter
+
+!  ---------------------------------------
+!  C interface to fortran slblt_initialize
+!  ---------------------------------------
+
+  SUBROUTINE slblt_initialize( cdata, ccontrol, status ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  TYPE ( C_PTR ), INTENT( OUT ) :: cdata ! data is a black-box
+  TYPE ( slblt_control_type ), INTENT( OUT ) :: ccontrol
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  TYPE ( f_slblt_control_type ) :: fcontrol
+  TYPE ( f_slblt_inform_type ) :: finform
+
+!  allocate fdata
+
+  ALLOCATE( fdata ); cdata = C_LOC( fdata )
+
+!  initialize required fortran types
+
+  CALL f_slblt_initialize( fdata, fcontrol, finform )
+  status = finform%status
+
+!  C sparse matrix indexing by default
+
+  fdata%f_indexing = .FALSE.
+
+!  copy control out
+
+  CALL copy_control_out( fcontrol, ccontrol, .TRUE. )
+  RETURN
+
+  END SUBROUTINE slblt_initialize
+
+!  ------------------------------------------
+!  C interface to fortran slblt_read_specfile
+!  ------------------------------------------
+
+  SUBROUTINE slblt_read_specfile( ccontrol, cspecfile ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  TYPE ( slblt_control_type ), INTENT( INOUT ) :: ccontrol
+  TYPE ( C_PTR ), INTENT( IN ), VALUE :: cspecfile
+
+!  local variables
+
+  TYPE ( f_slblt_control_type ) :: fcontrol
+  CHARACTER ( KIND = C_CHAR, LEN = strlen( cspecfile ) ) :: fspecfile
+  LOGICAL :: cindexed
+
+!  device unit number for specfile
+
+  INTEGER ( KIND = ipc_ ), PARAMETER :: device = 10
+
+!  convert C string to Fortran string
+
+  fspecfile = cstr_to_fchar( cspecfile )
+
+!  copy control in
+
+  CALL copy_control_in( ccontrol, fcontrol, cindexed )
+
+!  open specfile for reading
+
+  OPEN( UNIT = device, FILE = fspecfile )
+
+!  read control parameters from the specfile
+
+  CALL f_slblt_read_specfile( fcontrol, device )
+
+!  close specfile
+
+  CLOSE( device )
+
+!  copy control out
+
+  CALL copy_control_out( fcontrol, ccontrol, cindexed )
+  RETURN
+
+  END SUBROUTINE slblt_read_specfile
+
+!  -------------------------------------------
+!  C interface to fortran slblt_analyse_matrix
+!  -------------------------------------------
+
+  SUBROUTINE slblt_analyse_matrix( ccontrol, cdata, status, n, ctype, ne,      &
+                                   row, col, ptr ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  TYPE ( slblt_control_type ), INTENT( INOUT ) :: ccontrol
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), VALUE :: n, ne
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ne ), OPTIONAL :: row
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( ne ), OPTIONAL :: col
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), DIMENSION( n + 1 ), OPTIONAL :: ptr
+  TYPE ( C_PTR ), INTENT( IN ), VALUE :: ctype
+
+!  local variables
+
+  CHARACTER ( KIND = C_CHAR, LEN = opt_strlen( ctype ) ) :: ftype
+  TYPE ( f_slblt_control_type ) :: fcontrol
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  LOGICAL :: cindexed
+
+!  copy control in
+
+  CALL copy_control_in( ccontrol, fcontrol, cindexed )
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  convert C string to Fortran string
+
+  ftype = cstr_to_fchar( ctype )
+
+!  is fortran-style 1-based indexing used?
+
+  fdata%f_indexing = .NOT. cindexed
+
+!  import the matrix and analyse its structure
+
+  CALL f_slblt_analyse_matrix( fcontrol, fdata, status, n, ftype, ne,          &
+                               row, col, ptr )
+
+!  copy control out
+
+  CALL copy_control_out( fcontrol, ccontrol, cindexed )
+  RETURN
+
+  END SUBROUTINE slblt_analyse_matrix
+
+!  ------------------------------------------
+!  C interface to fortran slblt_reset_control
+!  ------------------------------------------
+
+  SUBROUTINE slblt_reset_control( ccontrol, cdata, status ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  TYPE ( slblt_control_type ), INTENT( INOUT ) :: ccontrol
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+
+!  local variables
+
+  TYPE ( f_slblt_control_type ) :: fcontrol
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  LOGICAL :: cindexed
+
+!  copy control in
+
+  CALL copy_control_in( ccontrol, fcontrol, cindexed )
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  is fortran-style 1-based indexing used?
+
+  fdata%f_indexing = .NOT. cindexed
+
+!  import the control parameters into the required structure
+
+  CALL f_slblt_reset_control( fcontrol, fdata, status )
+  RETURN
+
+  END SUBROUTINE slblt_reset_control
+
+!  ---------------------------------------------
+!  C interface to fortran slblt_factorize_matrix
+!  ---------------------------------------------
+
+  SUBROUTINE slblt_factorize_matrix( cdata, status, ne, val ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), VALUE :: ne
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  REAL ( KIND = rpc_ ), INTENT( IN ), DIMENSION( ne ) :: val
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  factorize the matrix
+
+  CALL f_slblt_factorize_matrix( fdata, status, val )
+  RETURN
+
+  END SUBROUTINE slblt_factorize_matrix
+
+!  -----------------------------------------
+!  C interface to fortran slblt_solve_system
+!  -----------------------------------------
+
+  SUBROUTINE slblt_solve_system( cdata, status, n, sol ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), VALUE :: n
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  REAL ( KIND = rpc_ ), INTENT( INOUT ), DIMENSION( n ) :: sol
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  solve the system
+
+  CALL f_slblt_solve_system( fdata, status, sol )
+  RETURN
+
+  END SUBROUTINE slblt_solve_system
+
+!  -------------------------------------------------
+!  C interface to fortran slblt_partial_solve_system
+!  -------------------------------------------------
+
+  SUBROUTINE slblt_partial_solve_system( cpart, cdata, status, n, sol )        &
+               BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  INTEGER ( KIND = ipc_ ), INTENT( IN ), VALUE :: n
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+  REAL ( KIND = rpc_ ), INTENT( INOUT ), DIMENSION( n ) :: sol
+  TYPE ( C_PTR ), INTENT( IN ), VALUE :: cpart
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  CHARACTER ( KIND = C_CHAR, LEN = opt_strlen( cpart ) ) :: fpart
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  convert C string to Fortran string
+
+  fpart = cstr_to_fchar( cpart )
+
+!  solve the required system
+
+  CALL f_slblt_partial_solve( fpart, fdata, status, sol )
+  RETURN
+
+  END SUBROUTINE slblt_partial_solve_system
+
+!  ----------------------------------------
+!  C interface to fortran slblt_information
+!  ----------------------------------------
+
+  SUBROUTINE slblt_information( cdata, cinform, status ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+  TYPE ( slblt_inform_type ), INTENT( INOUT ) :: cinform
+  INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: status
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  TYPE ( f_slblt_inform_type ) :: finform
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  obtain SLBLT solution information
+
+  CALL f_slblt_information( fdata, finform, status )
+
+!  copy inform out
+
+  CALL copy_inform_out( finform, cinform )
+  RETURN
+
+  END SUBROUTINE slblt_information
+
+!  --------------------------------------
+!  C interface to fortran slblt_terminate
+!  --------------------------------------
+
+  SUBROUTINE slblt_terminate( cdata, ccontrol, cinform ) BIND( C )
+  USE GALAHAD_SLBLT_precision_ciface
+  IMPLICIT NONE
+
+!  dummy arguments
+
+  TYPE ( C_PTR ), INTENT( INOUT ) :: cdata
+  TYPE ( slblt_control_type ), INTENT( IN ) :: ccontrol
+  TYPE ( slblt_inform_type ), INTENT( INOUT ) :: cinform
+
+!  local variables
+
+  TYPE ( f_slblt_full_data_type ), POINTER :: fdata
+  TYPE ( f_slblt_control_type ) :: fcontrol
+  TYPE ( f_slblt_inform_type ) :: finform
+  LOGICAL :: cindexed
+
+!  copy control in
+
+  CALL copy_control_in( ccontrol, fcontrol, cindexed )
+
+!  copy inform in
+
+  CALL copy_inform_in( cinform, finform )
+
+!  associate data pointer
+
+  CALL C_F_POINTER( cdata, fdata )
+
+!  deallocate workspace
+
+  CALL f_slblt_terminate( fdata, fcontrol, finform )
+
+!  copy inform out
+
+  CALL copy_inform_out( finform, cinform )
+
+!  deallocate data
+
+  DEALLOCATE( fdata ); cdata = C_NULL_PTR
+  RETURN
+
+  END SUBROUTINE slblt_terminate
