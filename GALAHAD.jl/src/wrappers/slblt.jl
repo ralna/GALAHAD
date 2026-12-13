@@ -942,7 +942,7 @@ function slblt_initialize(::Type{Float32}, ::Type{Int32}, data, control, status)
                                               control::Ptr{slblt_control_type{Float32,
                                                                               Int32}},
                                               status::Ptr{Int32})::Cvoid
-  new_control = @set control[].array_base = Int32(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
@@ -952,7 +952,7 @@ function slblt_initialize(::Type{Float32}, ::Type{Int64}, data, control, status)
                                                     control::Ptr{slblt_control_type{Float32,
                                                                                     Int64}},
                                                     status::Ptr{Int64})::Cvoid
-  new_control = @set control[].array_base = Int64(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
@@ -962,7 +962,7 @@ function slblt_initialize(::Type{Float64}, ::Type{Int32}, data, control, status)
                                             control::Ptr{slblt_control_type{Float64,
                                                                             Int32}},
                                             status::Ptr{Int32})::Cvoid
-  new_control = @set control[].array_base = Int32(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
@@ -972,27 +972,29 @@ function slblt_initialize(::Type{Float64}, ::Type{Int64}, data, control, status)
                                                   control::Ptr{slblt_control_type{Float64,
                                                                                   Int64}},
                                                   status::Ptr{Int64})::Cvoid
-  new_control = @set control[].array_base = Int64(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
 
-function slblt_initialize(::Type{Float128}, ::Type{Int32}, data, control, status)
+function slblt_initialize(::Type{Float128}, ::Type{Int32}, data, control,
+                          status)
   @ccall libgalahad_quadruple.slblt_initialize_q(data::Ptr{Ptr{Cvoid}},
                                                  control::Ptr{slblt_control_type{Float128,
                                                                                  Int32}},
                                                  status::Ptr{Int32})::Cvoid
-  new_control = @set control[].array_base = Int32(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
 
-function slblt_initialize(::Type{Float128}, ::Type{Int64}, data, control, status)
+function slblt_initialize(::Type{Float128}, ::Type{Int64}, data, control,
+                          status)
   @ccall libgalahad_quadruple_64.slblt_initialize_q_64(data::Ptr{Ptr{Cvoid}},
                                                        control::Ptr{slblt_control_type{Float128,
                                                                                        Int64}},
                                                        status::Ptr{Int64})::Cvoid
-  new_control = @set control[].array_base = Int64(1)
+  new_control = @set control[].array_base = one(control[].array_base)
   control[] = new_control[]
   return Cvoid
 end
@@ -1070,7 +1072,8 @@ function slblt_analyse_matrix(::Type{Float64}, ::Type{Int32}, control, data,
                                                 data::Ptr{Ptr{Cvoid}},
                                                 status::Ptr{Int32}, n::Int32,
                                                 type::Ptr{Cchar}, ne::Int32,
-                                                row::Ptr{Int32}, col::Ptr{Int32},
+                                                row::Ptr{Int32},
+                                                col::Ptr{Int32},
                                                 ptr::Ptr{Int32})::Cvoid
 end
 
@@ -1080,8 +1083,10 @@ function slblt_analyse_matrix(::Type{Float64}, ::Type{Int64}, control, data,
                                                                                       Int64}},
                                                       data::Ptr{Ptr{Cvoid}},
                                                       status::Ptr{Int64},
-                                                      n::Int64, type::Ptr{Cchar},
-                                                      ne::Int64, row::Ptr{Int64},
+                                                      n::Int64,
+                                                      type::Ptr{Cchar},
+                                                      ne::Int64,
+                                                      row::Ptr{Int64},
                                                       col::Ptr{Int64},
                                                       ptr::Ptr{Int64})::Cvoid
 end
@@ -1091,9 +1096,9 @@ function slblt_analyse_matrix(::Type{Float128}, ::Type{Int32}, control, data,
   @ccall libgalahad_quadruple.slblt_analyse_matrix_q(control::Ptr{slblt_control_type{Float128,
                                                                                      Int32}},
                                                      data::Ptr{Ptr{Cvoid}},
-                                                     status::Ptr{Int32}, n::Int32,
-                                                     type::Ptr{Cchar}, ne::Int32,
-                                                     row::Ptr{Int32},
+                                                     status::Ptr{Int32},
+                                                     n::Int32, type::Ptr{Cchar},
+                                                     ne::Int32, row::Ptr{Int32},
                                                      col::Ptr{Int32},
                                                      ptr::Ptr{Int32})::Cvoid
 end
@@ -1164,46 +1169,47 @@ end
 
 export slblt_factorize_matrix
 
-function slblt_factorize_matrix(::Type{Float32}, ::Type{Int32}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float32}, ::Type{Int32}, data, status,
+                                ne, val)
   @ccall libgalahad_single.slblt_factorize_matrix_s(data::Ptr{Ptr{Cvoid}},
-                                                    status::Ptr{Int32}, ne::Int32,
+                                                    status::Ptr{Int32},
+                                                    ne::Int32,
                                                     val::Ptr{Float32})::Cvoid
 end
 
-function slblt_factorize_matrix(::Type{Float32}, ::Type{Int64}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float32}, ::Type{Int64}, data, status,
+                                ne, val)
   @ccall libgalahad_single_64.slblt_factorize_matrix_s_64(data::Ptr{Ptr{Cvoid}},
                                                           status::Ptr{Int64},
                                                           ne::Int64,
                                                           val::Ptr{Float32})::Cvoid
 end
 
-function slblt_factorize_matrix(::Type{Float64}, ::Type{Int32}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float64}, ::Type{Int32}, data, status,
+                                ne, val)
   @ccall libgalahad_double.slblt_factorize_matrix(data::Ptr{Ptr{Cvoid}},
                                                   status::Ptr{Int32}, ne::Int32,
                                                   val::Ptr{Float64})::Cvoid
 end
 
-function slblt_factorize_matrix(::Type{Float64}, ::Type{Int64}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float64}, ::Type{Int64}, data, status,
+                                ne, val)
   @ccall libgalahad_double_64.slblt_factorize_matrix_64(data::Ptr{Ptr{Cvoid}},
                                                         status::Ptr{Int64},
                                                         ne::Int64,
                                                         val::Ptr{Float64})::Cvoid
 end
 
-function slblt_factorize_matrix(::Type{Float128}, ::Type{Int32}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float128}, ::Type{Int32}, data, status,
+                                ne, val)
   @ccall libgalahad_quadruple.slblt_factorize_matrix_q(data::Ptr{Ptr{Cvoid}},
                                                        status::Ptr{Int32},
                                                        ne::Int32,
                                                        val::Ptr{Float128})::Cvoid
 end
 
-function slblt_factorize_matrix(::Type{Float128}, ::Type{Int64}, data, status, ne,
-                                val)
+function slblt_factorize_matrix(::Type{Float128}, ::Type{Int64}, data, status,
+                                ne, val)
   @ccall libgalahad_quadruple_64.slblt_factorize_matrix_q_64(data::Ptr{Ptr{Cvoid}},
                                                              status::Ptr{Int64},
                                                              ne::Int64,
@@ -1212,38 +1218,45 @@ end
 
 export slblt_solve_system
 
-function slblt_solve_system(::Type{Float32}, ::Type{Int32}, data, status, n, sol)
+function slblt_solve_system(::Type{Float32}, ::Type{Int32}, data, status, n,
+                            sol)
   @ccall libgalahad_single.slblt_solve_system_s(data::Ptr{Ptr{Cvoid}},
                                                 status::Ptr{Int32}, n::Int32,
                                                 sol::Ptr{Float32})::Cvoid
 end
 
-function slblt_solve_system(::Type{Float32}, ::Type{Int64}, data, status, n, sol)
+function slblt_solve_system(::Type{Float32}, ::Type{Int64}, data, status, n,
+                            sol)
   @ccall libgalahad_single_64.slblt_solve_system_s_64(data::Ptr{Ptr{Cvoid}},
                                                       status::Ptr{Int64},
                                                       n::Int64,
                                                       sol::Ptr{Float32})::Cvoid
 end
 
-function slblt_solve_system(::Type{Float64}, ::Type{Int32}, data, status, n, sol)
+function slblt_solve_system(::Type{Float64}, ::Type{Int32}, data, status, n,
+                            sol)
   @ccall libgalahad_double.slblt_solve_system(data::Ptr{Ptr{Cvoid}},
                                               status::Ptr{Int32}, n::Int32,
                                               sol::Ptr{Float64})::Cvoid
 end
 
-function slblt_solve_system(::Type{Float64}, ::Type{Int64}, data, status, n, sol)
+function slblt_solve_system(::Type{Float64}, ::Type{Int64}, data, status, n,
+                            sol)
   @ccall libgalahad_double_64.slblt_solve_system_64(data::Ptr{Ptr{Cvoid}},
-                                                    status::Ptr{Int64}, n::Int64,
+                                                    status::Ptr{Int64},
+                                                    n::Int64,
                                                     sol::Ptr{Float64})::Cvoid
 end
 
-function slblt_solve_system(::Type{Float128}, ::Type{Int32}, data, status, n, sol)
+function slblt_solve_system(::Type{Float128}, ::Type{Int32}, data, status, n,
+                            sol)
   @ccall libgalahad_quadruple.slblt_solve_system_q(data::Ptr{Ptr{Cvoid}},
                                                    status::Ptr{Int32}, n::Int32,
                                                    sol::Ptr{Float128})::Cvoid
 end
 
-function slblt_solve_system(::Type{Float128}, ::Type{Int64}, data, status, n, sol)
+function slblt_solve_system(::Type{Float128}, ::Type{Int64}, data, status, n,
+                            sol)
   @ccall libgalahad_quadruple_64.slblt_solve_system_q_64(data::Ptr{Ptr{Cvoid}},
                                                          status::Ptr{Int64},
                                                          n::Int64,
@@ -1336,14 +1349,16 @@ function slblt_information(::Type{Float64}, ::Type{Int64}, data, inform, status)
                                                    status::Ptr{Int64})::Cvoid
 end
 
-function slblt_information(::Type{Float128}, ::Type{Int32}, data, inform, status)
+function slblt_information(::Type{Float128}, ::Type{Int32}, data, inform,
+                           status)
   @ccall libgalahad_quadruple.slblt_information_q(data::Ptr{Ptr{Cvoid}},
                                                   inform::Ptr{slblt_inform_type{Float128,
                                                                                 Int32}},
                                                   status::Ptr{Int32})::Cvoid
 end
 
-function slblt_information(::Type{Float128}, ::Type{Int64}, data, inform, status)
+function slblt_information(::Type{Float128}, ::Type{Int64}, data, inform,
+                           status)
   @ccall libgalahad_quadruple_64.slblt_information_q_64(data::Ptr{Ptr{Cvoid}},
                                                         inform::Ptr{slblt_inform_type{Float128,
                                                                                       Int64}},
