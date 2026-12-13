@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 07:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 09:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -58,10 +58,8 @@
                                    SCS_SOLVED_INACCURATE, SCS_INFEASIBLE,      &
                                    SCS_INFEASIBLE_INACCURATE, SCS_UNBOUNDED,   &
                                    SCS_UNBOUNDED_INACCURATE, SCS_UNFINISHED
-    USE GALAHAD_SCS_precision, ONLY:                                           &
-      SCS_c_init => scs_init, SCS_c_solve => scs_solve,                        &
-      SCS_c_finish => scs_finish, SCS_c_version => scs_version,                &
-      SCS_c_set_default_settings => scs_set_default_settings
+    USE GALAHAD_SCS_precision, ONLY: SCS_c_init, SCS_c_solve, SCS_c_finish,    &
+                                     SCS_c_version, SCS_c_set_default_settings
 
     IMPLICIT NONE ( TYPE, EXTERNAL )
 
