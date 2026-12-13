@@ -74,6 +74,15 @@ Linux distributions, but please make sure that you have Vesion 5.5 (and not
 See $GALAHAD/src/makedefs/packages for more details about downloads
 and installation of non-binary packages.
 
+The QP solvers BPMPD and BQPD, and the NAG library routine E04NQF, used
+optionally by GALAHAD's QP ubersolver, are only available as binary
+libraries for double-precision reals. BPMPD and BQPD also use 32-bit
+integers, while NAG supplies separate libraries for 32- and 64-bit
+integers (link the one matching GALAHAD's integers). They are therefore
+only linked with GALAHAD's double-precision library (and BPMPD and BQPD
+only with 32-bit integers); in all other cases the dummy versions are
+used, and report that the solver is unavailable.
+
 TODO: add interfaces to umfpack, BaSpaCho and cuDSS
 
 Nick Gould

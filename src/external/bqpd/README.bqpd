@@ -34,6 +34,12 @@ from the directory containing libbqpd, , and set
 
   BQPD = -lbqpd -lbqpd_dense -lgalahad
 
+The BQPD library uses double-precision reals and 32-bit integers, so
+it is only linked with GALAHAD's double-precision, 32-bit integer
+library. The single- and quadruple-precision versions, and all
+versions with 64-bit integers, always use the dummy BQPD, and report
+that the solver is unavailable.
+
 Nick Gould
 For GALAHAD productions
 October 17th 2026
