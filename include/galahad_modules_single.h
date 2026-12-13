@@ -1,9 +1,12 @@
 #ifdef INTEGER_64
+#define BQPD_GDOTX_precision BQPD_GDOTX_single_64
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_single_64
 #define CUTEst_interface_precision CUTEST_interface_single_64
 #define CUTEST_interface_precision CUTEST_interface_single_64
 #define CUTEST_INTERFACE_precision CUTEST_interface_single_64
 #define CUTEST_LQP_precision CUTEST_LQP_single_64
+#define HIGHS_INTERFACE_precision HIGHS_interface_single_64
+#define FACTORHIGHS_INTERFACE_precision FACTORHIGHS_interface_single_64
 #define GALAHAD_BLAS_inter_precision GALAHAD_BLAS_inter_single_64
 #define GALAHAD_LAPACK_inter_precision GALAHAD_LAPACK_inter_single_64
 #define GALAHAD_HSL_inter_precision GALAHAD_HSL_inter_single_64
@@ -17,6 +20,8 @@
 #define GALAHAD_BNLS_precision GALAHAD_BNLS_single_64
 #define GALAHAD_BQPB_precision GALAHAD_BQPB_single_64
 #define GALAHAD_BQP_precision GALAHAD_BQP_single_64
+#define GALAHAD_BPMPD_precision GALAHAD_BPMPD_single_64
+#define GALAHAD_BQPD_precision GALAHAD_BQPD_single_64
 #define GALAHAD_BSC_precision GALAHAD_BSC_single_64
 #define GALAHAD_CCQP_precision GALAHAD_CCQP_single_64
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_single_64
@@ -34,8 +39,11 @@
 #define GALAHAD_DLP_precision GALAHAD_DLP_single_64
 #define GALAHAD_DPS_precision GALAHAD_DPS_single_64
 #define GALAHAD_DQP_precision GALAHAD_DQP_single_64
+#define GALAHAD_NAGLIB_precision GALAHAD_NAGLIB_single_64
 #define GALAHAD_EKS_precision GALAHAD_EKS_single_64
+#define GALAHAD_TRAK_precision GALAHAD_TRAK_single_64
 #define GALAHAD_TREK_precision GALAHAD_TREK_single_64
+#define GALAHAD_NRAK_precision GALAHAD_NRAK_single_64
 #define GALAHAD_NREK_precision GALAHAD_NREK_single_64
 #define GALAHAD_EKRT_precision GALAHAD_EKRT_single_64
 #define GALAHAD_EXPO_precision GALAHAD_EXPO_single_64
@@ -55,6 +63,7 @@
 #define GALAHAD_GLRT_precision GALAHAD_GLRT_single_64
 #define GALAHAD_GLS_precision GALAHAD_GLS_single_64
 #define GALAHAD_GLTR_precision GALAHAD_GLTR_single_64
+#define GALAHAD_HIGHS_precision GALAHAD_HIGHS_single_64
 #define GALAHAD_ICFS_precision GALAHAD_ICFS_single_64
 #define GALAHAD_IR_precision GALAHAD_IR_single_64
 #define GALAHAD_ISM_precision GALAHAD_ISM_single_64
@@ -93,6 +102,7 @@
 #define GALAHAD_NLS_precision GALAHAD_NLS_single_64
 #define GALAHAD_NORMS_precision GALAHAD_NORMS_single_64
 #define GALAHAD_OPT_precision GALAHAD_OPT_single_64
+#define GALAHAD_OSQP_precision GALAHAD_OSQP_single_64
 #define GALAHAD_PDQP_precision GALAHAD_PDQP_single_64
 #define GALAHAD_PQP_precision GALAHAD_PQP_single_64
 #define GALAHAD_PRESOLVE_precision GALAHAD_PRESOLVE_single_64
@@ -103,6 +113,9 @@
 #define GALAHAD_QPC_precision GALAHAD_QPC_single_64
 #define GALAHAD_QPD_precision GALAHAD_QPD_single_64
 #define GALAHAD_QP_precision GALAHAD_QP_single_64
+#define GALAHAD_QPALM_precision GALAHAD_QPALM_single_64
+#define GALAHAD_QPOASES_precision GALAHAD_QPOASES_single_64
+#define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_single_64
 #define GALAHAD_QPP_precision GALAHAD_QPP_single_64
 #define GALAHAD_QPS_precision GALAHAD_QPS_single_64
 #define GALAHAD_QPT_precision GALAHAD_QPT_single_64
@@ -118,6 +131,9 @@
 #define GALAHAD_SSLS_precision GALAHAD_SSLS_single_64
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single_64
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single_64
+#define GALAHAD_SCS_precision GALAHAD_SCS_single_64
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_single_64
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single_64
 #define GALAHAD_SCU_precision GALAHAD_SCU_single_64
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single_64
 #define GALAHAD_TR1_precision GALAHAD_TR1_single_64
@@ -169,6 +185,8 @@
 #define GALAHAD_USEBNLS_precision GALAHAD_USEBNLS_single_64
 #define GALAHAD_USEBQPB_precision GALAHAD_USEBQPB_single_64
 #define GALAHAD_USEBQP_precision GALAHAD_USEBQP_single_64
+#define GALAHAD_USEBPMPD_precision GALAHAD_USEBPMPD_single_64
+#define GALAHAD_USEBQPD_precision GALAHAD_USEBQPD_single_64
 #define GALAHAD_USECCQP_precision GALAHAD_USECCQP_single_64
 #define GALAHAD_USECDQP_precision GALAHAD_USECDQP_single_64
 #define GALAHAD_USECLLS_precision GALAHAD_USECLLS_single_64
@@ -179,8 +197,11 @@
 #define GALAHAD_USEDLP_precision GALAHAD_USEDLP_single_64
 #define GALAHAD_USEDPS_precision GALAHAD_USEDPS_single_64
 #define GALAHAD_USEDQP_precision GALAHAD_USEDQP_single_64
+#define GALAHAD_USENAGLIB_precision GALAHAD_USENAGLIB_single_64
 #define GALAHAD_USEEKS_precision GALAHAD_USEEKS_single_64
+#define GALAHAD_USETRAK_precision GALAHAD_USETRAK_single_64
 #define GALAHAD_USETREK_precision GALAHAD_USETREK_single_64
+#define GALAHAD_USENRAK_precision GALAHAD_USENRAK_single_64
 #define GALAHAD_USENREK_precision GALAHAD_USENREK_single_64
 #define GALAHAD_USEEKRT_precision GALAHAD_USEEKRT_single_64
 #define GALAHAD_USEEXPO_precision GALAHAD_USEEXPO_single_64
@@ -195,6 +216,7 @@
 #define GALAHAD_USEFUNNEL_precision GALAHAD_USEFUNNEL_single_64
 #define GALAHAD_USEGLRT_precision GALAHAD_USEGLRT_single_64
 #define GALAHAD_USEGLTR_precision GALAHAD_USEGLTR_single_64
+#define GALAHAD_USEHIGHS_precision GALAHAD_USEHIGHS_single_64
 #define GALAHAD_USEISM_precision GALAHAD_USEISM_single_64
 #define GALAHAD_USEL1QP_precision GALAHAD_USEL1QP_single_64
 #define GALAHAD_USEL2RT_precision GALAHAD_USEL2RT_single_64
@@ -211,6 +233,7 @@
 #define GALAHAD_USELSTR_precision GALAHAD_USELSTR_single_64
 #define GALAHAD_USEMIQR_precision GALAHAD_USEMIQR_single_64
 #define GALAHAD_USENLS_precision GALAHAD_USENLS_single_64
+#define GALAHAD_USEOSQP_precision GALAHAD_USEOSQP_single_64
 #define GALAHAD_USEPDQP_precision GALAHAD_USEPDQP_single_64
 #define GALAHAD_USEPQP_precision GALAHAD_USEPQP_single_64
 #define GALAHAD_USEPRESOLVE_precision GALAHAD_USEPRESOLVE_single_64
@@ -240,6 +263,7 @@
 #define GALAHAD_USETRS_precision GALAHAD_USETRS_single_64
 #define GALAHAD_USETRTN_precision GALAHAD_USETRTN_single_64
 #define GALAHAD_USETRU_precision GALAHAD_USETRU_single_64
+#define GALAHAD_USEUGO_precision GALAHAD_USEUGO_single_64
 #define GALAHAD_USEWARM_precision GALAHAD_USEWARM_single_64
 #define GALAHAD_USEWCP_precision GALAHAD_USEWCP_single_64
 #define LANCELOT_ASMBL_precision LANCELOT_ASMBL_single_64
@@ -268,6 +292,8 @@
 #define GALAHAD_BNLS_precision_ciface GALAHAD_BNLS_single_ciface_64
 #define GALAHAD_BQPB_precision_ciface GALAHAD_BQPB_single_ciface_64
 #define GALAHAD_BQP_precision_ciface GALAHAD_BQP_single_ciface_64
+#define GALAHAD_BPMPD_precision_ciface GALAHAD_BPMPD_single_ciface_64
+#define GALAHAD_BQPD_precision_ciface GALAHAD_BQPD_single_ciface_64
 #define GALAHAD_BSC_precision_ciface GALAHAD_BSC_single_ciface_64
 #define GALAHAD_CCQP_precision_ciface GALAHAD_CCQP_single_ciface_64
 #define GALAHAD_CLLS_precision_ciface GALAHAD_CLLS_single_ciface_64
@@ -285,6 +311,7 @@
 #define GALAHAD_GLRT_precision_ciface GALAHAD_GLRT_single_ciface_64
 #define GALAHAD_GLS_precision_ciface GALAHAD_GLS_single_ciface_64
 #define GALAHAD_GLTR_precision_ciface GALAHAD_GLTR_single_ciface_64
+#define GALAHAD_HIGHS_precision_ciface GALAHAD_HIGHS_single_ciface_64
 #define GALAHAD_IR_precision_ciface GALAHAD_IR_single_ciface_64
 #define GALAHAD_L1QP_precision_ciface GALAHAD_L1QP_single_ciface_64
 #define GALAHAD_L2RT_precision_ciface GALAHAD_L2RT_single_ciface_64
@@ -300,6 +327,7 @@
 #define GALAHAD_LSTR_precision_ciface GALAHAD_LSTR_single_ciface_64
 #define GALAHAD_NLS_precision_ciface GALAHAD_NLS_single_ciface_64
 #define GALAHAD_NODEND_precision_ciface GALAHAD_NODEND_single_ciface_64
+#define GALAHAD_NRAK_precision_ciface GALAHAD_NRAK_single_ciface_64
 #define GALAHAD_NREK_precision_ciface GALAHAD_NREK_single_ciface_64
 #define GALAHAD_PRESOL_precision_ciface GALAHAD_PRESOL_single_ciface_64
 #define GALAHAD_PSLS_precision_ciface GALAHAD_PSLS_single_ciface_64
@@ -330,12 +358,15 @@
 #define GALAHAD_SNLS_precision_ciface GALAHAD_SNLS_single_ciface_64
 #define GALAHAD_SLBLT_precision_ciface GALAHAD_SLBLT_single_ciface_64
 #define GALAHAD_TRB_precision_ciface GALAHAD_TRB_single_ciface_64
+#define GALAHAD_TRAK_precision_ciface GALAHAD_TRAK_single_ciface_64
 #define GALAHAD_TREK_precision_ciface GALAHAD_TREK_single_ciface_64
 #define GALAHAD_TRS_precision_ciface GALAHAD_TRS_single_ciface_64
 #define GALAHAD_TRU_precision_ciface GALAHAD_TRU_single_ciface_64
 #define GALAHAD_UGO_precision_ciface GALAHAD_UGO_single_ciface_64
 #define GALAHAD_ULS_precision_ciface GALAHAD_ULS_single_ciface_64
 #define GALAHAD_WCP_precision_ciface GALAHAD_WCP_single_ciface_64
+#define QPALM_TYPES_precision QPALM_TYPES_single_64
+#define QPOASES_TYPES_precision QPOASES_TYPES_single_64
 #define RUNARC_SIF_precision RUNARC_SIF_single_64
 #define RUNBGO_SIF_precision RUNBGO_SIF_single_64
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_single_64
@@ -357,6 +388,7 @@
 #define RUNFILTRANE_SIF_precision RUNFILTRANE_SIF_single_64
 #define RUNGLRT_SIF_precision RUNGLRT_SIF_single_64
 #define RUNGLTR_SIF_precision RUNGLTR_SIF_single_64
+#define RUNHIGHS_SIF_precision RUNHIGHS_SIF_single_64
 #define RUNL1QP_SIF_precision RUNL1QP_SIF_single_64
 #define RUNL2RT_SIF_precision RUNL2RT_SIF_single_64
 #define RUNLANCELOT_SIF_precision RUNLANCELOT_SIF_single_64
@@ -397,11 +429,15 @@
 #define RUNBARC_SIF_precision RUNBARC_SIF_single_64
 #define RUNFISQP_SIF_precision RUNFISQP_SIF_single_64
 #define RUNCOLT_SIF_precision RUNCOLT_SIF_single_64
+#define RUNOSQP_SIF_precision RUNOSQP_SIF_single_64
 #define RUNPDQP_SIF_precision RUNPDQP_SIF_single_64
 #define RUNTRACE_SIF_precision RUNTRACE_SIF_single_64
 #define RUNTRAL_SIF_precision RUNTRAL_SIF_single_64
+#define RUNNAGLIB_SIF_precision RUNNAGLIB_SIF_single_64
 #define RUNEKS_SIF_precision RUNEKS_SIF_single_64
+#define RUNTRAK_SIF_precision RUNTRAK_SIF_single_64
 #define RUNTREK_SIF_precision RUNTREK_SIF_single_64
+#define RUNNRAK_SIF_precision RUNNRAK_SIF_single_64
 #define RUNNREK_SIF_precision RUNNREK_SIF_single_64
 #define RUNEKRT_SIF_precision RUNEKRT_SIF_single_64
 #define RUNEXPO_SIF_precision RUNEXPO_SIF_single_64
@@ -437,14 +473,18 @@
 #define RUNQPB_QPLIB_precision RUNQPB_QPLIB_single_64
 #define RUNQPC_QPLIB_precision RUNQPC_QPLIB_single_64
 #define RUNQP_QPLIB_precision RUNQP_QPLIB_single_64
+#define SCS_TYPES_precision SCS_TYPES_single_64
 
 #else
 
+#define BQPD_GDOTX_precision BQPD_GDOTX_single
 #define CUTEST_TRAMPOLINE_precision CUTEST_TRAMPOLINE_single
 #define CUTEst_interface_precision CUTEST_interface_single
 #define CUTEST_interface_precision CUTEST_interface_single
 #define CUTEST_INTERFACE_precision CUTEST_interface_single
 #define CUTEST_LQP_precision CUTEST_LQP_single
+#define HIGHS_INTERFACE_precision HIGHS_interface_single
+#define FACTORHIGHS_INTERFACE_precision FACTORHIGHS_interface_single
 #define GALAHAD_BLAS_inter_precision GALAHAD_BLAS_inter_single
 #define GALAHAD_LAPACK_inter_precision GALAHAD_LAPACK_inter_single
 #define GALAHAD_HSL_inter_precision GALAHAD_HSL_inter_single
@@ -458,6 +498,8 @@
 #define GALAHAD_BNLS_precision GALAHAD_BNLS_single
 #define GALAHAD_BQPB_precision GALAHAD_BQPB_single
 #define GALAHAD_BQP_precision GALAHAD_BQP_single
+#define GALAHAD_BPMPD_precision GALAHAD_BPMPD_single
+#define GALAHAD_BQPD_precision GALAHAD_BQPD_single
 #define GALAHAD_BSC_precision GALAHAD_BSC_single
 #define GALAHAD_CCQP_precision GALAHAD_CCQP_single
 #define GALAHAD_CDQP_precision GALAHAD_CDQP_single
@@ -475,8 +517,11 @@
 #define GALAHAD_DLP_precision GALAHAD_DLP_single
 #define GALAHAD_DPS_precision GALAHAD_DPS_single
 #define GALAHAD_DQP_precision GALAHAD_DQP_single
+#define GALAHAD_NAGLIB_precision GALAHAD_NAGLIB_single
 #define GALAHAD_EKS_precision GALAHAD_EKS_single
+#define GALAHAD_TRAK_precision GALAHAD_TRAK_single
 #define GALAHAD_TREK_precision GALAHAD_TREK_single
+#define GALAHAD_NRAK_precision GALAHAD_NRAK_single
 #define GALAHAD_NREK_precision GALAHAD_NREK_single
 #define GALAHAD_EKRT_precision GALAHAD_EKRT_single
 #define GALAHAD_EXPO_precision GALAHAD_EXPO_single
@@ -496,6 +541,7 @@
 #define GALAHAD_GLRT_precision GALAHAD_GLRT_single
 #define GALAHAD_GLS_precision GALAHAD_GLS_single
 #define GALAHAD_GLTR_precision GALAHAD_GLTR_single
+#define GALAHAD_HIGHS_precision GALAHAD_HIGHS_single
 #define GALAHAD_ICFS_precision GALAHAD_ICFS_single
 #define GALAHAD_IR_precision GALAHAD_IR_single
 #define GALAHAD_ISM_precision GALAHAD_ISM_single
@@ -534,6 +580,7 @@
 #define GALAHAD_NLS_precision GALAHAD_NLS_single
 #define GALAHAD_NORMS_precision GALAHAD_NORMS_single
 #define GALAHAD_OPT_precision GALAHAD_OPT_single
+#define GALAHAD_OSQP_precision GALAHAD_OSQP_single
 #define GALAHAD_PDQP_precision GALAHAD_PDQP_single
 #define GALAHAD_PQP_precision GALAHAD_PQP_single
 #define GALAHAD_PRESOLVE_precision GALAHAD_PRESOLVE_single
@@ -544,6 +591,9 @@
 #define GALAHAD_QPC_precision GALAHAD_QPC_single
 #define GALAHAD_QPD_precision GALAHAD_QPD_single
 #define GALAHAD_QP_precision GALAHAD_QP_single
+#define GALAHAD_QPALM_precision GALAHAD_QPALM_single
+#define GALAHAD_QPOASES_precision GALAHAD_QPOASES_single
+#define GALAHAD_QPOASES_F_precision GALAHAD_QPOASES_F_single
 #define GALAHAD_QPP_precision GALAHAD_QPP_single
 #define GALAHAD_QPS_precision GALAHAD_QPS_single
 #define GALAHAD_QPT_precision GALAHAD_QPT_single
@@ -559,6 +609,9 @@
 #define GALAHAD_SSLS_precision GALAHAD_SSLS_single
 #define GALAHAD_SCALE_precision GALAHAD_SCALE_single
 #define GALAHAD_SCALING_precision GALAHAD_SCALING_single
+#define GALAHAD_SCS_precision GALAHAD_SCS_single
+#define GALAHAD_QPT_CLARABEL_precision GALAHAD_QPT_CLARABEL_single
+#define GALAHAD_QPT_SCS_precision GALAHAD_QPT_SCS_single
 #define GALAHAD_SCU_precision GALAHAD_SCU_single
 #define GALAHAD_SOLVER_precision GALAHAD_SOLVER_single
 #define GALAHAD_TR1_precision GALAHAD_TR1_single
@@ -610,6 +663,8 @@
 #define GALAHAD_USEBNLS_precision GALAHAD_USEBNLS_single
 #define GALAHAD_USEBQPB_precision GALAHAD_USEBQPB_single
 #define GALAHAD_USEBQP_precision GALAHAD_USEBQP_single
+#define GALAHAD_USEBPMPD_precision GALAHAD_USEBPMPD_single
+#define GALAHAD_USEBQPD_precision GALAHAD_USEBQPD_single
 #define GALAHAD_USECCQP_precision GALAHAD_USECCQP_single
 #define GALAHAD_USECDQP_precision GALAHAD_USECDQP_single
 #define GALAHAD_USECLLS_precision GALAHAD_USECLLS_single
@@ -620,8 +675,11 @@
 #define GALAHAD_USEDLP_precision GALAHAD_USEDLP_single
 #define GALAHAD_USEDPS_precision GALAHAD_USEDPS_single
 #define GALAHAD_USEDQP_precision GALAHAD_USEDQP_single
+#define GALAHAD_USENAGLIB_precision GALAHAD_USENAGLIB_single
 #define GALAHAD_USEEKS_precision GALAHAD_USEEKS_single
+#define GALAHAD_USETRAK_precision GALAHAD_USETRAK_single
 #define GALAHAD_USETREK_precision GALAHAD_USETREK_single
+#define GALAHAD_USENRAK_precision GALAHAD_USENRAK_single
 #define GALAHAD_USENREK_precision GALAHAD_USENREK_single
 #define GALAHAD_USEEKRT_precision GALAHAD_USEEKRT_single
 #define GALAHAD_USEEXPO_precision GALAHAD_USEEXPO_single
@@ -636,6 +694,7 @@
 #define GALAHAD_USEFUNNEL_precision GALAHAD_USEFUNNEL_single
 #define GALAHAD_USEGLRT_precision GALAHAD_USEGLRT_single
 #define GALAHAD_USEGLTR_precision GALAHAD_USEGLTR_single
+#define GALAHAD_USEHIGHS_precision GALAHAD_USEHIGHS_single
 #define GALAHAD_USEISM_precision GALAHAD_USEISM_single
 #define GALAHAD_USEL1QP_precision GALAHAD_USEL1QP_single
 #define GALAHAD_USEL2RT_precision GALAHAD_USEL2RT_single
@@ -652,6 +711,7 @@
 #define GALAHAD_USELSTR_precision GALAHAD_USELSTR_single
 #define GALAHAD_USEMIQR_precision GALAHAD_USEMIQR_single
 #define GALAHAD_USENLS_precision GALAHAD_USENLS_single
+#define GALAHAD_USEOSQP_precision GALAHAD_USEOSQP_single
 #define GALAHAD_USEPDQP_precision GALAHAD_USEPDQP_single
 #define GALAHAD_USEPQP_precision GALAHAD_USEPQP_single
 #define GALAHAD_USEPRESOLVE_precision GALAHAD_USEPRESOLVE_single
@@ -681,6 +741,7 @@
 #define GALAHAD_USETRS_precision GALAHAD_USETRS_single
 #define GALAHAD_USETRTN_precision GALAHAD_USETRTN_single
 #define GALAHAD_USETRU_precision GALAHAD_USETRU_single
+#define GALAHAD_USEUGO_precision GALAHAD_USEUGO_single
 #define GALAHAD_USEWARM_precision GALAHAD_USEWARM_single
 #define GALAHAD_USEWCP_precision GALAHAD_USEWCP_single
 #define LANCELOT_ASMBL_precision LANCELOT_ASMBL_single
@@ -709,6 +770,8 @@
 #define GALAHAD_BNLS_precision_ciface GALAHAD_BNLS_single_ciface
 #define GALAHAD_BQPB_precision_ciface GALAHAD_BQPB_single_ciface
 #define GALAHAD_BQP_precision_ciface GALAHAD_BQP_single_ciface
+#define GALAHAD_BPMPD_precision_ciface GALAHAD_BPMPD_single_ciface
+#define GALAHAD_BQPD_precision_ciface GALAHAD_BQPD_single_ciface
 #define GALAHAD_BSC_precision_ciface GALAHAD_BSC_single_ciface
 #define GALAHAD_CCQP_precision_ciface GALAHAD_CCQP_single_ciface
 #define GALAHAD_CLLS_precision_ciface GALAHAD_CLLS_single_ciface
@@ -726,6 +789,7 @@
 #define GALAHAD_GLRT_precision_ciface GALAHAD_GLRT_single_ciface
 #define GALAHAD_GLS_precision_ciface GALAHAD_GLS_single_ciface
 #define GALAHAD_GLTR_precision_ciface GALAHAD_GLTR_single_ciface
+#define GALAHAD_HIGHS_precision_ciface GALAHAD_HIGHS_single_ciface
 #define GALAHAD_IR_precision_ciface GALAHAD_IR_single_ciface
 #define GALAHAD_L1QP_precision_ciface GALAHAD_L1QP_single_ciface
 #define GALAHAD_L2RT_precision_ciface GALAHAD_L2RT_single_ciface
@@ -741,6 +805,7 @@
 #define GALAHAD_LSTR_precision_ciface GALAHAD_LSTR_single_ciface
 #define GALAHAD_NLS_precision_ciface GALAHAD_NLS_single_ciface
 #define GALAHAD_NODEND_precision_ciface GALAHAD_NODEND_single_ciface
+#define GALAHAD_NRAK_precision_ciface GALAHAD_NRAK_single_ciface
 #define GALAHAD_NREK_precision_ciface GALAHAD_NREK_single_ciface
 #define GALAHAD_PRESOL_precision_ciface GALAHAD_PRESOLVE_single_ciface
 #define GALAHAD_PSLS_precision_ciface GALAHAD_PSLS_single_ciface
@@ -771,12 +836,15 @@
 #define GALAHAD_SNLS_precision_ciface GALAHAD_SNLS_single_ciface
 #define GALAHAD_SLBLT_precision_ciface GALAHAD_SLBLT_single_ciface
 #define GALAHAD_TRB_precision_ciface GALAHAD_TRB_single_ciface
+#define GALAHAD_TRAK_precision_ciface GALAHAD_TRAK_single_ciface
 #define GALAHAD_TREK_precision_ciface GALAHAD_TREK_single_ciface
 #define GALAHAD_TRS_precision_ciface GALAHAD_TRS_single_ciface
 #define GALAHAD_TRU_precision_ciface GALAHAD_TRU_single_ciface
 #define GALAHAD_UGO_precision_ciface GALAHAD_UGO_single_ciface
 #define GALAHAD_ULS_precision_ciface GALAHAD_ULS_single_ciface
 #define GALAHAD_WCP_precision_ciface GALAHAD_WCP_single_ciface
+#define QPALM_TYPES_precision QPALM_TYPES_single
+#define QPOASES_TYPES_precision QPOASES_TYPES_single
 #define RUNARC_SIF_precision RUNARC_SIF_single
 #define RUNBGO_SIF_precision RUNBGO_SIF_single
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_single
@@ -798,6 +866,7 @@
 #define RUNFILTRANE_SIF_precision RUNFILTRANE_SIF_single
 #define RUNGLRT_SIF_precision RUNGLRT_SIF_single
 #define RUNGLTR_SIF_precision RUNGLTR_SIF_single
+#define RUNHIGHS_SIF_precision RUNHIGHS_SIF_single
 #define RUNL1QP_SIF_precision RUNL1QP_SIF_single
 #define RUNL2RT_SIF_precision RUNL2RT_SIF_single
 #define RUNLANCELOT_SIF_precision RUNLANCELOT_SIF_single
@@ -838,11 +907,15 @@
 #define RUNBARC_SIF_precision RUNBARC_SIF_single
 #define RUNFISQP_SIF_precision RUNFISQP_SIF_single
 #define RUNCOLT_SIF_precision RUNCOLT_SIF_single
+#define RUNOSQP_SIF_precision RUNOSQP_SIF_single
 #define RUNPDQP_SIF_precision RUNPDQP_SIF_single
 #define RUNTRACE_SIF_precision RUNTRACE_SIF_single
 #define RUNTRAL_SIF_precision RUNTRAL_SIF_single
+#define RUNNAGLIB_SIF_precision RUNNAGLIB_SIF_single
 #define RUNEKS_SIF_precision RUNEKS_SIF_single
+#define RUNTRAK_SIF_precision RUNTRAK_SIF_single
 #define RUNTREK_SIF_precision RUNTREK_SIF_single
+#define RUNNRAK_SIF_precision RUNNRAK_SIF_single
 #define RUNNREK_SIF_precision RUNNREK_SIF_single
 #define RUNEKRT_SIF_precision RUNEKRT_SIF_single
 #define RUNEXPO_SIF_precision RUNEXPO_SIF_single
@@ -878,5 +951,6 @@
 #define RUNQPB_QPLIB_precision RUNQPB_QPLIB_single
 #define RUNQPC_QPLIB_precision RUNQPC_QPLIB_single
 #define RUNQP_QPLIB_precision RUNQP_QPLIB_single
+#define SCS_TYPES_precision SCS_TYPES_single
 #endif
 #define c_precision c_float

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 11:57 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 07:55 GMT.
 
 #include "galahad_modules.h"
 
@@ -103,9 +103,9 @@
 !     Exit codes
 
       USE GALAHAD_SYMBOLS,                                                    &
-          OK                  => GALAHAD_SUCCESS,                             &
-          MEMORY_FULL         => GALAHAD_MEMORY_FULL,                         &
-          NOT_DIAGONAL        => GALAHAD_NOT_DIAGONAL
+          OK           => GALAHAD_SUCCESS,                                    &
+          MEMORY_FULL  => GALAHAD_MEMORY_FULL,                                &
+          NOT_DIAGONAL => GALAHAD_NOT_DIAGONAL
 
       IMPLICIT NONE
 
@@ -249,6 +249,7 @@
 !  problem name
 
         CHARACTER, ALLOCATABLE, DIMENSION( : ) :: name
+        CHARACTER ( len = 10 ) :: p_name = REPEAT( ' ', 10 )
 
 !  variable names
 
@@ -572,8 +573,8 @@
 
 !  Keyword known
 
-     CASE( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS',                       &
-           'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS', 'COORDINATE' )
+     CASE( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'SPARSE_BY_ROWS',     &
+           'SPARSE_BY_COLUMNS', 'COORDINATE' )
        QPT_keyword_A = .TRUE.
 
 !  Keyword unknown

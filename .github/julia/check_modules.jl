@@ -70,6 +70,12 @@ single_double_quadruple_modules = ["galahad_blas_interface",
                                    "galahad_spmf_interfaces",
                                    "galahad_topology",
                                    "galahad_topology_64",
+                                   # stand-ins for the Fortran interfaces of
+                                   # OSQP and QPALM (src/dum), compiled when
+                                   # these packages are not available; their
+                                   # names are fixed by the packages' authors
+                                   "osqp",
+                                   "qpalm_fiface",
                                    ]
 
 for (modules1, modules2, int1, int2, name) in modules_combinations

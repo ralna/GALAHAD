@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 3.1 - 20/08/2018 AT 16:50 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 07:03 GMT.
 
 ! *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
 !
@@ -20,13 +20,13 @@
 !
 !  to solve the quadratic program
 !   [ x, inform, aux ]
-!     = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control )
+!     = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control, solver )
 !
 !  Sophisticated usage -
 !
 !  to initialize data and control structures prior to solution
 !   [ control ]
-!     = galahad_qp( 'initial' )
+!     = galahad_qp( 'initial', solver )
 !
 !  to solve the quadratic program using existing data structures
 !   [ x, inform, aux ]
@@ -46,6 +46,12 @@
 !    x_u: the n-vector x_u. The value inf should be used for infinite bounds
 !
 !  Optional Input -
+!    solver, the name of the desired quadratic programming solver,
+!      one of 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp', 'bpmpd',
+!      'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
+!      'clarabel' or 'scs'; the default is 'qpc'. When using
+!      existing data structures, the solver is that given in the
+!      'initial' call
 !    control, a structure containing control parameters.
 !      The components are of the form control.value, where
 !      value is the name of the corresponding component of
@@ -123,7 +129,7 @@
       INTEGER * 4 :: i4
       mwSize :: h_arg, g_arg, f_arg, a_arg, cl_arg, cu_arg
       mwSize :: xl_arg, xu_arg, c_arg, x_arg, i_arg, aux_arg
-      mwSize :: s_len
+      mwSize :: s_len, s_arg
       mwPointer :: g_pr, f_pr, cl_pr, cu_pr, xl_pr, xu_pr
       mwPointer :: h_in, g_in, f_in, a_in, cl_in, cu_in, xl_in, xu_in
       mwPointer :: c_in
@@ -136,6 +142,7 @@
       INTEGER :: iores
 
       CHARACTER ( len = 8 ) :: mode
+      CHARACTER ( len = 20 ) :: solver = 'qpc' // REPEAT( ' ', 17 )
       TYPE ( QP_pointer_type ) :: QP_pointer
       INTEGER * 4, ALLOCATABLE, DIMENSION( : ) :: C_stat, B_stat
 
@@ -163,8 +170,22 @@
 
       IF ( mxIsChar( prhs( 1 ) ) ) THEN
         i = mxGetString( prhs( 1 ), mode, 8 )
-        IF ( .NOT. ( TRIM( mode ) == 'initial' .OR.                            &
-                     TRIM( mode ) == 'final' ) ) THEN
+
+!  initial entry, with an optional solver name as the second argument
+
+        IF ( TRIM( mode ) == 'initial' ) THEN
+          s_arg = 2
+          IF ( nrhs > s_arg )                                                  &
+            CALL mexErrMsgTxt( ' Too many input arguments to galahad_qp' )
+          IF ( nrhs == s_arg ) THEN
+            IF ( .NOT. mxIsChar( prhs( s_arg ) ) )                             &
+              CALL mexErrMsgTxt( ' second argument must be a string' )
+            solver = REPEAT( ' ', 20 )
+            i = mxGetString( prhs( s_arg ), solver, 20 )
+          ELSE
+            solver = 'qpc' // REPEAT( ' ', 17 )
+          END IF
+        ELSE IF ( TRIM( mode ) /= 'final' ) THEN
           IF ( nrhs < 2 )                                                      &
             CALL mexErrMsgTxt( ' Too few input arguments to galahad_qp' )
           h_arg = 2 ; g_arg = 3 ; f_arg = 4 ; a_arg = 5
@@ -179,9 +200,21 @@
           CALL mexErrMsgTxt( ' Too few input arguments to galahad_qp' )
         h_arg = 1 ; g_arg = 2 ; f_arg = 3 ; a_arg = 4 ;
         cl_arg = 5 ; cu_arg = 6 ; xl_arg = 7 ; xu_arg = 8 ; c_arg = 9
+        s_arg = 10
         x_arg = 1 ; i_arg = 2 ; aux_arg = 3
-        IF ( nrhs > c_arg )                                                    &
+        IF ( nrhs > s_arg )                                                    &
           CALL mexErrMsgTxt( ' Too many input arguments to galahad_qp' )
+
+!  check for a non-default solver
+
+        IF ( nrhs == s_arg ) THEN
+          IF ( .NOT. mxIsChar( prhs( s_arg ) ) )                               &
+            CALL mexErrMsgTxt( ' tenth argument must be a string' )
+          solver = REPEAT( ' ', 20 )
+          i = mxGetString( prhs( s_arg ), solver, 20 )
+        ELSE
+          solver = 'qpc' // REPEAT( ' ', 17 )
+        END IF
       END IF
 
       IF ( nlhs > 3 )                                                          &
@@ -191,7 +224,7 @@
 
       IF ( TRIM( mode ) == 'initial' .OR. TRIM( mode ) == 'all' ) THEN
         initial_set = .TRUE.
-        CALL QP_initialize( data, control, inform )
+        CALL QP_initialize( TRIM( solver ), data, control, inform )
         IF ( TRIM( mode ) == 'initial' ) THEN
           c_arg = 1
           IF ( nlhs > c_arg )                                                  &
@@ -212,10 +245,10 @@
         IF ( .NOT. initial_set )                                               &
           CALL mexErrMsgTxt( ' "initial" must be called first' )
 
-!  If the third argument is present, extract the input control data
+!  If the control argument is present, extract the input control data
 
         s_len = slen
-        IF ( nrhs == c_arg ) THEN
+        IF ( nrhs >= c_arg ) THEN
           c_in = prhs( c_arg )
           IF ( .NOT. mxIsStruct( c_in ) )                                      &
             CALL mexErrMsgTxt( ' last input argument must be a structure' )

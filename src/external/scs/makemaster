@@ -1,0 +1,183 @@
+#  Main body of the installation makefile for any optional SCS procedures
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2026-12-03
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  Libraries used. $(SCS) is -lgalahad_scs, dummy versions of the SCS
+#  functions, unless SCS is installed, see README.scs
+
+LIBS = -lgalahad $(HSL) $(SCS) $(LAPACK) $(BLAS)
+NLIBS = $(LIBS) -lgalahad_problem
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+SCS_DUMS = $(BASICSZ) $(SLGS)(dummy_scs.o)
+SCS_DUMD = $(BASICSZ) $(SLGD)(dummy_scs.o)
+SCS_DUMQ = $(BASICSZ) $(SLGQ)(dummy_scs.o)
+SCS_DUMS64 = $(BASICSZ) $(SLGS64)(dummy_scs.o)
+SCS_DUMD64 = $(BASICSZ) $(SLGD64)(dummy_scs.o)
+SCS_DUMQ64 = $(BASICSZ) $(SLGQ64)(dummy_scs.o)
+
+SCSS = $(SCS_DUMS) $(LGS)(scs_types.o) $(LGS)(scs_fortran.o) \
+         $(LGS)(scs.o)
+SCSD = $(SCS_DUMD) $(LGD)(scs_types.o) $(LGD)(scs_fortran.o) \
+         $(LGD)(scs.o)
+SCSQ = $(SCS_DUMQ) $(LGQ)(scs_types.o) $(LGQ)(scs_fortran.o) \
+         $(LGQ)(scs.o)
+SCSS64 = $(SCS_DUMS64) $(LGS64)(scs_types.o) $(LGS64)(scs_fortran.o) \
+         $(LGS64)(scs.o)
+SCSD64 = $(SCS_DUMD64) $(LGD64)(scs_types.o) $(LGD64)(scs_fortran.o) \
+         $(LGD64)(scs.o)
+SCSQ64 = $(SCS_DUMQ64) $(LGQ64)(scs_types.o) $(LGQ64)(scs_fortran.o) \
+         $(LGQ64)(scs.o)
+
+SCSST = $(SCSS) $(OBJ)/scst.o
+SCSDT = $(SCSD) $(OBJ)/scst.o
+SCSQT = $(SCSQ) $(OBJ)/scst.o
+SCSS64T = $(SCSS64) $(OBJ)/scst.o
+SCSD64T = $(SCSD64) $(OBJ)/scst.o
+SCSQ64T = $(SCSQ64) $(OBJ)/scst.o
+
+RSCST = $(OBJ)/scst.o -L$(OBJ) $(LIBS)
+
+#  scs
+
+scs_silent: scs_$(PRECIS)
+scs: scs_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: scs ($(PRECIS) $(SUCC)"
+scs_single: $(SCSS)
+	$(RANLIB) $(SLGS)
+scs_double: $(SCSD)
+	$(RANLIB) $(SLGD)
+scs_quadruple: $(SCSQ)
+	$(RANLIB) $(SLGQ)
+scs_single_64: $(SCSS64)
+	$(RANLIB) $(SLGS64)
+scs_double_64: $(SCSD64)
+	$(RANLIB) $(SLGD64)
+scs_quadruple_64: $(SCSQ64)
+	$(RANLIB) $(SLGQ64)
+
+#  tests
+
+scsst: $(SCSST)
+	echo " Exhaustive test of subroutine interface to scs"
+	cd ../scs ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_scs $(RSCST)
+	- ../scs/run_scs > ../scs/scsst.output 2>&1
+	cat ../scs/scsst.output
+	rm ../scs/run_scs
+
+scsdt: $(SCSDT)
+	echo " Exhaustive test of subroutine interface to scs"
+	cd ../scs ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_scs $(RSCST)
+	- ../scs/run_scs > ../scs/scsdt.output 2>&1
+	cat ../scs/scsdt.output
+	rm ../scs/run_scs
+
+scsqt: $(SCSQT)
+	echo " Exhaustive test of subroutine interface to scs"
+	cd ../scs ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_scs $(RSCST)
+	- ../scs/run_scs > ../scs/scsqt.output 2>&1
+	cat ../scs/scsqt.output
+	rm ../scs/run_scs
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+dummy_scs.o: $(SLG)(dummy_scs.o)
+
+$(SLG)(dummy_scs.o): ../../dum/dummy_scs.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy_scs"
+	$(CP) ../../dum/dummy_scs.F90 $(OBJ)/dummy_scs.F90
+	cd $(OBJ); $(FORTRAN) -o dummy_scs.o $(FFLAGS) dummy_scs.F90
+	cd $(OBJ); $(SARR) dummy_scs.o ; $(RM) dummy_scs.F90 dummy_scs.o
+	$(RANLIB) $(SLG)
+	@printf '[ OK ]\n'
+
+scs_types.o: $(LG)(scs_types.o)
+
+$(LG)(scs_types.o): ../scs/scs_types.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "scs_types"
+	$(CP) ../scs/scs_types.F90 $(OBJ)/scs_types.F90
+	cd $(OBJ); $(FORTRAN) -o scs_types.o $(FFLAGS) scs_types.F90
+	cd $(OBJ); $(ARR) scs_types.o ; $(RM) scs_types.F90 scs_types.o
+	$(RANLIB) $(LG)
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+scs_fortran.o: $(LG)(scs_fortran.o)
+
+$(LG)(scs_fortran.o): ../scs/scs_fortran.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "scs_fortran"
+	$(CP) ../scs/scs_fortran.F90 $(OBJ)/scs_fortran.F90
+	cd $(OBJ); $(FORTRAN) -o scs_fortran.o $(FFLAGS) scs_fortran.F90
+	cd $(OBJ); $(ARR) scs_fortran.o ; $(RM) scs_fortran.F90 scs_fortran.o
+	$(RANLIB) $(LG)
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+scs.o: $(LG)(scs.o)
+
+$(LG)(scs.o): ../scs/scs.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "scs"
+	$(CP) ../scs/scs.F90 $(OBJ)/scs.F90
+	cd $(OBJ); $(FORTRAN) -o scs.o $(FFLAGS) scs.F90
+	cd $(OBJ); $(ARR) scs.o ; $(RM) scs.F90 scs.o scst.o
+	$(RANLIB) $(LG)
+	$(RMOBFILE) qp_$(PRECIS).o
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+#  test programs
+
+scst.o: $(OBJ)/scst.o
+
+$(OBJ)/scst.o: ../scs/scst.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "scst  "
+	$(CP) ../scs/scst.F90 $(OBJ)/scst.F90
+	cd $(OBJ) ; $(FORTRAN) -o scst.o $(FFLAGSS) scst.F90
+	cd $(OBJ); $(RM) scst.F90
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(SLG) $(OBJ)/scst.o
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'

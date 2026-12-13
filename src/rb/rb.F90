@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6.0 - 2026-08-08 AT 10:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 15:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -19,12 +19,12 @@
   MODULE GALAHAD_RB_precision
 
     USE GALAHAD_KINDS_precision
-    USE GALAHAD_MU_precision, ONLY: SLBLT_MATRIX_UNSPECIFIED,                  &
-                                    SLBLT_MATRIX_REAL_RECT,                    &
-                                    SLBLT_MATRIX_REAL_UNSYM,                   &
-                                    SLBLT_MATRIX_REAL_SYM_PSDEF,               &
-                                    SLBLT_MATRIX_REAL_SYM_INDEF,               &
-                                    SLBLT_MATRIX_REAL_SKEW,                    &
+    USE GALAHAD_MU_precision, ONLY: MU_MATRIX_UNSPECIFIED,                     &
+                                    MU_MATRIX_REAL_RECT,                       &
+                                    MU_MATRIX_REAL_UNSYM,                      &
+                                    MU_MATRIX_REAL_SYM_PSDEF,                  &
+                                    MU_MATRIX_REAL_SYM_INDEF,                  &
+                                    MU_MATRIX_REAL_SKEW,                       &
                                     MU_half_to_full                       
     USE GALAHAD_RAND_precision, ONLY: RAND_random_state_lcg,                   &
                                       RAND_random_real_lcg
@@ -1167,17 +1167,17 @@
     INTEGER( ip_ ), INTENT( IN ) :: matrix_type
 
     SELECT CASE ( matrix_type )
-    CASE( SLBLT_MATRIX_UNSPECIFIED )
+    CASE( MU_MATRIX_UNSPECIFIED )
       matrix_type_to_sym = "r"
-    CASE( SLBLT_MATRIX_REAL_RECT )
+    CASE( MU_MATRIX_REAL_RECT )
       matrix_type_to_sym = "r"
-    CASE( SLBLT_MATRIX_REAL_UNSYM )
+    CASE( MU_MATRIX_REAL_UNSYM )
       matrix_type_to_sym = "u"
-    CASE( SLBLT_MATRIX_REAL_SYM_PSDEF )
+    CASE( MU_MATRIX_REAL_SYM_PSDEF )
       matrix_type_to_sym = "s"
-    CASE( SLBLT_MATRIX_REAL_SYM_INDEF )
+    CASE( MU_MATRIX_REAL_SYM_INDEF )
       matrix_type_to_sym = "s"
-    CASE( SLBLT_MATRIX_REAL_SKEW )
+    CASE( MU_MATRIX_REAL_SKEW )
       matrix_type_to_sym = "z"
     END SELECT
     RETURN
@@ -1195,15 +1195,15 @@
 
     SELECT CASE ( sym )
     CASE( "r" )
-      sym_to_matrix_type = SLBLT_MATRIX_REAL_RECT
+      sym_to_matrix_type = MU_MATRIX_REAL_RECT
     CASE( "s" )
-      sym_to_matrix_type = SLBLT_MATRIX_REAL_SYM_INDEF
+      sym_to_matrix_type = MU_MATRIX_REAL_SYM_INDEF
     CASE( "u" )
-      sym_to_matrix_type = SLBLT_MATRIX_REAL_UNSYM
+      sym_to_matrix_type = MU_MATRIX_REAL_UNSYM
     CASE( "z" )
-      sym_to_matrix_type = SLBLT_MATRIX_REAL_SKEW
+      sym_to_matrix_type = MU_MATRIX_REAL_SKEW
     CASE DEFAULT !  this should never happen
-      sym_to_matrix_type = SLBLT_MATRIX_UNSPECIFIED
+      sym_to_matrix_type = MU_MATRIX_UNSPECIFIED
     END SELECT
     RETURN
 

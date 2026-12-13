@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for dummy and basic GALAHAD packages
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2025-08-27
+#  This version: 2026-07-26
 
 #  include standard GALAHAD makefile definitions
 
@@ -15,6 +15,8 @@ DUMMYS = kinds_silent clock_silent extend_silent symbols_silent \
          lapack_inter_silent hsl_inter_silent \
          pardiso_silent mkl_pardiso_silent wsmp_silent \
          pastix_silent mpi_silent mumps_silent umfpack_silent \
+         bpmpd_silent bqpd_silent highs_silent naglib_silent \
+         osqp_silent qpalm_silent qpoases_silent \
          string_silent version_silent buildspec_silent
 
 CORE = $(DUMMYS) space_silent specfile_silent sort_silent norms_silent
@@ -512,6 +514,41 @@ $(M5LG)(metis5_adapter.o): ../external/metis/metis5_adapter.c
           $(RM) metis5_adapter.c metis5_adapter.o
 	@printf '[ OK ]\n'
 
+#  dummy_naglib package
+
+dummy_naglib_silent: $(NLG)(dummy_naglib_$(PRECIS).o)
+dummy_naglib: $(NLG)(dummy_naglib_$(PRECIS).o)
+	@printf ' %-21s\n' "GALAHAD: DUMMY compiled successfully"
+
+dummy_naglib.o: $(NLG)(dummy_naglib_$(PRECIS).o)
+
+$(NLG)(dummy_naglib_$(PRECIS).o): ../dum/dummy_naglib.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy_naglib"
+	$(CP) ../dum/dummy_naglib.F90 $(OBJ)/dummy_naglib.F90
+	cd $(OBJ); $(FORTRAN) -o dummy_naglib_$(PRECIS).o \
+           $(FFLAGSS) dummy_naglib.F90
+	cd $(OBJ); $(HARR) dummy_naglib_$(PRECIS).o ; \
+           $(RM) dummy_naglib.F90 dummy_naglib_$(PRECIS).o
+	$(RANLIB) $(NLG)
+	@printf '[ OK ]\n'
+
+#  dummy_highs package
+
+dummy_highs_silent: $(NLG)(dummy_highs_$(PRECIS).o)
+dummy_highs: $(NLG)(dummy_highs_$(PRECIS).o)
+	@printf ' %-21s\n' "GALAHAD: DUMMY compiled successfully"
+
+dummy_highs.o: $(NLG)(dummy_highs_$(PRECIS).o)
+
+$(NLG)(dummy_highs_$(PRECIS).o): ../dum/dummy_highs.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy_highs"
+	$(CP) ../dum/dummy_highs.F90 $(OBJ)/dummy_highs.F90
+	cd $(OBJ); $(FORTRAN) -o dummy_highs_$(PRECIS).o $(FFLAGSS) dummy_highs.F90
+	cd $(OBJ); $(HARR) dummy_highs_$(PRECIS).o ; \
+           $(RM) dummy_highs.F90 dummy_highs_$(PRECIS).o
+	$(RANLIB) $(NLG)
+	@printf '[ OK ]\n'
+
 #  nodend package
 
 nodend_silent:
@@ -525,6 +562,55 @@ mpi_silent:
 	( cd ../external/mpi ; $(MAKE) -f \
            $(GALAHAD)/makefiles/$(VERSION) mpi_silent \
            PRECIS=$(PRECIS) PWD=$(PWD)/../external/mpi )
+
+#  bpmpd package
+
+bpmpd_silent:
+	( cd ../external/bpmpd ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) bpmpd_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/bpmpd )
+
+#  bqpd package
+
+bqpd_silent:
+	( cd ../external/bqpd ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) bqpd_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/bqpd )
+
+#  highs package
+
+highs_silent:
+	( cd ../external/highs ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) highs_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/highs )
+
+#  naglib package
+
+naglib_silent:
+	( cd ../external/naglib ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) naglib_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/naglib )
+
+#  osqp package
+
+osqp_silent:
+	( cd ../external/osqp ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) osqp_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/osqp )
+
+#  qpalm package
+
+qpalm_silent:
+	( cd ../external/qpalm ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) qpalm_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/qpalm )
+
+#  qpoases package
+
+qpoases_silent:
+	( cd ../external/qpoases ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) qpoases_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/qpoases )
 
 #  pastix package
 

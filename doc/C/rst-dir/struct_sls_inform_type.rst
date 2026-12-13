@@ -71,7 +71,7 @@ sls_inform_type structure
 		struct ma86_info :ref:`ma86_info<doxid-structsls__inform__type_ma86_info>`;
 		struct ma87_info :ref:`ma87_info<doxid-structsls__inform__type_ma87_info>`;
 		struct ma97_info :ref:`ma97_info<doxid-structsls__inform__type_ma97_info>`;
-		struct slblt_inform :ref:`slblt_inform<doxid-structsls__inform__type_slblt_inform>`;
+		struct :ref:`slblt_inform_type<doxid-structslblt__inform__type>` :ref:`slblt_inform<doxid-structsls__inform__type_slblt_inform>`;
 		struct nodend_inform :ref:`nodend_inform<doxid-structsls__inform__type_nodend_inform>`;
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`mc61_info<doxid-structsls__inform__type_mc61_info>`[10];
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` :ref:`mc61_rinfo<doxid-structsls__inform__type_mc61_rinfo>`[15];
@@ -670,7 +670,7 @@ the output structure from ma97
 .. ref-code-block:: cpp
 	:class: doxyrest-title-code-block
 
-	struct slblt_inform_type slblt_inform
+	struct :ref:`slblt_inform_type<doxid-structslblt__inform__type>` slblt_inform
 
 the output structure from slblt
 

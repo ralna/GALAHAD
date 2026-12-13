@@ -42,7 +42,7 @@
 
 \newcommand{\libraryname}{GA\-LA\-H\-AD}
 %\newcommand{\releasename}{GALAHAD Optimization Library version $2.\epsilon$}
-\newcommand{\releasename}{GALAHAD Optimization Library version $5.5$}
+\newcommand{\releasename}{GALAHAD Optimization Library version $5.6$}
 
 \newcommand\@ptsize{}
 \newif\if@restonecol
@@ -717,6 +717,7 @@ See {\tt https://www.galahad.rl.ac.uk/download/} for full details.}}
 %  Specifics
 
 \newcommand{\itt}[1]{\item[\tt #1]}
+\newcommand{\ittc}[1]{\item[{\tt #1},]}
 \newcommand{\itte}[1]{\item[\tt #1$^{\ddagger}$]}
 \newcommand{\ittf}[1]{\item[\tt \parbox{7mm}{{#1}}]}
 \newcommand{\ittt}[1]{\item[\tt #1]\hspace*{-2mm}}
@@ -851,8 +852,8 @@ See {\tt https://www.galahad.rl.ac.uk/download/} for full details.}}
 \newcommand{\galio}{\item[Input/output:]}
 \newcommand{\galrestrictions}{\item[Restrictions:]}
 \newcommand{\galportability}{\item[Portability:]}
-\newcommand{\galreference}{\vspace*{5mm} \noindent {\large {\bf Reference:} }}
-\newcommand{\galreferences}{\vspace*{5mm} \noindent {\large {\bf References:} }}
+\newcommand{\galreference}{\vspace*{5mm} \noindent {\large {\bf Reference:} }\label{galreference}}
+\newcommand{\galreferences}{\vspace*{5mm} \noindent {\large {\bf References:} }\label{galreferences}}
 
 % data types
 
@@ -1082,6 +1083,8 @@ See {\tt https://www.galahad.rl.ac.uk/download/} for full details.}}
 \newcommand{\galerryunallocated}{-54}
 \newcommand{\galerrzunallocated}{-55}
 \newcommand{\galerrmetismemory}{-57}
+\newcommand{\galerrsingular}{-58}
+\newcommand{\galerrfactorizationtype}{-59}
 \newcommand{\galerrscale}{-61}
 \newcommand{\galerrpresolve}{-62}
 \newcommand{\galerrqpa}{-63}

@@ -1,0 +1,171 @@
+#  Main body of the installation makefile for any optional Clarabel procedures
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2026-12-03
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  Libraries used. $(CLARABEL) contains -lgalahad_clarabel, the C interface
+#  to Clarabel, followed (if Clarabel is installed) by Clarabel's own library
+
+LIBS = -lgalahad $(HSL) $(CLARABEL) $(LAPACK) $(BLAS)
+NLIBS = $(LIBS) -lgalahad_problem
+
+#  the C interface galahad_clarabel.c is compiled against Clarabel's header
+#  clarabel.h, in the directory $(CLARABELINCLUDE), if this is set, and
+#  as a dummy otherwise. NB. after changing CLARABELINCLUDE, issue
+#  "make clean" here so that the C interface is recompiled
+
+ifeq "$(strip $(CLARABELINCLUDE))" ""
+  CLARABELFLAGS = -DDUMMY_CLARABEL
+else
+  CLARABELFLAGS = -I$(CLARABELINCLUDE)
+endif
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+CLARABEL_CS = $(BASICSZ) $(CLLGS)(galahad_clarabel.o)
+CLARABEL_CD = $(BASICSZ) $(CLLGD)(galahad_clarabel.o)
+CLARABEL_CQ = $(BASICSZ) $(CLLGQ)(galahad_clarabel.o)
+CLARABEL_CS64 = $(BASICSZ) $(CLLGS64)(galahad_clarabel.o)
+CLARABEL_CD64 = $(BASICSZ) $(CLLGD64)(galahad_clarabel.o)
+CLARABEL_CQ64 = $(BASICSZ) $(CLLGQ64)(galahad_clarabel.o)
+
+CLARABELS = $(CLARABEL_CS) $(LGS)(clarabel.o)
+CLARABELD = $(CLARABEL_CD) $(LGD)(clarabel.o)
+CLARABELQ = $(CLARABEL_CQ) $(LGQ)(clarabel.o)
+CLARABELS64 = $(CLARABEL_CS64) $(LGS64)(clarabel.o)
+CLARABELD64 = $(CLARABEL_CD64) $(LGD64)(clarabel.o)
+CLARABELQ64 = $(CLARABEL_CQ64) $(LGQ64)(clarabel.o)
+
+CLARABELST = $(CLARABELS) $(OBJ)/clarabelt.o
+CLARABELDT = $(CLARABELD) $(OBJ)/clarabelt.o
+CLARABELQT = $(CLARABELQ) $(OBJ)/clarabelt.o
+CLARABELS64T = $(CLARABELS64) $(OBJ)/clarabelt.o
+CLARABELD64T = $(CLARABELD64) $(OBJ)/clarabelt.o
+CLARABELQ64T = $(CLARABELQ64) $(OBJ)/clarabelt.o
+
+RCLARABELT = $(OBJ)/clarabelt.o -L$(OBJ) $(LIBS)
+
+#  clarabel
+
+clarabel_silent: clarabel_$(PRECIS)
+clarabel: clarabel_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: clarabel ($(PRECIS) $(SUCC)"
+clarabel_single: $(CLARABELS)
+	$(RANLIB) $(CLLGS)
+clarabel_double: $(CLARABELD)
+	$(RANLIB) $(CLLGD)
+clarabel_quadruple: $(CLARABELQ)
+	$(RANLIB) $(CLLGQ)
+clarabel_single_64: $(CLARABELS64)
+	$(RANLIB) $(CLLGS64)
+clarabel_double_64: $(CLARABELD64)
+	$(RANLIB) $(CLLGD64)
+clarabel_quadruple_64: $(CLARABELQ64)
+	$(RANLIB) $(CLLGQ64)
+
+#  tests
+
+clarabelst: $(CLARABELST)
+	echo " Exhaustive test of subroutine interface to clarabel"
+	cd ../clarabel ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) \
+                       -o run_clarabel $(RCLARABELT)
+	- ../clarabel/run_clarabel > ../clarabel/clarabelst.output 2>&1
+	cat ../clarabel/clarabelst.output
+	rm ../clarabel/run_clarabel
+
+clarabeldt: $(CLARABELDT)
+	echo " Exhaustive test of subroutine interface to clarabel"
+	cd ../clarabel ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) \
+                       -o run_clarabel $(RCLARABELT)
+	- ../clarabel/run_clarabel > ../clarabel/clarabeldt.output 2>&1
+	cat ../clarabel/clarabeldt.output
+	rm ../clarabel/run_clarabel
+
+clarabelqt: $(CLARABELQT)
+	echo " Exhaustive test of subroutine interface to clarabel"
+	cd ../clarabel ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) \
+                       -o run_clarabel $(RCLARABELT)
+	- ../clarabel/run_clarabel > ../clarabel/clarabelqt.output 2>&1
+	cat ../clarabel/clarabelqt.output
+	rm ../clarabel/run_clarabel
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+galahad_clarabel.o: $(CLLG)(galahad_clarabel.o)
+
+$(CLLG)(galahad_clarabel.o): ../clarabel/galahad_clarabel.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_clarabel"
+	$(CP) ../clarabel/galahad_clarabel.c $(OBJ)/galahad_clarabel.c
+	cd $(OBJ); $(CC) -o galahad_clarabel.o $(CFLAGS) $(CLARABELFLAGS) \
+                   galahad_clarabel.c
+	cd $(OBJ); $(CLARR) galahad_clarabel.o ; \
+          $(RM) galahad_clarabel.c galahad_clarabel.o
+	$(RANLIB) $(CLLG)
+	@printf '[ OK ]\n'
+
+clarabel.o: $(LG)(clarabel.o)
+
+$(LG)(clarabel.o): ../clarabel/clarabel.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "clarabel"
+	$(CP) ../clarabel/clarabel.F90 $(OBJ)/clarabel.F90
+	cd $(OBJ); $(FORTRAN) -o clarabel.o $(FFLAGS) clarabel.F90
+	cd $(OBJ); $(ARR) clarabel.o ; $(RM) clarabel.F90 clarabel.o clarabelt.o
+	$(RANLIB) $(LG)
+	$(RMOBFILE) qp_$(PRECIS).o
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+#  test programs
+
+clarabelt.o: $(OBJ)/clarabelt.o
+
+$(OBJ)/clarabelt.o: ../clarabel/clarabelt.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "clarabelt  "
+	$(CP) ../clarabel/clarabelt.F90 $(OBJ)/clarabelt.F90
+	cd $(OBJ) ; $(FORTRAN) -o clarabelt.o $(FFLAGSS) clarabelt.F90
+	cd $(OBJ); $(RM) clarabelt.F90
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(CLLG) $(OBJ)/clarabelt.o
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 07:55 GMT.
 
 #include "galahad_modules.h"
 
@@ -442,7 +442,7 @@
 
      CHARACTER :: string_scalar
 
-!  See if the current letter is lower case. If so replace it by its
+!  See if the current letter is upper case. If so replace it by its
 !  lower case counterpart
 
      string_scalar = string( 1 )

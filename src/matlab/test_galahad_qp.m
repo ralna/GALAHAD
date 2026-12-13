@@ -29,7 +29,7 @@ end
 
 [ control ] = galahad_qp( 'initial' );
 %control.print_level = 1;
-%control.quadratic_programming_solver = 'qpb';
+% to use, e.g., qpb: [ control ] = galahad_qp( 'initial', 'qpb' );
 %control.QPC_control.QPB_control.SBLS_control.preconditioner = 5 ;
 %control.QPB_control.SBLS_control.preconditioner = 5 ;
 
@@ -49,18 +49,20 @@ for i = 1:n
  H(i,i) = i ;
 end
 
-control.quadratic_programming_solver = 'cdqp';
+% solve the convex examples with cdqp, given as the last argument
 %control.QPC_control.QPB_control.SBLS_control.preconditioner = 5 ;
 %control.QPB_control.SBLS_control.preconditioner = 5 ;
 
 fprintf('solve dense convex example \n')
-[ x, inform, aux ] = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control ) ;
+[ x, inform, aux ] = galahad_qp( H, g, f, A, c_l, c_u, x_l, x_u, control, ...
+                               'cdqp' ) ;
 disp( sprintf( '%s %13.6e %s %2.0f', ...
   ' - qp: optimal f =', inform.obj, '- status =', inform.status ) )
 
 fprintf('solve sparse convex example \n')
 SH = sparse(H) ;
 SA = sparse(A) ;
-[ x, inform, aux ] = galahad_qp( SH, g, f, SA, c_l, c_u, x_l, x_u, control ) ;
+[ x, inform, aux ] = galahad_qp( SH, g, f, SA, c_l, c_u, x_l, x_u, control, ...
+                               'cdqp' ) ;
 disp( sprintf( '%s %13.6e %s %2.0f', ...
   ' - qp: optimal f =', inform.obj, '- status =', inform.status ) )

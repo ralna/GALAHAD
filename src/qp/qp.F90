@@ -1,14 +1,15 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 12:16 GMT.
 
 #include "galahad_modules.h"
 
-!-*-*-*-*-*-*-*-*-*-  G A L A H A D _ Q P    M O D U L E  -*-*-*-*-*-*-*-*-
+!-*-*-*-*-*-*-*-*-*-*-  G A L A H A D _ Q P    M O D U L E  -*-*-*-*-*-*-*-*-*-
 
 !  Copyright reserved, Gould/Orban/Toint, for GALAHAD productions
 !  Principal author: Nick Gould
 
 !  History -
 !   originally released in GALAHAD Version 2.4. January 5th 2011
+!   expanded to handle multiple external solvers, Version 5.6, July 28th 2026
 
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
@@ -33,41 +34,140 @@
 !     | for some posibly indefinite Hessian H or     |
 !     | (possibly zero) diagonal matrix W using a    |
 !     | variety of methods. This provides a generic  |
-!     | interface to all GALAHAD QP routines         |
+!     | interface to all GALAHAD and many other      |
+!     | external (if they are available) QP routines |
 !     |                                              |
 !     ------------------------------------------------
 
-      USE GALAHAD_KINDS_precision
-      USE GALAHAD_CLOCK
-      USE GALAHAD_SYMBOLS, ACTIVE => GALAHAD_ACTIVE, TRACE => GALAHAD_TRACE,   &
-                           DEBUG => GALAHAD_DEBUG
-      USE GALAHAD_SPACE_precision
-      USE GALAHAD_SPECFILE_precision
-      USE GALAHAD_QPT_precision
-      USE GALAHAD_QPD_precision, QP_data_type => QPD_data_type
+      USE GALAHAD_KINDS_precision, ONLY: i4_, ip_, rp_
+      USE GALAHAD_CLOCK, ONLY: CLOCK_time
+      USE GALAHAD_STRING, ONLY: STRING_lower_word
+      USE GALAHAD_SYMBOLS, ONLY: ACTIVE => GALAHAD_ACTIVE,                     &
+                                 GALAHAD_ok,                                   &
+                                 GALAHAD_error_allocate,                       &
+                                 GALAHAD_error_deallocate,                     &
+                                 GALAHAD_error_restrictions,                   &
+                                 GALAHAD_error_primal_infeasible,              &
+                                 GALAHAD_error_factorization,                  &
+                                 GALAHAD_error_unbounded,                      &
+                                 GALAHAD_error_ill_conditioned,                &
+                                 GALAHAD_no_progress,                          &
+                                 GALAHAD_error_tiny_step,                      &
+                                 GALAHAD_error_max_iterations,                 &
+                                 GALAHAD_error_inertia,                        &
+                                 GALAHAD_error_scale,                          &
+                                 GALAHAD_error_real_ws,                        &
+                                 GALAHAD_error_presolve,                       &
+                                 GALAHAD_error_qpa,                            &
+                                 GALAHAD_error_qpb,                            &
+                                 GALAHAD_error_qpc,                            &
+                                 GALAHAD_error_cqp,                            &
+                                 GALAHAD_error_dqp,                            &
+                                 GALAHAD_error_cdqp,                           &
+                                 GALAHAD_error_unknown_solver,                 &
+                                 GALAHAD_error_file,                           &
+                                 GALAHAD_error_io,                             &
+                                 GALAHAD_error_bpmpd,                          &
+                                 GALAHAD_error_bqpd,                           &
+                                 GALAHAD_error_clarabel,                       &
+                                 GALAHAD_error_highs,                          &
+                                 GALAHAD_error_naglib,                         &
+                                 GALAHAD_error_osqp,                           &
+                                 GALAHAD_error_qpalm,                          &
+                                 GALAHAD_error_qpoases,                        &
+                                 GALAHAD_error_scs,                            &
+                                 GALAHAD_warning_inaccurate_solution,          &
+                                 GALAHAD_unavailable_solver,                   &
+                                 GALAHAD_no_licence 
+      USE GALAHAD_SPACE_precision, ONLY: SPACE_resize_array, SPACE_dealloc_array
+      USE GALAHAD_SPECFILE_precision, ONLY: SPECFILE_item_type, SPECFILE_read, &
+                                            SPECFILE_assign_value
+      USE GALAHAD_SMT_precision, ONLY: SMT_type, SMT_get, SMT_put
+      USE GALAHAD_QPT_precision, ONLY: QPT_problem_type, QPT_keyword_A,        &
+                                       QPT_keyword_H, QPT_summarize_problem
+      USE GALAHAD_QPD_precision, ONLY: QPD_data_type, QPD_SIF
       USE GALAHAD_SORT_precision, ONLY: SORT_reorder_by_rows
-      USE GALAHAD_SCALE_precision
-      USE GALAHAD_PRESOLVE_precision
+      USE GALAHAD_SCALE_precision, ONLY: SCALE_control_type,                   &
+                                         SCALE_inform_type,                    &
+                                         SCALE_initialize,                     &
+                                         SCALE_read_specfile,                  &
+                                         SCALE_get, SCALE_apply,               &
+                                         SCALE_recover, SCALE_terminate
+      USE GALAHAD_PRESOLVE_precision, ONLY: PRESOLVE_control_type,             &
+                                            PRESOLVE_inform_type,              &
+                                            PRESOLVE_initialize,               &
+                                            PRESOLVE_read_specfile,            &
+                                            PRESOLVE_apply, PRESOLVE_restore,  &
+                                            PRESOLVE_terminate
       USE GALAHAD_MOP_precision, ONLY: mop_AX
-      USE GALAHAD_QPA_precision
-      USE GALAHAD_QPB_precision
-      USE GALAHAD_QPC_precision
-      USE GALAHAD_CQP_precision
-      USE GALAHAD_DQP_precision
-      USE GALAHAD_CDQP_precision
+      USE GALAHAD_CONVERT_precision
+      USE GALAHAD_QPA_precision, ONLY: QPA_control_type, QPA_inform_type,      &
+                                       QPA_initialize, QPA_read_specfile,      &
+                                       QPA_solve, QPA_terminate
+      USE GALAHAD_QPB_precision, ONLY: QPB_control_type, QPB_inform_type,      &
+                                       QPB_initialize, QPB_read_specfile,      &
+                                       QPB_solve, QPB_terminate
+      USE GALAHAD_QPC_precision, ONLY: QPC_control_type, QPC_inform_type,      &
+                                       QPC_initialize, QPC_read_specfile,      &
+                                       QPC_solve, QPC_terminate
+      USE GALAHAD_CQP_precision, ONLY: CQP_control_type, CQP_inform_type,      &
+                                       CQP_initialize, CQP_read_specfile,      &
+                                       CQP_solve, CQP_terminate
+      USE GALAHAD_DQP_precision, ONLY: DQP_control_type, DQP_inform_type,      &
+                                       DQP_initialize, DQP_read_specfile,      &
+                                       DQP_solve, DQP_terminate
+      USE GALAHAD_CDQP_precision, ONLY: CDQP_control_type, CDQP_inform_type,   &
+                                        CDQP_initialize, CDQP_read_specfile,   &
+                                        CDQP_solve, CDQP_terminate
       USE GALAHAD_LMS_precision, ONLY: LMS_apply_lbfgs
+      USE GALAHAD_BPMPD_precision, ONLY: BPMPD_data_type, BPMPD_control_type,  &
+                                        BPMPD_inform_type, BPMPD_initialize,   &
+                                        BPMPD_solve, BPMPD_terminate
+      USE GALAHAD_BQPD_precision, ONLY: BQPD_data_type, BQPD_control_type,     &
+                                        BQPD_inform_type, BQPD_initialize,     &
+                                        BQPD_solve, BQPD_terminate
+      USE GALAHAD_HIGHS_precision, ONLY: HIGHS_data_type, HIGHS_control_type,  &
+                                         HIGHS_inform_type, HIGHS_initialize,  &
+                                         HIGHS_solve, HIGHS_terminate
+      USE GALAHAD_NAGLIB_precision, ONLY: E04NQF_control_type,                 &
+                                          E04NQF_inform_type,                  &
+                                          E04NQF_data_type, E04NQF_initialize, &
+                                          E04NQF_solve, E04NQF_terminate
+!                                          E04NPF, E04NQF, E04NRF, E04NTF,     &
+!                                          X04AAF, X04ACF, X04ADF,             &
+!                                          E04NQF_transfer_control
+      USE GALAHAD_OSQP_precision, ONLY: OSQP_data_type, OSQP_control_type,     &
+                                        OSQP_inform_type, OSQP_initialize,     &
+                                        OSQP_solve, OSQP_terminate
+      USE GALAHAD_QPALM_precision, ONLY: QPALM_data_type, QPALM_control_type,  &
+                                         QPALM_inform_type, QPALM_initialize,  &
+                                         QPALM_solve, QPALM_terminate
+      USE GALAHAD_QPOASES_precision, ONLY: QPOASES_data_type,                  &
+                                           QPOASES_control_type,               &
+                                           QPOASES_inform_type,                &
+                                           QPOASES_initialize,                 &
+                                           QPOASES_solve, QPOASES_terminate
+      USE GALAHAD_QPT_CLARABEL_precision, ONLY: CLARABEL_data_type,            &
+                                                CLARABEL_control_type,         &
+                                                CLARABEL_inform_type,          &
+                                                CLARABEL_initialize,           &
+                                                CLARABEL_solve,                &
+                                                CLARABEL_terminate
+      USE GALAHAD_QPT_SCS_precision, ONLY: SCS_data_type, SCS_control_type,    &
+                                           SCS_inform_type, SCS_initialize,    &
+                                           SCS_solve, SCS_terminate
 
-      IMPLICIT NONE
+      IMPLICIT NONE ( TYPE, EXTERNAL )
 
-      PRIVATE
+      PRIVATE 
       PUBLIC :: QP_initialize, QP_read_specfile, QP_solve,                     &
-                QP_terminate, QPT_problem_type, SMT_type, SMT_put, SMT_get,    &
-                QP_data_type
+                QP_terminate, QPT_problem_type, SMT_type, SMT_get, SMT_put
 
 !----------------------
 !   P a r a m e t e r s
 !----------------------
 
+      INTEGER ( KIND = ip_ ), PARAMETER :: len_solver = 20
       REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
       REAL ( KIND = rp_ ), PARAMETER :: half = 0.5_rp_
       REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
@@ -75,6 +175,7 @@
       REAL ( KIND = rp_ ), PARAMETER :: ten = 10.0_rp_
       REAL ( KIND = rp_ ), PARAMETER :: infinity = HUGE( one )
       REAL ( KIND = rp_ ), PARAMETER :: epsmch = EPSILON( one )
+      REAL ( KIND = rp_ ), PARAMETER :: f_min = - ten ** 20
 
 !-------------------------------------------------
 !  D e r i v e d   t y p e   d e f i n i t i o n s
@@ -141,12 +242,6 @@
 
         LOGICAL :: generate_sif_file = .FALSE.
 
-!  quadratic programming solver. Possible values are
-!   qpa, qpb, qpc, cqp, dqp, cdqp
-
-        CHARACTER ( LEN = 30 ) :: quadratic_programming_solver =               &
-           "qpc" // REPEAT( ' ', 27 )
-
 !  name of generated SIF file containing input problem
 
         CHARACTER ( LEN = 30 ) :: sif_file_name =                              &
@@ -190,7 +285,43 @@
 
         TYPE ( CDQP_control_type ) :: CDQP_control
 
-      END TYPE
+!  control parameters for BPMPD
+
+        TYPE ( BPMPD_control_type ) :: BPMPD_control
+
+!  control parameters for BQPD
+
+        TYPE ( BQPD_control_type ) :: BQPD_control
+
+!  control parameters for E04NQF
+
+        TYPE ( E04NQF_control_type ) :: E04NQF_control
+
+!  control parameters for HIGHS
+
+        TYPE ( HIGHS_control_type ) :: HIGHS_control
+
+!  control parameters for OSQP
+
+        TYPE ( OSQP_control_type ) :: OSQP_control
+
+!  control parameters for QPALM
+
+        TYPE ( QPALM_control_type ) :: QPALM_control
+
+!  control parameters for QPOASES
+
+        TYPE ( QPOASES_control_type ) :: QPOASES_control
+
+!  control parameters for CLARABEL
+
+        TYPE ( CLARABEL_control_type ) :: CLARABEL_control
+
+!  control parameters for SCS
+
+        TYPE ( SCS_control_type ) :: SCS_control
+
+      END TYPE QP_control_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
 !   time derived type with component defaults
@@ -230,7 +361,7 @@
 
         REAL ( KIND = rp_ ) :: clock_solve = 0.0
 
-      END TYPE
+      END TYPE QP_time_type
 
 !  - - - - - - - - - - - - - - - - - - - - - - -
 !   inform derived type with component defaults
@@ -267,6 +398,12 @@
 
         REAL ( KIND = rp_ ) :: complementary_slackness = HUGE( one )
 
+!  the number of "iterations" required by the selected solver. For QPC and
+!  CDQP, this is the sum of the iterations performed by their component
+!  solvers (QPA, QPB and CQP for QPC, CQP and DQP for CDQP)
+
+        INTEGER ( KIND = ip_ ) :: iter = - 1
+
 !  timings (see above)
 
         TYPE ( QP_time_type ) :: time
@@ -302,13 +439,95 @@
 !  inform parameters for CDQP
 
         TYPE ( CDQP_inform_type ) :: CDQP_inform
-      END TYPE
+
+!  inform parameters for BPMPD
+
+        TYPE ( BPMPD_inform_type ) :: BPMPD_inform
+
+!  inform parameters for BQPD
+
+        TYPE ( BQPD_inform_type ) :: BQPD_inform
+
+!  inform parameters for E04NQF
+
+        TYPE ( E04NQF_inform_type ) :: E04NQF_inform
+
+!  inform parameters for HiGHS
+
+        TYPE ( HIGHS_inform_type ) :: HIGHS_inform
+
+!  inform parameters for OSQP
+
+        TYPE ( OSQP_inform_type ) :: OSQP_inform
+
+!  inform parameters for QPALM
+
+        TYPE ( QPALM_inform_type ) :: QPALM_inform
+
+!  inform parameters for QPOASES
+
+        TYPE ( QPOASES_inform_type ) :: QPOASES_inform
+
+!  inform parameters for CLARABEL
+
+        TYPE ( CLARABEL_inform_type ) :: CLARABEL_inform
+
+!  inform parameters for SCS
+
+        TYPE ( SCS_inform_type ) :: SCS_inform
+
+      END TYPE QP_inform_type
+
+!  - - - - - - - - - - - - - - - - - - - - --
+!   extended data derived type for CLARABEL
+!  - - - - - - - - - - - - - - - - - - - - -
+
+      TYPE, PUBLIC :: QP_CLARABEL_data_type
+        LOGICAL :: original_a, original_h
+        LOGICAL :: new_structure = .TRUE.
+        TYPE ( SMT_type ) :: A, H
+      END TYPE QP_CLARABEL_data_type
+
+!  - - - - - - - - - - - - - - - - - -
+!   extended data derived type for SCS
+!  - - - - - - - - - - - - - - - - - -
+
+      TYPE, PUBLIC :: QP_SCS_data_type
+        LOGICAL :: original_a, original_h
+        LOGICAL :: new_structure = .TRUE.
+        TYPE ( SMT_type ) :: A, H
+      END TYPE QP_SCS_data_type
+
+!  - - - - - - - - - - - - - - - - - - - - - - 
+!   data derived type with component defaults
+!  - - - - - - - - - - - - - - - - - - - - - -
+
+      TYPE, PUBLIC :: QP_data_type
+        CHARACTER ( LEN = 20 ) :: qp_solver = "qpc" // REPEAT( ' ', 17 )
+!       CHARACTER ( LEN = 30 ) :: a_format = "COORDINATE" // REPEAT( ' ', 20 )
+!       CHARACTER ( LEN = 30 ) :: h_format = "COORDINATE" // REPEAT( ' ', 20 )
+
+!  name of linear solver used
+
+        INTEGER ( KIND = ip_ ) :: len_solver = len_solver
+        CHARACTER ( LEN = len_solver ) :: solver = REPEAT( ' ', len_solver )
+        TYPE ( QPD_data_type ) :: QPD_data
+        TYPE ( BPMPD_data_type ) :: BPMPD_data
+        TYPE ( BQPD_data_type ) :: BQPD_data
+        TYPE ( E04NQF_data_type ) :: E04NQF_data
+        TYPE ( HIGHS_data_type ) :: HIGHS_data
+        TYPE ( OSQP_data_type ) :: OSQP_data
+        TYPE ( QPALM_data_type ) :: QPALM_data
+        TYPE ( QPOASES_data_type ) :: QPOASES_data
+        TYPE ( CLARABEL_data_type ) :: CLARABEL_data
+        TYPE ( SCS_data_type ) :: SCS_data
+      END TYPE QP_data_type
 
    CONTAINS
 
 !-*-*-*-*-*-   Q P _ I N I T I A L I Z E   S U B R O U T I N E   -*-*-*-*-*
 
-      SUBROUTINE QP_initialize( data, control, inform )
+      SUBROUTINE QP_initialize( solver, data, control, inform )
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 !
@@ -324,30 +543,132 @@
 !
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 
+      CHARACTER ( LEN = * ), INTENT( IN ) :: solver
       TYPE ( QP_data_type ), INTENT( INOUT ) :: data
       TYPE ( QP_control_type ), INTENT( OUT ) :: control
       TYPE ( QP_inform_type ), INTENT( OUT ) :: inform
 
 !  Set control parameters
 
-      CALL SCALE_initialize( data%SCALE_data ,control%SCALE_control,           &
+      CALL SCALE_initialize( data%QPD_data%SCALE_data, control%SCALE_control,  &
                              inform%SCALE_inform )
       control%SCALE_control%prefix    = '" - SCALE:"                   '
       CALL PRESOLVE_initialize( control%PRESOLVE_control,                      &
-                                inform%PRESOLVE_inform, data%PRESOLVE_data )
+                                inform%PRESOLVE_inform,                        &
+                                data%QPD_data%PRESOLVE_data )
 !     control%PRESOLVE_control%prefix = '" - PRESOLVE:"                '
-      CALL QPA_initialize( data, control%QPA_control, inform%QPA_inform )
-      control%QPA_control%prefix = '" - QPA:"                     '
-      CALL QPB_initialize( data, control%QPB_control, inform%QPB_inform )
-      control%QPB_control%prefix = '" - QPB:"                     '
-      CALL QPC_initialize( data, control%QPC_control, inform%QPC_inform  )
-      control%QPC_control%prefix = '" - QPC:"                     '
-      CALL CQP_initialize( data, control%CQP_control, inform%CQP_inform  )
-      control%CQP_control%prefix = '" - CQP:"                     '
-      CALL DQP_initialize( data, control%DQP_control, inform%DQP_inform  )
-      control%DQP_control%prefix = '" - DQP:"                     '
-      CALL CDQP_initialize( data, control%CDQP_control, inform%CDQP_inform  )
-      control%CQP_control%prefix = '" - CDQP:"                    '
+
+!  initialize solver-specific controls
+
+!  record the name of the solver, in lower case so that it may be given
+!  in either case
+
+      data%len_solver = MIN( LEN_TRIM( solver ), len_solver )
+      data%solver = REPEAT( ' ', len_solver )
+      data%solver( 1 : data%len_solver ) = solver( 1 : data%len_solver )
+      CALL STRING_lower_word( data%solver )
+      SELECT CASE( TRIM( data%solver ) )
+
+!  = QPA =
+
+      CASE ( 'qpa', 'QPA' )
+        CALL QPA_initialize( data%QPD_data, control%QPA_control,               &
+                             inform%QPA_inform )
+        control%QPA_control%prefix = '" - QPA:"                     '
+      
+!  = QPB =
+
+      CASE ( 'qpb', 'QPB' )
+        CALL QPB_initialize( data%QPD_data, control%QPB_control,               &
+                             inform%QPB_inform )
+        control%QPB_control%prefix = '" - QPB:"                     '
+
+!  = QPC =
+
+      CASE ( 'qpc', 'QPC' )
+        CALL QPC_initialize( data%QPD_data, control%QPC_control,               &
+                             inform%QPC_inform  )
+        control%QPC_control%prefix = '" - QPC:"                     '
+
+!  = CQP =
+
+      CASE ( 'cqp', 'CQP' )
+        CALL CQP_initialize( data%QPD_data, control%CQP_control,               &
+                             inform%CQP_inform  )
+        control%CQP_control%prefix = '" - CQP:"                     '
+
+!  = DQP =
+
+      CASE ( 'dqp', 'DQP' )
+        CALL DQP_initialize( data%QPD_data, control%DQP_control,               &
+                             inform%DQP_inform  )
+        control%DQP_control%prefix = '" - DQP:"                     '
+
+!  = CDQP =
+
+      CASE ( 'cdqp', 'CDQP' )
+        CALL CDQP_initialize( data%QPD_data, control%CDQP_control,             &
+                              inform%CDQP_inform  )
+        control%CDQP_control%prefix = '" - CDQP:"                    '
+
+!  == BPMPD ==
+
+      CASE ( 'bpmpd', 'BPMPD' )
+        CALL BPMPD_initialize( data%BPMPD_data, control%BPMPD_control,         &
+                               inform%BPMPD_inform )
+
+!  == BQPD ==
+
+      CASE ( 'bqpd', 'BQPD' )
+        CALL BQPD_initialize( data%BQPD_data, control%BQPD_control,            &
+                              inform%BQPD_inform )
+
+!  == E04NQF ==
+
+      CASE ( 'e04nqf', 'E04NQF' )
+        CALL E04NQF_initialize( data%E04NQF_data, control%E04NQF_control,      &
+                                inform%E04NQF_inform )
+
+!  == HIGHS ==
+
+      CASE ( 'highs', 'HIGHS', 'HiGHS' )
+        CALL HIGHS_initialize( data%HIGHS_data, control%HIGHS_control,         &
+                              inform%HIGHS_inform )
+
+!  == OSQP ==
+
+      CASE ( 'osqp', 'OSQP' )
+        CALL OSQP_initialize( data%OSQP_data, control%OSQP_control,            &
+                              inform%OSQP_inform )
+        control%OSQP_control%settings%verbose = 0
+        control%OSQP_control%settings%linsys_solver = 1
+
+!  == QPALM ==
+
+      CASE ( 'qpalm', 'QPALM' )
+        CALL QPALM_initialize( data%QPALM_data, control%QPALM_control,         &
+                               inform%QPALM_inform )
+        control%QPALM_control%settings%verbose = 0
+
+!  == QPOASES ==
+
+      CASE ( 'qpoases', 'QPOASES' )
+        CALL QPOASES_initialize( data%QPOASES_data, control%QPOASES_control,   &
+                                 inform%QPOASES_inform )
+
+!  == CLARABEL ==
+
+      CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+        CALL CLARABEL_initialize( data%CLARABEL_data,                          &
+                                  control%CLARABEL_control,                    &
+                                  inform%CLARABEL_inform )
+
+!  == SCS ==
+
+      CASE ( 'scs', 'SCS' )
+        CALL SCS_initialize( data%SCS_data, control%SCS_control,               &
+                             inform%SCS_inform )
+      END SELECT
 
       inform%status = GALAHAD_ok
 
@@ -378,7 +699,6 @@
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
-!  quadratic-programming-solver                      qpc
 !  sif-file-name                                     QPPROB.SIF
 !  output-line-prefix                                ""
 ! END QP SPECIFICATIONS (DEFAULT)
@@ -406,10 +726,7 @@
                                              = space_critical + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: generate_sif_file                   &
                                              = deallocate_error_fatal + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: quadratic_programming_solver        &
-                                             = generate_sif_file + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: sif_file_name                       &
-                                             = quadratic_programming_solver + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: sif_file_name = generate_sif_file + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: prefix = sif_file_name + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: lspec = prefix
       CHARACTER( LEN = 4 ), PARAMETER :: specname = 'QP'
@@ -439,8 +756,6 @@
 
 !  Character key-words
 
-      spec( quadratic_programming_solver )%keyword                             &
-        = 'quadratic-programming-solver'
       spec( sif_file_name )%keyword = 'sif-file-name'
       spec( prefix )%keyword = 'output-line-prefix'
 
@@ -494,9 +809,6 @@
 
 !  Set character values
 
-     CALL SPECFILE_assign_value( spec( quadratic_programming_solver ),         &
-                                 control%quadratic_programming_solver,         &
-                                 control%error )
      CALL SPECFILE_assign_value( spec( sif_file_name ),                        &
                                  control%sif_file_name,                        &
                                  control%error )
@@ -654,7 +966,7 @@
 !
 !       In this case, the following must be set:
 !
-!       H%type( 1 : 15) = 'SCALED-IDENTITY'
+!       H%type( 1 : 15) = 'SCALED_IDENTITY'
 !       H%val( 1 )  the value assigned to each diagonal of H
 !
 !   vi) identity
@@ -728,7 +1040,7 @@
 !    been changed to reflect variables which have been fixed.
 !
 !   %A is a structure of type SMT_type used to hold the matrix A.
-!    Three storage formats are permitted:
+!    Four storage formats are permitted:
 !
 !    i) sparse, co-ordinate
 !
@@ -750,7 +1062,17 @@
 !       A%ptr( : )   pointers to the start of each row, and past the end of
 !                    the last row
 !
-!    iii) dense, by rows
+!    ii) sparse, by columns
+!
+!       In this case, the following must be set:
+!
+!       A%type( 1 : 14 ) = TRANSFER( 'SPARSE_BY_COLUMS', A%type )
+!       A%val( : )   the values of the components of A, stored column by column
+!       A%row( : )   the row indices of the components of A
+!       A%ptr( : )   pointers to the start of each colum, and past the end of
+!                    the last column
+!
+!    iv) dense, by rows
 !
 !       In this case, the following must be set:
 !
@@ -761,9 +1083,10 @@
 !
 !    On exit, the components will most likely have been reordered.
 !    The output  matrix will be stored by rows, according to scheme (ii) above.
-!    However, if scheme (i) is used for input, the output A%row will contain
-!    the row numbers corresponding to the values in A%val, and thus in this
-!    case the output matrix will be available in both formats (i) and (ii).
+!    However, if scheme (i) is used for input, the output A%row (resp. A%col)
+!    will contain the row (resp. column) numbers corresponding to the values in 
+!    A%val, and thus in this case the output matrix will be available in both 
+!    formats (i) and (ii) or (i) and (iii)
 !
 !   %C is a REAL array of length %m, which is used to store the values of
 !    A x. It need not be set on entry. On exit, it will have been filled
@@ -819,6 +1142,9 @@
 !    has possible values:
 !
 !     0 Normal termination with a locally optimal solution.
+!
+!     2 A solution has been found, but only to reduced accuracy (only for
+!       the external solvers Clarabel and SCS).
 !
 !    -1 An allocation error occured; the status is given in the component
 !       alloc_status.
@@ -895,8 +1221,10 @@
       REAL :: time_start, time_now, time_end
       REAL ( KIND = rp_ ) :: clock_start, clock_now, clock_end
       REAL ( KIND = rp_ ) :: val
-      LOGICAL :: printi, stat_required, presolve, lbfgs
+      LOGICAL :: printi, stat_required, presolve, lbfgs, inaccurate
       CHARACTER ( LEN = 80 ) :: array_name
+!     CHARACTER ( LEN = 30 ) :: a_format, h_format
+      TYPE ( QPA_control_type ) :: QPA_control
 
 !  prefix for all output
 
@@ -924,7 +1252,7 @@
 
 !  initialize counts
 
-      inform%status = GALAHAD_ok
+      inform%status = GALAHAD_ok ; inaccurate = .FALSE.
       stat_required = PRESENT( C_stat ) .AND. PRESENT( B_stat )
 
 !  basic single line of output per iteration
@@ -950,10 +1278,8 @@
 
 !  record matrix dimensions
 
-      prob%A%m = prob%m
-      prob%A%n = prob%n
-      prob%H%m = prob%n
-      prob%H%n = prob%n
+      prob%A%m = prob%m ; prob%A%n = prob%n
+      prob%H%m = prob%n ; prob%H%n = prob%n
 
       IF ( SMT_get( prob%H%type ) == 'NONE' .OR.                               &
            SMT_get( prob%H%type ) == 'ZERO' .OR.                               &
@@ -981,8 +1307,8 @@
 
 !  allocate workspace
 
-      array_name = 'qp: data%SH'
-      CALL SPACE_resize_array( prob%n, data%SH, inform%status,                 &
+      array_name = 'qp: data%QPD_data%SH'
+      CALL SPACE_resize_array( prob%n, data%QPD_data%SH, inform%status,        &
              inform%alloc_status, array_name = array_name,                     &
              deallocate_error_fatal = control%deallocate_error_fatal,          &
              exact_size = control%space_critical,                              &
@@ -1002,7 +1328,7 @@
       IF ( scale < 0 ) THEN
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
         CALL SCALE_get( prob, - control%scale,                                 &
-                        data%SCALE_trans, data%SCALE_data,                     &
+                        data%QPD_data%SCALE_trans, data%QPD_data%SCALE_data,   &
                         control%SCALE_control, inform%SCALE_inform )
         IF ( inform%SCALE_inform%status < 0 ) THEN
           IF ( printi ) WRITE( control%out,                                    &
@@ -1014,7 +1340,8 @@
             inform%time%clock_scale + clock_end - clock_now
           inform%status = GALAHAD_error_scale ; GO TO 800
         END IF
-        CALL SCALE_apply( prob, data%SCALE_trans, data%SCALE_data,             &
+        CALL SCALE_apply( prob, data%QPD_data%SCALE_trans,                     &
+                          data%QPD_data%SCALE_data,                            &
                           control%SCALE_control, inform%SCALE_inform )
         CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
         inform%time%scale = inform%time%scale + time_end - time_now
@@ -1106,35 +1433,36 @@
 
 !  ensure that data will be restored after the presolve
 
-        data%PRESOLVE_control = control%PRESOLVE_control
-        data%PRESOLVE_control%get_q = .TRUE.
-        data%PRESOLVE_control%get_f = .TRUE.
-        data%PRESOLVE_control%get_g = .TRUE.
-        data%PRESOLVE_control%get_H = .TRUE.
-        data%PRESOLVE_control%get_A = .TRUE.
-        data%PRESOLVE_control%get_x = .TRUE.
-        data%PRESOLVE_control%get_x_bounds = .TRUE.
-        data%PRESOLVE_control%get_z = .TRUE.
-        data%PRESOLVE_control%get_z_bounds = .TRUE.
-        data%PRESOLVE_control%get_c = .TRUE.
-        data%PRESOLVE_control%get_c_bounds = .TRUE.
-        data%PRESOLVE_control%get_y = .TRUE.
-        data%PRESOLVE_control%get_y_bounds = .TRUE.
+        data%QPD_data%PRESOLVE_control = control%PRESOLVE_control
+        data%QPD_data%PRESOLVE_control%get_q = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_f = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_g = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_H = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_A = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_x = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_x_bounds = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_z = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_z_bounds = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_c = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_c_bounds = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_y = .TRUE.
+        data%QPD_data%PRESOLVE_control%get_y_bounds = .TRUE.
 
 !  call the presolver
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-        CALL PRESOLVE_initialize( data%PRESOLVE_control,                       &
-                                inform%PRESOLVE_inform, data%PRESOLVE_data )
+        CALL PRESOLVE_initialize( data%QPD_data%PRESOLVE_control,              &
+                                  inform%PRESOLVE_inform,                      &
+                                  data%QPD_data%PRESOLVE_data )
         IF ( inform%PRESOLVE_inform%status < 0 ) THEN
           IF ( printi ) WRITE( control%out,                                    &
             "( A, '  ERROR return from PRESOLVE (status =', I0, ')' )" )       &
                prefix, inform%PRESOLVE_inform%status
           inform%status = GALAHAD_error_presolve ; GO TO 800
         END IF
-        CALL PRESOLVE_apply( prob, data%PRESOLVE_control,                      &
+        CALL PRESOLVE_apply( prob, data%QPD_data%PRESOLVE_control,             &
                              inform%PRESOLVE_inform,                           &
-                             data%PRESOLVE_data )
+                             data%QPD_data%PRESOLVE_data )
         CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
         inform%time%presolve = inform%time%presolve + time_end - time_now
         inform%time%clock_presolve =                                           &
@@ -1184,7 +1512,7 @@
         IF ( scale > 0 ) THEN
           CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
           CALL SCALE_get( prob, control%scale,                                 &
-                          data%SCALE_trans, data%SCALE_data,                   &
+                          data%QPD_data%SCALE_trans, data%QPD_data%SCALE_data, &
                           control%SCALE_control, inform%SCALE_inform )
           IF ( inform%SCALE_inform%status < 0 ) THEN
             IF ( printi ) WRITE( control%out,                                  &
@@ -1196,7 +1524,8 @@
               inform%time%clock_scale + clock_end - clock_now
             inform%status = GALAHAD_error_scale ; GO TO 800
           END IF
-          CALL SCALE_apply( prob, data%SCALE_trans, data%SCALE_data,           &
+          CALL SCALE_apply( prob, data%QPD_data%SCALE_trans,                   &
+                            data%QPD_data%SCALE_data,                          &
                             control%SCALE_control, inform%SCALE_inform )
           CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
           inform%time%scale = inform%time%scale + time_end - time_now
@@ -1217,19 +1546,19 @@
 !  allocate additional workspace
 
         IF ( .NOT. stat_required ) THEN
-          SELECT CASE( TRIM( control%quadratic_programming_solver ) )
+          SELECT CASE( TRIM( data%solver ) )
           CASE ( 'qpa', 'QPA', 'qpc', 'QPC' )
-            array_name = 'qp: data%C_stat'
-            CALL SPACE_resize_array( prob%m, data%C_stat, inform%status,       &
-               inform%alloc_status, array_name = array_name,                   &
+            array_name = 'qp: data%QPD_data%C_stat'
+            CALL SPACE_resize_array( prob%m, data%QPD_data%C_stat,             &
+               inform%status, inform%alloc_status, array_name = array_name,    &
                deallocate_error_fatal = control%deallocate_error_fatal,        &
                exact_size = control%space_critical,                            &
                bad_alloc = inform%bad_alloc, out = control%error )
             IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
-            array_name = 'qp: data%B_stat'
-            CALL SPACE_resize_array( prob%n, data%B_stat, inform%status,       &
-               inform%alloc_status, array_name = array_name,                   &
+            array_name = 'qp: data%QPD_data%B_stat'
+            CALL SPACE_resize_array( prob%n, data%QPD_data%B_stat,             &
+               inform%status, inform%alloc_status, array_name = array_name,    &
                deallocate_error_fatal = control%deallocate_error_fatal,        &
                exact_size = control%space_critical,                            &
                bad_alloc = inform%bad_alloc, out = control%error )
@@ -1240,19 +1569,21 @@
 !  apply the slected solver
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-        SELECT CASE( TRIM( control%quadratic_programming_solver ) )
+        SELECT CASE( TRIM( data%solver ) )
 
 !  == QPA ==
 
         CASE ( 'qpa', 'QPA' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD QPA solver used **' )" ) prefix
+          QPA_control = control%QPA_control
+          QPA_control%solve_qp = .TRUE.
           IF ( stat_required ) THEN
-            CALL QPA_solve( prob, C_stat, B_stat, data,                        &
-                            control%QPA_control, inform%QPA_inform )
+            CALL QPA_solve( prob, C_stat, B_stat, data%QPD_data,               &
+                            QPA_control, inform%QPA_inform )
           ELSE
-            CALL QPA_solve( prob, data%C_stat, data%B_stat, data,              &
-                            control%QPA_control, inform%QPA_inform )
+            CALL QPA_solve( prob, data%QPD_data%C_stat, data%QPD_data%B_stat,  &
+                            data%QPD_data, QPA_control, inform%QPA_inform )
           END IF
           IF ( inform%QPA_inform%status /= GALAHAD_ok .AND.                    &
                inform%QPA_inform%status /= GALAHAD_error_ill_conditioned .AND. &
@@ -1262,14 +1593,15 @@
               inform%QPA_inform%status
             inform%status = GALAHAD_error_qpa ; GO TO 800
           END IF
+          inform%iter = inform%QPA_inform%iter
 
 !  == QPB ==
 
         CASE ( 'qpb', 'QPB' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD QPB solver used **' )" ) prefix
-          CALL QPB_solve( prob, data, control%QPB_control, inform%QPB_inform,  &
-                          C_stat, B_stat )
+          CALL QPB_solve( prob, data%QPD_data, control%QPB_control,            &
+                          inform%QPB_inform, C_stat, B_stat )
           IF ( inform%QPB_inform%status /= GALAHAD_ok .AND.                    &
                inform%QPB_inform%status /= GALAHAD_error_ill_conditioned .AND. &
                inform%QPB_inform%status /= GALAHAD_error_tiny_step ) THEN
@@ -1278,6 +1610,7 @@
               inform%QPB_inform%status
             inform%status = GALAHAD_error_qpb ; GO TO 800
           END IF
+          inform%iter = inform%QPB_inform%iter
 
 !  == QPC ==
 
@@ -1285,11 +1618,12 @@
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD QPC solver used **' )" ) prefix
           IF ( stat_required ) THEN
-            CALL QPC_solve( prob, C_stat, B_stat, data,                        &
+            CALL QPC_solve( prob, C_stat, B_stat, data%QPD_data,               &
                             control%QPC_control, inform%QPC_inform )
           ELSE
-            CALL QPC_solve( prob, data%C_stat, data%B_stat, data,              &
-                            control%QPC_control, inform%QPC_inform )
+            CALL QPC_solve( prob, data%QPD_data%C_stat, data%QPD_data%B_stat,  &
+                            data%QPD_data, control%QPC_control,                &
+                            inform%QPC_inform )
           END IF
           IF ( inform%QPC_inform%status /= GALAHAD_ok .AND.                    &
                inform%QPC_inform%status /= GALAHAD_error_ill_conditioned .AND. &
@@ -1299,14 +1633,17 @@
               inform%QPC_inform%status
             inform%status = GALAHAD_error_qpc ; GO TO 800
           END IF
+          inform%iter = MAX( 0, inform%QPC_inform%QPA_inform%iter ) +          &
+                        MAX( 0, inform%QPC_inform%QPB_inform%iter ) +          &
+                        MAX( 0, inform%QPC_inform%CQP_inform%iter )
 
 !  == CQP ==
 
         CASE ( 'cqp', 'CQP' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD CQP solver used **' )" ) prefix
-          CALL CQP_solve( prob, data, control%CQP_control, inform%CQP_inform,  &
-                          C_stat, B_stat )
+          CALL CQP_solve( prob, data%QPD_data, control%CQP_control,            &
+                          inform%CQP_inform, C_stat, B_stat )
           IF ( inform%CQP_inform%status /= GALAHAD_ok .AND.                    &
                inform%CQP_inform%status /= GALAHAD_error_ill_conditioned .AND. &
                inform%CQP_inform%status /= GALAHAD_error_tiny_step ) THEN
@@ -1315,14 +1652,15 @@
               inform%CQP_inform%status
             inform%status = GALAHAD_error_cqp ; GO TO 800
           END IF
+          inform%iter = inform%CQP_inform%iter
 
 !  == DQP ==
 
         CASE ( 'dqp', 'DQP' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD DQP solver used **' )" ) prefix
-          CALL DQP_solve( prob, data, control%DQP_control, inform%DQP_inform,  &
-                          C_stat, B_stat )
+          CALL DQP_solve( prob, data%QPD_data, control%DQP_control,            &
+                          inform%DQP_inform, C_stat, B_stat )
           IF ( inform%DQP_inform%status /= GALAHAD_ok .AND.                    &
                inform%DQP_inform%status /= GALAHAD_error_ill_conditioned .AND. &
                inform%DQP_inform%status /= GALAHAD_error_tiny_step ) THEN
@@ -1331,13 +1669,14 @@
               inform%DQP_inform%status
             inform%status = GALAHAD_error_dqp ; GO TO 800
           END IF
+          inform%iter = inform%DQP_inform%iter
 
 !  == CDQP ==
 
         CASE ( 'cdqp', 'CDQP' )
           IF ( printi ) WRITE( control%out,                                    &
               "( A, ' ** GALAHAD CDQP solver used **' )" ) prefix
-          CALL CDQP_solve( prob, data, control%CDQP_control,                   &
+          CALL CDQP_solve( prob, data%QPD_data, control%CDQP_control,          &
                            inform%CDQP_inform, C_stat, B_stat )
           IF ( inform%CDQP_inform%status /= GALAHAD_ok .AND.                   &
                inform%CDQP_inform%status /= GALAHAD_error_ill_conditioned .AND.&
@@ -1346,6 +1685,175 @@
               "( A, ' GALAHAD CDQP solve error status = ', I0 )" ) prefix,     &
               inform%CDQP_inform%status
             inform%status = GALAHAD_error_cdqp ; GO TO 800
+          END IF
+          inform%iter = MAX( 0, inform%CDQP_inform%CQP_inform%iter ) +         &
+                        MAX( 0, inform%CDQP_inform%DQP_inform%iter )
+
+!  == BPMPD ==
+
+        CASE ( 'bpmpd', 'BPMPD' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** BPMPD solver used **' )" ) prefix
+          CALL BPMPD_solve( prob, data%BPMPD_data, control%BPMPD_control,      &
+                            inform%BPMPD_inform )
+          inform%iter = inform%BPMPD_inform%iter
+          inform%obj = inform%BPMPD_inform%obj
+          inform%status = inform%BPMPD_inform%status
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' BPMPD solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == BQPD ==
+
+        CASE ( 'bqpd', 'BQPD' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** BQPD solver used **' )" ) prefix
+          CALL BQPD_solve( prob, data%BQPD_data, control%BQPD_control,         &
+                           inform%BQPD_inform )
+          inform%status = inform%BQPD_inform%status
+          inform%iter = inform%BQPD_inform%iter
+          inform%obj = inform%BQPD_inform%obj
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' BQPD solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == Clarabel ==
+
+        CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** CLARABEL solver used **' )" ) prefix
+          CALL CLARABEL_solve( prob, data%CLARABEL_data,                       &
+                               control%CLARABEL_control,                       &
+                               inform%CLARABEL_inform )
+          inform%status = inform%CLARABEL_inform%status
+          inform%iter = inform%CLARABEL_inform%iter
+          inform%obj = inform%CLARABEL_inform%obj
+
+!  a solution of reduced accuracy is post-processed as usual, and flagged
+!  on exit
+
+          IF ( inform%status == GALAHAD_warning_inaccurate_solution ) THEN
+            inaccurate = .TRUE.
+          ELSE IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' CLARABEL solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == E04NQF ==
+
+        CASE ( 'e04nqf', 'E04NQF' )
+          i = control%out
+          CALL E04NQF_solve( prob, data%E04NQF_data, control%E04NQF_control,   &
+                             inform%E04NQF_inform )
+          inform%obj = inform%E04NQF_inform%obj
+          inform%iter = inform%E04NQF_inform%iter
+          inform%status = inform%E04NQF_inform%status
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' E04NQF solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == HiGHS ==
+
+        CASE ( 'highs', 'HIGHS', 'HiGHS' )
+
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** HIGHS solver used **' )" ) prefix
+          CALL HIGHS_solve( prob, data%HIGHS_data, control%HIGHS_control,      &
+                           inform%HIGHS_inform )
+          inform%status = inform%HIGHS_inform%status
+          inform%iter = inform%HIGHS_inform%iter
+          inform%obj = inform%HIGHS_inform%obj
+          inform%primal_infeasibility = inform%HIGHS_inform%primal_infeasibility
+          inform%dual_infeasibility = inform%HIGHS_inform%dual_infeasibility
+!         inform%complementary_slackness = inform%HIGHS_inform%info%duality_gap
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' HIGHS solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == OSQP ==
+
+        CASE ( 'osqp', 'OSQP' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** OSQP solver used **' )" ) prefix
+          CALL OSQP_solve( prob, data%OSQP_data, control%OSQP_control,         &
+                           inform%OSQP_inform )
+          inform%status = inform%OSQP_inform%status
+          inform%iter = inform%OSQP_inform%iter
+          inform%obj = inform%OSQP_inform%obj
+          inform%primal_infeasibility = inform%OSQP_inform%info%prim_res
+          inform%dual_infeasibility = inform%OSQP_inform%info%dual_res
+          inform%complementary_slackness = inform%OSQP_inform%info%duality_gap
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' OSQP solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == QPALM ==
+
+        CASE ( 'qpalm', 'QPALM' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** QPALM solver used **' )" ) prefix
+          CALL QPALM_solve( prob, data%QPALM_data, control%QPALM_control,      &
+                            inform%QPALM_inform )
+          inform%status = inform%QPALM_inform%status
+          inform%iter = inform%QPALM_inform%iter
+          inform%obj = inform%QPALM_inform%obj
+          inform%primal_infeasibility = inform%QPALM_inform%info%pri_res_norm
+          inform%dual_infeasibility = inform%QPALM_inform%info%dua_res_norm
+!         inform%complementary_slackness = inform%QPALM_inform%info%duality_gap
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' QPALM solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == qpOASES ==
+
+        CASE ( 'qpoases', 'QPOASES', 'qpOASES' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** QPOASES solver used **' )" ) prefix
+          CALL QPOASES_solve( prob, data%QPOASES_data,                         &
+                              control%QPOASES_control,                         &
+                              inform%QPOASES_inform )
+          inform%status = inform%QPOASES_inform%status
+          inform%iter = inform%QPOASES_inform%iter
+          inform%obj = inform%QPOASES_inform%obj
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' QPOASES solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
+          END IF
+
+!  == SCS ==
+
+        CASE ( 'scs', 'SCS' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** SCS solver used **' )" ) prefix
+          CALL SCS_solve( prob, data%SCS_data, control%SCS_control,            &
+                          inform%SCS_inform )
+          inform%status = inform%SCS_inform%status
+          inform%iter = inform%SCS_inform%iter
+          inform%obj = inform%SCS_inform%obj
+
+!  a solution of reduced accuracy is post-processed as usual, and flagged
+!  on exit
+
+          IF ( inform%status == GALAHAD_warning_inaccurate_solution ) THEN
+            inaccurate = .TRUE.
+          ELSE IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' SCS solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 800
           END IF
 
 !  = unavailable solver =
@@ -1368,8 +1876,9 @@
 
         IF ( scale > 0 ) THEN
           CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-          CALL SCALE_recover( prob, data%SCALE_trans, data%SCALE_data,         &
-                           control%SCALE_control, inform%SCALE_inform )
+          CALL SCALE_recover( prob, data%QPD_data%SCALE_trans,                 &
+                              data%QPD_data%SCALE_data,                        &
+                              control%SCALE_control, inform%SCALE_inform )
           CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
           inform%time%scale = inform%time%scale + time_end - time_now
           inform%time%clock_scale =                                            &
@@ -1390,16 +1899,16 @@
 
       IF ( presolve ) THEN
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-        CALL PRESOLVE_restore( prob, data%PRESOLVE_control,                    &
+        CALL PRESOLVE_restore( prob, data%QPD_data%PRESOLVE_control,           &
                                inform%PRESOLVE_inform,                         &
-                               data%PRESOLVE_data )
+                               data%QPD_data%PRESOLVE_data )
         IF ( inform%PRESOLVE_inform%status /= 0 .AND. printi )                 &
           WRITE( control%out, " ( /, A, ' Warning: status following',          &
        &  ' PRESOLVE_restore is ', I0, / )" )                                  &
            prefix, inform%PRESOLVE_inform%status
-        CALL PRESOLVE_terminate( data%PRESOLVE_control,                        &
+        CALL PRESOLVE_terminate( data%QPD_data%PRESOLVE_control,               &
                                  inform%PRESOLVE_inform,                       &
-                                 data%PRESOLVE_data )
+                                 data%QPD_data%PRESOLVE_data )
         IF ( inform%PRESOLVE_inform%status /= 0 .AND. printi )                 &
           WRITE( control%out, " ( /, A, ' Warning: status following',          &
        &    ' PRESOLVE_terminate is ', I5, / ) " )                             &
@@ -1416,8 +1925,9 @@
 
       IF ( scale < 0 ) THEN
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-        CALL SCALE_recover( prob, data%SCALE_trans, data%SCALE_data,           &
-                         control%SCALE_control, inform%SCALE_inform )
+        CALL SCALE_recover( prob, data%QPD_data%SCALE_trans,                   &
+                            data%QPD_data%SCALE_data,                          &
+                            control%SCALE_control, inform%SCALE_inform )
         CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
         inform%time%scale = inform%time%scale + time_end - time_now
         inform%time%clock_scale =                                              &
@@ -1430,7 +1940,7 @@
         END IF
       END IF
 
-!  compute the constrain residuals
+!  compute the constraint residuals
 
       CALL mop_AX( one, prob%A, prob%X( : prob%n ), zero, prob%C( : prob%m ),  &
                    symmetric = .FALSE., transpose = .FALSE. )
@@ -1484,26 +1994,33 @@
 
       IF ( lbfgs ) THEN
         CALL LMS_apply_lbfgs( prob%X( : prob%n ), prob%H_lm, i,                &
-                              RESULT = data%SH( : prob%n ) )
+                              RESULT = data%QPD_data%SH( : prob%n ) )
       ELSE
         CALL mop_AX( one, prob%H, prob%X( : prob%n ), zero,                    &
-                     data%SH( : prob%n ), symmetric = .TRUE.,                  &
+                     data%QPD_data%SH( : prob%n ), symmetric = .TRUE.,         &
                      transpose = .FALSE. )
+!                    transpose = .FALSE. , print_level = 3 )
       END IF
 
 !  compute the objective function
 
       inform%obj = DOT_PRODUCT( prob%X( : prob%n ), prob%G( : prob%n ) )       &
-         + half * DOT_PRODUCT( prob%X( : prob%n ), data%SH( : prob%n ) )       &
-         + prob%f
+        + half * DOT_PRODUCT( prob%X( : prob%n ),                              &
+                              data%QPD_data%SH( : prob%n ) ) + prob%f
 
 !  compute the dual residual
 
-      data%SH( : prob%n ) = data%SH( : prob%n ) - prob%Z( : prob%n )
-      CALL mop_AX( - one, prob%A, prob%Y( : prob%m ), one, data%SH( : prob%n ),&
-                   symmetric = .FALSE., transpose = .TRUE. )
+      data%QPD_data%SH( : prob%n )                                             &
+        = data%QPD_data%SH( : prob%n ) - prob%Z( : prob%n )
+      CALL mop_AX( - one, prob%A, prob%Y( : prob%m ), one,                     &
+                   data%QPD_data%SH( : prob%n ), symmetric = .FALSE.,          &
+                   transpose = .TRUE. )
 
-      inform%dual_infeasibility = MAXVAL( ABS( data%SH( : prob%n ) ) )
+      inform%dual_infeasibility = MAXVAL( ABS( data%QPD_data%SH( : prob%n ) ) )
+
+!  flag a solution that has only been found to reduced accuracy
+
+      IF ( inaccurate ) inform%status = GALAHAD_warning_inaccurate_solution
 
 !  return
 
@@ -1534,6 +2051,50 @@
 !  End of QP_solve
 
       END SUBROUTINE QP_solve
+
+!!$!-*-*-*-*-   Q P _ c l a r a b e l _ S O L V E   S U B R O U T I N E   -*-*-*-*-
+!!$
+!!$      SUBROUTINE QP_clarabel_solve( prob, data, settings, info, out )
+!!$
+!!$!  solve the quadratic program using the Clarabel package
+!!$
+!!$!  dummy arguments
+!!$
+!!$      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+!!$      TYPE ( QP_Clarabel_data_type ), INTENT( INOUT ) :: data
+!!$      TYPE ( clarabel_control_type ), INTENT( IN ) :: control
+!!$      TYPE ( clarabel_inform_type ), INTENT( OUT ) :: inform
+!!$      INTEGER ( KIND = ip_ ), INTENT( IN ) :: out
+!!$
+!!$!  local variables
+!!$
+!!$      RETURN
+!!$
+!!$!  End of QP_clarabel_solve
+!!$
+!!$      END SUBROUTINE QP_clarabel_solve
+!!$
+!!$!-*-*-*-*-*-*-   Q P _ S C S _ S O L V E   S U B R O U T I N E   -*-*-*-*-*-*-
+!!$
+!!$      SUBROUTINE QP_SCS_solve( prob, data, settings, info, out )
+!!$
+!!$!  solve the quadratic program using the SCS package
+!!$
+!!$!  dummy arguments
+!!$
+!!$      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: prob
+!!$      TYPE ( QP_SCS_data_type ), INTENT( INOUT ) :: data
+!!$      TYPE ( SCS_control_type ), INTENT( IN ) :: control
+!!$      TYPE ( SCS_inform_type ), INTENT( OUT ) :: inform
+!!$      INTEGER ( KIND = ip_ ), INTENT( IN ) :: out
+!!$
+!!$!  local variables
+!!$
+!!$      RETURN
+!!$
+!!$!  End of QP_SCS_solve
+!!$
+!!$      END SUBROUTINE QP_SCS_solve
 
 !-*-*-*-*-*-*-   Q P _ T E R M I N A T E   S U B R O U T I N E   -*-*-*-*-*
 
@@ -1566,100 +2127,234 @@
 
       CHARACTER ( LEN = 80 ) :: array_name
 
-!  Deallocate all arrays allocated by SCALE, PRESOLVE, QPA, QPB, QPC,
-!  CQP, DQP and CDQP
+!  Deallocate all arrays allocated by SCALE and PRESOLVE
 
-      CALL SCALE_terminate( data%SCALE_data, control%SCALE_control,            &
-                            inform%SCALE_inform, trans = data%SCALE_trans )
+      CALL SCALE_terminate( data%QPD_data%SCALE_data, control%SCALE_control,   &
+                            inform%SCALE_inform,                               &
+                            trans = data%QPD_data%SCALE_trans )
       IF ( inform%SCALE_inform%status /= GALAHAD_ok ) THEN
         inform%status = GALAHAD_error_deallocate
         inform%alloc_status = inform%SCALE_inform%alloc_status
         IF ( control%deallocate_error_fatal ) RETURN
       END IF
 
-      CALL PRESOLVE_terminate( data%PRESOLVE_control,                          &
+      CALL PRESOLVE_terminate( data%QPD_data%PRESOLVE_control,                 &
                                inform%PRESOLVE_inform,                         &
-                               data%PRESOLVE_data )
+                               data%QPD_data%PRESOLVE_data )
       IF ( inform%PRESOLVE_inform%status /= GALAHAD_ok ) THEN
         inform%status = GALAHAD_error_deallocate
 !       inform%alloc_status = inform%PRESOLVE_inform%alloc_status
         IF ( control%deallocate_error_fatal ) RETURN
       END IF
 
-      CALL QPA_terminate( data, control%QPA_control, inform%QPA_inform )
-      IF ( inform%QPA_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%QPA_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+!  Deallocate all arrays allocated by the supported QP solvers
 
-      CALL QPB_terminate( data, control%QPB_control, inform%QPB_inform )
-      IF ( inform%QPB_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%QPB_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+      SELECT CASE( TRIM( data%solver ) )
 
-      CALL QPC_terminate( data, control%QPC_control, inform%QPC_inform )
-      IF ( inform%QPC_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%QPC_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+!  == QPA ==
 
-      CALL CQP_terminate( data, control%CQP_control, inform%CQP_inform )
-      IF ( inform%CQP_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%CQP_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+      CASE ( 'qpa', 'QPA' )
+        CALL QPA_terminate( data%QPD_data, control%QPA_control,                &
+                            inform%QPA_inform )
+        IF ( inform%QPA_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPA_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
 
-      CALL DQP_terminate( data, control%DQP_control, inform%DQP_inform )
-      IF ( inform%DQP_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%DQP_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+!  == QPB ==
 
-      CALL CDQP_terminate( data, control%CDQP_control, inform%CDQP_inform )
-      IF ( inform%CDQP_inform%status /= GALAHAD_ok ) THEN
-        inform%status = GALAHAD_error_deallocate
-        inform%alloc_status = inform%CDQP_inform%alloc_status
-        IF ( control%deallocate_error_fatal ) RETURN
-      END IF
+      CASE ( 'qpb', 'QPB' )
+        CALL QPB_terminate( data%QPD_data, control%QPB_control,                &
+                            inform%QPB_inform )
+        IF ( inform%QPB_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPB_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
+!  == QPC ==
+
+      CASE ( 'qpc', 'QPC' )
+        CALL QPC_terminate( data%QPD_data, control%QPC_control,                &
+                            inform%QPC_inform )
+        IF ( inform%QPC_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPC_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
+!  == CQP ==
+
+      CASE ( 'cqp', 'CQP' )
+        CALL CQP_terminate( data%QPD_data, control%CQP_control,                &
+                            inform%CQP_inform )
+        IF ( inform%CQP_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CQP_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
+!  == DQP ==
+
+      CASE ( 'dqp', 'DQP' )
+        CALL DQP_terminate( data%QPD_data, control%DQP_control,                &
+                            inform%DQP_inform )
+        IF ( inform%DQP_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%DQP_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
+!  == CDQP ==
+
+      CASE ( 'cdqp', 'CDQP' )
+        CALL CDQP_terminate( data%QPD_data, control%CDQP_control,              &
+                             inform%CDQP_inform )
+        IF ( inform%CDQP_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CDQP_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
+!  == BPMPD ==
+
+      CASE ( 'bpmpd', 'BPMPD' )
+        CALL BPMPD_terminate( data%BPMPD_data, control%BPMPD_control,          &
+                             inform%BPMPD_inform )
+        IF ( inform%BPMPD_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%BPMPD_inform%alloc_status
+          inform%bad_alloc = inform%BPMPD_inform%bad_alloc
+        END IF
+
+!  == BQPD ==
+
+      CASE ( 'bqpd', 'BQPD' )
+        CALL BQPD_terminate( data%BQPD_data, control%BQPD_control,             &
+                             inform%BQPD_inform )
+        IF ( inform%BQPD_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%BQPD_inform%alloc_status
+          inform%bad_alloc = inform%BQPD_inform%bad_alloc
+        END IF
+
+!  == Clarabel ==
+
+      CASE ( 'clarabel', 'CLARABEL', 'Clarabel' )
+        CALL CLARABEL_terminate( data%CLARABEL_data,                           &
+                                 control%CLARABEL_control,                     &
+                                 inform%CLARABEL_inform )
+        IF ( inform%CLARABEL_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CLARABEL_inform%alloc_status
+          inform%bad_alloc = inform%CLARABEL_inform%bad_alloc
+        END IF
+
+!  == E04NQF ==
+
+      CASE ( 'e04nqf', 'E04NQF' )
+        CALL E04NQF_terminate( data%E04NQF_data, control%E04NQF_control,       &
+                               inform%E04NQF_inform )
+        IF ( inform%E04NQF_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%E04NQF_inform%alloc_status
+          inform%bad_alloc = inform%E04NQF_inform%bad_alloc
+        END IF
+
+!  == HiGHS ==
+
+      CASE ( 'highs', 'HIGHS', 'HiGHS' )
+        CALL HIGHS_terminate( data%HIGHS_data, control%HIGHS_control,          &
+                              inform%HIGHS_inform )
+        IF ( inform%HIGHS_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%HIGHS_inform%alloc_status
+          inform%bad_alloc = inform%HIGHS_inform%bad_alloc
+        END IF
+
+!  == OSQP ==
+
+      CASE ( 'osqp', 'OSQP' )
+        CALL OSQP_terminate( data%OSQP_data, control%OSQP_control,             &
+                             inform%OSQP_inform )
+        IF ( inform%OSQP_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%OSQP_inform%alloc_status
+          inform%bad_alloc = inform%OSQP_inform%bad_alloc
+        END IF
+
+!  == QPALM ==
+
+      CASE ( 'qpalm', 'QPALM' )
+        CALL QPALM_terminate( data%QPALM_data, control%QPALM_control,          &
+                              inform%QPALM_inform )
+        IF ( inform%QPALM_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPALM_inform%alloc_status
+          inform%bad_alloc = inform%QPALM_inform%bad_alloc
+        END IF
+
+!  == qpOASES ==
+
+      CASE ( 'qpoases', 'QPOASES', 'qpOASES' )
+        CALL QPOASES_terminate( data%QPOASES_data, control%QPOASES_control,    &
+                                inform%QPOASES_inform )
+        IF ( inform%QPOASES_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPOASES_inform%alloc_status
+          inform%bad_alloc = inform%QPOASES_inform%bad_alloc
+        END IF
+
+!  == SCS ==
+
+      CASE ( 'scs', 'SCS' )
+        CALL SCS_terminate( data%SCS_data, control%SCS_control,                &
+                            inform%SCS_inform )
+        IF ( inform%SCS_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%SCS_inform%alloc_status
+          inform%bad_alloc = inform%SCS_inform%bad_alloc
+        END IF
+
+!  = unavailable solver =
+
+      CASE DEFAULT
+        inform%status = GALAHAD_error_unknown_solver ; RETURN
+      END SELECT
 
 !  Deallocate all remaing allocated arrays
 
       array_name = 'qp: data%SH'
-      CALL SPACE_dealloc_array( data%SH,                                       &
+      CALL SPACE_dealloc_array( data%QPD_data%SH,                              &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'qp: data%C_stat'
-      CALL SPACE_dealloc_array( data%C_stat,                                   &
+      array_name = 'qp: data%QPD_data%C_stat'
+      CALL SPACE_dealloc_array( data%QPD_data%C_stat,                          &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'qp: data%B_stat'
-      CALL SPACE_dealloc_array( data%B_stat,                                   &
+      array_name = 'qp: data%QPD_data%B_stat'
+      CALL SPACE_dealloc_array( data%QPD_data%B_stat,                          &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'qp: data%X_status'
-      CALL SPACE_dealloc_array( data%X_status,                                 &
+      array_name = 'qp: data%QPD_data%X_status'
+      CALL SPACE_dealloc_array( data%QPD_data%X_status,                        &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'qp: data%C_status'
-      CALL SPACE_dealloc_array( data%C_status,                                 &
+      array_name = 'qp: data%QPD_data%C_status'
+      CALL SPACE_dealloc_array( data%QPD_data%C_status,                        &
          inform%status, inform%alloc_status, array_name = array_name,          &
          bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &

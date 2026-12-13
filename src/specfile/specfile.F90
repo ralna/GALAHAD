@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-03-04 AT 16:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 10:00 GMT.
 
 !-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
 !-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
@@ -219,6 +219,7 @@
 
       USE GALAHAD_KINDS_precision
       USE GALAHAD_SYMBOLS  ! to make the symbols known for translation
+      USE ISO_C_BINDING
 
 !-------------------------------------------------------------------------------
 !   A c c e s s
@@ -232,14 +233,16 @@
 
 !     Make the SPECFILE tools calls public
 
-      PUBLIC :: SPECFILE_read         , SPECFILE_assign_integer,               &
-                SPECFILE_assign_real  , SPECFILE_assign_logical,               &
-                SPECFILE_assign_symbol, SPECFILE_assign_string,                &
-                SPECFILE_assign_value , SPECFILE_assign_long
+      PUBLIC :: SPECFILE_read,           SPECFILE_assign_integer,              &
+                SPECFILE_assign_real,    SPECFILE_assign_single,               &
+                SPECFILE_assign_logical, SPECFILE_assign_symbol,               &
+                SPECFILE_assign_string,  SPECFILE_assign_value,                &
+                SPECFILE_assign_long,    SPECFILE_assign_bool
 
       INTERFACE SPECFILE_assign_value
         MODULE PROCEDURE SPECFILE_assign_integer, SPECFILE_assign_real,        &
-                         SPECFILE_assign_logical, SPECFILE_assign_string
+                         SPECFILE_assign_logical, SPECFILE_assign_bool,        &
+                         SPECFILE_assign_string
       END INTERFACE
 
 !-------------------------------------------------------------------------------
@@ -523,7 +526,7 @@
 
 !        The specification item
 
-      CHARACTER( LEN = 30 ), INTENT( INOUT ) :: sparam
+      CHARACTER( LEN = * ), INTENT( INOUT ) :: sparam
 
 !        The control parameter to be assigned.
 
@@ -537,12 +540,13 @@
 
 !     Local variables
 
-      INTEGER ( KIND = ip_ ) :: lvalue
+      INTEGER ( KIND = ip_ ) :: lvalue, len_sparam
 
       IF ( specitem%line > 0 ) THEN
+         len_sparam = LEN( sparam )
          lvalue = LEN_TRIM( specitem%value )
          IF ( lvalue > 0 ) THEN
-            sparam = REPEAT( ' ', 30 )
+            sparam = REPEAT( ' ', len_sparam )
             sparam = TRIM( specitem%value )
          ELSE
             WRITE( errout, * ) ' *** SPECFILE WARNING: string value ',         &
@@ -621,9 +625,70 @@
 !==============================================================================
 !==============================================================================
 
-      SUBROUTINE SPECFILE_assign_logical( specitem, lparam, errout )
+      SUBROUTINE SPECFILE_assign_single( specitem, rparam, errout )
 
 !     Translate the string value of an real control parameter into
+!     its proper value
+
+      TYPE( SPECFILE_item_type ), INTENT( IN ):: specitem
+
+!        The specification item
+
+      REAL( KIND = sp_ ), INTENT( INOUT ) :: rparam
+
+!        The control parameter to be assigned.
+
+      INTEGER ( KIND = ip_ ), INTENT ( IN ) :: errout
+
+!        The error output device number
+
+!     Programming: Ph. Toint, December 2001.
+!
+!===============================================================================
+
+!     Local variables
+
+      INTEGER ( KIND = ip_ ) :: lvalue, ios
+      REAL ( KIND = rp_ ) :: rtmp
+      CHARACTER( LEN = 8 ) :: fmt
+
+      IF ( specitem%line > 0 ) THEN
+         lvalue = LEN_TRIM( specitem%value )
+         IF ( lvalue == 0 ) THEN
+            WRITE( errout, * )                                                 &
+                    ' *** SPECFILE WARNING: keyword ', TRIM( specitem%keyword )
+            WRITE( errout, * ) '     not recognized in line',                  &
+                    specitem%line, 'of the specification file.'
+            WRITE( errout, * ) '     Corresponding assignment skipped.'
+            RETURN
+         ELSE IF ( lvalue < 10 ) THEN
+            WRITE( fmt, '( ''(E'',I1, ''.1)'' )' ) lvalue
+         ELSE
+            WRITE( fmt, '( ''(E'',I2, ''.1)'' )' ) lvalue
+         END IF
+         READ( specitem%value, fmt, IOSTAT = ios ) rtmp
+         IF ( ios == 0 ) THEN
+            rparam = REAL( rtmp, KIND = sp_ )
+         ELSE
+            WRITE( errout, * )                                                 &
+                    ' *** SPECFILE WARNING: real value ', TRIM( specitem%value )
+            WRITE( errout, * ) '     not recognized in line',                  &
+                    specitem%line, 'of the specification file.'
+            WRITE( errout, * ) '     Corresponding assignment skipped.'
+         END IF
+
+      END IF
+
+      RETURN
+
+      END SUBROUTINE SPECFILE_assign_single
+
+!==============================================================================
+!==============================================================================
+
+      SUBROUTINE SPECFILE_assign_logical( specitem, lparam, errout )
+
+!     Translate the string value of a logical control parameter into
 !     its proper value
 
       TYPE( SPECFILE_item_type ), INTENT( IN ):: specitem
@@ -674,6 +739,63 @@
       RETURN
 
       END SUBROUTINE SPECFILE_assign_logical
+
+!==============================================================================
+!==============================================================================
+
+      SUBROUTINE SPECFILE_assign_bool( specitem, lparam, errout )
+
+!     Translate the string value of a bool control parameter into
+!     its proper value
+
+      TYPE( SPECFILE_item_type ), INTENT( IN ):: specitem
+
+!        The specification item
+
+      LOGICAL ( KIND = c_bool ), INTENT( INOUT ) :: lparam
+
+!        The control parameter to be assigned.
+
+      INTEGER ( KIND = ip_ ), INTENT ( IN ) :: errout
+
+!        The error output device number
+
+!     Programming: Ph. Toint, December 2001, modified Nick Gould, October 2026
+!
+!===============================================================================
+
+!     Local variables
+
+      CHARACTER( LEN = 30 ) :: tmp
+      INTEGER ( KIND = ip_ ) :: len_trim_tmp
+
+      IF ( specitem%line > 0 ) THEN
+         tmp = TRIM( specitem%value )
+         len_trim_tmp = LEN_TRIM( tmp )
+         CALL SPECFILE_upper_case( tmp, len_trim_tmp  )
+         IF (      tmp == 'ON'     .OR. tmp == 'T'       .OR. &
+                   tmp == 'YES'    .OR. tmp == 'Y'       .OR. &
+                   tmp == '.TRUE.' .OR. tmp == 'TRUE'    .OR. &
+                   tmp == ''                                  ) THEN
+            lparam = .TRUE.
+         ELSE IF ( tmp == 'OFF'    .OR. tmp == 'F'       .OR. &
+                   tmp == 'NO'     .OR. tmp == 'N'       .OR. &
+                   tmp == 'FALSE'  .OR. tmp == '.FALSE.'      ) THEN
+            lparam = .FALSE.
+         ELSE
+            WRITE( errout, * ) ' *** SPECFILE WARNING: bool value ',           &
+                    TRIM( specitem%value )
+            WRITE( errout, * ) '     not recognized in line',                  &
+                    specitem%line, 'of the specification file.'
+            WRITE( errout, * ) '     Corresponding assignment skipped.'
+            RETURN
+         END IF
+
+      END IF
+
+      RETURN
+
+      END SUBROUTINE SPECFILE_assign_bool
 
 !==============================================================================
 !==============================================================================

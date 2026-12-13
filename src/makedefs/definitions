@@ -1,7 +1,7 @@
 #  Standard GALAHAD makefile definitions
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2024-11-23
+#  This version: 2026-06-30
 
 #  makefile shell
 
@@ -92,23 +92,27 @@ HSLARCSRC = $(HSLARCHIVESUBSET)/src
 
 #  compiler flags
 
-FFLAGS     = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(MODULES) $(F90) $(USUAL) \
-              $(CPPDEFINES) -I $(GALAHAD)/include
-FFLAGSS    = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(MODULES) $(F90) $(SPECIAL) \
-              $(CPPDEFINES) -I $(GALAHAD)/include
-FFLAGSN    = $(BASIC) $(NOOPTIMIZATION) $(DEBUG) $(MODULES) $(F90) \
-              $(CPPDEFINES) -I $(GALAHAD)/include
-FFLAGS77   = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(MODULES) $(F77) $(USUAL) \
-              $(CPPDEFINES) -I $(GALAHAD)/include
-FFLAGS77S  = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(MODULES) $(F77) $(SPECIAL) \
-              $(CPPDEFINES) -I $(GALAHAD)/include
-FFLAGSOMP  = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(MODULES) $(F90) $(USUAL) \
-              $(CPPDEFINES) -I $(GALAHAD)/include $(OPENMP) 
-FFLAGSOMPN = $(BASIC) $(NOOPTIMIZATION) $(DEBUG) $(MODULES) $(F90) \
-              $(CPPDEFINES) -I $(GALAHAD)/include $(OPENMP) 
+FFLAGS     = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) \
+              $(F90) $(USUAL) $(CPPDEFINES) -I $(GALAHAD)/include
+FFLAGSS    = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) \
+              $(F90) $(SPECIAL) $(CPPDEFINES) -I $(GALAHAD)/include
+FFLAGSN    = $(BASIC) $(NOOPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) \
+              $(F90) $(CPPDEFINES) -I $(GALAHAD)/include
+FFLAGS77   = $(BASIC) $(OPTIMIZATION) $(DEBUG)  $(PREMODULES) $(MODULES) \
+              $(F77) $(USUAL) $(CPPDEFINES) -I $(GALAHAD)/include
+FFLAGS77S  = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) \
+               $(F77) $(SPECIAL) $(CPPDEFINES) -I $(GALAHAD)/include
+FFLAGSOMP  = $(BASIC) $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) \
+              $(F90) $(USUAL) $(CPPDEFINES) -I $(GALAHAD)/include $(OPENMP) 
+FFLAGSOMPN = $(BASIC) $(NOOPTIMIZATION) $(DEBUG)  $(PREMODULES) $(MODULES) \
+              $(F90) $(CPPDEFINES) -I $(GALAHAD)/include $(OPENMP) 
 CFLAGS     = $(CCBASIC) $(OPTIMIZATION) $(CCDEBUG) \
               $(CPPDEFINES) -I $(GALAHAD)/include -I ./include
 CFLAGSN    = $(CCBASIC) $(NOOPTIMIZATION) $(CCDEBUG) \
+              $(CPPDEFINES) -I $(GALAHAD)/include -I ./include
+CXXFLAGS   = $(CXXBASIC) $(OPTIMIZATION) $(CXXDEBUG) \
+              $(CPPDEFINES) -I $(GALAHAD)/include -I ./include
+CXXFLAGSN  = $(CXXBASIC) $(NOOPTIMIZATION) $(CXXDEBUG) \
               $(CPPDEFINES) -I $(GALAHAD)/include -I ./include
 PYINCLUDES = -I $(NUMPYINCLUDE) -I $(GALAHAD)/include -I $(OBJ) \
               -I $(PYTHONINCLUDE)
@@ -119,8 +123,8 @@ COVERAGE = -fprofile-arcs -ftest-coverage
 
 #  linking and run flags
 
-RUNFFLAGS =    $(OPTIMIZATION) $(DEBUG) $(MODULES)
-RUNFFLAGSOMP = $(OPTIMIZATION) $(DEBUG) $(MODULES) $(OPENMP)
+RUNFFLAGS =    $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES)
+RUNFFLAGSOMP = $(OPTIMIZATION) $(DEBUG) $(PREMODULES) $(MODULES) $(OPENMP)
 
 #  names of random libraries
 
@@ -139,6 +143,22 @@ BLGQ = $(OBJQ)/libgalahad_blas.a
 BLGS64 = $(OBJS64)/libgalahad_blas.a
 BLGD64 = $(OBJD64)/libgalahad_blas.a
 BLGQ64 = $(OBJQ64)/libgalahad_blas.a
+
+BPLG  = $(OBJ)/libgalahad_bpmpd.a
+BPLGS = $(OBJS)/libgalahad_bpmpd.a
+BPLGD = $(OBJD)/libgalahad_bpmpd.a
+BPLGQ = $(OBJQ)/libgalahad_bpmpd.a
+BPLGS64 = $(OBJS64)/libgalahad_bpmpd.a
+BPLGD64 = $(OBJD64)/libgalahad_bpmpd.a
+BPLGQ64 = $(OBJQ64)/libgalahad_bpmpd.a
+
+BQLG  = $(OBJ)/libgalahad_bqpd.a
+BQLGS = $(OBJS)/libgalahad_bqpd.a
+BQLGD = $(OBJD)/libgalahad_bqpd.a
+BQLGQ = $(OBJQ)/libgalahad_bqpd.a
+BQLGS64 = $(OBJS64)/libgalahad_bqpd.a
+BQLGD64 = $(OBJD64)/libgalahad_bqpd.a
+BQLGQ64 = $(OBJQ64)/libgalahad_bqpd.a
 
 CLG  = $(OBJ)/libgalahad_c.a
 CLGS = $(OBJS)/libgalahad_c.a
@@ -164,6 +184,14 @@ CDLGS64 = $(OBJS64)/libgalahad_cutest_dummy.a
 CDLGD64 = $(OBJD64)/libgalahad_cutest_dummy.a
 CDLGQ64 = $(OBJQ64)/libgalahad_cutest_dummy.a
 
+CLLG  = $(OBJ)/libgalahad_clarabel.a
+CLLGS = $(OBJS)/libgalahad_clarabel.a
+CLLGD = $(OBJD)/libgalahad_clarabel.a
+CLLGQ = $(OBJQ)/libgalahad_clarabel.a
+CLLGS64 = $(OBJS64)/libgalahad_clarabel.a
+CLLGD64 = $(OBJD64)/libgalahad_clarabel.a
+CLLGQ64 = $(OBJQ64)/libgalahad_clarabel.a
+
 DLG  = $(OBJ)/libgalahad_dummy.a
 DLGS = $(OBJS)/libgalahad_dummy.a
 DLGD = $(OBJD)/libgalahad_dummy.a
@@ -171,6 +199,22 @@ DLGQ = $(OBJQ)/libgalahad_dummy.a
 DLGS64 = $(OBJS64)/libgalahad_dummy.a
 DLGD64 = $(OBJD64)/libgalahad_dummy.a
 DLGQ64 = $(OBJQ64)/libgalahad_dummy.a
+
+#DRLG  = $(OBJ)/libgalahad_spral.a
+#DRLGS = $(OBJS)/libgalahad_spral.a
+#DRLGD = $(OBJD)/libgalahad_spral.a
+#DRLGQ = $(OBJQ)/libgalahad_spral.a
+#DRLGS64 = $(OBJS64)/libgalahad_spral.a
+#DRLGD64 = $(OBJD64)/libgalahad_spral.a
+#DRLGQ64 = $(OBJQ64)/libgalahad_spral.a
+
+DRLG  = $(LG)
+DRLGS = $(LGS)
+DRLGD = $(LGD)
+DRLGQ = $(LGQ)
+DRLGS64 = $(LGS64)
+DRLGD64 = $(LGD64)
+DRLGQ64 = $(LGQ64)
 
 HLG  = $(OBJ)/libgalahad_hsl.a
 HLGS = $(OBJS)/libgalahad_hsl.a
@@ -187,6 +231,14 @@ HCLGQ = $(OBJQ)/libgalahad_hsl_c.a
 HCLGS64 = $(OBJS64)/libgalahad_hsl_c.a
 HCLGD64 = $(OBJD64)/libgalahad_hsl_c.a
 HCLGQ64 = $(OBJQ64)/libgalahad_hsl_c.a
+
+HILG  = $(OBJ)/libgalahad_highs.a
+HILGS = $(OBJS)/libgalahad_highs.a
+HILGD = $(OBJD)/libgalahad_highs.a
+HILGQ = $(OBJQ)/libgalahad_highs.a
+HILGS64 = $(OBJS64)/libgalahad_highs.a
+HILGD64 = $(OBJD64)/libgalahad_highs.a
+HILGQ64 = $(OBJQ64)/libgalahad_highs.a
 
 LLG  = $(OBJ)/libgalahad_lapack.a
 LLGS = $(OBJS)/libgalahad_lapack.a
@@ -296,6 +348,22 @@ MULGS64 = $(OBJS64)/libgalahad_mumps.a
 MULGD64 = $(OBJD64)/libgalahad_mumps.a
 MULGQ64 = $(OBJQ64)/libgalahad_mumps.a
 
+NLG  = $(OBJ)/libgalahad_naglib.a
+NLGS = $(OBJS)/libgalahad_naglib.a
+NLGD = $(OBJD)/libgalahad_naglib.a
+NLGQ = $(OBJQ)/libgalahad_naglib.a
+NLGS64 = $(OBJS64)/libgalahad_naglib.a
+NLGD64 = $(OBJD64)/libgalahad_naglib.a
+NLGQ64 = $(OBJQ64)/libgalahad_naglib.a
+
+OSLG  = $(OBJ)/libgalahad_osqp.a
+OSLGS = $(OBJS)/libgalahad_osqp.a
+OSLGD = $(OBJD)/libgalahad_osqp.a
+OSLGQ = $(OBJQ)/libgalahad_osqp.a
+OSLGS64 = $(OBJS64)/libgalahad_osqp.a
+OSLGD64 = $(OBJD64)/libgalahad_osqp.a
+OSLGQ64 = $(OBJQ64)/libgalahad_osqp.a
+
 PLG  = $(OBJ)/libgalahad_pardiso.a
 PLGS = $(OBJS)/libgalahad_pardiso.a
 PLGD = $(OBJD)/libgalahad_pardiso.a
@@ -328,14 +396,29 @@ PYLGS64 = $(OBJS64)/libgalahad_py.a
 PYLGD64 = $(OBJD64)/libgalahad_py.a
 PYLGQ64 = $(OBJQ64)/libgalahad_py.a
 
+QALG  = $(OBJ)/libgalahad_qpalm.a
+QALGS = $(OBJS)/libgalahad_qpalm.a
+QALGD = $(OBJD)/libgalahad_qpalm.a
+QALGQ = $(OBJQ)/libgalahad_qpalm.a
+QALGS64 = $(OBJS64)/libgalahad_qpalm.a
+QALGD64 = $(OBJD64)/libgalahad_qpalm.a
+QALGQ64 = $(OBJQ64)/libgalahad_qpalm.a
 
-DRLG  = $(LG)
-DRLGS = $(LGS)
-DRLGD = $(LGD)
-DRLGQ = $(LGQ)
-DRLGS64 = $(LGS64)
-DRLGD64 = $(LGD64)
-DRLGQ64 = $(LGQ64)
+QOLG  = $(OBJ)/libgalahad_qpoases.a
+QOLGS = $(OBJS)/libgalahad_qpoases.a
+QOLGD = $(OBJD)/libgalahad_qpoases.a
+QOLGQ = $(OBJQ)/libgalahad_qpoases.a
+QOLGS64 = $(OBJS64)/libgalahad_qpoases.a
+QOLGD64 = $(OBJD64)/libgalahad_qpoases.a
+QOLGQ64 = $(OBJQ64)/libgalahad_qpoases.a
+
+QOFLG  = $(OBJ)/libqpoases_fortran.a
+QOFLGS = $(OBJS)/libqpoases_fortran.a
+QOFLGD = $(OBJD)/libqpoases_fortran.a
+QOFLGQ = $(OBJQ)/libqpoases_fortran.a
+QOFLGS64 = $(OBJS64)/libqpoases_fortran.a
+QOFLGD64 = $(OBJD64)/libqpoases_fortran.a
+QOFLGQ64 = $(OBJQ64)/libqpoases_fortran.a
 
 RLG  = $(LG)
 RLGS = $(LGS)
@@ -344,6 +427,14 @@ RLGQ = $(LGQ)
 RLGS64 = $(LGS64)
 RLGD64 = $(LGD64)
 RLGQ64 = $(LGQ64)
+
+SLG  = $(OBJ)/libgalahad_scs.a
+SLGS = $(OBJS)/libgalahad_scs.a
+SLGD = $(OBJD)/libgalahad_scs.a
+SLGQ = $(OBJQ)/libgalahad_scs.a
+SLGS64 = $(OBJS64)/libgalahad_scs.a
+SLGD64 = $(OBJD64)/libgalahad_scs.a
+SLGQ64 = $(OBJQ64)/libgalahad_scs.a
 
 ULG  = $(OBJ)/libgalahad_umfpack.a
 ULGS = $(OBJS)/libgalahad_umfpack.a
@@ -371,6 +462,12 @@ RMOBFILE = $(GALAHAD)/bin/rmobfile $(RM) $(OBJ)
 BARR = $(AR) $(ARREPFLAGS) $(BLG)
 BRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(BLG)
 
+BPARR = $(AR) $(ARREPFLAGS) $(BPLG)
+BPRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(BPLG)
+
+BQARR = $(AR) $(ARREPFLAGS) $(BQLG)
+BQRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(BQLG)
+
 CARR = $(AR) $(ARREPFLAGS) $(CLG)
 CRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CLG)
 CRMARFILES = $(GALAHAD)/bin/rmarfiles $(AR) $(GREP) $(CLG) $(PRECIS)
@@ -381,14 +478,23 @@ CURMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CULG)
 CDARR = $(AR) $(ARREPFLAGS) $(CDLG)
 CDRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CDLG)
 
+CLARR = $(AR) $(ARREPFLAGS) $(CLLG)
+CLRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CLLG)
+
 DARR = $(AR) $(ARREPFLAGS) $(DLG)
 DRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(DLG)
+
+DRARR = $(AR) $(ARREPFLAGS) $(DRLG)
+DRRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(DRLG)
 
 HARR = $(AR) $(ARREPFLAGS) $(HLG)
 HRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(HLG)
 
 HCARR = $(AR) $(ARREPFLAGS) $(HCLG)
 HCRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(HCLG)
+
+HIARR = $(AR) $(ARREPFLAGS) $(HILG)
+HIRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(HILG)
 
 LARR = $(AR) $(ARREPFLAGS) $(LLG)
 LRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(LLG)
@@ -413,6 +519,12 @@ MPIRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(MPILG)
 MUARR = $(AR) $(ARREPFLAGS) $(MULG)
 MURMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(MULG)
 
+NARR = $(AR) $(ARREPFLAGS) $(NLG)
+NRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(NLG)
+
+OSARR = $(AR) $(ARREPFLAGS) $(OSLG)
+OSRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(OSLG)
+
 PARR = $(AR) $(ARREPFLAGS) $(PLG)
 PRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(PLG)
 
@@ -426,11 +538,20 @@ PYARR = $(AR) $(ARREPFLAGS) $(PYLG)
 PYRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(PYLG)
 PYRMARFILES = $(GALAHAD)/bin/rmpyarfiles $(AR) $(GREP) $(PYLG)
 
-DRARR = $(AR) $(ARREPFLAGS) $(DRLG)
-DRRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(DRLG)
+QAARR = $(AR) $(ARREPFLAGS) $(QALG)
+QARMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(QALG)
+
+QOARR = $(AR) $(ARREPFLAGS) $(QOLG)
+QORMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(QOLG)
+
+QOFARR = $(AR) $(ARREPFLAGS) $(QOFLG)
+QOFRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(QOFLG)
 
 RARR = $(AR) $(ARREPFLAGS) $(LG)
 RRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(LG)
+
+SARR = $(AR) $(ARREPFLAGS) $(SLG)
+SRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(SLG)
 
 UARR = $(AR) $(ARREPFLAGS) $(ULG)
 URMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(ULG)

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-08 AT 12:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
 
 #include "galahad_modules.h"
 
@@ -49,7 +49,7 @@
 !                            General
 !-------------------------------------------------------------------------------
 
-!  New exit conditions (1 to -99; others will be package specific)
+!  New exit conditions (1 to -199; others will be package specific)
 
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_ok = 0
@@ -174,6 +174,10 @@
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_metis_memory = - 57
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_singular = - 58
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_factorization_type = - 59
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_scale = - 61
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_presolve = - 62
@@ -249,6 +253,28 @@
                               GALAHAD_error_mpi = - 97
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_budget_exhausted = - 99
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_bpmpd = - 111
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_bqpd = - 112
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_clarabel = - 113
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_highs = - 114
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_naglib = - 115
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_osqp = - 116
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_qpalm = - 117
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_qpoases = - 118
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_scs = - 119
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_unavailable_solver = - 199
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_no_licence = - 399
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_warning_data = 1
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
@@ -758,7 +784,7 @@
      CASE( GALAHAD_error_omp_env )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   the environment variables OMP_CANCELLATION and/or', /, A,    &
-      &       '   OMP_PROC_BIND have not been set to TRUE' )" ) &
+      &       '   OMP_PROC_BIND have not been set to TRUE' )" )                &
          prefix, routine, prefix, prefix
      CASE( GALAHAD_error_reformat )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
@@ -779,6 +805,14 @@
      CASE( GALAHAD_error_norm_unknown )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   The specified norm is unknown' )" )                          &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_singular )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   the matrix is singular' )" )                                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_factorization_type )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   the request does not match the factorization type' )" )      &
          prefix, routine, prefix
      CASE( GALAHAD_error_scale )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
@@ -854,7 +888,7 @@
          prefix, routine, prefix
      CASE( GALAHAD_error_optional )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
-      &       '   missing optional argument' )" )     &
+      &       '   missing optional argument' )" )                              &
          prefix, routine, prefix
      CASE( GALAHAD_error_max_evaluations )
        WRITE( out, "( /, A,  ' Warning return from ', A, ' -', /, A,           &
@@ -899,6 +933,46 @@
      CASE( GALAHAD_budget_exhausted )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   Function call budget limit reached' )" )                     &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_bpmpd )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   BPMPD failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_bqpd )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   BQPD failure: check its return status' )" )                  &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_clarabel )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   CLARABEL failure: check its return status' )" )              &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_highs )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   HiGHS failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_naglib )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   NAGLib failure: check its return status' )" )                &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_osqp )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   OSQP failure: check its return status' )" )                  &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_qpalm )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   QPALM failure: check its return status' )" )                 &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_qpoases )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   QPoases failure: check its return status' )" )               &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_scs )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   SCS failure: check its return status' )" )                   &
+         prefix, routine, prefix
+     CASE( GALAHAD_unavailable_solver )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   required solver is unavailable' )" )                         &
          prefix, routine, prefix
      CASE( GALAHAD_warning_inaccurate_solution )
        WRITE( out, "( /, A,  ' Warning return from ', A, ' -', /, A,           &
