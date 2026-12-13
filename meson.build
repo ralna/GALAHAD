@@ -40,6 +40,12 @@ if fc.get_id() == 'nagfor'
   add_global_arguments('-dcfuns', language : 'fortran')
 endif
 
+# Silence gfortran's padding warning for the COMMON blocks that the BPMPD
+# interface shares with the external BPMPD library; the default (padded)
+# layout must be kept to match the library, so -fno-align-commons is wrong
+add_global_arguments(fc.get_supported_arguments('-Wno-align-commons'),
+                     language : 'fortran')
+
 # Preprocessing
 if fc.get_id() == 'intel-cl' or fc.get_id() == 'intel-llvm-cl'
   output_generator = '/Fi:@OUTPUT@'
