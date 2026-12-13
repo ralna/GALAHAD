@@ -15,7 +15,7 @@ within an appropriate real one-dimensional array. Since $A$ is
 symmetric, only the lower triangular part (that is the part
 $A_{ij}$ for $0 \leq j \leq i \leq n-1$) need be held.
 In this case the lower triangle should be stored by rows, that is
-component $i * i / 2 + j$  of the storage array A_val
+component $i * (i+1) / 2 + j$  of the storage array A_val
 will hold the value $A_{ij}$ (and, by symmetry, $A_{ji}$)
 for $0 \leq j \leq i \leq n-1$.
 The string A_type = 'dense' should be specified.
