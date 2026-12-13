@@ -390,6 +390,10 @@ PyObject* lpa_make_inform_dict(const struct lpa_inform_type *inform){
     npy_intp rdim[] = {40};
     PyArrayObject *py_rinfo =
       (PyArrayObject*) PyArray_SimpleNew(1, rdim, NPY_DOUBLE);
+    if (py_rinfo == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     double *rinfo = (double *) PyArray_DATA(py_rinfo);
     for(int i=0; i<40; i++) rinfo[i] = inform->RINFO[i];
     PyDict_SetItemString(py_inform, "RINFO", (PyObject *) py_rinfo);

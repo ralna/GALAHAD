@@ -82,6 +82,10 @@ PyObject* scu_make_inform_dict(const struct scu_inform_type *inform){
     npy_intp idim[] = {3};
     PyArrayObject *py_inertia =
       (PyArrayObject*) PyArray_ZEROS(1, idim, NPY_INT, 0);
+    if (py_inertia == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     int *inertia = (int *) PyArray_DATA(py_inertia);
     for(int i=0; i<3; i++) inertia[i] = inform->inertia[i];
     PyDict_SetItemString(py_inform, "inertia", (PyObject *) py_inertia);

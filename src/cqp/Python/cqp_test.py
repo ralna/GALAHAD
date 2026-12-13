@@ -1,3 +1,6 @@
+import gc
+import weakref
+
 from galahad import cqp
 import numpy as np
 import pytest
@@ -269,3 +272,25 @@ def test_cqp_sldqp_weighted():
     assert y == pytest.approx(np.array([-11.0, 81.0]) / 53.0, abs=1e-8)
     assert z == pytest.approx(np.zeros(n), abs=1e-8)
     assert inform['obj'] == pytest.approx(311.0 / 106.0, abs=1e-8)
+
+
+def test_options_release_nested_dictionaries():
+    options = cqp.initialize()
+    cqp.terminate()
+
+    # Dictionaries cannot be weakly referenced. Track an object stored in one.
+    options['sbls_options']['marker'] = np.empty(0)
+    marker = weakref.ref(options['sbls_options']['marker'])
+    del options
+    gc.collect()
+    assert marker() is None
+
+
+def test_inform_releases_checkpoint_arrays():
+    inform = solve_sldqp()[-1]
+    iterations = weakref.ref(inform['checkpointsIter'])
+    times = weakref.ref(inform['checkpointsTime'])
+    del inform
+    gc.collect()
+    assert iterations() is None
+    assert times() is None

@@ -632,6 +632,9 @@ static PyObject* bqpb_make_time_dict(const struct bqpb_time_type *time){
 /* Take the inform struct from C and turn it into a python dictionary */
 // NB not static as it is used for nested informs within other Python interfaces
 PyObject* bqpb_make_inform_dict(const struct bqpb_inform_type *inform){
+    // for NumPy arrays
+    import_array();
+
     PyObject *py_inform = PyDict_New();
 
     PyDict_SetItemString(py_inform, "status",
@@ -675,18 +678,23 @@ PyObject* bqpb_make_inform_dict(const struct bqpb_inform_type *inform){
     PyDict_SetItemString(py_inform, "feasible",
                          PyBool_FromLong(inform->feasible));
 
-    // for NumPy arrays
-    import_array();
-
     // include checkpoint arrays
     npy_intp cdim[] = {16};
     PyArrayObject *py_iter =
       (PyArrayObject*) PyArray_ZEROS(1, cdim, NPY_INT, 0);
+    if (py_iter == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     int *iter = (int *) PyArray_DATA(py_iter);
     for(int i=0; i<16; i++) iter[i] = inform->checkpointsIter[i];
     PyDict_SetItemString(py_inform, "checkpointsIter", (PyObject *) py_iter);
     PyArrayObject *py_time =
       (PyArrayObject*) PyArray_SimpleNew(1, cdim, NPY_DOUBLE);
+    if (py_time == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     double *time = (double *) PyArray_DATA(py_time);
     for(int i=0; i<16; i++) time[i] = inform->checkpointsTime[i];
     PyDict_SetItemString(py_inform, "checkpointsTime", (PyObject *) py_time);
