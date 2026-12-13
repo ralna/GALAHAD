@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-02 AT 08:24 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 12:39 GMT.
 
 #include "galahad_modules.h"
 
@@ -11,6 +11,13 @@
 !  exit flag return - 199 (GALAHAD_unavailable_solver), and those that
 !  return pointers return C_NULL_PTR, so that scs_version( ) may be used to
 !  determine whether SCS is present.
+
+!  The pointer results of scs_init and scs_version are declared as
+!  INTEGER( C_INTPTR_T ) zero, which is returned exactly as a NULL void *,
+!  rather than as TYPE( C_PTR ). This avoids a spurious gfortran warning
+!  ("Inconsistent internal state: No location in expression") when
+!  compiling with -finit-derived, which tries to initialize derived-type
+!  function results
 
 !  The structures that SCS passes by reference are received here as C
 !  pointers (passed by value), so these stubs are independent of the
@@ -26,11 +33,11 @@
 
    FUNCTION scs_init( d, k, stgs ) RESULT( init )                              &
                       BIND( C, NAME = "scs_init" )
-   USE, INTRINSIC :: ISO_C_BINDING, ONLY: C_PTR, C_NULL_PTR
+   USE, INTRINSIC :: ISO_C_BINDING, ONLY: C_PTR, C_INTPTR_T
    IMPLICIT NONE
    TYPE ( C_PTR ), VALUE :: d, k, stgs
-   TYPE ( C_PTR ) :: init
-   init = C_NULL_PTR
+   INTEGER ( KIND = C_INTPTR_T ) :: init
+   init = 0_C_INTPTR_T
    END FUNCTION scs_init
 
    FUNCTION scs_update( w, b, c ) RESULT( update )                             &
@@ -79,8 +86,8 @@
 
    FUNCTION scs_version( ) RESULT( version )                                   &
                          BIND( C, NAME = "scs_version" )
-   USE, INTRINSIC :: ISO_C_BINDING, ONLY: C_PTR, C_NULL_PTR
+   USE, INTRINSIC :: ISO_C_BINDING, ONLY: C_INTPTR_T
    IMPLICIT NONE
-   TYPE ( C_PTR ) :: version
-   version = C_NULL_PTR
+   INTEGER ( KIND = C_INTPTR_T ) :: version
+   version = 0_C_INTPTR_T
    END FUNCTION scs_version
