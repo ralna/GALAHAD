@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 09:03 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -867,6 +867,10 @@
 !  than 20 characters, and that the iteration count is reported
 
    CALL NAME_TESTS( )
+
+!  check the choice made by the default solver
+
+   CALL DEFAULT_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -973,6 +977,127 @@
 !  End of subroutine NAME_TESTS
 
      END SUBROUTINE NAME_TESTS
+
+!-*-*-*-*-*-*-   D E F A U L T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-
+
+     SUBROUTINE DEFAULT_TESTS( )
+
+!  Check that the solver 'default' (or an empty name) uses CQP when the
+!  problem is known to be convex, either because control%convex is true or
+!  because of the structure of its Hessian, and QPB otherwise. The solver
+!  used is identified by its iteration count; that of the other remains at
+!  its initial value of -1
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 2, m = 1, ntests = 7
+     INTEGER ( KIND = ip_ ) :: k, s, failures, sub_status
+     LOGICAL :: cqp_expected, cqp_used
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_n
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: B_stat_n
+     CHARACTER ( LEN = 10 ) :: name
+     TYPE ( QPT_problem_type ) :: pn
+     TYPE ( QP_data_type ), SAVE :: data_n
+     TYPE ( QP_control_type ), SAVE :: control_n
+     TYPE ( QP_inform_type ), SAVE :: inform_n
+
+     WRITE( 6, "( /, ' default solver tests', / )" )
+     failures = 0
+     pn%n = n ; pn%m = m ; pn%f = 0.0_rp_
+     ALLOCATE( pn%G( n ), pn%X_l( n ), pn%X_u( n ), pn%C( m ), pn%C_l( m ),    &
+               pn%C_u( m ), pn%X( n ), pn%Y( m ), pn%Z( n ) )
+     pn%G = (/ 0.1_rp_, 0.0_rp_ /)
+     pn%C_l = (/ - infty /) ; pn%C_u = (/ 1.5_rp_ /)
+     pn%X_l = (/ - 1.0_rp_, - 1.0_rp_ /) ; pn%X_u = (/ 1.0_rp_, 1.0_rp_ /)
+     CALL SMT_put( pn%A%type, 'COORDINATE', s )
+     ALLOCATE( pn%A%val( 2 ), pn%A%row( 2 ), pn%A%col( 2 ) )
+     pn%A%ne = 2 ; pn%A%row = (/ 1, 1 /) ; pn%A%col = (/ 1, 2 /)
+     pn%A%val = (/ 1.0_rp_, 1.0_rp_ /)
+     DO k = 1, ntests
+       pn%new_problem_structure = .TRUE.
+       pn%X = 0.0_rp_ ; pn%Y = 0.0_rp_ ; pn%Z = 0.0_rp_
+       name = 'default'
+       IF ( k == 3 ) name = ''
+       IF ( k == 4 ) name = 'DeFault'
+       CALL QP_initialize( name, data_n, control_n, inform_n )
+       CALL WHICH_sls( control_n )
+       control_n%infinity = infty
+
+!  the Hessian is general and indefinite, and convex is false (QPB), or a
+!  convex general Hessian with convex true (CQP) or false (QPB), or a zero
+!  (CQP), nonnegative diagonal (CQP), indefinite diagonal (QPB) or
+!  scaled-identity (CQP) Hessian
+
+       SELECT CASE ( k )
+       CASE ( 1, 2, 7 )
+         CALL SMT_put( pn%H%type, 'COORDINATE', s )
+         ALLOCATE( pn%H%val( 3 ), pn%H%row( 3 ), pn%H%col( 3 ) )
+         pn%H%ne = 3 ; pn%H%row = (/ 1, 2, 2 /) ; pn%H%col = (/ 1, 1, 2 /)
+         IF ( k == 1 ) THEN
+           pn%H%val = (/ - 1.0_rp_, 0.5_rp_, 1.0_rp_ /)
+           cqp_expected = .FALSE.
+         ELSE
+           pn%H%val = (/ 1.0_rp_, 0.5_rp_, 1.0_rp_ /)
+           control_n%convex = k == 2
+           cqp_expected = k == 2
+         END IF
+       CASE ( 3 )
+         CALL SMT_put( pn%H%type, 'ZERO', s )
+         ALLOCATE( pn%H%val( 0 ), pn%H%row( 0 ), pn%H%col( 0 ) )
+         cqp_expected = .TRUE.
+       CASE ( 4, 5 )
+         CALL SMT_put( pn%H%type, 'DIAGONAL', s )
+         ALLOCATE( pn%H%val( n ), pn%H%row( 0 ), pn%H%col( 0 ) )
+         IF ( k == 4 ) THEN
+           pn%H%val = (/ 1.0_rp_, 2.0_rp_ /)
+         ELSE
+           pn%H%val = (/ - 1.0_rp_, 2.0_rp_ /)
+         END IF
+         cqp_expected = k == 4
+       CASE ( 6 )
+         CALL SMT_put( pn%H%type, 'SCALED_IDENTITY', s )
+         ALLOCATE( pn%H%val( 1 ), pn%H%row( 0 ), pn%H%col( 0 ) )
+         pn%H%val = (/ 2.0_rp_ /)
+         cqp_expected = .TRUE.
+       END SELECT
+
+       CALL QP_solve( pn, data_n, control_n, inform_n, C_stat_n, B_stat_n )
+       cqp_used = inform_n%CQP_inform%iter >= 0
+       IF ( cqp_used ) THEN
+         sub_status = inform_n%CQP_inform%status
+       ELSE
+         sub_status = inform_n%QPB_inform%status
+       END IF
+       IF ( inform_n%status /= 0 .AND.                                         &
+            ( sub_status == GALAHAD_error_unknown_solver .OR.                  &
+              sub_status == GALAHAD_unavailable_option ) ) THEN
+         WRITE( 6, "( ' test ', I0, ': status = ', I0, ' skipped' )" )         &
+           k, sub_status
+       ELSE IF ( inform_n%status /= 0 .OR.                                     &
+                 ( cqp_used .EQV. inform_n%QPB_inform%iter >= 0 ) .OR.         &
+                 ( cqp_used .NEQV. cqp_expected ) ) THEN
+         WRITE( 6, "( ' test ', I0, ': status = ', I0, ', CQP iter = ', I0,    &
+        &  ', QPB iter = ', I0, ' FAILED' )" ) k, inform_n%status,             &
+           inform_n%CQP_inform%iter, inform_n%QPB_inform%iter
+         failures = failures + 1
+       ELSE IF ( cqp_used ) THEN
+         WRITE( 6, "( ' test ', I0, ': CQP used, obj = ', F0.4 )" )            &
+           k, inform_n%obj
+       ELSE
+         WRITE( 6, "( ' test ', I0, ': QPB used, obj = ', F0.4 )" )            &
+           k, inform_n%obj
+       END IF
+       CALL QP_terminate( data_n, control_n, inform_n )
+       DEALLOCATE( pn%H%val, pn%H%row, pn%H%col, pn%H%type )
+     END DO
+     DEALLOCATE( pn%G, pn%X_l, pn%X_u, pn%C, pn%C_l, pn%C_u, pn%X, pn%Y,       &
+                 pn%Z )
+     DEALLOCATE( pn%A%val, pn%A%row, pn%A%col, pn%A%type )
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine DEFAULT_TESTS
+
+     END SUBROUTINE DEFAULT_TESTS
 
      SUBROUTINE WHICH_sls( control )
      TYPE ( QP_control_type ) :: control

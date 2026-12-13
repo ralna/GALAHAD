@@ -746,12 +746,21 @@ We use square brackets {\tt [ ]} to indicate \optional\ arguments.
 \itt{solver} is a scalar \intentin\ argument of type default \character\
 and any length, that specifies the solver to be used.
 Possible values are
-{\tt 'qpa'}, {\tt 'qpb'}, {\tt 'qpc'}, {\tt 'cqp'}, {\tt 'dqp'},
-{\tt 'cdqp'}, {\tt 'bpmpd'}, {\tt 'bqpd'}, {\tt 'e04nqf'}, {\tt 'highs'},
-{\tt 'osqp'}, {\tt 'qpalm'}, {\tt 'qpoases'}, {\tt 'clarabel'} and
-{\tt 'scs'}; upper- and lower-case letters may be used interchangeably,
+{\tt 'default'}, {\tt 'qpa'}, {\tt 'qpb'}, {\tt 'qpc'}, {\tt 'cqp'},
+{\tt 'dqp'}, {\tt 'cdqp'}, {\tt 'bpmpd'}, {\tt 'bqpd'}, {\tt 'e04nqf'},
+{\tt 'highs'}, {\tt 'osqp'}, {\tt 'qpalm'}, {\tt 'qpoases'},
+{\tt 'clarabel'} and {\tt 'scs'};
+upper- and lower-case letters may be used interchangeably,
 and only the first 20 characters are significant
-(see Table~\ref{solvers}).
+(see Table~\ref{solvers}). An empty string is equivalent to
+{\tt 'default'}. With {\tt 'default'}, the solver is chosen when
+{\tt \packagename\_solve} is called: {\tt CQP} is used if the problem is
+known to be convex, either because {\tt control\%convex} is \true\
+(see Section~\ref{typecontrol}) or because the objective is a
+(weighted) least-distance function or its Hessian is zero, the
+identity, or a scaled identity or diagonal matrix with nonnegative
+entries, and {\tt QPB}, which seeks a local minimizer of a possibly
+nonconvex problem, is used otherwise.
 
 \itt{data} is a scalar \intentinout\ argument of type
 {\tt \packagename\_data\_type}
@@ -1120,6 +1129,7 @@ The components controlling the external solvers may not be set in this way.
   {\tt sif-file-device} & {\tt \%sif\_file\_device} & integer \\
   {\tt infinity-value} & {\tt \%infinity} & real \\
   {\tt pre-solve-problem} & {\tt \%presolve} & logical \\
+  {\tt convex-problem} & {\tt \%convex} & logical \\
   {\tt space-critical}   & {\tt \%space\_critical} & logical \\
   {\tt deallocate-error-fatal}   & {\tt \%deallocate\_error\_fatal} & logical \\
   {\tt generate-sif-file} & {\tt \%generate\_sif\_file} & logical \\
