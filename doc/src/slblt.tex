@@ -355,6 +355,12 @@ that gives the level of printing. Possible values are:
 \end{description}
 The default is {\tt print\_level = 0}.
 
+\itt{out}
+is a scalar variable of type \integer,
+that gives the Fortran unit number for diagnostics printing.
+Printing is suppressed if {\tt out} $<$0.
+The default is {\tt out = 6}.
+
 \itt{error}
 is a scalar variable of type \integer,
 that gives the Fortran unit number for printing
@@ -366,12 +372,6 @@ is a scalar variable of type \integer,
 that specifies the  Fortran unit number for printing of
 warning messages. Printing is suppressed if {\tt warning} $<$0.
 The default is {\tt warning = 6}.
-
-\itt{out}
-is a scalar variable of type \integer,
-that gives the Fortran unit number for diagnostics printing.
-Printing is suppressed if {\tt out} $<$0.
-The default is {\tt out = 6}.
 
 \itt{ordering}
 is a scalar variable of type \integer,
@@ -414,7 +414,7 @@ The default is {\tt ignore\_numa = \true}.
 %The default is {\tt min\_gpu\_work = 5.0E9}.
 
 \itt{max\_load\_inbalance}
-is a scalar variable of type \realdp, that specifies the maximum permissible 
+is a scalar variable of type default \real, that specifies the maximum permissible 
 load inbalance for leaf subtree allocations. Values less than 1.0 are treated
 as 1.0.
 The default is {\tt max\_load\_inbalance = 1.2}.
@@ -504,6 +504,74 @@ as the closest value in that range,
 where $u_{\min}$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
 {\tt \fullpackagename\_double}).
 The default is {\tt relative\_pivot\_tolerance = 0.01}.
+
+\itt{nodend\_control} is a scalar variable of type
+{\tt NODEND\_control\_type}
+whose components are used to control the nested-dissection ordering
+used when {\tt ordering = 1} or {\tt 2}, as performed by the package
+{\tt \libraryname\_NODEND}.
+See the specification sheet for the package
+{\tt \libraryname\_NODEND}
+for details, and appropriate default values.
+
+\itt{multiplier}
+is a scalar variable of type \realdp, that gives the factor by which
+the expected memory size is multiplied when making the initial memory
+allocation, to allow for delayed pivots. It is not currently used.
+The default is {\tt multiplier = 1.1}.
+
+\itt{auction}
+is a scalar variable of type {\tt MS\_auction\_control\_type}
+whose components control the auction algorithm used to compute a
+scaling when {\tt scaling = 2}. The components are
+\begin{description}
+\itt{max\_iterations}
+is a scalar variable of type \integer, that gives the maximum number of
+iterations. The default is {\tt max\_iterations = 30000}.
+
+\itt{max\_unchanged}
+is a rank-one array of dimension 3 and type \integer. The algorithm
+stops if the number of matched rows and columns has not changed for
+{\tt max\_unchanged(1)} iterations once at least a proportion
+{\tt min\_proportion(1)} of them is matched, and similarly for
+the second and third components.
+The default is {\tt max\_unchanged = (/ 10, 100, 100 /)}.
+
+\itt{min\_proportion}
+is a rank-one array of dimension 3 and type default \real, that gives
+the proportions of matched rows and columns associated with
+{\tt max\_unchanged}.
+The default is {\tt min\_proportion = (/ 0.9, 0.0, 0.0 /)}.
+
+\itt{eps\_initial}
+is a scalar variable of type default \real, that gives the initial
+value of the auction increment.
+The default is {\tt eps\_initial = 0.01}.
+\end{description}
+
+\itt{min\_loadbalance}
+is a scalar variable of type default \real, that gives the minimum load
+balance required when finding level sets for use with multiple streams.
+It is not currently used.
+The default is {\tt min\_loadbalance = 0.8}.
+
+\itt{rb\_dump}
+is an allocatable scalar variable of type default \character\ and
+deferred length. If it is allocated, the matrix is written in
+Rutherford-Boeing format to the file whose name is given by
+{\tt rb\_dump} before it is factorized. No matrix is written if
+{\tt rb\_dump} is not allocated, which is the default.
+
+\itt{failed\_pivot\_method}
+is a scalar variable of type \integer, that specifies what to do with
+pivots that fail the stability test during the a posteori pivoting
+of a node (see {\tt pivot\_method}). Possible values are:
+\begin{description}
+\itt{$\leq$ 1} attempt to eliminate them using threshold partial pivoting
+on the node before passing any that still fail to its parent.
+\itt{$\geq$ 2} pass them straight to the parent node.
+\end{description}
+The default is {\tt failed\_pivot\_method = 1}.
 
 \end{description}
 
