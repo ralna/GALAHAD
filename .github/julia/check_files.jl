@@ -91,7 +91,7 @@ function meson_check_files()
                     "glssbig.F90", "glssbig1.F90", "glssbig2.F90", "runl1qp_qplib.F90",
                     "lancelot.pointers.F90", "details", "details2", "runlsrb", "lsqr.F90",
                     "mop.d90.vers1", "nlst2.F90", "nodendti.F90", "bits", "orig", "pre",
-                    "qp_spec.F90", "qp_test.F90", "qp_ciface.F90", "qpcs.f90.real",
+                    "qp_ciface.F90", "qpcs.f90.real",
                     "qpcs.f90.test", "qpc_ciface.F90", "shati.F90", "shat.c", "shatf.c",
                     "fa04a.f", "fa04ad.f", "ym01a.f", "ym01ad.f", "runsls_rb.F90",
                     "sllss5.f90", "sllss6.f90", "sllss7.f90", "sllsbs5.f90", "snlss5.f90", 
