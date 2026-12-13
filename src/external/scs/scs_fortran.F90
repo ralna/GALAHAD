@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 15:52 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 09:01 GMT.
 
 #include "galahad_modules.h"
 
@@ -25,14 +25,16 @@
     IMPLICIT NONE ( TYPE, EXTERNAL )
 
     PRIVATE
-    PUBLIC :: scs_init, scs_update, scs_solve, scs_finish, scs,                &
-              scs_set_default_settings, scs_version
+    PUBLIC :: scs_c_init, scs_c_update, scs_c_solve, scs_c_finish, scs_c_scs,  &
+              scs_c_set_default_settings, scs_c_version
 
 !----------------------
 !   I n t e r f a c e s
 !----------------------
 
-!  interface blocks for the C functions
+!  interface blocks for the C functions. The Fortran name of each is that of
+!  the C function, with scs_ replaced by scs_c_ (and scs by scs_c_scs), so
+!  that it cannot be confused with the procedures of GALAHAD_QPT_SCS
 
     INTERFACE
 
@@ -59,14 +61,14 @@
 !  stgs - SCS solve settings.
 !  returns the solver workspace (C_NULL_PTR on failure).
 
-      FUNCTION scs_init( d, k, stgs ) RESULT( init )                           &
+      FUNCTION scs_c_init( d, k, stgs ) RESULT( init )                         &
                          BIND( C, NAME = "scs_init" )
         IMPORT :: ScsData, ScsCone, ScsSettings, C_PTR
         TYPE ( ScsData ), INTENT( IN ) :: d
         TYPE ( ScsCone ), INTENT( IN ) :: k
         TYPE ( ScsSettings ), INTENT( IN ) :: stgs
         TYPE ( C_PTR ) :: init
-      END FUNCTION scs_init
+      END FUNCTION scs_c_init
 
 !---------------------------------------------
 ! scs_update
@@ -82,14 +84,14 @@
 !  c - New c vector (C_NULL_PTR if unchanged).
 !  returns 0 if update successful.
 
-      FUNCTION scs_update( w, b, c ) RESULT( update )                          &
+      FUNCTION scs_c_update( w, b, c ) RESULT( update )                        &
                            BIND( C, NAME = "scs_update" )
         IMPORT :: C_PTR, ipc_
         TYPE ( C_PTR ), VALUE :: w
         TYPE ( C_PTR ), VALUE :: b
         TYPE ( C_PTR ), VALUE :: c
         INTEGER ( KIND = ipc_ ) :: update
-      END FUNCTION scs_update
+      END FUNCTION scs_c_update
 
 !---------------------------------------------
 ! scs_solve
@@ -106,7 +108,7 @@
 !               the solve.
 !  returns the exit flag, one of the SCS_... values in SCS_TYPES.
 
-      FUNCTION scs_solve( w, sol, info, warm_start ) RESULT( solve )           &
+      FUNCTION scs_c_solve( w, sol, info, warm_start ) RESULT( solve )         &
                           BIND( C, NAME = "scs_solve" )
         IMPORT :: C_PTR, ScsSolution, ScsInfo, ipc_
         TYPE ( C_PTR ), VALUE :: w
@@ -114,7 +116,7 @@
         TYPE ( ScsInfo ), INTENT( INOUT ) :: info
         INTEGER ( KIND = ipc_ ), VALUE :: warm_start
         INTEGER ( KIND = ipc_ ) :: solve
-      END FUNCTION scs_solve
+      END FUNCTION scs_c_solve
 
 !---------------------------------------------
 ! scs_finish
@@ -124,10 +126,10 @@
 
 !  w - Workspace allocated by scs_init, will be deallocated.
 
-      SUBROUTINE scs_finish( w ) BIND( C, NAME = "scs_finish" )
+      SUBROUTINE scs_c_finish( w ) BIND( C, NAME = "scs_finish" )
         IMPORT :: C_PTR
         TYPE ( C_PTR ), VALUE :: w
-      END SUBROUTINE scs_finish
+      END SUBROUTINE scs_c_finish
 
 !---------------------------------------------
 ! scs
@@ -145,7 +147,7 @@
 !  info - Information about the solve will be stored here.
 !  returns the exit flag, one of the SCS_... values in SCS_TYPES.
 
-      FUNCTION scs( d, k, stgs, sol, info ) RESULT( scs_ret )                  &
+      FUNCTION scs_c_scs( d, k, stgs, sol, info ) RESULT( scs_ret )            &
                     BIND( C, NAME = "scs" )
         IMPORT :: ScsData, ScsCone, ScsSettings, ScsSolution, ScsInfo, ipc_
         TYPE ( ScsData ), INTENT( IN ) :: d
@@ -154,7 +156,7 @@
         TYPE ( ScsSolution ), INTENT( INOUT ) :: sol
         TYPE ( ScsInfo ), INTENT( INOUT ) :: info
         INTEGER ( KIND = ipc_ ) :: scs_ret
-      END FUNCTION scs
+      END FUNCTION scs_c_scs
 
 !---------------------------------------------
 ! scs_set_default_settings
@@ -164,11 +166,11 @@
 
 !  stgs - Settings struct that will be populated.
 
-      SUBROUTINE scs_set_default_settings( stgs )                              &
+      SUBROUTINE scs_c_set_default_settings( stgs )                            &
                    BIND( C, NAME = "scs_set_default_settings" )
         IMPORT :: ScsSettings
         TYPE ( ScsSettings ), INTENT( OUT ) :: stgs
-      END SUBROUTINE scs_set_default_settings
+      END SUBROUTINE scs_c_set_default_settings
 
 !---------------------------------------------
 ! scs_version
@@ -177,11 +179,11 @@
 !  Helper function that returns the current version of SCS as a pointer to
 !  a null-terminated C string (use C_F_POINTER to access it).
 
-      FUNCTION scs_version( ) RESULT( version )                                &
+      FUNCTION scs_c_version( ) RESULT( version )                              &
                             BIND( C, NAME = "scs_version" )
         IMPORT :: C_PTR
         TYPE ( C_PTR ) :: version
-      END FUNCTION scs_version
+      END FUNCTION scs_c_version
 
     END INTERFACE
 
