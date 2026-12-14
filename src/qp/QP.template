@@ -5,9 +5,9 @@
 ! sif-file-device                                   52
 ! infinity-value                                    1.0D+19
 ! pre-solve-problem                                 no
+! convex-problem                                    no
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
 ! generate-sif-file                                 no
-! qp-solver                                         qpc
 ! sif-file-name                                     QPPROB.SIF
 ! output-line-prefix                                ""

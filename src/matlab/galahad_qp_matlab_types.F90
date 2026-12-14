@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 07:03 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
 
 !-*-*-*-  G A L A H A D _ Q P _ M A T L A B _ T Y P E S   M O D U L E  -*-*-
 
@@ -120,6 +120,9 @@
         CASE( 'presolve' )
           CALL MATLAB_get_value( ps, 'presolve',                               &
                                  pc, QP_control%presolve )
+        CASE( 'convex' )
+          CALL MATLAB_get_value( ps, 'convex',                                 &
+                                 pc, QP_control%convex )
         CASE( 'space_critical' )
           CALL MATLAB_get_value( ps, 'space_critical',                         &
                                  pc, QP_control%space_critical )
@@ -194,11 +197,12 @@
       mwPointer :: mxCreateStructMatrix
       mwPointer :: pointer
 
-      INTEGER * 4, PARAMETER :: ninform = 15
+      INTEGER * 4, PARAMETER :: ninform = 16
       CHARACTER ( LEN = 31 ), PARAMETER :: finform( ninform ) = (/             &
          'error                          ', 'out                            ', &
          'print_level                    ', 'scale                          ', &
          'infinity                       ', 'presolve                       ', &
+         'convex                         ',                                    &
          'space_critical                 ', 'deallocate_error_fatal         ', &
          'prefix                         ',                                    &
          'SCALE_control                  ', 'PRESOLVE_control               ', &
@@ -229,6 +233,8 @@
                                   QP_control%infinity )
       CALL MATLAB_fill_component( pointer, 'presolve',                         &
                                   QP_control%presolve )
+      CALL MATLAB_fill_component( pointer, 'convex',                           &
+                                  QP_control%convex )
       CALL MATLAB_fill_component( pointer, 'space_critical',                   &
                                   QP_control%space_critical )
       CALL MATLAB_fill_component( pointer, 'deallocate_error_fatal',           &

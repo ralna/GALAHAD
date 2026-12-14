@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-11 AT 07:03 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
 
 ! *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
 !
@@ -47,9 +47,11 @@
 !
 !  Optional Input -
 !    solver, the name of the desired quadratic programming solver,
-!      one of 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp', 'bpmpd',
-!      'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
-!      'clarabel' or 'scs'; the default is 'qpc'. When using
+!      one of 'default', 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp',
+!      'bpmpd', 'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
+!      'clarabel' or 'scs'; the default is 'default', which uses 'cqp'
+!      if the problem is known to be convex (see control.convex) and
+!      'qpb' otherwise. When using
 !      existing data structures, the solver is that given in the
 !      'initial' call
 !    control, a structure containing control parameters.
@@ -142,7 +144,7 @@
       INTEGER :: iores
 
       CHARACTER ( len = 8 ) :: mode
-      CHARACTER ( len = 20 ) :: solver = 'qpc' // REPEAT( ' ', 17 )
+      CHARACTER ( len = 20 ) :: solver = 'default' // REPEAT( ' ', 13 )
       TYPE ( QP_pointer_type ) :: QP_pointer
       INTEGER * 4, ALLOCATABLE, DIMENSION( : ) :: C_stat, B_stat
 
@@ -183,7 +185,7 @@
             solver = REPEAT( ' ', 20 )
             i = mxGetString( prhs( s_arg ), solver, 20 )
           ELSE
-            solver = 'qpc' // REPEAT( ' ', 17 )
+            solver = 'default' // REPEAT( ' ', 13 )
           END IF
         ELSE IF ( TRIM( mode ) /= 'final' ) THEN
           IF ( nrhs < 2 )                                                      &
@@ -213,7 +215,7 @@
           solver = REPEAT( ' ', 20 )
           i = mxGetString( prhs( s_arg ), solver, 20 )
         ELSE
-          solver = 'qpc' // REPEAT( ' ', 17 )
+          solver = 'default' // REPEAT( ' ', 13 )
         END IF
       END IF
 
