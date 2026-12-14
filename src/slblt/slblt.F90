@@ -247,12 +247,6 @@
 
       INTEGER( ip_ ) :: block_size = 256
 
-!  is the matrix believed to be positive definite? If so, the high-level
-!  SLBLT_factorize seeks a Cholesky (LL^T) factorization, and otherwise an
-!  LDL^T one. The low-level SLBLT_factor uses its posdef argument instead
-
-      LOGICAL :: posdef = .FALSE.
-
 !  options used by slblt_factor() with posdef=.false.
 
 !  used in indefinite case only. If true and the matrix is found to be
@@ -260,6 +254,14 @@
 !  with error GALAHAD_error_singular
 
       LOGICAL :: action = .TRUE.
+
+!  is the matrix believed to be positive definite? If so, the high-level
+!  SLBLT_factorize seeks a Cholesky (LL^T) factorization, and otherwise an
+!  LDL^T one. The low-level SLBLT_factor uses its posdef argument instead
+
+      LOGICAL :: posdef = .FALSE.
+
+!  further options used by slblt_factor() with posdef=.false.
 
 !  type of pivoting to use on CPU side:
 !   1 - A posteori pivoting, roll back entire front on pivot failure
@@ -290,9 +292,7 @@
 
       TYPE ( NODEND_control_type ) :: nodend_control
 
-!  ** undocumented **
-
-! size to multiply expected memory size by when doing initial memory
+!  size to multiply expected memory size by when doing initial memory
 !  allocation to allow for delays
 
       REAL( rp_ ) :: multiplier = 1.1

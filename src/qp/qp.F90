@@ -227,6 +227,14 @@
 
         LOGICAL :: presolve = .FALSE.
 
+!   if %convex is true, the problem is known to be convex, and the solver
+!     'default' will use CQP rather than QPB. The problem is convex if
+!     the Hessian is positive semi-definite. N.B. if %convex is true for a
+!     nonconvex problem, CQP may return a point that is not a local minimizer
+!     without warning
+
+        LOGICAL :: convex = .FALSE.
+
 !   if %space_critical true, every effort will be made to use as little
 !     space as possible. This may result in longer computation time
 
@@ -569,6 +577,16 @@
       CALL STRING_lower_word( data%solver )
       SELECT CASE( TRIM( data%solver ) )
 
+!  = default: CQP or QPB, chosen when the problem is known =
+
+      CASE ( 'default', '' )
+        CALL QPB_initialize( data%QPD_data, control%QPB_control,               &
+                             inform%QPB_inform )
+        control%QPB_control%prefix = '" - QPB:"                     '
+        CALL CQP_initialize( data%QPD_data, control%CQP_control,               &
+                             inform%CQP_inform  )
+        control%CQP_control%prefix = '" - CQP:"                     '
+
 !  = QPA =
 
       CASE ( 'qpa', 'QPA' )
@@ -696,6 +714,7 @@
 !  sif-file-device                                   52
 !  infinity-value                                    1.0D+19
 !  pre-solve-problem                                 F
+!  convex-problem                                    F
 !  space-critical                                    F
 !  deallocate-error-fatal                            F
 !  generate-sif-file                                 F
@@ -721,7 +740,8 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: sif_file_device = scale + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: infinity = sif_file_device + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: presolve = infinity + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical = presolve + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: convex = presolve + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: space_critical = convex + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: deallocate_error_fatal              &
                                              = space_critical + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: generate_sif_file                   &
@@ -750,6 +770,7 @@
 !  Logical key-words
 
       spec( presolve )%keyword = 'pre-solve-problem'
+      spec( convex )%keyword = 'convex-problem'
       spec( space_critical )%keyword = 'space-critical'
       spec( deallocate_error_fatal )%keyword = 'deallocate-error-fatal'
       spec( generate_sif_file )%keyword = 'generate-sif-file'
@@ -796,6 +817,9 @@
 
      CALL SPECFILE_assign_value( spec( presolve ),                             &
                                  control%presolve,                             &
+                                 control%error )
+     CALL SPECFILE_assign_value( spec( convex ),                               &
+                                 control%convex,                               &
                                  control%error )
      CALL SPECFILE_assign_value( spec( space_critical ),                       &
                                  control%space_critical,                       &
@@ -1223,6 +1247,7 @@
       REAL ( KIND = rp_ ) :: val
       LOGICAL :: printi, stat_required, presolve, lbfgs, inaccurate
       CHARACTER ( LEN = 80 ) :: array_name
+      CHARACTER ( LEN = len_solver ) :: solver
 !     CHARACTER ( LEN = 30 ) :: a_format, h_format
       TYPE ( QPA_control_type ) :: QPA_control
 
@@ -1270,6 +1295,21 @@
            "( ' ', /, A, '   **  Error return ', I0, ' from QP ' )" )          &
           prefix, inform%status
         GO TO 800
+      END IF
+
+!  if the default solver is required, use CQP if the problem is known to be
+!  convex, either because the user says so or because of the structure of
+!  its Hessian, and QPB otherwise
+
+      solver = data%solver
+      IF ( TRIM( solver ) == 'default' .OR. LEN_TRIM( solver ) == 0 ) THEN
+        IF ( control%convex .OR. QP_convex_hessian( prob ) ) THEN
+          solver = 'cqp'
+        ELSE
+          solver = 'qpb'
+        END IF
+        IF ( printi ) WRITE( control%out,                                      &
+          "( A, ' default solver: ', A, ' chosen' )" ) prefix, TRIM( solver )
       END IF
 
 !  is an L-BFGS Hessian used?
@@ -1546,7 +1586,7 @@
 !  allocate additional workspace
 
         IF ( .NOT. stat_required ) THEN
-          SELECT CASE( TRIM( data%solver ) )
+          SELECT CASE( TRIM( solver ) )
           CASE ( 'qpa', 'QPA', 'qpc', 'QPC' )
             array_name = 'qp: data%QPD_data%C_stat'
             CALL SPACE_resize_array( prob%m, data%QPD_data%C_stat,             &
@@ -1569,7 +1609,7 @@
 !  apply the slected solver
 
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
-        SELECT CASE( TRIM( data%solver ) )
+        SELECT CASE( TRIM( solver ) )
 
 !  == QPA ==
 
@@ -2156,6 +2196,24 @@
 
       SELECT CASE( TRIM( data%solver ) )
 
+!  = default: both CQP and QPB may have been used =
+
+      CASE ( 'default', '' )
+        CALL QPB_terminate( data%QPD_data, control%QPB_control,                &
+                            inform%QPB_inform )
+        IF ( inform%QPB_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%QPB_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+        CALL CQP_terminate( data%QPD_data, control%CQP_control,                &
+                            inform%CQP_inform )
+        IF ( inform%CQP_inform%status /= GALAHAD_ok ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CQP_inform%alloc_status
+          IF ( control%deallocate_error_fatal ) RETURN
+        END IF
+
 !  == QPA ==
 
       CASE ( 'qpa', 'QPA' )
@@ -2370,6 +2428,42 @@
 !  End of subroutine QP_terminate
 
       END SUBROUTINE QP_terminate
+
+!-*-*-*-*-*-   Q P _ C O N V E X _ H E S S I A N   F U N C T I O N   -*-*-*-*-
+
+      FUNCTION QP_convex_hessian( prob )
+
+!  Is the Hessian of the objective function of the problem positive
+!  semi-definite by construction? This is so if the objective is a (weighted)
+!  least-distance function, or if the Hessian is zero, the identity, or a
+!  scaled identity or diagonal matrix with nonnegative entries. Other Hessians
+!  are not examined, and are reported as not known to be convex
+
+!  Dummy arguments
+
+      LOGICAL :: QP_convex_hessian
+      TYPE ( QPT_problem_type ), INTENT( IN ) :: prob
+
+      IF ( prob%Hessian_kind >= 0 ) THEN
+        QP_convex_hessian = .TRUE.
+      ELSE
+        SELECT CASE ( SMT_get( prob%H%type ) )
+        CASE ( 'ZERO', 'NONE', 'IDENTITY' )
+          QP_convex_hessian = .TRUE.
+        CASE ( 'SCALED_IDENTITY' )
+          QP_convex_hessian = prob%H%val( 1 ) >= zero
+        CASE ( 'DIAGONAL' )
+          QP_convex_hessian = ALL( prob%H%val( : prob%n ) >= zero )
+        CASE DEFAULT
+          QP_convex_hessian = .FALSE.
+        END SELECT
+      END IF
+
+      RETURN
+
+!  End of function QP_convex_hessian
+
+      END FUNCTION QP_convex_hessian
 
 !  End of module QP
 

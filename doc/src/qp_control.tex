@@ -65,6 +65,17 @@ The solution will be restored to that of the original problem before it is
 returned.
 The default is {\tt presolve = .FALSE.}.
 
+\itt{convex} is a scalar variable of type default \logical, that
+should be set \true\ if the problem is known to be convex, that is if
+its Hessian $\bmH$ is positive semi-definite, and \false\ otherwise.
+It is only used when the solver {\tt 'default'} is selected
+(see \S\ref{subinit}), in which case {\tt CQP} is used if
+{\tt convex} is \true, and {\tt QPB} otherwise. {\bf N.B.}
+{\tt CQP} does not check that the problem is convex, and may return a
+point that is not a local minimizer, without warning, if {\tt convex}
+is set \true\ for a nonconvex problem.
+The default is {\tt convex = .FALSE.}.
+
 \itt{space\_critical} is a scalar variable of type default \logical,
 that must be set \true\ if space is critical when allocating arrays
 and  \false\ otherwise. The package may run faster if
