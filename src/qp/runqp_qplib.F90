@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -36,6 +36,11 @@
    USE GALAHAD_SPECFILE_precision
    USE GALAHAD_COPYRIGHT
    USE GALAHAD_SYMBOLS
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
