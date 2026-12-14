@@ -15,7 +15,7 @@ within an appropriate real one-dimensional array. Since $H$ is
 symmetric, only the lower triangular part (that is the part
 $H_{ij}$ for $0 \leq j \leq i \leq n-1$) need be held.
 In this case the lower triangle should be stored by rows, that is
-component $i * i / 2 + j$  of the storage array H_val
+component $i * (i+1) / 2 + j$  of the storage array H_val
 will hold the value $H_{ij}$ (and, by symmetry, $H_{ji}$)
 for $0 \leq j \leq i \leq n-1$.
 The string H_type = 'dense' should be specified.
