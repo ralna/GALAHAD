@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 14:05 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -387,7 +387,8 @@
 
       INQUIRE( FILE = runspec, EXIST = is_specfile )
       IF ( is_specfile )                                                       &
-        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
+        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED',              &
+              STATUS = 'OLD' )
 
 !   Define the keywords
 

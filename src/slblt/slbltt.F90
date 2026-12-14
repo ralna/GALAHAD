@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 14:55 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1269,7 +1269,7 @@
    INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
    INTEGER( ip_ ), ALLOCATABLE :: row( : ), piv( : ), piv2( : ), var( : )
    REAL( rp_ ), ALLOCATABLE :: val( : ), d( :, : ), d2( :, : )
-   REAL( rp_ ), ALLOCATABLE :: dpd( : ), dpd1( : )
+   REAL( rp_ ), ALLOCATABLE :: dpd( : ), dpd1( : ), x( : ), x2( : )
    INTEGER( ip_ ) :: flag, i, k, n, nparts, num_neg, neg
    LOGICAL :: ok
    REAL( rp_ ) :: det
@@ -1280,7 +1280,7 @@
    CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
    n = 500
    ALLOCATE( piv( n ), piv2( n ), var( n ), d( 2, n ), d2( 2, n ),            &
-             dpd( n ), dpd1( n ) )
+             dpd( n ), dpd1( n ), x( n ), x2( n ) )
    control%nemin = 128
    control%max_load_inbalance = 1.0
    CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform )
@@ -1336,8 +1336,12 @@
    CALL report( ok .AND. neg == num_neg,                                      &
                 'enquire with parts: inertia of D^{-1} in pivot order' )
 
-!  alter D^{-1} and read it back
+!  alter D^{-1} and read it back. A read back alone cannot tell whether
+!  every part was altered, so also check that the solution of A x = b
+!  is doubled when D^{-1} is
 
+   x = one
+   CALL SLBLT_solve( x, akeep, fkeep, control, inform )
    d2 = 2.0_rp_ * d
    CALL SLBLT_alter( d2, akeep, fkeep, control, inform )
    CALL SLBLT_enquire_indef( akeep, fkeep, control, inform, piv_order = piv2,  &
@@ -1346,6 +1350,12 @@
                 MAXVAL( ABS( d - d2 ) ) <= 100.0_rp_ * EPSILON( one ) *       &
                   MAX( one, MAXVAL( ABS( d2 ) ) ),                            &
                 'enquire with parts: alter changes every part' )
+   x2 = one
+   CALL SLBLT_solve( x2, akeep, fkeep, control, inform )
+   CALL report( inform%status == 0 .AND.                                       &
+                MAXVAL( ABS( x2 - 2.0_rp_ * x ) ) <= 100.0_rp_ *              &
+                  EPSILON( one ) * MAXVAL( ABS( 2.0_rp_ * x ) ),              &
+                'enquire with parts: alter doubles the solution' )
    CALL SLBLT_free( akeep, fkeep, flag )
 
 !  an SPD tridiagonal matrix, split into several parts or kept whole. The
@@ -1363,9 +1373,11 @@
    CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
    CALL SLBLT_enquire_posdef( akeep, fkeep, control, inform, dpd )
    CALL report( inform%status == 0 .AND. nparts > 1 .AND.                      &
-                MAXVAL( ABS( dpd - dpd1 ) ) <= 100.0_rp_ * EPSILON( one ),    &
+                MAXVAL( ABS( dpd - dpd1 ) ) <= 100.0_rp_ * EPSILON( one ) *   &
+                  MAXVAL( ABS( dpd1 ) ),                                      &
                 'enquire with parts: enquire_posdef returns every part' )
    CALL SLBLT_free( akeep, fkeep, flag )
+   DEALLOCATE( ptr, row, val, piv, piv2, var, d, d2, dpd, dpd1, x, x2 )
    END SUBROUTINE case_enquire_parts
 
    SUBROUTINE case_extreme_scale( )

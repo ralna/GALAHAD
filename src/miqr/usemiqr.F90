@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-14 AT 08:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -635,20 +635,20 @@
             END DO
           END IF
 
-          WRITE( 6, "( ' ||rhs||            =', ES11.4 )" )                      &
+          WRITE( 6, "( ' ||rhs||            =', ES11.4 )" )                    &
             MAXVAL( ABS ( RHS( : n ) ) )
 
 ! solve the system R^T sol = rhs
 
           CALL MIQR_apply( RHS, .TRUE., data, MIQR_inform )
-          WRITE( 6, "( ' ||sol(transpose)|| =', ES11.4 )" )                      &
+          WRITE( 6, "( ' ||sol(transpose)|| =', ES11.4 )" )                    &
             MAXVAL( ABS ( RHS( : n ) ) )
 !       WRITE( 6, "( ' sol(transpose) =', /, ( 5ES11.4 ) )" ) RHS( : n )
 
 ! solve the system R rhs = sol
 
           CALL MIQR_apply( RHS, .FALSE., data, MIQR_inform )
-          WRITE( 6, "( ' ||sol||            =', ES11.4 )" )                      &
+          WRITE( 6, "( ' ||sol||            =', ES11.4 )" )                    &
             MAXVAL( ABS ( RHS( : n ) ) )
 !       WRITE( 6, "( ' sol =', /, ( 5ES11.4 ) )" ) RHS( : n )
 

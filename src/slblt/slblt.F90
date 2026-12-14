@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 16:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -3850,7 +3850,8 @@
 
 !  if i is used to index a variable, its position in the pivot sequence
 !  will be placed in piv_order(i), with its sign negative if it is
-!  part of a 2 x 2 pivot; otherwise, piv_order(i) will be set to zero.
+!  part of a 2 x 2 pivot. Variables that have not been eliminated (if the
+!  matrix is singular) are given the positions after all the pivots.
 
     INTEGER( KIND = ip_ ), DIMENSION( * ), OPTIONAL, INTENT( OUT ) :: piv_order
 
@@ -11265,7 +11266,8 @@
 
 !  if i is used to index a variable, its position in the pivot sequence
 !  will be placed in piv_order(i), with its sign negative if it is
-!  part of a 2 x 2 pivot; otherwise, piv_order(i) will be set to zero.
+!  part of a 2 x 2 pivot. Variables that have not been eliminated (if the
+!  matrix is singular) are given the positions after all the pivots.
 
      INTEGER( KIND = ip_ ), DIMENSION( akeep%n ), OPTIONAL,                    &
                                                   INTENT( OUT ) :: piv_order

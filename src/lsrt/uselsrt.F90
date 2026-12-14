@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-08-26 AT 15:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -1387,8 +1387,8 @@ write(6,*) ' m, n, = ', A_ls%m, A_ls%n, ' check flag ', info_mi35%flag
           STOP
         END IF
         WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ',     &
-       &  'LSRT', /, ' m = ', I0, ', n = ', I0, ', ||x|| = ', ES24.16,          &
-       &  ', ||Ax-b|| = ', ES24.16, //, ' Solution:', /,                       &
+       &  'LSRT', /, ' m = ', I0, ', n = ', I0, ', ||x|| = ',                  &
+       &  ES24.16, ', ||Ax-b|| = ', ES24.16, //, ' Solution:', /,              &
        &  '      #       value' )" )                                           &
           pname, m_used, n_used, x_norm, SQRT( DOT_PRODUCT( RES, RES ) )
         DO i = 1, n_used

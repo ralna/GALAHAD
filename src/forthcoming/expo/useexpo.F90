@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2024-07-27 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
