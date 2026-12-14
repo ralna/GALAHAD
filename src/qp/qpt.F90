@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 06:47 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -1063,14 +1063,16 @@
 
        CALL QP_solve( pn, data_n, control_n, inform_n, C_stat_n, B_stat_n )
        cqp_used = inform_n%CQP_inform%iter >= 0
-       IF ( cqp_used ) THEN
+
+!  a solver that stops because the linear solver is unavailable does so
+!  before its first iteration, so check the status of both
+
+       IF ( SKIP_status( inform_n%CQP_inform%status ) ) THEN
          sub_status = inform_n%CQP_inform%status
        ELSE
          sub_status = inform_n%QPB_inform%status
        END IF
-       IF ( inform_n%status /= 0 .AND.                                         &
-            ( sub_status == GALAHAD_error_unknown_solver .OR.                  &
-              sub_status == GALAHAD_unavailable_option ) ) THEN
+       IF ( inform_n%status /= 0 .AND. SKIP_status( sub_status ) ) THEN
          WRITE( 6, "( ' test ', I0, ': status = ', I0, ' skipped' )" )         &
            k, sub_status
        ELSE IF ( inform_n%status /= 0 .OR.                                     &
@@ -1098,6 +1100,24 @@
 !  End of subroutine DEFAULT_TESTS
 
      END SUBROUTINE DEFAULT_TESTS
+
+!-*-*-*-*-*-*-*-*-   S K I P _ s t a t u s   F U N C T I O N   -*-*-*-*-*-*-*-*-
+
+     LOGICAL FUNCTION SKIP_status( status )
+
+!  is status one that means the requested linear solver, or an option it
+!  needs, is unavailable?
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+
+     SKIP_status = status == GALAHAD_error_unknown_solver .OR.                 &
+                   status == GALAHAD_unavailable_option
+
+!  End of function SKIP_status
+
+     END FUNCTION SKIP_status
 
      SUBROUTINE WHICH_sls( control )
      TYPE ( QP_control_type ) :: control
