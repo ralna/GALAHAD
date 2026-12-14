@@ -680,4 +680,10 @@ jobs:
       - name: Test GALAHAD.jl
         if: (inputs.os != 'windows-latest' || inputs.compiler != 'intel') && (inputs.sanitizers == 'false')
         shell: bash
-        run: julia --color=no -e 'using Pkg; Pkg.update(); Pkg.develop(path="GALAHAD.jl"); Base.compilecache(Base.identify_package("GALAHAD")); Pkg.test("GALAHAD")'
+        run: |
+          # the run_sif tests of test_run.jl need one Fortran runtime on macOS
+          # too (see "Test GALAHAD")
+          if [[ -n "${BREW_GCC_LIB}" ]]; then
+            export DYLD_LIBRARY_PATH=${BREW_GCC_LIB}:${DYLD_LIBRARY_PATH}
+          fi
+          julia --color=no -e 'using Pkg; Pkg.update(); Pkg.develop(path="GALAHAD.jl"); Base.compilecache(Base.identify_package("GALAHAD")); Pkg.test("GALAHAD")'
