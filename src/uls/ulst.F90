@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:56 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ULS_TEST_PROGRAM
    USE GALAHAD_KINDS_precision
@@ -259,6 +259,43 @@
      STOP 1
    END IF
    WRITE( 6, "( ' failure reported' )" )
+   DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+   CALL ULS_terminate( data, control, inform )
+
+!  getr must sum duplicate entries and ignore those out of range. Here
+!  A = ( 2 1 0 ; 1 3 1 ; 0 1 4 ), with A(1,1) given as two halves and an
+!  extra entry in the non-existent row 4, and A x = ( 3, 5, 5 ) has the
+!  solution x = ( 1, 1, 1 )
+
+   WRITE( 6, "( /, ' getr duplicate and out-of-range test' )" )
+   CALL ULS_initialize( 'getr', data, control, inform )
+   control%error = - 1 ; control%warning = - 1
+   control%out = - 1 ; control%print_level = - 1
+   matrix%m = 3 ; matrix%n = 3 ; matrix%ne = 9
+   CALL SMT_put( matrix%type, 'COORDINATE', s )
+   ALLOCATE( matrix%val( 9 ), matrix%row( 9 ), matrix%col( 9 ) )
+   matrix%row = (/ 1, 1, 2, 2, 2, 3, 3, 1, 4 /)
+   matrix%col = (/ 1, 2, 1, 2, 3, 2, 3, 1, 3 /)
+   matrix%val = (/ 1.0_rp_, 1.0_rp_, 1.0_rp_, 3.0_rp_, 1.0_rp_, 1.0_rp_,       &
+                   4.0_rp_, 1.0_rp_, 9.0_rp_ /)
+   CALL ULS_factorize( matrix, data, control, inform )
+   IF ( inform%status /= GALAHAD_ok .OR. inform%rank /= 3 .OR.                 &
+        inform%duplicates /= 1 .OR. inform%out_of_range /= 1 ) THEN
+     WRITE( 6, "( ' factorize status = ', I0, ', rank = ', I0,                 &
+    &  ', duplicates = ', I0, ', out_of_range = ', I0, ' FAILED' )" )          &
+       inform%status, inform%rank, inform%duplicates, inform%out_of_range
+     STOP 1
+   END IF
+   B3 = (/ 3.0_rp_, 5.0_rp_, 5.0_rp_ /)
+   CALL ULS_solve( matrix, B3, X3, data, control, inform, .FALSE. )
+   res = MAXVAL( ABS( X3 - 1.0_rp_ ) )
+   IF ( inform%status /= GALAHAD_ok .OR.                                       &
+        res > EPSILON( 1.0_rp_ ) ** 0.5 ) THEN
+     WRITE( 6, "( ' solve status = ', I0, ', error = ', ES9.2, ' FAILED' )" )  &
+       inform%status, res
+     STOP 1
+   END IF
+   WRITE( 6, "( ' ok' )" )
    DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
    CALL ULS_terminate( data, control, inform )
 

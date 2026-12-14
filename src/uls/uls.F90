@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 14:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:56 GMT.
 
 #include "galahad_modules.h"
 
@@ -1136,43 +1136,26 @@
        CALL SPACE_resize_array( MIN( data%m, data%n ), data%ROWS,              &
                                 inform%status, inform%alloc_status )
        IF ( inform%status /= GALAHAD_ok ) THEN
-         inform%bad_alloc = 'sls: data%rows' ; GO TO 900 ; END IF
+         inform%bad_alloc = 'uls: data%rows' ; GO TO 900 ; END IF
 
        CALL SPACE_resize_array( data%m, data%n, data%matrix_dense,             &
                                 inform%status, inform%alloc_status )
        IF ( inform%status /= GALAHAD_ok ) THEN
-         inform%bad_alloc = 'sls: data%matrix_dense' ; GO TO 900 ; END IF
+         inform%bad_alloc = 'uls: data%matrix_dense' ; GO TO 900 ; END IF
 
        IF ( data%m == data%n ) THEN  ! for LAPACK solvers
          CALL SPACE_resize_array( data%n, 1_ip_, data%RHS,                     &
                                   inform%status, inform%alloc_status )
          IF ( inform%status /= GALAHAD_ok ) THEN
-           inform%bad_alloc = 'sls: data%RHS2' ; GO TO 900 ; END IF
+           inform%bad_alloc = 'uls: data%RHS' ; GO TO 900 ; END IF
        END IF
 
-       SELECT CASE ( STRING_get( matrix%type ) )
-       CASE ( 'COORDINATE' )
-         data%matrix_dense = 0.0_rp_
-         DO l = 1, matrix%ne
-           data%matrix_dense( matrix%ROW( l ), matrix%COL( l ) )               &
-             = matrix%VAL( l )
-         END DO
-       CASE ( 'SPARSE_BY_ROWS' )
-         data%matrix_dense = 0.0_rp_
-         DO i = 1, matrix%m
-           DO l = matrix%PTR( i ), matrix%PTR( i + 1 ) - 1
-             data%matrix_dense( i, matrix%COL( l ) ) = matrix%VAL( l )
-           END DO
-         END DO
-       CASE ( 'DENSE' )
-         l = 0
-         DO i = 1, matrix%m
-           DO j = 1, matrix%n
-             l = l + 1
-             data%matrix_dense( i, j ) = matrix%VAL( l )
-           END DO
-         END DO
-       END SELECT
+!  copy A into the dense array, summing duplicates and ignoring entries that
+!  are out of range
+
+       CALL ULS_copy_to_dense( matrix, data%m, data%n, data%matrix_dense,      &
+                               inform )
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
        CALL GETRF( data%m, data%n, data%matrix_dense, data%m, data%ROWS,       &
                    inform%lapack_error )
        IF ( inform%lapack_error < 0 ) THEN
@@ -1200,7 +1183,8 @@
          WRITE( control%out, "( ' ULS warning: the matrix has rank ', I0,      &
         &  ' < ', I0, ', so systems with it cannot be solved by getr' )" )     &
            inform%rank, MIN( data%m, data%n )
-       inform%entries_in_factors = INT( data%m * data%n, KIND = long_ )
+       inform%entries_in_factors                                               &
+         = INT( data%m, KIND = long_ ) * INT( data%n, KIND = long_ )
        inform%status = GALAHAD_ok
 
 !  = GEQP =
@@ -2220,7 +2204,6 @@
      INTEGER ( KIND = ip_ ) :: i, j, k, l, m, n, lwork, info
      REAL ( KIND = rp_ ) :: rmax
      REAL ( KIND = rp_ ), DIMENSION( 1 ) :: WORK_query
-     LOGICAL, ALLOCATABLE, DIMENSION( : , : ) :: SET
 
      m = data%m ; n = data%n
      data%geqp_rank = - 1 ; data%geqp_rows_found = .FALSE.
@@ -2256,42 +2239,8 @@
 !  copy A into the dense array, summing duplicates and ignoring entries that
 !  are out of range
 
-     data%geqp_a = zero
-     SELECT CASE ( STRING_get( matrix%type ) )
-     CASE ( 'COORDINATE', 'SPARSE_BY_ROWS' )
-       ALLOCATE( SET( m, n ), STAT = inform%alloc_status )
-       IF ( inform%alloc_status /= 0 ) THEN
-         inform%status = GALAHAD_error_allocate
-         inform%bad_alloc = 'uls: SET' ; RETURN
-       END IF
-       SET = .FALSE.
-       IF ( STRING_get( matrix%type ) == 'COORDINATE' ) THEN
-         DO l = 1, matrix%ne
-           i = matrix%ROW( l ) ; j = matrix%COL( l )
-           CALL ULS_geqp_add_entry( i, j, matrix%VAL( l ) )
-         END DO
-       ELSE
-         DO i = 1, m
-           DO l = matrix%PTR( i ), matrix%PTR( i + 1 ) - 1
-             j = matrix%COL( l )
-             CALL ULS_geqp_add_entry( i, j, matrix%VAL( l ) )
-           END DO
-         END DO
-       END IF
-       DEALLOCATE( SET, STAT = inform%alloc_status )
-       IF ( inform%alloc_status /= 0 ) THEN
-         inform%status = GALAHAD_error_deallocate
-         inform%bad_alloc = 'uls: SET' ; RETURN
-       END IF
-     CASE ( 'DENSE' )
-       l = 0
-       DO i = 1, m
-         DO j = 1, n
-           l = l + 1
-           data%geqp_a( i, j ) = matrix%VAL( l )
-         END DO
-       END DO
-     END SELECT
+     CALL ULS_copy_to_dense( matrix, m, n, data%geqp_a, inform )
+     IF ( inform%status /= GALAHAD_ok ) RETURN
      data%geqp_amax = MAXVAL( ABS( data%geqp_a ) )
      data%matrix_dense = data%geqp_a
 
@@ -2336,12 +2285,86 @@
      inform%status = GALAHAD_ok
      RETURN
 
+!  End of ULS_geqp_factorize
+
+     END SUBROUTINE ULS_geqp_factorize
+
+!-*-*-*-*-   U L S _ C O P Y _ T O _ D E N S E   S U B R O U T I N E   -*-*-*-*-
+
+     SUBROUTINE ULS_copy_to_dense( matrix, m, n, A_dense, inform )
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Copy the m by n matrix A into a dense array. The values of duplicate
+!  entries are summed, and entries that are out of range are ignored; the
+!  numbers of each are recorded in inform%duplicates and inform%out_of_range
+
+!  Arguments:
+
+!   matrix   the matrix A, in coordinate, sparse-by-rows or dense format
+!   m, n     the numbers of rows and columns of A
+!   A_dense  the dense copy of A
+!   inform   a structure containing output information. See preamble
+
+! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+!  Dummy arguments
+
+     TYPE ( SMT_type ), INTENT( IN ) :: matrix
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: m, n
+     REAL ( KIND = rp_ ), INTENT( OUT ), DIMENSION( m, n ) :: A_dense
+     TYPE ( ULS_inform_type ), INTENT( INOUT ) :: inform
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: i, j, l
+     LOGICAL, ALLOCATABLE, DIMENSION( : , : ) :: SET
+
+     inform%duplicates = 0 ; inform%out_of_range = 0
+     A_dense = zero
+     SELECT CASE ( STRING_get( matrix%type ) )
+     CASE ( 'COORDINATE', 'SPARSE_BY_ROWS' )
+       ALLOCATE( SET( m, n ), STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_allocate
+         inform%bad_alloc = 'uls: SET' ; RETURN
+       END IF
+       SET = .FALSE.
+       IF ( STRING_get( matrix%type ) == 'COORDINATE' ) THEN
+         DO l = 1, matrix%ne
+           CALL ULS_add_entry( matrix%ROW( l ), matrix%COL( l ),               &
+                               matrix%VAL( l ) )
+         END DO
+       ELSE
+         DO i = 1, m
+           DO l = matrix%PTR( i ), matrix%PTR( i + 1 ) - 1
+             CALL ULS_add_entry( i, matrix%COL( l ), matrix%VAL( l ) )
+           END DO
+         END DO
+       END IF
+       DEALLOCATE( SET, STAT = inform%alloc_status )
+       IF ( inform%alloc_status /= 0 ) THEN
+         inform%status = GALAHAD_error_deallocate
+         inform%bad_alloc = 'uls: SET' ; RETURN
+       END IF
+     CASE ( 'DENSE' )
+       l = 0
+       DO i = 1, m
+         DO j = 1, n
+           l = l + 1
+           A_dense( i, j ) = matrix%VAL( l )
+         END DO
+       END DO
+     END SELECT
+     inform%status = GALAHAD_ok
+     RETURN
+
      CONTAINS
 
 !  add the entry val in position (i,j), recording duplicates and entries out
 !  of range
 
-       SUBROUTINE ULS_geqp_add_entry( i, j, val )
+       SUBROUTINE ULS_add_entry( i, j, val )
        INTEGER ( KIND = ip_ ), INTENT( IN ) :: i, j
        REAL ( KIND = rp_ ), INTENT( IN ) :: val
        IF ( i < 1 .OR. i > m .OR. j < 1 .OR. j > n ) THEN
@@ -2352,13 +2375,13 @@
          ELSE
            SET( i, j ) = .TRUE.
          END IF
-         data%geqp_a( i, j ) = data%geqp_a( i, j ) + val
+         A_dense( i, j ) = A_dense( i, j ) + val
        END IF
-       END SUBROUTINE ULS_geqp_add_entry
+       END SUBROUTINE ULS_add_entry
 
-!  End of ULS_geqp_factorize
+!  End of ULS_copy_to_dense
 
-     END SUBROUTINE ULS_geqp_factorize
+     END SUBROUTINE ULS_copy_to_dense
 
 !-*-*-*-*-*-*-*-   U L S _ G E Q P _ S O L V E   S U B R O U T I N E   -*-*-*-*-
 
