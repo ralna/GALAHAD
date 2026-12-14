@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 12:06 GMT.
 
 #include "galahad_modules.h"
 
@@ -1330,7 +1330,7 @@
       ELSE IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
         prob%H%ne = prob%n
       ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
-        prob%H%ne = prob%n * prob%n
+        prob%H%ne = ( prob%n * ( prob%n + 1 ) ) / 2
       ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
         prob%H%ne = prob%H%ptr( prob%n + 1 ) - 1
       END IF
@@ -1523,7 +1523,7 @@
         ELSE IF ( SMT_get( prob%H%type ) == 'DIAGONAL' ) THEN
           prob%H%ne = prob%n
         ELSE IF ( SMT_get( prob%H%type ) == 'DENSE' ) THEN
-          prob%H%ne = prob%n * prob%n
+          prob%H%ne = ( prob%n * ( prob%n + 1 ) ) / 2
         ELSE IF ( SMT_get( prob%H%type ) == 'SPARSE_BY_ROWS' ) THEN
           prob%H%ne = prob%H%ptr( prob%n + 1 ) - 1
         END IF
