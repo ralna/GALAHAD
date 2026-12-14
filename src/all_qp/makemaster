@@ -39,7 +39,8 @@ CDEPENDENCIES = make_ciface_common make_ciface_sbls_deps \
                 make_ciface_lpb make_ciface_convert make_ciface_blls \
                 make_ciface_clls make_ciface_bllsb \
                 make_ciface_slls make_ciface_sllsb make_ciface_lpqp \
-                make_ciface_l1qp
+                make_ciface_l1qp make_ciface_presolve make_ciface_qpa \
+                make_ciface_qpb make_ciface_qp
 
 #  auxiliary packages that the python interface to the current package depends
 #  on (prepend with make_pyiface_)

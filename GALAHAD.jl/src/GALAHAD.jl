@@ -77,7 +77,6 @@ include("wrappers/lls.jl")
 include("wrappers/lqr.jl")
 include("wrappers/lqt.jl")
 include("wrappers/miqr.jl")
-include("wrappers/qp.jl")
 include("wrappers/qpc.jl")
 
 # slblt requires nodend.
@@ -163,6 +162,9 @@ include("wrappers/qpa.jl")
 
 # qpb requires lsqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, nodend.
 include("wrappers/qpb.jl")
+
+# qp requires presolve, qpa, qpb, cqp, dqp, lsqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, roots, cro, ir, scu, rpd, nodend.
+include("wrappers/qp.jl")
 
 # slls requires sbls, sls, sils, uls, gls, convert, nodend.
 include("wrappers/slls.jl")
