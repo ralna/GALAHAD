@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -69,7 +69,7 @@
 !  Problem input characteristics
 
       INTEGER ( KIND = ip_ ), PARAMETER :: input = 55
-      CHARACTER ( LEN = 256 ) :: prbdat = 'OUTSDIF.d'
+      CHARACTER ( LEN = 16 ) :: prbdat = 'OUTSDIF.d'
 
 !  Specfile characteristics
 

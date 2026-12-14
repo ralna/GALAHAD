@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 14:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNL1QP_QPLIB_precision
+#else
    PROGRAM RUNL1QP_QPLIB_precision
+#endif
 
 !     --------------------------------------------------------------------
 !    | Main program for the QPLIB problem-data-file interface to L1QP, an |
@@ -39,6 +43,11 @@
    USE GALAHAD_SYMBOLS, ACTIVE => GALAHAD_ACTIVE, TRACE => GALAHAD_TRACE,      &
                         DEBUG  => GALAHAD_DEBUG
    USE GALAHAD_SCALE_precision
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
@@ -302,6 +311,18 @@
       n = prob%n
       m = prob%m
       H_ne = prob%H%ne
+
+!  RPD does not allocate H for a linear program, so provide room for the
+!  n diagonal entries that may be added to it below
+
+      IF ( .NOT. ALLOCATED( prob%H%row ) ) THEN
+        ALLOCATE( prob%H%row( n ), prob%H%col( n ), prob%H%val( n ),          &
+                  STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, 2150 ) 'H', alloc_stat
+          STOP
+        END IF
+      END IF
       A_ne = prob%A%ne
 
 !  Allocate derived types
@@ -1241,4 +1262,8 @@
 
 !  End of RUNL1QP_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNL1QP_QPLIB_precision
+#else
    END PROGRAM RUNL1QP_QPLIB_precision
+#endif

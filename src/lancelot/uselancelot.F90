@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-08-12 AT 11:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_elgrra.h"
@@ -271,6 +271,17 @@
      READ( input, 1050 ) prob%n, prob%ng, prob%nel, ntotel,                    &
                          nvrels, nnza, ngpvlu, nepvlu, neltyp, ngrtyp
      READ( input, 1060 ) ialgor, pname, iauto
+
+!  LANCELOT needs the problem decoded for it (sifdecoder -p 0), with
+!  inequality constraints turned into equations with slack variables.
+!  ialgor = 3 indicates a problem decoded for CUTEst, with constraint bounds
+
+     IF ( ialgor < 1 .OR. ialgor > 2 ) THEN
+       WRITE( out, "( /, ' Problem ', A, ' was not decoded for LANCELOT',     &
+      &  ' (ialgor = ', I0, '); decode it with sifdecoder -p 0' )" )          &
+         TRIM( pname ), ialgor
+       GO TO 900
+     END IF
 !    iauto = - 1
 
 !  Allocate space for the integer arrays

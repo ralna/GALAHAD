@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -529,6 +529,7 @@
 
       printo = out > 0 .AND. DLP_control%print_level > 0
       printe = out > 0 .AND. DLP_control%print_level >= 0
+      H_ne = 0
       WRITE( out, 2200 ) n, m, A_ne, H_ne
 
       IF ( printo ) CALL COPYRIGHT( out, '2010' )

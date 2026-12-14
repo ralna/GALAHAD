@@ -10,7 +10,7 @@ libgalahad_python_src += [['trs', files('Python/trs_pyiface.c',
 
 libgalahad_cutest_src += files('usetrs.F90')
 
-galahad_cutest_binaries += [['runtrs_sif', files('runtrs_sif.F90')]]
+galahad_sif_packages += ['trs']
 
 galahad_tests += [['trs', 'trst', files('trst.F90')],
                   ['trs', 'trsti', files('trsti.F90')]]

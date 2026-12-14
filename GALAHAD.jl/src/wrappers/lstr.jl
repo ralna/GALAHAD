@@ -330,17 +330,3 @@ function lstr_terminate(::Type{Float128}, ::Type{Int64}, data, control, inform)
                                                      inform::Ptr{lstr_inform_type{Float128,
                                                                                   Int64}})::Cvoid
 end
-
-function run_sif(::Val{:lstr}, ::Val{:single}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runlstr_sif_single()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end
-
-function run_sif(::Val{:lstr}, ::Val{:double}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runlstr_sif_double()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end

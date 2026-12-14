@@ -173,7 +173,7 @@ int main(void) {
 #ifdef REAL_128
             char buff[128];
             int nf = quadmath_snprintf(buff, sizeof buff,
-                "%*.1Qe", inform.norm_residual);
+                "%.1Qe", inform.norm_residual);
             if ((size_t) nf < sizeof buff) 
               printf("%c: residual = %s status = %1" d_ipc_ "\n",
                       st, buff, inform.status);

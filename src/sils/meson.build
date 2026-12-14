@@ -6,7 +6,7 @@ libgalahad_python_src += [['sils', files('Python/sils_pyiface.c')]]
 
 libgalahad_cutest_src += files('usesils.F90')
 
-galahad_cutest_binaries += [['runsils_sif', files('runsils_sif.F90')]]
+galahad_sif_packages += ['sils']
 
 galahad_tests += [['sils', 'silst', files('silst.F90')]]
 

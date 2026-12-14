@@ -1,6 +1,6 @@
 libgalahad_src += files('lpb.F90')
 
-galahad_binaries += [['runlpb_qplib', files('runlpb_qplib.F90')]]
+galahad_qplib_packages += [['lpb', files('runlpb_qplib.F90')]]
 
 libgalahad_c_src += files('C/lpb_ciface.F90')
 
@@ -22,7 +22,7 @@ libgalahad_python_src += [['lpb', files('Python/lpb_pyiface.c',
 
 libgalahad_cutest_src += files('uselpb.F90')
 
-galahad_cutest_binaries += [['runlpb_sif', files('runlpb_sif.F90')]]
+galahad_sif_packages += ['lpb']
 
 galahad_tests += [['lpb', 'lpbt', files('lpbt.F90')],
                   ['lpb', 'lpbti', files('lpbti.F90')]]

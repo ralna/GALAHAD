@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -83,6 +83,7 @@
      REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
      REAL ( KIND = rp_ ), PARAMETER :: half = 0.5_rp_
      REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: three = 3.0_rp_
      REAL ( KIND = rp_ ), PARAMETER :: ten = 10.0_rp_
      REAL ( KIND = rp_ ), PARAMETER :: point1 = 0.1_rp_
 
@@ -166,18 +167,18 @@
 
 !   the required absolute and relative accuracies for the primal infeasibility
 
-       REAL ( KIND = rp_ ) :: stop_abs_p = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_p = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_p = epsmch ** ( one / three )
+       REAL ( KIND = rp_ ) :: stop_rel_p = epsmch ** ( one / three )
 
 !   the required absolute and relative accuracies for the dual infeasibility
 
-       REAL ( KIND = rp_ ) :: stop_abs_d = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_d = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_d = epsmch ** ( one / three )
+       REAL ( KIND = rp_ ) :: stop_rel_d = epsmch ** ( one / three )
 
 !   the required absolute and relative accuracies for the complementarity
 
-       REAL ( KIND = rp_ ) :: stop_abs_c = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_c = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_c = epsmch ** ( one / three )
+       REAL ( KIND = rp_ ) :: stop_rel_c = epsmch ** ( one / three )
 
 !   the smallest the norm of the step can be before termination
 
@@ -609,12 +610,12 @@
 !  maximum-number-of-evaluations                   10000
 !  update-multipliers-from-iteration               0
 !  infinity-value                                  1.0D+19
-!  absolute-primal-accuracy                        1.0D-5
-!  relative-primal-accuracy                        1.0D-5
-!  absolute-dual-accuracy                          1.0D-5
-!  relative-dual-accuracy                          1.0D-5
-!  absolute-complementary-slackness-accuracy       1.0D-5
-!  relative-complementary-slackness-accuracy       1.0D-5
+!  absolute-primal-accuracy                        6.0555D-6
+!  relative-primal-accuracy                        6.0555D-6
+!  absolute-dual-accuracy                          6.0555D-6
+!  relative-dual-accuracy                          6.0555D-6
+!  absolute-complementary-slackness-accuracy       6.0555D-6
+!  relative-complementary-slackness-accuracy       6.0555D-6
 !  minimum-step-allowed                            2.0D-16
 !  relative-subproblem-accuracy                    -1.0
 !  initial-penalty-parameter                       1.0D-1

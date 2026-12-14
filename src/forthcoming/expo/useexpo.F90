@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2024-07-27 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -352,6 +352,7 @@
 !  Close any opened files and deallocate arrays
 
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL EXPO_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      RETURN
 

@@ -613,17 +613,3 @@ function rqs_terminate(::Type{Float128}, ::Type{Int64}, data, control, inform)
                                                     inform::Ptr{rqs_inform_type{Float128,
                                                                                 Int64}})::Cvoid
 end
-
-function run_sif(::Val{:rqs}, ::Val{:single}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runrqs_sif_single()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end
-
-function run_sif(::Val{:rqs}, ::Val{:double}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runrqs_sif_double()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end

@@ -1,6 +1,6 @@
 libgalahad_src += files('qpa.F90')
 
-galahad_binaries += [['runqpa_qplib', files('runqpa_qplib.F90')]]
+galahad_qplib_packages += [['qpa', files('runqpa_qplib.F90')]]
 
 libgalahad_c_src += files('C/qpa_ciface.F90')
 
@@ -15,7 +15,7 @@ libgalahad_python_src += [['qpa', files('Python/qpa_pyiface.c',
 
 libgalahad_cutest_src += files('useqpa.F90')
 
-galahad_cutest_binaries += [['runqpa_sif', files('runqpa_sif.F90')]]
+galahad_sif_packages += ['qpa']
 
 galahad_tests += [['qpa', 'qpat', files('qpat.F90')],
                   ['qpa', 'qpati', files('qpati.F90')]]

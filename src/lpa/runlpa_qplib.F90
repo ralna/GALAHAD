@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 13:45 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNLPA_QPLIB_precision
+#else
    PROGRAM RUNLPA_QPLIB_precision
+#endif
    USE GALAHAD_KINDS_precision
 
 !     -----------------------------------------
@@ -38,6 +42,11 @@
    USE GALAHAD_SYMBOLS, ACTIVE => GALAHAD_ACTIVE, TRACE => GALAHAD_TRACE,      &
                         DEBUG  => GALAHAD_DEBUG
    USE GALAHAD_SCALE_precision
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
@@ -1030,4 +1039,8 @@
 
 !  End of RUNLPA_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNLPA_QPLIB_precision
+#else
    END PROGRAM RUNLPA_QPLIB_precision
+#endif

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1255,6 +1255,11 @@
            ELSE
              shifted_structure = .FALSE.
            END IF
+
+!  H was already shifted, and the structure of the shifted H is unchanged
+
+         ELSE
+           shifted_structure = .FALSE.
          END IF
        END IF
 !write(6,*) ' shifted structure = ', shifted_structure

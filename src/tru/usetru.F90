@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.4 - 2025-10-05 AT 11:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -446,6 +446,7 @@
        WRITE( 6, "( ' time ush = ', F8.2 )" ) time
      END IF
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL TRU_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      RETURN
 

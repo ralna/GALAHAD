@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -340,7 +340,7 @@
 
       TYPE, PUBLIC :: MIQR_data_type
         INTEGER ( KIND = ip_ ) :: n
-        INTEGER ( KIND = ip_ ) :: levels
+        INTEGER ( KIND = ip_ ) :: levels = 0
         INTEGER ( KIND = ip_ ), DIMENSION( 1 : max_miqr_levels + 1 ) :: pos
         TYPE ( SMT_type ) :: A_by_cols
         TYPE ( SMT_type ) :: A_new

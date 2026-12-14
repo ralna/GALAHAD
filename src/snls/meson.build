@@ -25,7 +25,7 @@ libgalahad_python_src += [['snls', files('Python/snls_pyiface.c',
 
 libgalahad_cutest_src += files('usesnls.F90')
 
-galahad_cutest_binaries += [['runsnls_sif', files('runsnls_sif.F90')]]
+galahad_sif_packages += ['snls']
 
 galahad_tests += [['snls', 'snlst', files('snlst.F90')],
                   ['snls', 'snlsti', files('snlsti.F90')]]

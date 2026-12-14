@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1417,7 +1417,7 @@
 
       lambda_l_safe = lambda_l
 
-      it = 0 ; in_n = 0
+      it = 0 ; in_n = 0 ; delta_lambda = zero
       DO
         it = it + 1
 !if(it>10)stop

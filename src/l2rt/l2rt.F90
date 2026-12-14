@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -848,9 +848,10 @@
         X = zero
       END IF
 
-!  initialization
+!  initialization (x = 0 is the solution if b or A^T b is zero)
 
       inform%iter = 0 ; inform%iter_pass2 = 0
+      X = zero
       inform%x_norm = zero ; data%z_norm = zero
       inform%multiplier = zero
       inform%biters = 0

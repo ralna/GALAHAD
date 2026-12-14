@@ -19,7 +19,7 @@ libgalahad_python_src += [['bgo', files('Python/bgo_pyiface.c',
 
 libgalahad_cutest_src += files('usebgo.F90')
 
-galahad_cutest_binaries += [['runbgo_sif', files('runbgo_sif.F90')]]
+galahad_sif_packages += ['bgo']
 
 galahad_tests += [['bgo', 'bgot', files('bgot.F90')],
                   ['bgo', 'bgoti', files('bgoti.F90')]]
