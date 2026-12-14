@@ -844,18 +844,21 @@ if build_binaries
                        ['wcp', 'QPBAND', 'RUNWCP', '0']]
 
   # The SIF examples are decoded by sifdecoder (from SIFDecode), if found, and
-  # compiled into the shared libraries loaded by run_sif_<precision>. With
-  # 64-bit integers, their default integers must be 64-bit as well
+  # compiled into the shared libraries loaded by run_sif_<precision>.
+  #
+  # These tests are not run with 64-bit integers. sifdecoder writes ELFUN,
+  # GROUP and RANGE with default INTEGERs and LOGICALs, so they would have to
+  # be compiled with -fdefault-integer-8 (or -i8), which also makes the
+  # default LOGICAL 8 bytes long. But a 64-bit-integer CUTEst (meson
+  # -Dint64=true, which only defines INTEGER_64) passes the evaluation flag
+  # of ELFUN as a default-integer literal (CALL ELFUN_r( ..., 1, ifstat ) and
+  # so on), and DERIVS (GROUP) and TRANSP (RANGE) as default LOGICALs, all 4
+  # bytes long. ELFUN then reads garbage as its flag and evaluates nothing
+  # (the Hessian of QPBAND is zero, for example), and RANGE and GROUP may
+  # read .TRUE. for .FALSE. Supporting this properly needs 64-bit-integer
+  # variants of SIFDecode and CUTEst
   run_test = files('src/run/run_test.py')
   sifdecoder = find_program('sifdecoder', required : false)
-  sif_int64_args = []
-  if int64
-    if fc.get_id() in ['intel', 'intel-llvm', 'nvidia_hpc']
-      sif_int64_args = ['-i8']
-    else
-      sif_int64_args = ['-fdefault-integer-8']
-    endif
-  endif
 
   foreach val: binaries_precisions
     precision = val[0]
@@ -908,7 +911,7 @@ if build_binaries
              suite : ['run', 'sif', precision])
       endif
 
-      if build_tests and sifdecoder.found()
+      if build_tests and sifdecoder.found() and not int64
         sif_problems = {}
         foreach val_test: galahad_sif_tests
           problem = val_test[1]
@@ -924,8 +927,7 @@ if build_binaries
                                                precision, lancelot ? 'true' : 'false',
                                                '@INPUT@', '@OUTPUT0@', '@OUTPUT1@',
                                                '@OUTPUT2@', '@OUTPUT3@'])
-            libsif = shared_module(tag, decoded[0], decoded[1], decoded[2],
-                                   fortran_args : sif_int64_args)
+            libsif = shared_module(tag, decoded[0], decoded[1], decoded[2])
             sif_problems += {problem: [libsif, decoded[3]]}
           endif
         endforeach

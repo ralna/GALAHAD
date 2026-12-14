@@ -237,7 +237,10 @@ drivers `run_qplib_<precision>` and `run_sif_<precision>` with every
 registered package on an example of the folder `examples`.  The SIF
 tests are only generated if CUTEst and `sifdecoder` (SIFDecode) are
 found: `sifdecoder` decodes the examples and Meson compiles them into the
-shared libraries loaded by `run_sif_<precision>`.  Each test is run by
+shared libraries loaded by `run_sif_<precision>`.  They are not generated
+with `-Dint64=true`: the files written by `sifdecoder` use default
+integers and logicals, which do not match the arguments passed by a
+64-bit-integer CUTEst (see the comment in `meson.build`).  Each test is run by
 `src/run/run_test.py` in a temporary directory, with a specfile
 `RUN<PACKAGE>.SPC` asking for a solution file when the driver supports
 it; it fails if the driver aborts, returns a nonzero code, prints an
