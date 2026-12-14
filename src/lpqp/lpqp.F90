@@ -1151,19 +1151,19 @@
      IF ( a_col_available .AND. a_col_wanted ) liw = MAX( liw,                 &
        LPQP_integer_required( a_ne_orig, a_ne, prob%A%col, data%IW ) )
      IF ( a_ptr_available .AND. a_ptr_wanted ) liw = MAX( liw,                 &
-       LPQP_integer_required( a_ne_orig, a_ne, prob%A%ptr, data%IW ) )
+       LPQP_integer_required( m_orig + 1, m + 1, prob%A%ptr, data%IW ) )
      IF ( h_row_available .AND. h_row_wanted ) liw = MAX( liw,                 &
        LPQP_integer_required( h_ne_orig, h_ne, prob%H%row, data%IW ) )
      IF ( h_col_available .AND. h_col_wanted ) liw = MAX( liw,                 &
        LPQP_integer_required( h_ne_orig, h_ne, prob%H%col, data%IW ) )
      IF ( h_ptr_available .AND. h_ptr_wanted ) liw = MAX( liw,                 &
-       LPQP_integer_required( h_ne_orig, h_ne, prob%H%ptr, data%IW ) )
+       LPQP_integer_required( n_orig + 1, n + 1, prob%H%ptr, data%IW ) )
 
      IF ( PRESENT( B_stat ) .AND. lcold )                                      &
-       liw = MAX( liw, LPQP_integer_required( n_orig + 1, n + 1, B_stat,       &
+       liw = MAX( liw, LPQP_integer_required( n_orig, n, B_stat,               &
                                               data%IW ) )
      IF ( PRESENT( C_stat ) .AND. lcold )                                      &
-       liw = MAX( liw, LPQP_integer_required( m_orig + 1, m + 1, C_stat,       &
+       liw = MAX( liw, LPQP_integer_required( m_orig, m, C_stat,               &
                                               data%IW ) )
 
 !  provide integer workspace
@@ -1178,9 +1178,11 @@
        IF ( inform%status /= 0 ) GO TO 900
      END IF
 
-     IF ( liw > 0 ) THEN
+!  (data%IW must be allocated, as it is passed to LPQP_integer_reallocate)
+
+     IF ( liw > 0 .OR. .NOT. ALLOCATED( data%IW ) ) THEN
        array_name = 'lpqp: data%IW'
-       CALL SPACE_resize_array( liw, data%IW,                                  &
+       CALL SPACE_resize_array( MAX( liw, 1_ip_ ), data%IW,                    &
              inform%status, inform%alloc_status, array_name = array_name,      &
              deallocate_error_fatal = control%deallocate_error_fatal,          &
              exact_size = control%space_critical,                              &
@@ -1288,7 +1290,7 @@
 
      IF ( PRESENT( B_stat ) ) THEN
        array_name = 'lpqp: B_stat'
-       CALL LPQP_integer_reallocate_cold( n_orig + 1, n + 1, B_stat, lcold,    &
+       CALL LPQP_integer_reallocate_cold( n_orig, n, B_stat, lcold,            &
                       data%IW, inform%status, inform%alloc_status,             &
                       array_name = array_name, bad_alloc = inform%bad_alloc )
        IF ( inform%status /= GALAHAD_ok ) GO TO 900
@@ -1296,7 +1298,7 @@
 
      IF ( PRESENT( C_stat ) ) THEN
        array_name = 'lpqp: C_stat'
-       CALL LPQP_integer_reallocate_cold( m_orig + 1, m + 1, C_stat, lcold,    &
+       CALL LPQP_integer_reallocate_cold( m_orig, m, C_stat, lcold,            &
                       data%IW, inform%status, inform%alloc_status,             &
                       array_name = array_name, bad_alloc = inform%bad_alloc )
        IF ( inform%status /= GALAHAD_ok ) GO TO 900

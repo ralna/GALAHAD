@@ -1591,7 +1591,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD QPA solve error status = ', I0 )" ) prefix,      &
               inform%QPA_inform%status
-            inform%status = GALAHAD_error_qpa ; GO TO 800
+            inform%status = GALAHAD_error_qpa ; GO TO 700
           END IF
           inform%iter = inform%QPA_inform%iter
 
@@ -1608,7 +1608,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD QPB solve error status = ', I0 )" ) prefix,      &
               inform%QPB_inform%status
-            inform%status = GALAHAD_error_qpb ; GO TO 800
+            inform%status = GALAHAD_error_qpb ; GO TO 700
           END IF
           inform%iter = inform%QPB_inform%iter
 
@@ -1631,7 +1631,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD QPC solve error status = ', I0 )" ) prefix,      &
               inform%QPC_inform%status
-            inform%status = GALAHAD_error_qpc ; GO TO 800
+            inform%status = GALAHAD_error_qpc ; GO TO 700
           END IF
           inform%iter = MAX( 0, inform%QPC_inform%QPA_inform%iter ) +          &
                         MAX( 0, inform%QPC_inform%QPB_inform%iter ) +          &
@@ -1650,7 +1650,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD CQP solve error status = ', I0 )" ) prefix,      &
               inform%CQP_inform%status
-            inform%status = GALAHAD_error_cqp ; GO TO 800
+            inform%status = GALAHAD_error_cqp ; GO TO 700
           END IF
           inform%iter = inform%CQP_inform%iter
 
@@ -1667,7 +1667,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD DQP solve error status = ', I0 )" ) prefix,      &
               inform%DQP_inform%status
-            inform%status = GALAHAD_error_dqp ; GO TO 800
+            inform%status = GALAHAD_error_dqp ; GO TO 700
           END IF
           inform%iter = inform%DQP_inform%iter
 
@@ -1684,7 +1684,7 @@
             IF ( printi ) WRITE( control%out,                                  &
               "( A, ' GALAHAD CDQP solve error status = ', I0 )" ) prefix,     &
               inform%CDQP_inform%status
-            inform%status = GALAHAD_error_cdqp ; GO TO 800
+            inform%status = GALAHAD_error_cdqp ; GO TO 700
           END IF
           inform%iter = MAX( 0, inform%CDQP_inform%CQP_inform%iter ) +         &
                         MAX( 0, inform%CDQP_inform%DQP_inform%iter )
@@ -1863,6 +1863,11 @@
         END SELECT
 
         inform%status = GALAHAD_ok
+
+!  if the solver failed, the problem must still be unscaled and restored from
+!  presolve, so that prob is returned as it was given
+
+  700   CONTINUE
         CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
         inform%time%solve = inform%time%solve + time_end - time_now
         inform%time%clock_solve =                                              &

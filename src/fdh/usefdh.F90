@@ -425,16 +425,27 @@
        CLOSE( rfiledevice )
      END IF
 
-     DEALLOCATE( ROW_lower, DIAG_lower, PTR, ROW, COL, VAL, H_lower, H_est )
+!  if required, write the estimated and true Hessian entries to the file
+!  opened above
 
-!    IF ( write_solution ) THEN
-!      WRITE( sfiledevice, "( A, ': dimension = ', I0, ', nonzeros = ', I0,    &
-!     &  ', row, col, val, true val =', /, ( 2I10, 2ES24.16, ES11.4 ) )" )     &
-!         TRIM( pname ), n, nnzh, ( ROW( i ), COL( i ), VAL_est( i ),          &
-!         VAL( i ), ABS( VAL( i ) - VAL_est( i ) ) /                           &
-!         MAX( 1.0_rp_, ABS( VAL( i ) ) ), i = 1, nnzh )
-!      CLOSE( sfiledevice )
-!    END IF
+     IF ( write_solution ) THEN
+       WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ',      &
+      &  'FDH', /, ' n = ', I0, ', lower-triangular nonzeros = ', I0,          &
+      &  ', maximum relative error = ', ES11.4, //,                            &
+      &  '    row    col       estimate             true       rel error' )" ) &
+         pname, n, nz, error( 1 )
+       DO i = 1, n
+         DO l = DIAG_lower( i ), DIAG_lower( i + 1 ) - 1
+           WRITE( sfiledevice, "( 2I7, 2ES24.16, ES11.4 )" ) i,                &
+             ROW_lower( l ), H_est( l ), H_lower( l ),                         &
+             ABS( H_lower( l ) - H_est( l ) ) /                                &
+               MAX( 1.0_rp_, ABS( H_lower( l ) ) )
+         END DO
+       END DO
+       CLOSE( sfiledevice )
+     END IF
+
+     DEALLOCATE( ROW_lower, DIAG_lower, PTR, ROW, COL, VAL, H_lower, H_est )
 
 !  close any opened files and deallocate arrays
 

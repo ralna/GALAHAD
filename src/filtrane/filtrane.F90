@@ -1162,22 +1162,22 @@
 !                       report (with problem data and specfile) to Ph. Toint.
 !                       Thanks in advance.)
 
-         INTEGER ( KIND = ip_ ) :: nbr_iterations          ! INTENT( OUT )
+         INTEGER ( KIND = ip_ ) :: nbr_iterations = 0     ! INTENT( OUT )
 
 !                   The number of iterations used by the minimization
 !                   algorithm.
 
-         INTEGER ( KIND = ip_ ) :: nbr_cg_iterations       ! INTENT( OUT )
+         INTEGER ( KIND = ip_ ) :: nbr_cg_iterations = 0  ! INTENT( OUT )
 
 !                   The number of conjugate-gradients iterations used by
 !                   the minimization algorithm.
 
-         INTEGER ( KIND = ip_ ) :: nbr_c_evaluations       ! INTENT( OUT )
+         INTEGER ( KIND = ip_ ) :: nbr_c_evaluations = 0  ! INTENT( OUT )
 
 !                   The number of evaluations of the residuals used by
 !                   the minimization algorithm.
 
-         INTEGER ( KIND = ip_ ) :: nbr_J_evaluations       ! INTENT( OUT )
+         INTEGER ( KIND = ip_ ) :: nbr_J_evaluations = 0  ! INTENT( OUT )
 
 !                   The number of evaluations of the Jacobian used by
 !                   the minimization algorithm.
@@ -1333,7 +1333,7 @@
                                         ! different from that passed on the
                                         ! previous such situation
 
-         LOGICAL :: u_allocated         ! .TRUE. iff the pointer us has been
+         LOGICAL :: u_allocated = .FALSE. ! .TRUE. iff the pointer u has been
                                         ! allocated (instead of pointed to
                                         ! to an existing target).
 

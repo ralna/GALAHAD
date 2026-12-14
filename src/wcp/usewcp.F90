@@ -116,7 +116,7 @@
 !  no-primal-objective                       NO
 !  no-dual-objective                         NO
 !  scale-problem                             0
-!  pre-solve-problem                         YES
+!  pre-solve-problem                         NO
 !  write-presolved-sif                       NO
 !  presolved-sif-file-name                   PRESOLVE.SIF
 !  presolved-sif-file-device                 53
@@ -157,7 +157,7 @@
       CHARACTER ( LEN = 30 ) :: sfilename = 'WCPSOL.d'
       LOGICAL :: no_primal_objective = .FALSE.
       LOGICAL :: no_dual_objective = .FALSE.
-      LOGICAL :: do_presolve = .TRUE.
+      LOGICAL :: do_presolve = .FALSE.
       LOGICAL :: do_solve = .TRUE.
       LOGICAL :: fulsol = .FALSE.
       REAL ( KIND = rp_ ) :: pert_bnd = zero

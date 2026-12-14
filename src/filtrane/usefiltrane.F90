@@ -74,7 +74,7 @@
   TYPE( FILTRANE_data_type    ) :: FILTRANE_data
   TYPE( SPECFILE_item_type    ), DIMENSION( 7 ) :: specs
 
-  INTEGER ( KIND = ip_ ), PARAMETER :: ispec = 55      ! SPECfile device number
+  INTEGER ( KIND = ip_ ), PARAMETER :: ispec = 34      ! SPECfile device number
   INTEGER ( KIND = ip_ ), PARAMETER :: iout = 6        ! stdout
   INTEGER ( KIND = ip_ ), PARAMETER :: io_buffer = 11
 
@@ -547,6 +547,7 @@ CONTAINS
      WRITE( errout, 315 ) problem%n
      RETURN
    END IF
+  problem%g = 0.0_rp_ ; problem%f = 0.0_rp_
 
 !-------------------------------------------------------------------------------
 ! Analyze the problem variables.

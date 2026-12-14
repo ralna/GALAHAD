@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNLPB_QPLIB_precision
+#else
    PROGRAM RUNLPB_QPLIB_precision
+#endif
 
 !     ------------------------------------------------
 !    | Main program for the QPLIB problem-data-file   |
@@ -1054,4 +1058,8 @@
 
 !  End of RUNLPB_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNLPB_QPLIB_precision
+#else
    END PROGRAM RUNLPB_QPLIB_precision
+#endif

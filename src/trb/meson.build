@@ -15,7 +15,7 @@ libgalahad_python_src += [['trb', files('Python/trb_pyiface.c',
 
 libgalahad_cutest_src += files('usetrb.F90')
 
-galahad_cutest_binaries += [['runtrb_sif', files('runtrb_sif.F90')]]
+galahad_sif_packages += ['trb']
 
 galahad_tests += [['trb', 'trbt', files('trbt.F90')],
                   ['trb', 'trbti', files('trbti.F90')]]

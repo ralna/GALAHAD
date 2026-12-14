@@ -569,7 +569,12 @@
 
        REAL :: time_start, time_record, time_now
        REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now
-       REAL ( KIND = rp_ ) :: f_ref, f_trial, f_best, m_best, ratio
+       REAL ( KIND = rp_ ) :: f_ref, f_trial, f_best, m_best
+
+!  ratio has a value from the start, as the test for a retrospective radius
+!  update reads it before the first step has been taken
+
+       REAL ( KIND = rp_ ) :: ratio = 0.0_rp_
        REAL ( KIND = rp_ ) :: radius, old_radius, radius_trial, etat, ometat
        REAL ( KIND = rp_ ) :: dxtdg, dgtdg, df, stg, hstbs, s_norm, radius_max
        REAL ( KIND = rp_ ) :: stop_pg, s_new_norm, rho_g, g_model, rg_norm
@@ -5067,6 +5072,18 @@
 
      array_name = 'trb: data%V'
      CALL SPACE_dealloc_pointer( data%V,                                       &
+        inform%status, inform%alloc_status, point_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'trb: data%INDEX_nz_p'
+     CALL SPACE_dealloc_pointer( data%INDEX_nz_p,                              &
+        inform%status, inform%alloc_status, point_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'trb: data%INDEX_nz_hp'
+     CALL SPACE_dealloc_pointer( data%INDEX_nz_hp,                             &
         inform%status, inform%alloc_status, point_name = array_name,           &
         bad_alloc = inform%bad_alloc, out = control%error )
      IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN

@@ -3200,10 +3200,9 @@ END IF
 
 !  set the optimal variable status
 
+!  (FREE(:n_free) is not set if the initial point is optimal)
+
      IF ( ALLOCATED( prob%X_status ) ) THEN
-       prob%X_status = - 1
-       prob%X_status( data%FREE( : data%n_free ) ) = 0
-!      WRITE( 6, "( ' X_status = ', /, ( 20I3 ) )" ) prob%X_status
        DO i = 1, prob%n
          IF ( prob%X( i ) > epsmch ) THEN
            prob%X_status( i ) = 0

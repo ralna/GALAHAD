@@ -15,7 +15,7 @@ libgalahad_python_src += [['blls', files('Python/blls_pyiface.c',
 
 libgalahad_cutest_src += files('useblls.F90')
 
-galahad_cutest_binaries += [['runblls_sif', files('runblls_sif.F90')]]
+galahad_sif_packages += ['blls']
 
 galahad_tests += [['blls', 'bllst', files('bllst.F90')],
                   ['blls', 'bllsti', files('bllsti.F90')]]

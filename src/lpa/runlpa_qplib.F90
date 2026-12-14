@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNLPA_QPLIB_precision
+#else
    PROGRAM RUNLPA_QPLIB_precision
+#endif
    USE GALAHAD_KINDS_precision
 
 !     -----------------------------------------
@@ -1030,4 +1034,8 @@
 
 !  End of RUNLPA_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNLPA_QPLIB_precision
+#else
    END PROGRAM RUNLPA_QPLIB_precision
+#endif

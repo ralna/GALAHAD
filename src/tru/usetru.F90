@@ -446,6 +446,7 @@
        WRITE( 6, "( ' time ush = ', F8.2 )" ) time
      END IF
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL TRU_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      RETURN
 

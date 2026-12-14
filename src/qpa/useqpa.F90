@@ -735,7 +735,7 @@
 !  Solve the problem
 !  =================
 
-     IF ( do_solve ) THEN
+     IF ( do_solve .AND. prob%n > 0 ) THEN
 
 !  If required, scale the problem
 

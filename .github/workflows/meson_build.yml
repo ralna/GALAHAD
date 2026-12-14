@@ -192,7 +192,7 @@ jobs:
         if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
         shell: bash
         run: |
-          VERSION_CUTEST="2.7.1"
+          VERSION_CUTEST="2.7.2"
           INT64="false"
           if [[ "${{ inputs.int }}" == "64" ]]; then
             INT64="true"
@@ -219,6 +219,21 @@ jobs:
                                -Dint64=${INT64}
           meson compile -C builddir
           meson install -C builddir
+
+      # sifdecoder decodes the SIF examples for the meson tests of run_sif_<precision>
+      - name: Install SIFDecode
+        if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
+        shell: bash
+        run: |
+          VERSION_SIFDECODE="3.1.2"
+          cd ..
+          wget https://github.com/ralna/SIFDecode/archive/refs/tags/v${VERSION_SIFDECODE}.tar.gz
+          tar -xzvf v${VERSION_SIFDECODE}.tar.gz
+          cd SIFDecode-${VERSION_SIFDECODE}
+          meson setup builddir --buildtype=release --prefix=$CUTEST
+          meson compile -C builddir
+          meson install -C builddir
+          echo "$CUTEST/bin" >> "$GITHUB_PATH"
 
       - name: Install libHSL
         if: inputs.os != 'windows-latest'

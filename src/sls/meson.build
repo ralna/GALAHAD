@@ -8,7 +8,7 @@ libgalahad_python_src += [['sls', files('Python/sls_pyiface.c',
 
 libgalahad_cutest_src += files('usesls.F90')
 
-galahad_cutest_binaries += [['runsls_sif', files('runsls_sif.F90')]]
+galahad_sif_packages += ['sls']
 
 galahad_tests += [['sls', 'slst', files('slst.F90')],
                   ['sls', 'slsti', files('slsti.F90')]]

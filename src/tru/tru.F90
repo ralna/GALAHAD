@@ -555,7 +555,12 @@
        INTEGER ( KIND = ip_ ) :: gltr_inform_status, ref( 1 )
        REAL :: time_start, time_record, time_now
        REAL ( KIND = rp_ ) :: clock_start, clock_record, clock_now
-       REAL ( KIND = rp_ ) :: f_ref, f_trial, f_best, m_best, model, ratio
+       REAL ( KIND = rp_ ) :: f_ref, f_trial, f_best, m_best, model
+
+!  ratio has a value from the start, as the test for a retrospective radius
+!  update reads it before the first step has been taken
+
+       REAL ( KIND = rp_ ) :: ratio = 0.0_rp_
        REAL ( KIND = rp_ ) :: old_radius, radius_trial, etat, ometat
        REAL ( KIND = rp_ ) :: dxtdg, dgtdg, df, stg, hstbs, s_norm, radius_max
        REAL ( KIND = rp_ ) :: stop_g, s_new_norm, hmax_error, rho_g

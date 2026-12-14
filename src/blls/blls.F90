@@ -1619,7 +1619,15 @@
            DO k = data%Ao%ptr( j ), data%Ao%ptr( j + 1 ) - 1
              val = val + data%Ao%val( k ) ** 2
            END DO
-           data%DIAG( j ) = val
+
+!  a variable that does not appear in A has a zero column, and would give a
+!  zero diagonal and so a NaN in the preconditioned gradient. Use one, as SLLS
+
+           IF ( val > zero ) THEN
+             data%DIAG( j ) = val
+           ELSE
+             data%DIAG( j ) = one
+           END IF
          END DO
        ELSE
          data%DIAG( : prob%n ) = one
@@ -7296,8 +7304,9 @@
        data%prob%X_s( : n ) = X_s( : n )
      END IF
 
-!  call the solver
+!  call the solver, starting a new solve
 
+     data%blls_inform%status = 1
      CALL BLLS_solve( data%prob, data%blls_data, data%blls_control,            &
                       data%blls_inform, userdata, eval_PREC = eval_PREC )
      status = data%blls_inform%status
@@ -7611,6 +7620,10 @@
               array_name = array_name,                                         &
               bad_alloc = data%blls_inform%bad_alloc, out = error )
        IF ( data%blls_inform%status /= 0 ) GO TO 900
+
+!  start a new solve
+
+       data%blls_inform%status = 1
 
 !  save Jacobian-vector product information on re-entries
 

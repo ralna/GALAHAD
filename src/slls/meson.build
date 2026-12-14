@@ -13,7 +13,7 @@ libgalahad_python_src += [['slls', files('Python/slls_pyiface.c',
 
 libgalahad_cutest_src += files('useslls.F90')
 
-galahad_cutest_binaries += [['runslls_sif', files('runslls_sif.F90')]]
+galahad_sif_packages += ['slls']
 
 galahad_tests += [['slls', 'sllst', files('sllst.F90')],
                   ['slls', 'sllsti', files('sllsti.F90')]]

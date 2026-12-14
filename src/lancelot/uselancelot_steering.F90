@@ -255,6 +255,17 @@
      READ( input, 1050 ) prob%n, prob%ng, prob%nel, ntotel,                    &
                          nvrels, nnza, ngpvlu, nepvlu, neltyp, ngrtyp
      READ( input, 1060 ) ialgor, pname, iauto
+
+!  LANCELOT needs the problem decoded for it (sifdecoder -p 0), with
+!  inequality constraints turned into equations with slack variables.
+!  ialgor = 3 indicates a problem decoded for CUTEst, with constraint bounds
+
+     IF ( ialgor < 1 .OR. ialgor > 2 ) THEN
+       WRITE( out, "( /, ' Problem ', A, ' was not decoded for LANCELOT',     &
+      &  ' (ialgor = ', I0, '); decode it with sifdecoder -p 0' )" )          &
+         TRIM( pname ), ialgor
+       GO TO 900
+     END IF
 !    iauto = - 1
 
 !  Allocate space for the integer arrays
@@ -1507,14 +1518,14 @@
 
  1000  FORMAT( I10 )
  1010  FORMAT( ( 10I8 ) )
- 1020  FORMAT( ( 1P, 4D16.8 ) )
+ 1020  FORMAT( ( 1P, 4D18.10 ) )
  1030  FORMAT( ( 72L1 ) )
  1040  FORMAT( ( 8A10 ) )
  1050  FORMAT( 10I10 )
  1060  FORMAT( I2, A10, I2 )
  1070  FORMAT( I1 )
- 1080  FORMAT( 1P, 2D16.8 )
- 1090  FORMAT( A8, 12I8 )
+ 1080  FORMAT( 1P, 2D18.10 )
+ 1090  FORMAT( A10, 12I8 )
  1100  FORMAT( A8, 3I8 )
  1110  FORMAT( 1X, A6, /, ( 1X, 12I6 ) )
  1120  FORMAT( 1X, A6, /, ( 1X, 1P, 4D16.8 ) )

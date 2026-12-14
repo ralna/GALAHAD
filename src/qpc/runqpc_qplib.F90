@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNQPC_QPLIB_precision
+#else
    PROGRAM RUNQPC_QPLIB_precision
+#endif
 
 !     -------------------------------------------------
 !    | Main program for the QPLIB problem-data-file    |
@@ -128,6 +132,7 @@
       REAL ( KIND = rp_ ) :: qfval, stopr, dummy
       REAL ( KIND = rp_ ) :: res_c, res_k, max_cs
       LOGICAL :: filexx, printo, printe
+      LOGICAL :: is_specfile
 !     LOGICAL :: ldummy
 
 !  Functions
@@ -278,6 +283,18 @@
       n = prob%n
       m = prob%m
       H_ne = prob%H%ne
+
+!  RPD does not allocate H for a linear program, so provide room for the
+!  n diagonal entries that may be added to it below
+
+      IF ( .NOT. ALLOCATED( prob%H%row ) ) THEN
+        ALLOCATE( prob%H%row( n ), prob%H%col( n ), prob%H%val( n ),          &
+                  STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, 2150 ) 'H', alloc_stat
+          STOP
+        END IF
+      END IF
       A_ne = prob%A%ne
 
 !  Allocate derived types
@@ -359,10 +376,13 @@
 !  ------------------- problem set-up complete ----------------------
 
       CALL CPU_TIME( times ) ; CALL CLOCK_time( clocks )
+      timeo = times ; timet = times ; clocko = clocks ; clockt = clocks
 
 !  ------------------ Open the specfile for runqpc ----------------
 
-      OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
+      INQUIRE( FILE = runspec, EXIST = is_specfile )
+      IF ( is_specfile )                                                       &
+        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
 
 !   Define the keywords
 
@@ -392,6 +412,7 @@
 
 !   Read the specfile
 
+      IF ( is_specfile ) THEN
       CALL SPECFILE_read( input_specfile, specname, spec, lspec, errout )
 
 !   Interpret the result
@@ -419,6 +440,7 @@
       CALL SPECFILE_assign_logical( spec( 22 ), write_scaled_sif, errout )
       CALL SPECFILE_assign_string ( spec( 23 ), qfilename, errout )
       CALL SPECFILE_assign_integer( spec( 24 ), qfiledevice, errout )
+      END IF
 
 !  Perturb bounds if required
 
@@ -498,7 +520,7 @@
 !  Set all default values, and override defaults if requested
 
       CALL QPC_initialize( data, QPC_control, QPC_inform )
-      CALL QPC_read_specfile( QPC_control, input_specfile )
+      IF ( is_specfile ) CALL QPC_read_specfile( QPC_control, input_specfile )
 
       printo = out > 0 .AND. QPC_control%print_level > 0
       printe = out > 0 .AND. QPC_control%print_level >= 0
@@ -584,8 +606,9 @@
 !       set the control variables
 
         CALL PRESOLVE_initialize( PRE_control, PRE_inform, PRE_data )
-        CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
-        CLOSE( input_specfile )
+        IF ( is_specfile )                                                     &
+          CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
+        IF ( is_specfile ) CLOSE( input_specfile )
 
         IF ( PRE_inform%status /= 0 ) STOP
 
@@ -1143,4 +1166,8 @@
 
 !  End of RUNQPC_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNQPC_QPLIB_precision
+#else
    END PROGRAM RUNQPC_QPLIB_precision
+#endif

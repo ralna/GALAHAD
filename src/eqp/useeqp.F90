@@ -550,6 +550,35 @@
             END DO
           END DO
         END IF
+
+!  write the solution to a file
+
+        INQUIRE( FILE = sfilename, EXIST = filexx )
+        IF ( filexx ) THEN
+           OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',            &
+               STATUS = 'OLD', IOSTAT = iores )
+        ELSE
+           OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',            &
+                STATUS = 'NEW', IOSTAT = iores )
+        END IF
+        IF ( iores /= 0 ) THEN
+          WRITE( out, 2160 ) iores, sfilename
+          STOP
+        END IF
+        WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ',     &
+       &  'EQP', /, ' Objective:', ES24.16 )" ) pname, EQP_inform%obj
+        WRITE( sfiledevice, 2090 ) 'EEQP'
+        DO i = 1, n
+          WRITE( sfiledevice, 2030 ) i, VNAME( i ), prob%X( i )
+        END DO
+        IF ( m > 0 ) THEN
+          WRITE( sfiledevice, 2040 )
+          DO i = 1, m
+            WRITE( sfiledevice, 2050 ) i, CNAME( i ), prob%C_l( i ),           &
+              prob%Y( i )
+          END DO
+        END IF
+        CLOSE( sfiledevice )
       END IF
 
       DEALLOCATE( VNAME, CNAME )

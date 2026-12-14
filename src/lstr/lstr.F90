@@ -1735,15 +1735,19 @@
 !-----------------------------------------------
 
       INTEGER ( KIND = ip_ ) :: it1
+      LOGICAL :: warm
       REAL ( KIND = rp_ ) :: y_norm, h_norm, error, error_old, delta_lambda
 
       IF ( debug ) WRITE( out, "( /, A, '   Bi-diagonal subproblem - ',        &
      &     /, A, '   Iter    ||y|| - radius        lambda       ||y||' )" )    &
          prefix, prefix
 
-!  Choose starting lambda ... a warm start
+!  Choose starting lambda ... a warm start. lambda is only examined when
+!  try_warm is set, as it has no value otherwise
 
-      IF ( try_warm .AND. lambda >= zero ) THEN
+      warm = try_warm
+      IF ( warm ) warm = lambda >= zero
+      IF ( warm ) THEN
         it1 = 2
 
 !  Transform the bi-diagonal subproblem to upper-traingular form R(lambda)

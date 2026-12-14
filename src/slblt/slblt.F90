@@ -3862,7 +3862,6 @@
 !  local variables
 
     CHARACTER( LEN = 50 )  :: context  !  Procedure name ( used when printing ).
-    INTEGER( KIND = ip_ ) :: i, po
 
     context = 'slblt_enquire_indef'
     inform%status = GALAHAD_ok
@@ -3889,36 +3888,9 @@
       RETURN
     END IF
 
+!  the positions in the pivot sequence are numbered from 1
+
     CALL fkeep%enquire_indef( akeep, inform, piv_order, d )
-
-!  bug fix to give 1-based indices
-
-    IF ( PRESENT( piv_order ) ) THEN
-!     WRITE( 6,"( ' slblt: piv_order ', 7I6 )" ) piv_order( : akeep%n )
-
-!  bug fix to determine what a C 0 index means
-
-      IF ( MOD( COUNT( piv_order( : akeep%n ) < 0 ), 2 ) == 0 ) THEN
-        DO i = 1, akeep%n
-          po = piv_order( i )
-          IF ( po >= 0 ) THEN
-            piv_order( i ) = po + 1
-          ELSE
-            piv_order( i ) = po - 1
-          END IF
-        END DO
-      ELSE
-        DO i = 1, akeep%n
-          po = piv_order( i )
-          IF ( po > 0 ) THEN
-            piv_order( i ) = po + 1
-          ELSE
-            piv_order( i ) = po - 1
-          END IF
-        END DO
-      END IF
-!     WRITE( 6,"( ' slblt: revised piv_order ', 7I6 )" ) piv_order( : akeep%n )
-    END IF
     CALL inform%print_flag( control, context )
     RETURN
 
@@ -6674,11 +6646,14 @@
 !  Local variables
 
       INTEGER( ip_ ) :: col, row
+      LOGICAL :: is_1x1
       REAL( rp_ ) :: d11, d21, d22, det, a1, a2
 
       col = 0
       DO WHILE ( col < n )
-        IF ( col + 1 == n .OR. IEEE_IS_FINITE( d( 2 * col + 3 ) ) ) THEN
+        is_1x1 = col + 1 == n
+        IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE( d( 2 * col + 3 ) )
+        IF ( is_1x1 ) THEN
           d11 = d( 2 * col + 1 )
           IF ( d11 /= zero ) d11 = one / d11
           IF ( .NOT. op_t ) THEN
@@ -7654,6 +7629,7 @@
 
       INTEGER( ip_ ) :: i, j
       REAL( rp_ ) :: d11, d21, d22, a1, a2, v
+      LOGICAL :: is_1x1
 
 !  external procedures
 
@@ -7669,7 +7645,9 @@
 
         i = 0
         DO WHILE ( i < n )
-          IF ( i + 1 == n .OR. IEEE_IS_FINITE( d( 2 * i + 3 ) ) ) THEN
+          is_1x1 = i + 1 == n
+          IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE( d( 2 * i + 3 ) )
+          IF ( is_1x1 ) THEN
             d11 = d( 2 * i + 1 )
 
 !  1x1 pivot
@@ -7717,7 +7695,9 @@
 
         i = 0
         DO WHILE ( i < m )
-          IF ( i + 1 == m .OR. IEEE_IS_FINITE( d( 2 * i + 3 ) ) ) THEN
+          is_1x1 = i + 1 == m
+          IF ( .NOT. is_1x1 ) is_1x1 = IEEE_IS_FINITE( d( 2 * i + 3 ) )
+          IF ( is_1x1 ) THEN
             d11 = d( 2 * i + 1 )
 
 !  1x1 pivot
@@ -10746,9 +10726,13 @@
     END DO
     END SUBROUTINE solve_sqrt_diag
 
-    SUBROUTINE numeric_enquire_posdef( this, d )
+!  d(1:npiv) receives the Cholesky diagonal of the npiv pivots of the
+!  subtree, in pivot order
+
+    SUBROUTINE numeric_enquire_posdef( this, d, npiv )
     CLASS( numeric_subtree ), INTENT( IN ) :: this
     REAL( rp_ ), DIMENSION( * ), INTENT( OUT ) :: d
+    INTEGER( ip_ ), INTENT( OUT ) :: npiv
     INTEGER( ip_ ) :: li, i, kk
 
 !  return the Cholesky diagonal L_ii, not the pivot L_ii^2.
@@ -10767,15 +10751,23 @@
       END DO
       END ASSOCIATE
     END DO
+    npiv = kk
     END SUBROUTINE numeric_enquire_posdef
 
-    SUBROUTINE numeric_enquire_indef( this, piv_order, d )
+!  the pivots of the subtree follow the piv pivots of the previous subtrees.
+!  piv_order( i ) receives the position, from piv + 1, of the variable i
+!  (indexed globally) in the pivot sequence, negative for a 2x2 pivot, and
+!  d( 2*k-1 : 2*k ) the entries of D^{-1} of its k-th pivot. On exit, piv
+!  is increased by the number of pivots of the subtree
+
+    SUBROUTINE numeric_enquire_indef( this, piv, piv_order, d )
     CLASS( numeric_subtree ), INTENT( IN ) :: this
-    INTEGER( ip_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: piv_order
+    INTEGER( ip_ ), INTENT( INOUT ) :: piv
+    INTEGER( ip_ ), DIMENSION( * ), INTENT( INOUT ), OPTIONAL :: piv_order
     REAL( rp_ ), DIMENSION( * ), INTENT( OUT ), OPTIONAL :: d
-    INTEGER( ip_ ) :: li, i, piv, dk
+    INTEGER( ip_ ) :: li, i, dk
     LOGICAL :: is1x1
-    piv = 0; dk = 0
+    dk = 0
     DO li = 1, this%nnodes
       ASSOCIATE( fn => this%fnode( li ) )
       i = 0
@@ -10783,18 +10775,18 @@
         is1x1 = ( i + 1 == fn%nelim )
         IF ( .NOT. is1x1 ) is1x1 = ieee_is_finite_local( fn%d( 2 * i + 3 ) )
         IF ( is1x1 ) THEN
-          IF ( PRESENT( piv_order ) ) THEN
-            piv_order( fn%perm( i + 1 ) ) = piv; piv = piv + 1
-          END IF
+          piv = piv + 1
+          IF ( PRESENT( piv_order ) ) piv_order( fn%perm( i + 1 ) ) = piv
           IF ( PRESENT( d ) ) THEN
             d( dk+1 ) = fn%d( 2 * i + 1 ); d( dk+2 ) = 0.0_rp_; dk = dk + 2
           END IF
           i = i + 1
         ELSE
           IF ( PRESENT( piv_order ) ) THEN
-            piv_order( fn%perm( i + 1 ) ) = -piv; piv = piv + 1
-            piv_order( fn%perm( i + 2 ) ) = -piv; piv = piv + 1
+            piv_order( fn%perm( i + 1 ) ) = - ( piv + 1 )
+            piv_order( fn%perm( i + 2 ) ) = - ( piv + 2 )
           END IF
+          piv = piv + 2
           IF ( PRESENT( d ) ) THEN
             d( dk + 1 ) = fn%d( 2 * i + 1 ); d( dk + 2 ) = fn%d( 2 * i + 2 )
             d( dk + 3 ) = fn%d( 2 * i + 4 ); d( dk + 4 ) = 0.0_rp_; dk = dk + 4
@@ -10806,9 +10798,13 @@
     END DO
     END SUBROUTINE numeric_enquire_indef
 
-    SUBROUTINE numeric_alter( this, d )
+!  d( 2*k-1 : 2*k ) holds the entries of D^{-1} of the k-th pivot of the
+!  subtree, and npiv receives the number of pivots of the subtree
+
+    SUBROUTINE numeric_alter( this, d, npiv )
     CLASS( numeric_subtree ), INTENT( INOUT ) :: this
     REAL( rp_ ), DIMENSION( * ), INTENT( IN ) :: d
+    INTEGER( ip_ ), INTENT( OUT ) :: npiv
     INTEGER( ip_ ) :: li, i, dk
     LOGICAL :: is1x1
     dk = 0
@@ -10829,6 +10825,7 @@
       END DO
       END ASSOCIATE
     END DO
+    npiv = dk / 2
     END SUBROUTINE numeric_alter
 
     LOGICAL FUNCTION ieee_is_finite_local( v ) RESULT( f )
@@ -11235,7 +11232,7 @@
 
 !  local variables
 
-     INTEGER( KIND = ip_ ) :: n, part, sa, en
+     INTEGER( KIND = ip_ ) :: n, part, piv, npiv
 
      n = akeep%n
 
@@ -11243,13 +11240,16 @@
 
      d( 1 : n ) = 0.0
 
+!  the pivots of each part follow those of the previous parts (akeep%part
+!  holds node, not pivot, indices)
+
+     piv = 0
      DO part = 1, akeep%nparts
-       sa = akeep%part( part )
-       en = akeep%part( part + 1 ) - 1
        ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
-           CALL subtree%enquire_posdef( d( sa : en ) )
+           CALL subtree%enquire_posdef( d( piv + 1 : n ), npiv )
+           piv = piv + npiv
          END SELECT
        END ASSOCIATE
      END DO
@@ -11277,8 +11277,9 @@
 
 !  local variables
 
-     INTEGER( KIND = ip_ ) :: i, n, part, sa
+     INTEGER( KIND = ip_ ) :: i, n, part, piv
      INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: po
+     INTEGER( KIND = ip_ ), PARAMETER :: unset = - HUGE( 1_ip_ )
 
      n = akeep%n
 
@@ -11296,31 +11297,46 @@
          inform%status = GALAHAD_error_allocate
          RETURN
        END IF
+
+!  mark every entry, as only the variables that have been eliminated will be
+!  given a position below
+
+       po = unset
      END IF
 
-!  FIXME: should probably return nelim from each part, due to delays passing
-!  between them
+!  each part numbers its pivots after those of the previous parts, the
+!  variables (eliminated by any part, as delayed pivots may move between
+!  parts) being indexed globally. D^{-1} is held in pivot order
 
+     piv = 0
      DO part = 1, akeep%nparts
-       sa = akeep%part( part )
-       ASSOCIATE( subtree => fkeep%subtree( 1 )%ptr )
+       ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
            IF ( PRESENT( d ) ) THEN
              IF ( PRESENT( piv_order ) ) THEN
-               CALL subtree%enquire_indef( piv_order = po( sa : n ),           &
-                                           d = d( 1 : 2, sa : n ) )
+               CALL subtree%enquire_indef( piv, piv_order = po,                &
+                                           d = d( 1 : 2, piv + 1 : n ) )
              ELSE
-               CALL subtree%enquire_indef( d = d( 1 : 2, sa : ) )
+               CALL subtree%enquire_indef( piv, d = d( 1 : 2, piv + 1 : n ) )
              END IF
            ELSE
-             IF ( PRESENT( piv_order ) ) THEN
-               CALL subtree%enquire_indef( piv_order=po( sa:akeep%n ) )
-             END IF
+             CALL subtree%enquire_indef( piv, piv_order = po )
            END IF
          END SELECT
        END ASSOCIATE
      END DO
+
+!  variables that have not been eliminated (if the matrix is singular) are
+!  placed, as 1x1 pivots, after those that have been
+
+     IF ( PRESENT( piv_order ) ) THEN
+       DO i = 1, akeep%n
+         IF ( po( i ) == unset ) THEN
+           piv = piv + 1 ; po( i ) = piv
+         END IF
+       END DO
+     END IF
 
 !  apply invp to piv_order
 
@@ -11347,17 +11363,17 @@
      TYPE( slblt_akeep_type ), INTENT( IN ) :: akeep
      CLASS( slblt_fkeep_type ), TARGET, INTENT( INOUT ) :: fkeep
 
-     INTEGER( KIND = ip_ ) :: part
+     INTEGER( KIND = ip_ ) :: part, piv, npiv
 
+!  the pivots of each part follow those of the previous parts
+
+     piv = 0
      DO part = 1, akeep%nparts
-       ASSOCIATE( subtree => fkeep%subtree( 1 )%ptr )
+       ASSOCIATE( subtree => fkeep%subtree( part )%ptr )
          SELECT TYPE( subtree )
          TYPE IS ( numeric_subtree )
-!  I believe that the next line is wrong as we should be pointing to
-!  an entry in memor, not to a submatrix
-!          CALL subtree%alter( d( 1 : 2, akeep%part( part ) :                  &
-!                                        akeep%part( part + 1 ) - 1 ) )
-           CALL subtree%alter( d( 1, akeep%part( part ) ) )
+           CALL subtree%alter( d( 1, piv + 1 ), npiv )
+           piv = piv + npiv
          END SELECT
        END ASSOCIATE
      END DO

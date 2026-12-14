@@ -210,7 +210,7 @@
 
 !  allocate temporary arrays
 
-      ALLOCATE( X( n ), X_l( o ), X_u( o ), Y( o ), C_l( o ), C_u( o ),        &
+      ALLOCATE( X( n ), X_l( n ), X_u( n ), Y( o ), C_l( o ), C_u( o ),        &
                 EQUATN( o ), LINEAR( o ), STAT = alloc_stat )
 
       IF ( alloc_stat /= 0 ) THEN

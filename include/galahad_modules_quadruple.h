@@ -368,6 +368,8 @@
 #define QPALM_TYPES_precision QPALM_TYPES_quadruple_64
 #define QPOASES_TYPES_precision QPOASES_TYPES_quadruple_64
 #define SCS_TYPES_precision SCS_TYPES_quadruple_64
+#define RUN_SIF_precision RUN_SIF_quadruple_64
+#define RUN_QPLIB_precision RUN_QPLIB_quadruple_64
 #define RUNARC_SIF_precision RUNARC_SIF_quadruple_64
 #define RUNBGO_SIF_precision RUNBGO_SIF_quadruple_64
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_quadruple_64
@@ -846,6 +848,8 @@
 #define QPALM_TYPES_precision QPALM_TYPES_quadruple
 #define QPOASES_TYPES_precision QPOASES_TYPES_quadruple
 #define SCS_TYPES_precision SCS_TYPES_quadruple
+#define RUN_SIF_precision RUN_SIF_quadruple
+#define RUN_QPLIB_precision RUN_QPLIB_quadruple
 #define RUNARC_SIF_precision RUNARC_SIF_quadruple
 #define RUNBGO_SIF_precision RUNBGO_SIF_quadruple
 #define RUNBLLS_SIF_precision RUNBLLS_SIF_quadruple

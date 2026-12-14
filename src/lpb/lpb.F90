@@ -7445,9 +7445,11 @@ END DO
 
 !  Add the product A( transpose ) y to the gradient of the quadratic
 
-      IF ( gradient_kind == 1 ) THEN
+      IF ( gradient_kind == 0 ) THEN
+        GRAD_L = zero
+      ELSE IF ( gradient_kind == 1 ) THEN
         GRAD_L = one
-      ELSE IF ( gradient_kind /= 0 ) THEN
+      ELSE
         GRAD_L = G
       END IF
 

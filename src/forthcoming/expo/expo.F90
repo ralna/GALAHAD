@@ -166,18 +166,18 @@
 
 !   the required absolute and relative accuracies for the primal infeasibility
 
-       REAL ( KIND = rp_ ) :: stop_abs_p = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_p = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_p = ten ** ( - 5 )
+       REAL ( KIND = rp_ ) :: stop_rel_p = ten ** ( - 5 )
 
 !   the required absolute and relative accuracies for the dual infeasibility
 
-       REAL ( KIND = rp_ ) :: stop_abs_d = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_d = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_d = ten ** ( - 5 )
+       REAL ( KIND = rp_ ) :: stop_rel_d = ten ** ( - 5 )
 
 !   the required absolute and relative accuracies for the complementarity
 
-       REAL ( KIND = rp_ ) :: stop_abs_c = epsmch
-       REAL ( KIND = rp_ ) :: stop_rel_c = epsmch
+       REAL ( KIND = rp_ ) :: stop_abs_c = ten ** ( - 5 )
+       REAL ( KIND = rp_ ) :: stop_rel_c = ten ** ( - 5 )
 
 !   the smallest the norm of the step can be before termination
 

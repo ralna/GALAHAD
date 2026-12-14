@@ -57,7 +57,7 @@
 !   L o c a l   V a r i a b l e s
 !----------------------------------
 
-     INTEGER ( KIND = ip_ ) :: iores, i, j, ir, ic, l, status, cutest_status
+     INTEGER ( KIND = ip_ ) :: iores, i, j, ir, ic, l, cutest_status
      REAL :: time_now, time_start
      REAL ( KIND = rp_ ) :: clock_now, clock_start
      REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: C
@@ -218,7 +218,9 @@
        SELECT CASE( inform%status ) ! Branch as a result of inform%status
        CASE( 2 )         ! Form the preconditioned gradient
        CASE( 3 )         ! Form the matrix-vector product
-         CALL CUTEST_uhprod_r( status, n, goth, X, data%Q( : n ), data%Y( : n ))
+         CALL CUTEST_uhprod_r( cutest_status, n, goth, X0, data%Q( : n ),     &
+                               data%Y( : n ) )
+         IF ( cutest_status /= 0 ) GO TO 910
          goth = .TRUE.
        CASE ( - 30, 0 )  !  Successful return
          WRITE( 6, "( I6, ' iterations. Solution and Lagrange multiplier = ',  &

@@ -272,9 +272,38 @@
          - inform%f_eval, inform%time%clock_total, inform%status
      END IF
 
+!  If required, write the step and the corresponding point to a file
+
+     IF ( write_solution .AND. ( inform%status == GALAHAD_ok .OR.              &
+          inform%status == GALAHAD_error_unbounded ) ) THEN
+       INQUIRE( FILE = sfilename, EXIST = filexx )
+       IF ( filexx ) THEN
+          OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',             &
+              STATUS = 'OLD', IOSTAT = iores )
+       ELSE
+          OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',             &
+               STATUS = 'NEW', IOSTAT = iores )
+       END IF
+       IF ( iores /= 0 ) THEN
+         WRITE( errout, 2030 ) iores, sfilename
+         STOP
+       END IF
+       WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ', A,   &
+      &  /, ' Objective:', ES24.16, /, ' Step x along S in [', ES12.4, ',',    &
+      &  ES12.4, '] =', ES24.16, ', derivative =', ES12.4, //,                 &
+      &  ' Solution x * S:', /, '      # name          value' )" )             &
+         nlp%pname, TRIM( solv ), f, x_l, x_u, x, g
+       DO i = 1, nlp%n
+         WRITE( sfiledevice, "( I7, 1X, A10, ES12.4 )" ) i, nlp%VNAMES( i ),   &
+           x * S( i )
+       END DO
+       CLOSE( sfiledevice )
+     END IF
+
 !  Close any opened files and deallocate arrays
 
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL UGO_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      DEALLOCATE( S, V, STAT = i )
      RETURN

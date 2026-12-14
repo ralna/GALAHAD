@@ -14,7 +14,7 @@ libgalahad_python_src += [['eqp', files('Python/eqp_pyiface.c',
 
 libgalahad_cutest_src += files('useeqp.F90')
 
-galahad_cutest_binaries += [['runeqp_sif', files('runeqp_sif.F90')]]
+galahad_sif_packages += ['eqp']
 
 galahad_tests += [['eqp', 'eqpt', files('eqpt.F90')],
                   ['eqp', 'eqpti', files('eqpti.F90')]]

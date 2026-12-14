@@ -2,7 +2,7 @@ libgalahad_src += files('miqr.F90')
 
 libgalahad_cutest_src += files('usemiqr.F90')
 
-galahad_cutest_binaries += [['runmiqr_sif', files('runmiqr_sif.F90')]]
+galahad_sif_packages += ['miqr']
 
 galahad_tests += [['miqr', 'miqrt', files('miqrt.F90')]]
 

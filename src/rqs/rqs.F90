@@ -4161,7 +4161,7 @@
       inform%obj = f ; inform%obj_regularized = f
 
       inform%hard_case = .FALSE.
-      delta_lambda = zero
+      delta_lambda = zero ; it = 0
 
 !  record desired output level
 

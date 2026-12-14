@@ -17,7 +17,7 @@ libgalahad_python_src += [['arc', files('Python/arc_pyiface.c',
 
 libgalahad_cutest_src += files('usearc.F90')
 
-galahad_cutest_binaries += [['runarc_sif', files('runarc_sif.F90')]]
+galahad_sif_packages += ['arc']
 
 galahad_tests += [['arc', 'arct', files('arct.F90')],
                   ['arc', 'arcti', files('arcti.F90')]]

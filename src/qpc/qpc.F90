@@ -1943,6 +1943,12 @@
               convex_diagonal_qp = .FALSE. ; GO TO 5
             END IF
           END DO
+
+!  the weights are only formed for the storage schemes above, so H is not
+!  treated as diagonal for any other scheme
+
+        CASE DEFAULT
+          convex_diagonal_qp = .FALSE.
         END SELECT
   5     CONTINUE
 
@@ -4400,49 +4406,34 @@
 
 !write(6,"( ' y ', /, ( 5ES12.4 ) )" )  data%Y_trial( : prob%m )
 
-!  recover the dual variables for the active bounds
+!  recover the dual variables z = g + H x - A^T y. They are the multipliers
+!  of the active bounds, and should vanish for the free variables. The latter
+!  are checked below, since EQP may not determine a free variable along which
+!  the objective is linear (as for an LP) and then the reduced gradient is
+!  not zero
 
 !   z = g ...
 
-        DO i = 1, prob%n
-          IF ( B_stat( i ) == 0 ) THEN
-            data%H_s( i ) = zero
-          ELSE
-            data%H_s( i ) = prob%G( i )
-          END IF
-        END DO
+        data%H_s( : prob%n ) = prob%G( : prob%n )
 
 !  ... + H x ...
 
         DO i = 1, prob%n
-          ii = data%P( i )
           DO l = prob%H%ptr( i ), prob%H%ptr( i + 1 ) - 1
             j = prob%H%col( l )
-            jj = data%P( j )
-            IF ( ii == 0 .AND. jj == 0 ) THEN
-              data%H_s( i ) =                                                  &
-                data%H_s( i ) + prob%H%val( l ) * data%X_trial( j )
-              IF ( i /= j ) data%H_s( j ) =                                    &
-                data%H_s( j ) + prob%H%val( l ) * data%X_trial( i )
-            ELSE IF ( ii == 0 ) THEN
-              data%H_s( i ) =                                                  &
-                data%H_s( i ) + prob%H%val( l ) * data%X_trial( j )
-            ELSE IF ( jj == 0 ) THEN
-              data%H_s( j ) =                                                  &
-                data%H_s( j ) + prob%H%val( l ) * data%X_trial( i )
-            END IF
+            data%H_s( i ) = data%H_s( i ) + prob%H%val( l ) * data%X_trial( j )
+            IF ( i /= j ) data%H_s( j ) =                                      &
+              data%H_s( j ) + prob%H%val( l ) * data%X_trial( i )
           END DO
         END DO
 
 !  ... - A^T y
 
-        ii = 0
         DO i = 1, prob%m
           IF ( C_stat( i ) /= 0 ) THEN
-            ii = ii + 1
             DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
               j = prob%A%col( l )
-              IF ( B_stat( j ) /= 0 ) data%H_s( j ) =                          &
+              data%H_s( j ) =                                                  &
                 data%H_s( j ) - prob%A%val( l ) * data%Y_trial( i )
             END DO
           END IF
@@ -4489,6 +4480,17 @@
             viol8 = MAX( viol8, ABS( data%X_trial( i ) - prob%X_u( i ) ) )
 !write( control%out, "( ' i, x, xu ', I7, 2ES10.2 )" )                         &
 !  i, data%X_trial( i ), prob%X_u( i )
+          END IF
+
+!  the reduced gradient of a free variable should vanish
+
+          IF ( B_stat( i ) == 0 ) THEN
+            IF ( ABS( data%H_s( i ) ) > tol ) THEN
+              l = l + 1
+              viol8 = MAX( viol8, ABS( data%H_s( i ) ) )
+            END IF
+            data%H_s( i ) = zero
+            CYCLE
           END IF
           IF ( ABS( prob%X_u( i ) - prob%X_l( i )) <= tol ) CYCLE
           IF ( ABS( data%X_trial( i ) - prob%X_l( i ) ) <= tol .AND.           &

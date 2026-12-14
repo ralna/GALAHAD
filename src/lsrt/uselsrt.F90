@@ -396,7 +396,7 @@
 !  constraint Jacobian
 
       prob%G( : n ) = zero
-      A_ne = 0
+      A_ne = 0 ; n_total = 0
 !     DO i = ns + 1, ns + nea
       DO i = 1, nea
         IF ( prob%A%val( i ) /= zero ) THEN
@@ -643,7 +643,7 @@
 
       IF ( consistent ) THEN
         IF ( transpose ) THEN
-          B( : n_used ) = zero
+          B( : m_used ) = zero
           DO i = 1, m
             DO l = prob%A%ptr( i ), prob%A%ptr( i + 1 ) - 1
               j = prob%A%col( l )
@@ -1370,6 +1370,31 @@ write(6,*) ' m, n, = ', A_ls%m, A_ls%n, ' check flag ', info_mi35%flag
             - LSRT_inform%iter,                                                &
             - ( clockp - clocks ), - ( clockt - clocks ), - LSRT_inform%status
         END IF
+      END IF
+!  If required, write the solution to a file
+
+      IF ( write_solution .AND. LSRT_inform%status >= 0 ) THEN
+        INQUIRE( FILE = sfilename, EXIST = filexx )
+        IF ( filexx ) THEN
+           OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',            &
+               STATUS = 'OLD', IOSTAT = iores )
+        ELSE
+           OPEN( sfiledevice, FILE = sfilename, FORM = 'FORMATTED',            &
+                STATUS = 'NEW', IOSTAT = iores )
+        END IF
+        IF ( iores /= 0 ) THEN
+          WRITE( out, 2160 ) iores, sfilename
+          STOP
+        END IF
+        WRITE( sfiledevice, "( /, ' Problem:    ', A10, /, ' Solver :   ',     &
+       &  'LSRT', /, ' m = ', I0, ', n = ', I0, ', ||x|| = ', ES24.16,          &
+       &  ', ||Ax-b|| = ', ES24.16, //, ' Solution:', /,                       &
+       &  '      #       value' )" )                                           &
+          pname, m_used, n_used, x_norm, SQRT( DOT_PRODUCT( RES, RES ) )
+        DO i = 1, n_used
+          WRITE( sfiledevice, "( I7, ES24.16 )" ) i, X( i )
+        END DO
+        CLOSE( sfiledevice )
       END IF
       CALL LSRT_terminate( LSRT_data, LSRT_control, LSRT_inform )
       GO TO 600

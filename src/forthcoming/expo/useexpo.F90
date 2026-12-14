@@ -352,6 +352,7 @@
 !  Close any opened files and deallocate arrays
 
      IF ( is_specfile ) CLOSE( input_specfile )
+     CALL EXPO_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
      RETURN
 
