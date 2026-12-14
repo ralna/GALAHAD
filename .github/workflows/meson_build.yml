@@ -322,6 +322,9 @@ jobs:
             echo "$(brew --prefix bison)/bin" >> $GITHUB_PATH
             echo "$(brew --prefix flex)/bin" >> $GITHUB_PATH
             echo "CMAKE_PREFIX_PATH=$(brew --prefix openblas):$(brew --prefix hwloc):${CMAKE_PREFIX_PATH}" >> $GITHUB_ENV
+            # openblas pulls in brew's current gcc, whose runtime libraries
+            # the tests load first (see "Test GALAHAD")
+            echo "BREW_GCC_LIB=$(brew --prefix gcc)/lib/gcc/current" >> $GITHUB_ENV
           fi
 
       - name: Install METIS
@@ -651,35 +654,17 @@ jobs:
       #   if: inputs.os == 'windows-latest'
       #   uses: mxschmitt/action-tmate@v3
 
-      # TEMPORARY: diagnose the run_sif failures on macOS (unit 55 opened by
-      # run_sif is not seen by CUTEst's cdimen); to be removed
-      - name: Diagnose run_sif on macOS
-        if: runner.os == 'macOS' && inputs.int == '32'
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -x
-          ninja -C builddir
-          B=$PWD/builddir
-          ls $B/libsif_CLUSTER_single* $B/sif_CLUSTER_single_OUTSDIF.d || true
-          for f in $B/run_sif_single $B/libgalahad_single.dylib \
-                   $B/libsif_CLUSTER_single.dylib \
-                   $CUTEST/lib/libcutest_single.dylib; do
-            otool -L $f || true
-            otool -l $f | grep -A2 LC_RPATH || true
-          done
-          find /opt/homebrew /usr/local $DEPS/deps $CUTEST \
-               -name 'libgfortran*.dylib' -exec ls -l {} \; 2>/dev/null || true
-          export DYLD_LIBRARY_PATH=$B:$DYLD_LIBRARY_PATH
-          cd $(mktemp -d)
-          DYLD_PRINT_LIBRARIES=1 $B/run_sif_single blls \
-            $B/libsif_CLUSTER_single.dylib \
-            $B/sif_CLUSTER_single_OUTSDIF.d < /dev/null 2>&1 | head -150
-          exit 0
-
       - name: Test GALAHAD
         shell: bash
         run: |
+          # On macOS, GALAHAD links the libgfortran of brew's gcc (pulled in by
+          # openblas), but CUTEst, installed before, that of the gfortran used
+          # here. Two copies of the Fortran runtime have two tables of units,
+          # so CUTEst could not read the OUTSDIF.d file that run_sif had
+          # opened. Make every library load the same, newer, one.
+          if [[ -n "${BREW_GCC_LIB}" ]]; then
+            export DYLD_LIBRARY_PATH=${BREW_GCC_LIB}:${DYLD_LIBRARY_PATH}
+          fi
           meson test -C builddir --timeout-multiplier 8
 
       - uses: actions/upload-artifact@v4
