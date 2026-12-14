@@ -211,7 +211,7 @@ make_eqp:
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/eqp )
 
 make_fdc_deps: make_sls_deps make_sls make_ma33 make_gls make_ma48 \
-               make_uls
+               make_lusol make_uls
 
 make_fdc:
 	( cd $(GALAHAD)/src/fdc ; \
@@ -578,7 +578,7 @@ make_rqs:
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/rqs )
 
 make_sbls_deps: make_sls_deps make_sls make_ma33 make_gls make_ma48 \
-                make_uls make_roots make_norms make_lmt make_qpt
+                make_lusol make_uls make_roots make_norms make_lmt make_qpt
 
 make_sbls:
 	( cd $(GALAHAD)/src/sbls ; \
