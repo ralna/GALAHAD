@@ -81,7 +81,6 @@ The possible values for `library` are:
 - `"lpa"`;
 - `"lpb"`;
 - `"lpqp"`;
-- `"lqr"`;
 - `"lpt"`;
 - `"lsqp"`;
 - `"lsrt"`;

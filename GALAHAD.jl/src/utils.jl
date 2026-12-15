@@ -55,8 +55,8 @@ The problems solved by `:lancelot` and `:lancelot_steering` must be decoded for 
 The supported solvers are: `:arc`, `:bgo`, `:blls`, `:bllsb`, `:bnls`,
 `:bqp`, `:bqpb`, `:cdqp`, `:clls`, `:cqp`, `:demo`, `:dgo`, `:dlp`,
 `:dps`, `:dqp`, `:eqp`, `:expo`, `:fdh`, `:filtrane`, `:glrt`, `:gltr`, `:l1qp`,
-`:l2rt`, `:lancelot`, `:lancelot_steering`, `:lls`, `:lpa`, `:lpb`, `:lpqp`, `:lqr`,
-`:lqt`, `:lsrt`, `:lstr`, `:miqr`, `:nls`, `:nodend`, `:nrek`, `:presolve`,
+`:l2rt`, `:lancelot`, `:lancelot_steering`, `:lls`, `:lpa`, `:lpb`, `:lpqp`,
+`:lsrt`, `:lstr`, `:miqr`, `:nls`, `:nodend`, `:nrek`, `:presolve`,
 `:qp`, `:qpa`, `:qpb`, `:qpc`, `:rqs`, `:sbls`, `:sha`, `:sils`, `:slls`, `:sllsb`,
 `:sls`, `:snls`, `:ssls`, `:trb`, `:trek`, `:trs`, `:tru`, `:ugo`, and `:wcp`.
 
