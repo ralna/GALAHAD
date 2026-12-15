@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:58 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -1343,14 +1343,42 @@
 !     END IF
 !     DEALLOCATE( RES )
 
-      DEALLOCATE( prob%X, prob%X_l, prob%X_u, prob%G, VNAME, X_stat,           &
-                  prob%C, prob%C_l, prob%C_u, prob%Y, CNAME, EQUATN,           &
-                  prob%Z_l, prob%Z_u, prob%Y_l, prob%Y_u, C,                   &
-                  prob%X0, prob%Z, prob%X_status, prob%C_status,               &
-                  prob%A%row, prob%A%col, prob%A%val, prob%A%ptr, prob%A%type, &
-                  prob%H%row, prob%H%col, prob%H%val, prob%H%ptr, prob%H%type, &
-                  STAT = alloc_stat )
-      IF ( problem_type == 2 ) DEALLOCATE( prob%X0 )
+!  Deallocate the arrays. Some are only allocated when they are needed, and
+!  prob%X0 may already have been deallocated, so check each in turn (a single
+!  DEALLOCATE statement stops at the first array that is not allocated)
+
+      IF ( ALLOCATED( prob%X ) ) DEALLOCATE( prob%X )
+      IF ( ALLOCATED( prob%X_l ) ) DEALLOCATE( prob%X_l )
+      IF ( ALLOCATED( prob%X_u ) ) DEALLOCATE( prob%X_u )
+      IF ( ALLOCATED( prob%G ) ) DEALLOCATE( prob%G )
+      IF ( ALLOCATED( VNAME ) ) DEALLOCATE( VNAME )
+      IF ( ALLOCATED( X_stat ) ) DEALLOCATE( X_stat )
+      IF ( ALLOCATED( prob%C ) ) DEALLOCATE( prob%C )
+      IF ( ALLOCATED( prob%C_l ) ) DEALLOCATE( prob%C_l )
+      IF ( ALLOCATED( prob%C_u ) ) DEALLOCATE( prob%C_u )
+      IF ( ALLOCATED( prob%Y ) ) DEALLOCATE( prob%Y )
+      IF ( ALLOCATED( CNAME ) ) DEALLOCATE( CNAME )
+      IF ( ALLOCATED( EQUATN ) ) DEALLOCATE( EQUATN )
+      IF ( ALLOCATED( C_stat ) ) DEALLOCATE( C_stat )
+      IF ( ALLOCATED( prob%Z_l ) ) DEALLOCATE( prob%Z_l )
+      IF ( ALLOCATED( prob%Z_u ) ) DEALLOCATE( prob%Z_u )
+      IF ( ALLOCATED( prob%Y_l ) ) DEALLOCATE( prob%Y_l )
+      IF ( ALLOCATED( prob%Y_u ) ) DEALLOCATE( prob%Y_u )
+      IF ( ALLOCATED( C ) ) DEALLOCATE( C )
+      IF ( ALLOCATED( prob%X0 ) ) DEALLOCATE( prob%X0 )
+      IF ( ALLOCATED( prob%Z ) ) DEALLOCATE( prob%Z )
+      IF ( ALLOCATED( prob%X_status ) ) DEALLOCATE( prob%X_status )
+      IF ( ALLOCATED( prob%C_status ) ) DEALLOCATE( prob%C_status )
+      IF ( ALLOCATED( prob%A%row ) ) DEALLOCATE( prob%A%row )
+      IF ( ALLOCATED( prob%A%col ) ) DEALLOCATE( prob%A%col )
+      IF ( ALLOCATED( prob%A%val ) ) DEALLOCATE( prob%A%val )
+      IF ( ALLOCATED( prob%A%ptr ) ) DEALLOCATE( prob%A%ptr )
+      IF ( ALLOCATED( prob%A%type ) ) DEALLOCATE( prob%A%type )
+      IF ( ALLOCATED( prob%H%row ) ) DEALLOCATE( prob%H%row )
+      IF ( ALLOCATED( prob%H%col ) ) DEALLOCATE( prob%H%col )
+      IF ( ALLOCATED( prob%H%val ) ) DEALLOCATE( prob%H%val )
+      IF ( ALLOCATED( prob%H%ptr ) ) DEALLOCATE( prob%H%ptr )
+      IF ( ALLOCATED( prob%H%type ) ) DEALLOCATE( prob%H%type )
 
       IF ( is_specfile ) CLOSE( input_specfile )
       CALL CUTEST_cterminate_r( cutest_status )
