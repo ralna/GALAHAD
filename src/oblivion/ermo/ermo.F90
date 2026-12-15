@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.1 - 2022-12-29 AT 08:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -1047,7 +1047,7 @@
       INQUIRE( FILE = control%alive_file, EXIST = alive )
       IF ( .NOT. alive ) THEN
          OPEN( control%alive_unit, FILE = control%alive_file,                  &
-               FORM = 'FORMATTED', STATUS = 'NEW' )
+               FORM = 'FORMATTED', STATUS = 'REPLACE' )
          REWIND control%alive_unit
          WRITE( control%alive_unit, "( ' GALAHAD rampages onwards ' )" )
          CLOSE( control%alive_unit )
