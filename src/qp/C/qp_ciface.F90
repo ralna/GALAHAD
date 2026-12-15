@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 12:06 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 08:47 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -349,6 +349,42 @@
 
     END SUBROUTINE copy_inform_out
 
+!  The Fortran QP control, inform and full-data types contain those of every
+!  QP solver, and are large. gfortran builds a default-initialized copy of a
+!  derived type on the stack whenever one is allocated, so the allocations
+!  are made in the following routines, whose stack is released on return,
+!  rather than in the C-interface routines that use the types
+
+!  allocate a Fortran full-data type
+
+    SUBROUTINE allocate_full_data( fdata, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_full_data
+    TYPE ( f_qp_full_data_type ), POINTER :: fdata
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( fdata, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_full_data
+
+!  allocate a Fortran control type
+
+    SUBROUTINE allocate_control( fcontrol, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_control
+    TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( fcontrol, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_control
+
+!  allocate a Fortran inform type
+
+    SUBROUTINE allocate_inform( finform, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_inform
+    TYPE ( f_qp_inform_type ), ALLOCATABLE :: finform
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( finform, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_inform
+
   END MODULE GALAHAD_QP_precision_ciface
 
 !  --------------------------------------
@@ -357,6 +393,7 @@
 
   SUBROUTINE qp_initialize( csolver, cdata, ccontrol, status ) BIND( C )
   USE GALAHAD_QP_precision_ciface
+  USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_allocate
   IMPLICIT NONE
 
 !  dummy arguments
@@ -370,9 +407,21 @@
 
   CHARACTER ( KIND = C_CHAR, LEN = opt_strlen( csolver ) ) :: fsolver
   TYPE ( f_qp_full_data_type ), POINTER :: fdata
-  TYPE ( f_qp_control_type ) :: fcontrol
-  TYPE ( f_qp_inform_type ) :: finform
+  TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+  TYPE ( f_qp_inform_type ), ALLOCATABLE :: finform
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   LOGICAL :: f_indexing
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    cdata = C_NULL_PTR ; status = GALAHAD_error_allocate ; RETURN
+  END IF
+  CALL allocate_inform( finform, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    cdata = C_NULL_PTR ; status = GALAHAD_error_allocate ; RETURN
+  END IF
 
 !  convert C string to Fortran string
 
@@ -380,7 +429,11 @@
 
 !  allocate fdata
 
-  ALLOCATE( fdata ); cdata = C_LOC( fdata )
+  CALL allocate_full_data( fdata, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    cdata = C_NULL_PTR ; status = GALAHAD_error_allocate ; RETURN
+  END IF
+  cdata = C_LOC( fdata )
 
 !  initialize required fortran types
 
@@ -396,6 +449,7 @@
 
   CALL copy_control_out( fcontrol, ccontrol, f_indexing )
 
+  DEALLOCATE( fcontrol, finform, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_initialize
@@ -415,13 +469,22 @@
 
 !  local variables
 
-  TYPE ( f_qp_control_type ) :: fcontrol
+  TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   CHARACTER ( KIND = C_CHAR, LEN = strlen( cspecfile ) ) :: fspecfile
   LOGICAL :: f_indexing
 
 !  device unit number for specfile
 
   INTEGER ( KIND = ipc_ ), PARAMETER :: device = 10
+
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    RETURN
+  END IF
 
 !  convert C string to Fortran string
 
@@ -446,6 +509,7 @@
 !  copy control out
 
   CALL copy_control_out( fcontrol, ccontrol, f_indexing )
+  DEALLOCATE( fcontrol, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_read_specfile
@@ -458,6 +522,7 @@
                         chtype, hne, hrow, hcol, hptr,                         &
                         catype, ane, arow, acol, aptr ) BIND( C )
   USE GALAHAD_QP_precision_ciface
+  USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_allocate
   IMPLICIT NONE
 
 !  dummy arguments
@@ -480,9 +545,17 @@
 
   CHARACTER ( KIND = C_CHAR, LEN = opt_strlen( chtype ) ) :: fhtype
   CHARACTER ( KIND = C_CHAR, LEN = opt_strlen( catype ) ) :: fatype
-  TYPE ( f_qp_control_type ) :: fcontrol
+  TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   TYPE ( f_qp_full_data_type ), POINTER :: fdata
   LOGICAL :: f_indexing
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    status = GALAHAD_error_allocate ; RETURN
+  END IF
 
 !  copy control and inform in
 
@@ -510,6 +583,7 @@
 !  copy control out
 
   CALL copy_control_out( fcontrol, ccontrol, f_indexing )
+  DEALLOCATE( fcontrol, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_import
@@ -520,6 +594,7 @@
 
   SUBROUTINE qp_reset_control( ccontrol, cdata, status ) BIND( C )
   USE GALAHAD_QP_precision_ciface
+  USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_allocate
   IMPLICIT NONE
 
 !  dummy arguments
@@ -530,9 +605,17 @@
 
 !  local variables
 
-  TYPE ( f_qp_control_type ) :: fcontrol
+  TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   TYPE ( f_qp_full_data_type ), POINTER :: fdata
   LOGICAL :: f_indexing
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    status = GALAHAD_error_allocate ; RETURN
+  END IF
 
 !  copy control in
 
@@ -549,6 +632,7 @@
 !  import the control parameters into the required structure
 
   CALL f_qp_reset_control( fcontrol, fdata, status )
+  DEALLOCATE( fcontrol, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_reset_control
@@ -601,6 +685,7 @@
 
   SUBROUTINE qp_information( cdata, cinform, status ) BIND( C )
   USE GALAHAD_QP_precision_ciface
+  USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_allocate
   IMPLICIT NONE
 
 !  dummy arguments
@@ -612,7 +697,15 @@
 !  local variables
 
   TYPE ( f_qp_full_data_type ), pointer :: fdata
-  TYPE ( f_qp_inform_type ) :: finform
+  TYPE ( f_qp_inform_type ), ALLOCATABLE :: finform
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_inform( finform, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    status = GALAHAD_error_allocate ; RETURN
+  END IF
 
 !  associate data pointer
 
@@ -625,6 +718,7 @@
 !  copy inform out
 
   CALL copy_inform_out( finform, cinform )
+  DEALLOCATE( finform, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_information
@@ -646,9 +740,21 @@
 !  local variables
 
   TYPE ( f_qp_full_data_type ), pointer :: fdata
-  TYPE ( f_qp_control_type ) :: fcontrol
-  TYPE ( f_qp_inform_type ) :: finform
+  TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
+  TYPE ( f_qp_inform_type ), ALLOCATABLE :: finform
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   LOGICAL :: f_indexing
+
+!  allocate the large Fortran derived types (see allocate_control)
+
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    RETURN
+  END IF
+  CALL allocate_inform( finform, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    RETURN
+  END IF
 
 !  copy control in
 
@@ -673,6 +779,7 @@
 !  deallocate data
 
   DEALLOCATE( fdata ); cdata = C_NULL_PTR
+  DEALLOCATE( fcontrol, finform, STAT = alloc_stat )
   RETURN
 
   END SUBROUTINE qp_terminate
