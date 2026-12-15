@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 09:01 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:00 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_interface_test
    USE GALAHAD_KINDS_precision
@@ -27,7 +27,7 @@
 !  solver) or -29 (unavailable option), from QP or the solver it calls,
 !  means that a required linear solver is missing, and the solve is skipped.
 !  DQP needs a strictly convex Hessian, and so is not used with the zero
-!  Hessian
+!  Hessian; nor is QPA when its linear solver is PaStiX, as it is not reliable
 
    REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
@@ -126,6 +126,19 @@
          CYCLE
        END IF
        CALL WHICH_sls( control )
+
+!  QPA is unreliable on the linear program (the zero Hessian) when its
+!  linear systems are solved by PaStiX: it may stop with a wrong verdict of
+!  infeasibility or unboundedness, or at its iteration limit
+
+       IF ( r == 2 .AND. k == 9 .AND.                                          &
+            control%QPA_control%symmetric_linear_solver( 1 : 6 ) == 'pastix' ) &
+         THEN
+         WRITE( 6, "( 1X, A, 1X, A, ': not reliable with PaStiX, skipped' )" ) &
+           TRIM( types( k ) ), TRIM( solvers( r ) )
+         CALL QP_full_terminate( data, control, inform )
+         CYCLE
+       END IF
 
 !  import the problem structure
 
