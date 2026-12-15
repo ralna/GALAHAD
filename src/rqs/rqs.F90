@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -4161,7 +4161,7 @@
       inform%obj = f ; inform%obj_regularized = f
 
       inform%hard_case = .FALSE.
-      delta_lambda = zero
+      delta_lambda = zero ; it = 0
 
 !  record desired output level
 

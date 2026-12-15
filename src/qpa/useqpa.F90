@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -735,7 +735,7 @@
 !  Solve the problem
 !  =================
 
-     IF ( do_solve ) THEN
+     IF ( do_solve .AND. prob%n > 0 ) THEN
 
 !  If required, scale the problem
 

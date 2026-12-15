@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 13:15 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -384,7 +384,7 @@
           STOP
         END IF
 
-        WRITE( dfiledevice, "( 'n = ', 2I6, ' obj = ', ES12.4 )" ) n, prob%f
+        WRITE( dfiledevice, "( 'n = ', I6, ' obj = ', ES12.4 )" ) n, prob%f
         WRITE( dfiledevice, "( ' g ', /, ( 5ES12.4 ) )" ) prob%G( : n )
         WRITE( dfiledevice, "( ' x_l ', /, ( 5ES12.4 ) )" ) prob%X_l( : n )
         WRITE( dfiledevice, "( ' x_u ', /, ( 5ES12.4 ) )" ) prob%X_u( : n )

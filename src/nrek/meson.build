@@ -11,7 +11,7 @@ libgalahad_python_src += [['nrek', files('Python/nrek_pyiface.c',
 
 libgalahad_cutest_src += files('usenrek.F90')
 
-galahad_cutest_binaries += [['runnrek_sif', files('runnrek_sif.F90')]]
+galahad_sif_packages += ['nrek']
 
 galahad_tests += [['nrek', 'nrekt', files('nrekt.F90')],
                   ['nrek', 'nrekti', files('nrekti.F90')]]

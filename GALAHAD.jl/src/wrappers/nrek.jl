@@ -521,17 +521,3 @@ function nrek_terminate(::Type{Float128}, ::Type{Int64}, data, control, inform)
                                                      inform::Ptr{nrek_inform_type{Float128,
                                                                                   Int64}})::Cvoid
 end
-
-function run_sif(::Val{:nrek}, ::Val{:single}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runnrek_sif_single()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end
-
-function run_sif(::Val{:nrek}, ::Val{:double}, path_libsif::String,
-                 path_outsdif::String)
-  cmd = setup_env_lbt(`$(GALAHAD_jll.runnrek_sif_double()) $path_libsif $path_outsdif`)
-  run(cmd)
-  return nothing
-end

@@ -18,7 +18,7 @@ libgalahad_python_src += [['clls', files('Python/clls_pyiface.c',
 
 libgalahad_cutest_src += files('useclls.F90')
 
-galahad_cutest_binaries += [['runclls_sif', files('runclls_sif.F90')]]
+galahad_sif_packages += ['clls']
 
 galahad_tests += [['clls', 'cllst', files('cllst.F90')],
                   ['clls', 'cllsti', files('cllsti.F90')]]

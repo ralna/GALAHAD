@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 13:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNBQP_QPLIB_precision
+#else
    PROGRAM RUNBQP_QPLIB_precision
+#endif
 
 !     -------------------------------------------------
 !    | Main program for the QPLIB problem-data-file    |
@@ -32,6 +36,11 @@
    USE GALAHAD_COPYRIGHT
    USE GALAHAD_SYMBOLS, ACTIVE => GALAHAD_ACTIVE
    USE GALAHAD_SCALE_precision
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
@@ -388,7 +397,7 @@
           STOP
         END IF
 
-        WRITE( dfiledevice, "( 'n = ', 2I6, ' obj = ', ES12.4 )" ) n, prob%f
+        WRITE( dfiledevice, "( 'n = ', I6, ' obj = ', ES12.4 )" ) n, prob%f
         WRITE( dfiledevice, "( ' g ', /, ( 5ES12.4 ) )" ) prob%G( : n )
         WRITE( dfiledevice, "( ' x_l ', /, ( 5ES12.4 ) )" ) prob%X_l( : n )
         WRITE( dfiledevice, "( ' x_u ', /, ( 5ES12.4 ) )" ) prob%X_u( : n )
@@ -709,4 +718,8 @@
 
 !  End of RUNBQP_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNBQP_QPLIB_precision
+#else
    END PROGRAM RUNBQP_QPLIB_precision
+#endif

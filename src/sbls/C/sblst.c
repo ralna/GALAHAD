@@ -166,13 +166,13 @@ int main(void) {
         rpc_ sol[] = {3.0, 2.0, 4.0, 2.0, 0.0};   // values
 
         sbls_solve_system( &data, &status, n, m, sol );
-
+        sbls_information( &data, &inform, &status );
 
         if(inform.status == 0){
 #ifdef REAL_128
             char buff[128];
             int nf = quadmath_snprintf(buff, sizeof buff,
-                "%*.1Qe", inform.norm_residual);
+                "%.1Qe", inform.norm_residual);
             if ((size_t) nf < sizeof buff) 
              printf("%c: residual = %s status = %1" d_ipc_ "\n",
                      st, buff, inform.status);

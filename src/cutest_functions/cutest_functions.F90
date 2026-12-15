@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-06-18 AT 11:45 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -159,6 +159,7 @@
                               inform%alloc_status )
      IF ( inform%status /= 0 ) THEN
         inform%bad_alloc = 'nlp%G' ; GO TO 910 ; END IF
+     nlp%G( : nlp%n ) = zero
 
      CALL SPACE_resize_array( nlp%n, nlp%VNAMES, inform%status,                &
                               inform%alloc_status )

@@ -1149,6 +1149,15 @@ EXECUTABLE="$CUDACOMP $CUDAFLAGS -o $galmin $RUNMAIN $NSUB -L$GALOBJ \
  ${SUITESPARSELIB-${SUITESPARSE-}} \
  ${METIS4LIB-${METIS4ND--lmetis4_nodend}} \
  ${METIS5LIB-${METIS5ND--lmetis5_nodend}} \
+ ${BPMPDLIB-${BPMPD--lgalahad_bpmpd}} \
+ ${BQPDLIB-${BQPD--lgalahad_bqpd}} \
+ ${CLARABELLIB-${CLARABEL--lgalahad_clarabel}} \
+ ${HIGHSLIB-${HIGHS--lgalahad_highs}} \
+ ${NAGLIBLIB-${NAGLIB--lgalahad_naglib}} \
+ ${OSQPLIB-${OSQP--lgalahad_osqp}} \
+ ${QPALMLIB-${QPALM--lgalahad_qpalm}} \
+ ${QPOASESLIB-${QPOASES--lgalahad_qpoases}} \
+ ${SCSLIB-${SCS--lgalahad_scs}} \
  ${LAPACKLIB-${LAPACK--lgalahad_lapack}} \
  ${BLASLIB-${BLAS--lgalahad_blas}} \
  ${PLPLOTLIB-${PLPLOT-}} \

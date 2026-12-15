@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 
@@ -983,6 +983,16 @@
             "( A, '   **  The requested linear solver does not return',        &
            & ' required factor details' )" ) prefix
         inform%status = GALAHAD_unavailable_option
+        GO TO 800
+
+!  the pivots and diagonal blocks are undefined if the enquiry failed
+
+      ELSE IF ( inform%SLS_inform%status /= GALAHAD_ok ) THEN
+        IF ( data%control%error > 0 .AND. data%control%print_level >= 1 )      &
+           WRITE( data%control%error,                                          &
+            "( A, '   **  Error return ', I0, ' from SLS_enquire' )" )         &
+              prefix, inform%SLS_inform%status
+        inform%status = GALAHAD_error_factorization
         GO TO 800
       END IF
 

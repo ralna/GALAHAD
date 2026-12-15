@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 14:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNQP_QPLIB_precision
+#else
    PROGRAM RUNQP_QPLIB_precision
+#endif
 
 !    -----------------------------------------------------------------
 !    | Main program for the problem-data-file interface to QP,       |
@@ -32,6 +36,11 @@
    USE GALAHAD_SPECFILE_precision
    USE GALAHAD_COPYRIGHT
    USE GALAHAD_SYMBOLS
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
@@ -124,6 +133,7 @@
       REAL :: time, timeo, times, timet
       REAL ( KIND = rp_ ) :: stopr, dummy, objf, res_c, res_k, max_cs
       LOGICAL :: filexx, printo
+      LOGICAL :: is_specfile
 !     LOGICAL :: ldummy
 
 !  Specfile characteristics
@@ -243,6 +253,19 @@
       n = prob%n
       m = prob%m
       H_ne = prob%H%ne
+
+!  RPD does not allocate H for a linear program, so provide room for the
+!  n diagonal entries that may be added to it below
+
+      IF ( .NOT. ALLOCATED( prob%H%row ) ) THEN
+        ALLOCATE( prob%H%row( n ), prob%H%col( n ), prob%H%val( n ),          &
+                  STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, "( ' Allocation error, variable H, status = ', I0 )" )  &
+            alloc_stat
+          STOP
+        END IF
+      END IF
       A_ne = prob%A%ne
 
 !  Allocate derived types
@@ -321,7 +344,9 @@
 
 !  ------------------ Open the specfile for runqp ----------------
 
-      OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED',                &
+      INQUIRE( FILE = runspec, EXIST = is_specfile )
+      IF ( is_specfile )                                                       &
+        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED',              &
             STATUS = 'OLD' )
 
 !   Define the keywords
@@ -341,6 +366,7 @@
 
 !   Read the specfile
 
+      IF ( is_specfile ) THEN
       CALL SPECFILE_read( input_specfile, specname, spec, lspec, errout )
 
 !   Interpret the result
@@ -357,6 +383,7 @@
       CALL SPECFILE_assign_integer( spec( 10 ), rfiledevice, errout )
       CALL SPECFILE_assign_value( spec( 11 ), solver, errout )
       CALL SPECFILE_assign_real( spec( 12 ), pert_bnd, errout )
+      END IF
 
 !  Perturb bounds if required
 
@@ -434,7 +461,7 @@
       END IF
 
       CALL QP_initialize( solver, data, QP_control, QP_inform )
-      CALL QP_read_specfile( QP_control, input_specfile )
+      IF ( is_specfile ) CALL QP_read_specfile( QP_control, input_specfile )
 
       printo = out > 0 .AND. QP_control%print_level > 0
       WRITE( out, "( /, ' problem dimensions:  n = ', I0, ', m = ', I0,        &
@@ -756,4 +783,8 @@
 
 !  End of RUNQP_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNQP_QPLIB_precision
+#else
    END PROGRAM RUNQP_QPLIB_precision
+#endif

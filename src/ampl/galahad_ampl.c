@@ -1708,55 +1708,6 @@ extern "C" {                /* To prevent C++ compilers from mangling symbols */
 #ifdef  __FUNCT__
 #undef  __FUNCT__
 #endif
-#define __FUNCT__ "elfun"
-
-    void ELFUN( GalahadReal * FUVALS, GalahadReal * XVALUE,
-                GalahadReal * EPVALU, integer * ncalcf, integer * ITYPEE,
-                integer * ISTAEV, integer * IELVAR, integer * INTVAR,
-                integer * ISTADH, integer * ISTEPA, integer * ICALCF,
-                integer * ltypee, integer * lstaev, integer * lelvar,
-                integer * lntvar, integer * lstadh, integer * lstepa,
-                integer * lcalcf, integer * lfvalu, integer * lxvalu,
-                integer * lepvlu, integer * ifflag, integer * ifstat ) {
-
-        SETERRQ( NOT_YET_IMPLEMENTED, "Not yet available" );
-    }
-
-/* ========================================================================== */
-
-#ifdef  __FUNCT__
-#undef  __FUNCT__
-#endif
-#define __FUNCT__ "range"
-
-    void RANGE( integer * ielemn, logical * transp, GalahadReal * W1,
-                GalahadReal * W2, integer * nelvar, integer * ninvar,
-                integer * itype, integer * lw1, integer * lw2 ) {
-
-        SETERRQ( NOT_YET_IMPLEMENTED, "Not yet available" );
-    }
-
-/* ========================================================================== */
-
-#ifdef  __FUNCT__
-#undef  __FUNCT__
-#endif
-#define __FUNCT__ "group"
-
-    void GROUP( GalahadReal * GVALUE, integer * lgvalu, GalahadReal * FVALUE,
-                GalahadReal * GPVALU, integer * ncalcg, integer * ITYPEG,
-                integer * ISTGPA, integer * ICALCG, integer * ltypeg,
-                integer * lstgpa, integer * lcalcg, integer * lfvalu,
-                integer * lgpvlu, logical * derivs, integer * igstat ) {
-
-        SETERRQ( NOT_YET_IMPLEMENTED, "Not yet available" );
-    }
-
-/* ========================================================================== */
-
-#ifdef  __FUNCT__
-#undef  __FUNCT__
-#endif
 #define __FUNCT__ "itoa"
 
     char *itoa( int n ) {

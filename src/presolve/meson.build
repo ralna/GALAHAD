@@ -6,7 +6,7 @@ libgalahad_python_src += [['presolve', files('Python/presolve_pyiface.c')]]
 
 libgalahad_cutest_src += files('usepresolve.F90')
 
-galahad_cutest_binaries += [['runpresolve_sif', files('runpresolve_sif.F90')]]
+galahad_sif_packages += ['presolve']
 
 galahad_tests += [['presolve', 'presolvet', files('presolvet.F90')],
                   ['presolve', 'presolveti', files('presolveti.F90')]]

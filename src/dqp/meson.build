@@ -1,6 +1,6 @@
 libgalahad_src += files('dqp.F90')
 
-galahad_binaries += [['rundqp_qplib', files('rundqp_qplib.F90')]]
+galahad_qplib_packages += [['dqp', files('rundqp_qplib.F90')]]
 
 libgalahad_c_src += files('C/dqp_ciface.F90')
 
@@ -19,7 +19,7 @@ libgalahad_python_src += [['dqp', files('Python/dqp_pyiface.c',
 
 libgalahad_cutest_src += files('usedqp.F90')
 
-galahad_cutest_binaries += [['rundqp_sif', files('rundqp_sif.F90')]]
+galahad_sif_packages += ['dqp']
 
 galahad_tests += [['dqp', 'dqpt', files('dqpt.F90')],
                   ['dqp', 'dqpti', files('dqpti.F90')]]

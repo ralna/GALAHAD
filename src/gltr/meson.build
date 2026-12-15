@@ -6,7 +6,7 @@ libgalahad_python_src += [['gltr', files('Python/gltr_pyiface.c')]]
 
 libgalahad_cutest_src += files('usegltr.F90')
 
-galahad_cutest_binaries += [['rungltr_sif', files('rungltr_sif.F90')]]
+galahad_sif_packages += ['gltr']
 
 galahad_tests += [['gltr', 'gltrt', files('gltrt.F90')],
                   ['gltr', 'gltrti', files('gltrti.F90')]]

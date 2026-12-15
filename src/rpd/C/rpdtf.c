@@ -298,7 +298,8 @@ int main(void) {
     printf( " z = %.1f %.1f %.1f %.1f %.1f\n",z[0], z[1], z[2], z[3], z[4]);
 #endif
 
-    // Delete internal workspace
+    // Delete internal workspace, after filling inform which it reads
+    rpd_information( &data, &inform, &status );
     rpd_terminate( &data, &control, &inform );
     if( failures > 0 ){
       printf( " %" d_ipc_ " check(s) failed\n", failures );

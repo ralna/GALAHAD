@@ -19,7 +19,7 @@ PACKAGE = FDC
 #  auxiliary packages that current package depends on (prepend with make_)
 
 DEPENDENCIES = make_sls_deps make_sls make_ma33 make_gls \
-               make_ma48 make_uls make_roots make_lmt make_qpt
+               make_ma48 make_lusol make_uls make_roots make_lmt make_qpt
 
 #  other packages that depend on package
 

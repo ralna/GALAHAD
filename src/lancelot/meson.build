@@ -5,8 +5,7 @@ libgalahad_src += files('asmbl.F90', 'cauchy.F90', 'cg.F90', 'drche.F90', 'drchg
 
 libgalahad_cutest_src += files('uselancelot.F90', 'uselancelot_steering.F90')
 
-galahad_cutest_binaries += [['runlancelot_sif', files('runlancelot_sif.F90')],
-                            ['runlancelot_steering_sif', files('runlancelot_steering_sif.F90')]]
+galahad_sif_packages += ['lancelot', 'lancelot_steering']
 
 galahad_tests += [['lancelot', 'lancelott', files('lancelott.F90')],
                   ['lancelot', 'lancelot_steeringt', files('lancelot_steeringt.F90')]]

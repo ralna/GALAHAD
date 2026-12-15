@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -453,6 +453,7 @@
 !  ------------------- problem set-up complete ----------------------
 
       CALL CPU_TIME( times ) ;  CALL CLOCK_time( clocks )
+      timeo = times ; timet = times ; clocko = clocks ; clockt = clocks
 
 !  ------------------ Open the specfile for runqpb ----------------
 
@@ -922,6 +923,7 @@
         timeo  = 0.0
         timet  = 0.0
         iter   = 0
+        nfacts = 0
         solv   = ' NONE'
         status = 0
         IF ( islsqp .OR. orthproj ) THEN

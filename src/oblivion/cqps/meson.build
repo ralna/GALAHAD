@@ -1,10 +1,10 @@
 libgalahad_src += files('cqps.F90')
 
-galahad_binaries += [['runcqps_qplib', files('runcqps_qplib.F90')]]
+galahad_qplib_packages += [['cqps', files('runcqps_qplib.F90')]]
 
 libgalahad_cutest_src += files('usecqps.F90')
 
-galahad_cutest_binaries += [['runcqps_sif', files('runcqps_sif.F90')]]
+galahad_sif_packages += ['cqps']
 
 galahad_tests += [['cqps', 'cqpst', files('cqpst.F90')]]
 

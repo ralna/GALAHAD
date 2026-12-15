@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.5 - 2026-01-28 AT 14:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -317,6 +317,7 @@
       prob%X( : n ) = X( : n )
       prob%X_l( : n ) = X_l( : n )
       prob%X_u( : n ) = X_u( : n )
+      prob%Z( : prob%n ) = one
       DEALLOCATE( X_l, X_u, STAT = alloc_stat )
 
 !  determine the number of entries in the Jacobian, and set its dimensions

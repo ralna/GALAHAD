@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-04-29 AT 14:05 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
 
 #include "galahad_modules.h"
 
@@ -13,7 +13,11 @@
 !  For full documentation, see
 !   http://galahad.rl.ac.uk/galahad-www/specs.html
 
+#ifdef GALAHAD_MESON
+   SUBROUTINE RUNQPB_QPLIB_precision
+#else
    PROGRAM RUNQPB_QPLIB_precision
+#endif
 
 !    -----------------------------------------------------------
 !    | Main program for the problem-data-file interface to QPB,|
@@ -35,6 +39,11 @@
    USE GALAHAD_SYMBOLS, ACTIVE => GALAHAD_ACTIVE, TRACE => GALAHAD_TRACE,      &
                         DEBUG  => GALAHAD_DEBUG
    USE GALAHAD_SCALE_precision
+
+!  Save the local variables, as in the main program used by the legacy
+!  make build, so that the large derived types are not on the stack
+
+   SAVE
 
 !  Problem input characteristics
 
@@ -131,6 +140,7 @@
       REAL ( KIND = rp_ ) :: qfval, stopr, dummy
       REAL ( KIND = rp_ ) :: res_c, res_k, max_cs
       LOGICAL :: filexx, phase1, printo, printe
+      LOGICAL :: is_specfile
       LOGICAL :: warn_h_not_diagonal, warn_h_indefinite
       LOGICAL :: center = .FALSE.
 !     LOGICAL :: ldummy
@@ -287,6 +297,18 @@
       n = prob%n
       m = prob%m
       H_ne = prob%H%ne
+
+!  RPD does not allocate H for a linear program, so provide room for the
+!  n diagonal entries that may be added to it below
+
+      IF ( .NOT. ALLOCATED( prob%H%row ) ) THEN
+        ALLOCATE( prob%H%row( n ), prob%H%col( n ), prob%H%val( n ),          &
+                  STAT = alloc_stat )
+        IF ( alloc_stat /= 0 ) THEN
+          WRITE( out, 2150 ) 'H', alloc_stat
+          STOP
+        END IF
+      END IF
       A_ne = prob%A%ne
 
 !  Allocate derived types
@@ -364,10 +386,14 @@
 !  ------------------- problem set-up complete ----------------------
 
       CALL CPU_TIME( times ) ;  CALL CLOCK_time( clocks )
+      timeo = times ; timet = times ; clocko = clocks ; clockt = clocks
 
 !  ------------------ Open the specfile for runqpb ----------------
 
-      OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED', STATUS = 'OLD' )
+      INQUIRE( FILE = runspec, EXIST = is_specfile )
+      IF ( is_specfile )                                                       &
+        OPEN( input_specfile, FILE = runspec, FORM = 'FORMATTED',              &
+              STATUS = 'OLD' )
 
 !   Define the keywords
 
@@ -398,6 +424,7 @@
 
 !   Read the specfile
 
+      IF ( is_specfile ) THEN
       CALL SPECFILE_read( input_specfile, specname, spec, lspec, errout )
 
 !   Interpret the result
@@ -426,6 +453,7 @@
       CALL SPECFILE_assign_logical( spec( 22 ), write_scaled_sif, errout )
       CALL SPECFILE_assign_string ( spec( 23 ), qfilename, errout )
       CALL SPECFILE_assign_integer( spec( 24 ), qfiledevice, errout )
+      END IF
 
 !  Perturb bounds if required
 
@@ -506,14 +534,15 @@
 
       IF ( islsqp ) THEN
         CALL LSQP_initialize( data, LSQP_control, LSQP_inform )
-        CALL LSQP_read_specfile( LSQP_control, input_specfile )
+        IF ( is_specfile )                                                     &
+          CALL LSQP_read_specfile( LSQP_control, input_specfile )
         phase1 = LSQP_control%just_feasible
         LSQP_control%restore_problem = 2
         printo = out > 0 .AND. LSQP_control%print_level > 0
         printe = out > 0 .AND. LSQP_control%print_level >= 0
       ELSE
         CALL QPB_initialize( data, QPB_control, QPB_inform )
-        CALL QPB_read_specfile( QPB_control, input_specfile )
+        IF ( is_specfile ) CALL QPB_read_specfile( QPB_control, input_specfile )
         phase1 = QPB_control%LSQP_control%just_feasible
         IF ( phase1 ) THEN
           LSQP_control = QPB_control%LSQP_control
@@ -624,8 +653,9 @@
 !       set the control variables
 
         CALL PRESOLVE_initialize( PRE_control, PRE_inform, PRE_data )
-        CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
-        CLOSE( input_specfile )
+        IF ( is_specfile )                                                     &
+          CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
+        IF ( is_specfile ) CLOSE( input_specfile )
 
         IF ( PRE_inform%status /= 0 ) STOP
 
@@ -1206,4 +1236,8 @@
 
 !  End of RUNQPB_QPLIB_precision
 
+#ifdef GALAHAD_MESON
+   END SUBROUTINE RUNQPB_QPLIB_precision
+#else
    END PROGRAM RUNQPB_QPLIB_precision
+#endif

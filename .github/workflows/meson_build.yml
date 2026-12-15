@@ -192,7 +192,7 @@ jobs:
         if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
         shell: bash
         run: |
-          VERSION_CUTEST="2.7.1"
+          VERSION_CUTEST="2.7.2"
           INT64="false"
           if [[ "${{ inputs.int }}" == "64" ]]; then
             INT64="true"
@@ -219,6 +219,21 @@ jobs:
                                -Dint64=${INT64}
           meson compile -C builddir
           meson install -C builddir
+
+      # sifdecoder decodes the SIF examples for the meson tests of run_sif_<precision>
+      - name: Install SIFDecode
+        if: inputs.os != 'windows-latest' && inputs.compiler != 'nvidia-hpc'
+        shell: bash
+        run: |
+          VERSION_SIFDECODE="3.1.2"
+          cd ..
+          wget https://github.com/ralna/SIFDecode/archive/refs/tags/v${VERSION_SIFDECODE}.tar.gz
+          tar -xzvf v${VERSION_SIFDECODE}.tar.gz
+          cd SIFDecode-${VERSION_SIFDECODE}
+          meson setup builddir --buildtype=release --prefix=$CUTEST
+          meson compile -C builddir
+          meson install -C builddir
+          echo "$CUTEST/bin" >> "$GITHUB_PATH"
 
       - name: Install libHSL
         if: inputs.os != 'windows-latest'
@@ -307,6 +322,9 @@ jobs:
             echo "$(brew --prefix bison)/bin" >> $GITHUB_PATH
             echo "$(brew --prefix flex)/bin" >> $GITHUB_PATH
             echo "CMAKE_PREFIX_PATH=$(brew --prefix openblas):$(brew --prefix hwloc):${CMAKE_PREFIX_PATH}" >> $GITHUB_ENV
+            # openblas pulls in brew's current gcc, whose runtime libraries
+            # the tests load first (see "Test GALAHAD")
+            echo "BREW_GCC_LIB=$(brew --prefix gcc)/lib/gcc/current" >> $GITHUB_ENV
           fi
 
       - name: Install METIS
@@ -639,6 +657,14 @@ jobs:
       - name: Test GALAHAD
         shell: bash
         run: |
+          # On macOS, GALAHAD links the libgfortran of brew's gcc (pulled in by
+          # openblas), but CUTEst, installed before, that of the gfortran used
+          # here. Two copies of the Fortran runtime have two tables of units,
+          # so CUTEst could not read the OUTSDIF.d file that run_sif had
+          # opened. Make every library load the same, newer, one.
+          if [[ -n "${BREW_GCC_LIB}" ]]; then
+            export DYLD_LIBRARY_PATH=${BREW_GCC_LIB}:${DYLD_LIBRARY_PATH}
+          fi
           meson test -C builddir --timeout-multiplier 8
 
       - uses: actions/upload-artifact@v4
@@ -654,4 +680,10 @@ jobs:
       - name: Test GALAHAD.jl
         if: (inputs.os != 'windows-latest' || inputs.compiler != 'intel') && (inputs.sanitizers == 'false')
         shell: bash
-        run: julia --color=no -e 'using Pkg; Pkg.update(); Pkg.develop(path="GALAHAD.jl"); Base.compilecache(Base.identify_package("GALAHAD")); Pkg.test("GALAHAD")'
+        run: |
+          # the run_sif tests of test_run.jl need one Fortran runtime on macOS
+          # too (see "Test GALAHAD")
+          if [[ -n "${BREW_GCC_LIB}" ]]; then
+            export DYLD_LIBRARY_PATH=${BREW_GCC_LIB}:${DYLD_LIBRARY_PATH}
+          fi
+          julia --color=no -e 'using Pkg; Pkg.update(); Pkg.develop(path="GALAHAD.jl"); Base.compilecache(Base.identify_package("GALAHAD")); Pkg.test("GALAHAD")'
