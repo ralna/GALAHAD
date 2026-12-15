@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 12:06 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 09:01 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_interface_test
    USE GALAHAD_KINDS_precision
@@ -249,6 +249,10 @@
            WRITE( 6, "( 1X, A, 1X, A, ' solve ', I0, ': QP_solve exit ',       &
           &  'status = ', I0, ' FAILED' )" ) TRIM( types( k ) ),               &
              TRIM( solvers( r ) ), pass, inform%status
+           WRITE( 6, "( 3X, 'statuses: QPA ', I0, ' (SLS ', I0, '), QPB ',     &
+          &  I0, ', CQP ', I0, ', DQP ', I0 )" ) inform%QPA_inform%status,     &
+             inform%QPA_inform%SLS_inform%status, inform%QPB_inform%status,    &
+             inform%CQP_inform%status, inform%DQP_inform%status
            failures = failures + 1
          ELSE
            WRITE( 6, "( 1X, A, 1X, A, ' solve ', I0, ': optimal objective ',   &
