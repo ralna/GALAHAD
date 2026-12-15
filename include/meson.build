@@ -55,6 +55,7 @@ if build_ciface
                            'galahad_precision.h',
                            'galahad_presolve.h',
                            'galahad_psls.h',
+                           'galahad_qp.h',
                            'galahad_qpa.h',
                            'galahad_qpb.h',
                            'galahad_roots.h',

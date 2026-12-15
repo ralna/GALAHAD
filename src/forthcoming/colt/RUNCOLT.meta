@@ -1,7 +1,4 @@
 MAIN
-! write-problem-data                                no
-! problem-data-file-name                            COLT.data
-! problem-data-file-device                          26
 ! print-level-override                              0
 ! write-solution                                    no
 ! solution-file-name                                COLTSOL.d

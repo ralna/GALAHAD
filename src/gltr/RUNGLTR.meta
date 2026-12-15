@@ -1,5 +1,4 @@
 MAIN
-! write-problem-data                                no
 ! write-result-summary                              yes
 ! gltr-result-summary-file-name                     GLTRRES.d
 ! gltr-result-summary-file-device                   47

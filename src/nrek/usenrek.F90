@@ -111,7 +111,6 @@
      INTEGER ( KIND = ip_ ) :: glrt_rfiledevice = 49
      INTEGER ( KIND = ip_ ) :: glrt_sfiledevice = 64
      LOGICAL :: fulsol = .FALSE.
-     LOGICAL :: write_problem_data   = .FALSE.
      LOGICAL :: write_solution       = .FALSE.
 !    LOGICAL :: write_result_summary = .FALSE.
      LOGICAL :: write_result_summary = .TRUE.
@@ -153,7 +152,6 @@
 
 !   define the keywords
 
-       spec( 1 )%keyword = 'write-problem-data'
        spec( 2 )%keyword = 'write-result-summary'
        spec( 3 )%keyword = 'nrek-result-summary-file-name'
        spec( 4 )%keyword = 'nrek-result-summary-file-device'
@@ -183,7 +181,6 @@
 
 !   interpret the result
 
-       CALL SPECFILE_assign_logical( spec( 1 ), write_problem_data, errout )
        CALL SPECFILE_assign_logical( spec( 2 ), write_result_summary, errout )
        CALL SPECFILE_assign_string ( spec( 3 ), nrek_rfilename, errout )
        CALL SPECFILE_assign_integer( spec( 4 ), nrek_rfiledevice, errout )
