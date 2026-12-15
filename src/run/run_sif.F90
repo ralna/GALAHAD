@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:33 GMT.
 
 #include "galahad_modules.h"
 
@@ -58,8 +58,6 @@
    USE GALAHAD_USELPA_precision, ONLY : USE_LPA
    USE GALAHAD_USELPB_precision, ONLY : USE_LPB
    USE GALAHAD_USELPQP_precision, ONLY : USE_LPQP
-   USE GALAHAD_USELQR_precision, ONLY : USE_LQR
-   USE GALAHAD_USELQT_precision, ONLY : USE_LQT
    USE GALAHAD_USELSRT_precision, ONLY : USE_LSRT
    USE GALAHAD_USELSTR_precision, ONLY : USE_LSTR
    USE GALAHAD_USEMIQR_precision, ONLY : USE_MIQR
@@ -99,15 +97,14 @@
 
 !  the packages that the driver knows, which must match the CASEs below
 
-   CHARACTER ( LEN = 17 ), PARAMETER, DIMENSION( 57 ) :: packages = [         &
+   CHARACTER ( LEN = 17 ), PARAMETER, DIMENSION( 55 ) :: packages = [         &
      CHARACTER ( LEN = 17 ) :: 'arc', 'bgo', 'blls', 'bllsb', 'bnls', 'bqp',  &
      'bqpb', 'cdqp', 'clls', 'cqp', 'demo', 'dgo', 'dlp', 'dps', 'dqp',       &
      'eqp', 'expo', 'fdh', 'filtrane', 'glrt', 'gltr', 'l1qp', 'l2rt',        &
-     'lancelot', 'lancelot_steering', 'lls', 'lpa', 'lpb', 'lpqp', 'lqr',     &
-     'lqt', 'lsrt', 'lstr', 'miqr', 'nls', 'nodend', 'nrek', 'presolve',      &
-     'qp', 'qpa', 'qpb', 'qpc', 'rqs', 'sbls', 'sha', 'sils', 'slls',         &
-     'sllsb', 'sls', 'snls', 'ssls', 'trb', 'trek', 'trs', 'tru', 'ugo',      &
-     'wcp' ]
+     'lancelot', 'lancelot_steering', 'lls', 'lpa', 'lpb', 'lpqp', 'lsrt',    &
+     'lstr', 'miqr', 'nls', 'nodend', 'nrek', 'presolve', 'qp', 'qpa',        &
+     'qpb', 'qpc', 'rqs', 'sbls', 'sha', 'sils', 'slls', 'sllsb', 'sls',      &
+     'snls', 'ssls', 'trb', 'trek', 'trs', 'tru', 'ugo', 'wcp' ]
 
 !  read the command-line arguments
 
@@ -219,10 +216,6 @@
      CALL USE_LPB( input, close_input = .TRUE. )
    CASE ( 'lpqp' )
      CALL USE_LPQP( input, close_input = .TRUE. )
-   CASE ( 'lqr' )
-     CALL USE_LQR( input )
-   CASE ( 'lqt' )
-     CALL USE_LQT( input )
    CASE ( 'lsrt' )
      CALL USE_LSRT( input )
    CASE ( 'lstr' )
