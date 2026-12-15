@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:00 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -125,7 +125,7 @@
 !  pre-solve-problem                         YES
 !  write-presolved-sif                       NO
 !  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 52
+!  presolved-sif-file-device                 53
 !  write-scaled-sif                          NO
 !  scaled-sif-file-name                      SCALED.SIF
 !  scaled-sif-file-device                    58

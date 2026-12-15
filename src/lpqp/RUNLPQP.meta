@@ -1,13 +1,13 @@
 MAIN
-! write-problem-data                                no
-! problem-data-file-name                            QPB.data
+! write-problem-data                                yes
+! problem-data-file-name                            LPQP.data
 ! problem-data-file-device                          26
-! write-initial-sif                                 yes
-! initial-sif-file-name                             INITIAL.SIF
+! write-initial-sif                                 no
+! initial-sif-file-name                             ORIG.SIF
 ! initial-sif-file-device                           51
-! rho-used                                          1.0D+0
+! rho-used                                          1.0D+5
 ! input-format                                      SPARSE_BY_ROWS
 ! output-format                                     SPARSE_BY_ROWS
-! one-norm-penalty                                  yes
+! one-norm-penalty                                  no
 
 INCLUDE LPQP

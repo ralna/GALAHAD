@@ -21,7 +21,7 @@ MAIN
 ! result-summary-file-name                          CLLSRES.d
 ! result-summary-file-device                        47
 ! perturb-bounds-by                                 0.0
-! regularization-weight                             1.0
+! regularization-weight                             0.0
 
 INCLUDE CLLS
 

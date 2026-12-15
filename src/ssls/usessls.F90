@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-09-10 AT 14:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:00 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -112,7 +112,7 @@
 !  result-summary-file-name                          SSLSRES.d
 !  result-summary-file-device                        47
 !  least-squares-qp                                  NO
-!  barrier-perturbation                              1.0
+!  barrier-perturbation                              0.0
 !  add-slacks                                        NO
 ! END RUNSSLS SPECIFICATIONS
 

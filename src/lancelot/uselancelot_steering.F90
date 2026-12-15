@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:00 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_elgrra.h"
@@ -86,21 +86,21 @@
 !  write-problem-data                       NO
 !  problem-data-file-name                   LANCELOT.data
 !  problem-data-file-device                 26
-!  write-solution                           YES
+!  write-solution                           NO
 !  solution-file-name                       LANCELOTSOL.d
 !  solution-file-device                     62
-!  write-result-summary                     YES
+!  write-result-summary                     NO
 !  result-summary-file-name                 LANCELOTRES.d
 !  result-summary-file-device               47
 !  check-all-derivatives                    NO
-!  check-derivatives                        YES
-!  check-element-derivatives                YES
-!  check-group-derivatives                  YES
+!  check-derivatives                        NO
+!  check-element-derivatives                NO
+!  check-group-derivatives                  NO
 !  ignore-derivative-bugs                   NO
 !  ignore-element-derivative-bugs           NO
 !  ignore-group-derivative-bugs             NO
 !  get-scaling-factors                      NO
-!  scaling-print-level                      1
+!  scaling-print-level                      0
 !  use-scaling-factors                      NO
 !  use-constraint-scaling-factors           NO
 !  use-variable-scaling-factors             NO

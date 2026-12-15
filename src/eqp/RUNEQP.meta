@@ -1,15 +1,15 @@
 MAIN
-! write-problem-data                                yes
+! write-problem-data                                no
 ! problem-data-file-name                            EQP.data
 ! problem-data-file-device                          26
 ! print-full-solution                               no
 ! write-solution                                    no
 ! solution-file-name                                EQPSOL.d
 ! solution-file-device                              62
-! write-result-summary                              yes
+! write-result-summary                              no
 ! result-summary-file-name                          EQPRES.d
 ! result-summary-file-device                        47
-! write-oneline-result-summary                      yes
+! write-oneline-result-summary                      no
 ! result-oneline-summary-file-name                  EQPRES_1line.d
 ! result-oneline-summary-file-device                48
 

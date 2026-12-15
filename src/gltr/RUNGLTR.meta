@@ -3,7 +3,7 @@ MAIN
 ! gltr-result-summary-file-name                     GLTRRES.d
 ! gltr-result-summary-file-device                   47
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! gltr-solution-file-name                           GLTRSOL.d
 ! gltr-solution-file-device                         62
 ! radius                                            1.0

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:00 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -112,7 +112,7 @@
 !  result-summary-file-name                          SBLSRES.d
 !  result-summary-file-device                        47
 !  least-squares-qp                                  NO
-!  barrier-perturbation                              1.0
+!  barrier-perturbation                              0.0
 !  add-slacks                                        NO
 ! END RUNSBLS SPECIFICATIONS
 

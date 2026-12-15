@@ -1,6 +1,6 @@
 MAIN
 ! write-problem-data                                no
-! problem-data-file-name                            LSTR.data
+! problem-data-file-name                            LSRT.data
 ! problem-data-file-device                          26
 ! write-initial-sif                                 no
 ! initial-sif-file-name                             INITIAL.SIF
@@ -13,10 +13,10 @@ MAIN
 ! weight                                            1.0
 ! print-full-solution                               no
 ! write-solution                                    no
-! solution-file-name                                LSTRSOL.d
+! solution-file-name                                LSRTSOL.d
 ! solution-file-device                              62
 ! write-result-summary                              no
-! result-summary-file-name                          LSTRRES.d
+! result-summary-file-name                          LSRTRES.d
 ! result-summary-file-device                        47
 
 INCLUDE LSRT
