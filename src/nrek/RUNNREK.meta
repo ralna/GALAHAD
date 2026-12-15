@@ -1,5 +1,4 @@
 MAIN
-! write-problem-data                                no
 ! write-result-summary                              yes
 ! nrek-result-summary-file-name                     NREKRES.d
 ! nrek-result-summary-file-device                   47

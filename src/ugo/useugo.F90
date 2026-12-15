@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:08 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -80,15 +80,12 @@
 
 !  Default values for specfile-defined parameters
 
-     INTEGER ( KIND = ip_ ) :: dfiledevice = 26
      INTEGER ( KIND = ip_ ) :: rfiledevice = 47
      INTEGER ( KIND = ip_ ) :: sfiledevice = 62
      LOGICAL :: fulsol = .FALSE.
-     LOGICAL :: write_problem_data   = .FALSE.
      LOGICAL :: write_solution       = .FALSE.
 !    LOGICAL :: write_result_summary = .FALSE.
      LOGICAL :: write_result_summary = .TRUE.
-     CHARACTER ( LEN = 30 ) :: dfilename = 'UGO.data'
      CHARACTER ( LEN = 30 ) :: rfilename = 'UGORES.d'
      CHARACTER ( LEN = 30 ) :: sfilename = 'UGOSOL.d'
      LOGICAL :: testal = .FALSE.
@@ -116,9 +113,6 @@
 
 !   Define the keywords
 
-       spec( 1 )%keyword  = 'write-problem-data'
-       spec( 2 )%keyword  = 'problem-data-file-name'
-       spec( 3 )%keyword  = 'problem-data-file-device'
        spec( 4 )%keyword  = 'print-full-solution'
        spec( 5 )%keyword  = 'write-solution'
        spec( 6 )%keyword  = 'solution-file-name'
@@ -143,9 +137,6 @@
 
 !   Interpret the result
 
-       CALL SPECFILE_assign_logical( spec( 1 ), write_problem_data, errout )
-       CALL SPECFILE_assign_string ( spec( 2 ), dfilename, errout )
-       CALL SPECFILE_assign_integer( spec( 3 ), dfiledevice, errout )
        CALL SPECFILE_assign_logical( spec( 4 ), fulsol, errout )
        CALL SPECFILE_assign_logical( spec( 5 ), write_solution, errout )
        CALL SPECFILE_assign_string ( spec( 6 ), sfilename, errout )
