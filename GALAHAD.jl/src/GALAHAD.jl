@@ -152,6 +152,9 @@ include("wrappers/qpa.jl")
 # qpb requires lsqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, nodend.
 include("wrappers/qpb.jl")
 
+# qp requires presolve, qpa, qpb, cqp, dqp, lsqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, roots, cro, ir, scu, rpd, nodend.
+include("wrappers/qp.jl")
+
 # slls requires sbls, sls, sils, uls, gls, convert, nodend.
 include("wrappers/slls.jl")
 

@@ -7119,6 +7119,111 @@ void qpb_information_s_64(void **data, struct qpb_inform_type_s_64 *inform, int6
 void qpb_terminate_s(void **data, struct qpb_control_type_s *control, struct qpb_inform_type_s *inform);
 void qpb_terminate_s_64(void **data, struct qpb_control_type_s_64 *control, struct qpb_inform_type_s_64 *inform);
 
+// C interface for QP
+struct qp_control_type_s {
+    bool f_indexing;
+    int32_t error;
+    int32_t out;
+    int32_t print_level;
+    int32_t scale;
+    int32_t sif_file_device;
+    float infinity;
+    bool presolve;
+    bool convex;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    bool generate_sif_file;
+    char sif_file_name[31];
+    char prefix[31];
+    struct presolve_control_type_s presolve_control;
+    struct qpa_control_type_s qpa_control;
+    struct qpb_control_type_s qpb_control;
+    struct cqp_control_type_s cqp_control;
+    struct dqp_control_type_s dqp_control;
+};
+
+struct qp_control_type_s_64 {
+    bool f_indexing;
+    int64_t error;
+    int64_t out;
+    int64_t print_level;
+    int64_t scale;
+    int64_t sif_file_device;
+    float infinity;
+    bool presolve;
+    bool convex;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    bool generate_sif_file;
+    char sif_file_name[31];
+    char prefix[31];
+    struct presolve_control_type_s_64 presolve_control;
+    struct qpa_control_type_s_64 qpa_control;
+    struct qpb_control_type_s_64 qpb_control;
+    struct cqp_control_type_s_64 cqp_control;
+    struct dqp_control_type_s_64 dqp_control;
+};
+
+struct qp_time_type_s {
+    float total;
+    float presolve;
+    float scale;
+    float solve;
+    float clock_total;
+    float clock_presolve;
+    float clock_scale;
+    float clock_solve;
+};
+
+struct qp_inform_type_s {
+    int32_t status;
+    int32_t alloc_status;
+    char bad_alloc[81];
+    float obj;
+    float primal_infeasibility;
+    float dual_infeasibility;
+    float complementary_slackness;
+    int32_t iter;
+    struct qp_time_type_s time;
+    struct presolve_inform_type presolve_inform;
+    struct qpa_inform_type_s qpa_inform;
+    struct qpb_inform_type_s qpb_inform;
+    struct cqp_inform_type_s cqp_inform;
+    struct dqp_inform_type_s dqp_inform;
+};
+
+struct qp_inform_type_s_64 {
+    int64_t status;
+    int64_t alloc_status;
+    char bad_alloc[81];
+    float obj;
+    float primal_infeasibility;
+    float dual_infeasibility;
+    float complementary_slackness;
+    int64_t iter;
+    struct qp_time_type_s time;
+    struct presolve_inform_type_64 presolve_inform;
+    struct qpa_inform_type_s_64 qpa_inform;
+    struct qpb_inform_type_s_64 qpb_inform;
+    struct cqp_inform_type_s_64 cqp_inform;
+    struct dqp_inform_type_s_64 dqp_inform;
+};
+
+void qp_initialize_s(char *solver, void **data, struct qp_control_type_s *control, int32_t *status);
+void qp_initialize_s_64(char *solver, void **data, struct qp_control_type_s_64 *control, int64_t *status);
+void qp_read_specfile_s(struct qp_control_type_s *control, char *specfile);
+void qp_read_specfile_s_64(struct qp_control_type_s_64 *control, char *specfile);
+void qp_import_s(struct qp_control_type_s *control, void **data, int32_t *status, int32_t n, int32_t m, char *H_type, int32_t H_ne, int32_t *H_row, int32_t *H_col, int32_t *H_ptr, char *A_type, int32_t A_ne, int32_t *A_row, int32_t *A_col, int32_t *A_ptr);
+void qp_import_s_64(struct qp_control_type_s_64 *control, void **data, int64_t *status, int64_t n, int64_t m, char *H_type, int64_t H_ne, int64_t *H_row, int64_t *H_col, int64_t *H_ptr, char *A_type, int64_t A_ne, int64_t *A_row, int64_t *A_col, int64_t *A_ptr);
+void qp_reset_control_s(struct qp_control_type_s *control, void **data, int32_t *status);
+void qp_reset_control_s_64(struct qp_control_type_s_64 *control, void **data, int64_t *status);
+void qp_solve_qp_s(void **data, int32_t *status, int32_t n, int32_t m, int32_t h_ne, float *H_val, float *g, float f, int32_t a_ne, float *A_val, float *c_l, float *c_u, float *x_l, float *x_u, float *x, float *c, float *y, float *z, int32_t *x_stat, int32_t *c_stat);
+void qp_solve_qp_s_64(void **data, int64_t *status, int64_t n, int64_t m, int64_t h_ne, float *H_val, float *g, float f, int64_t a_ne, float *A_val, float *c_l, float *c_u, float *x_l, float *x_u, float *x, float *c, float *y, float *z, int64_t *x_stat, int64_t *c_stat);
+void qp_information_s(void **data, struct qp_inform_type_s *inform, int32_t *status);
+void qp_information_s_64(void **data, struct qp_inform_type_s_64 *inform, int64_t *status);
+void qp_terminate_s(void **data, struct qp_control_type_s *control, struct qp_inform_type_s *inform);
+void qp_terminate_s_64(void **data, struct qp_control_type_s_64 *control, struct qp_inform_type_s_64 *inform);
+
 // C interface for SLLS
 struct slls_control_type_s {
     bool f_indexing;

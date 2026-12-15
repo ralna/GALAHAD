@@ -487,8 +487,6 @@ subdir('src/lmt')
 subdir('src/lpa')
 subdir('src/lpb')
 subdir('src/lpqp')
-subdir('src/lqr')
-subdir('src/lqt')
 subdir('src/lsp')
 subdir('src/lsqp')
 # subdir('src/lsrb')
@@ -814,8 +812,6 @@ if build_binaries
                        ['lpa', 'LPBAND', 'RUNLPA', '0,-29'],
                        ['lpb', 'LPBAND', 'RUNLPB', '0'],
                        ['lpqp', 'AQP', '', ''],
-                       ['lqr', 'ALLINITU', '', ''],
-                       ['lqt', 'ALLINITU', '', ''],
                        ['lsrt', 'ALLINITU', 'RUNLSRT', ''],
                        ['lstr', 'ALLINITU', 'RUNLSTR', ''],
                        ['miqr', 'AQP', 'RUNMIQR', '0'],

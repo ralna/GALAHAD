@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 07:32 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -27,14 +27,11 @@
       USE GALAHAD_QPT_precision
       USE GALAHAD_WCP_precision
       USE GALAHAD_SORT_precision, only: SORT_reorder_by_rows
-      USE GALAHAD_PRESOLVE_precision
       USE GALAHAD_SPECFILE_precision
       USE GALAHAD_COPYRIGHT
       USE GALAHAD_STRING
       USE GALAHAD_SYMBOLS,                                                     &
           ACTIVE                => GALAHAD_ACTIVE,                             &
-          TRACE                 => GALAHAD_TRACE,                              &
-          DEBUG                 => GALAHAD_DEBUG,                              &
           GENERAL               => GALAHAD_GENERAL,                            &
           ALL_ZEROS             => GALAHAD_ALL_ZEROS
       USE GALAHAD_SCALE_precision
@@ -85,7 +82,7 @@
       INTEGER ( KIND = ip_ ) :: mfixed, mdegen, nfacts, nfixed, ndegen, mequal
       INTEGER ( KIND = ip_ ) :: alloc_stat, A_ne, smt_stat
       INTEGER ( KIND = long_ ) :: factorization_integer, factorization_real
-      REAL :: time, timeo, times, timet, timep1, timep2, timep3, timep4
+      REAL :: time, timeo, times, timet
       REAL ( KIND = rp_ ) :: clock, clocko, clocks, clockt
       REAL ( KIND = rp_ ) :: objf, qfval, stopr, dummy
       REAL ( KIND = rp_ ) :: res_c, res_k, max_cs
@@ -99,7 +96,7 @@
 !  Specfile characteristics
 
       INTEGER ( KIND = ip_ ), PARAMETER :: input_specfile = 34
-      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 26
+      INTEGER ( KIND = ip_ ), PARAMETER :: lspec = 22
       CHARACTER ( LEN = 16 ) :: specname = 'RUNWCP'
       TYPE ( SPECFILE_item_type ), DIMENSION( lspec ) :: spec
       CHARACTER ( LEN = 16 ) :: runspec = 'RUNWCP.SPC'
@@ -116,10 +113,6 @@
 !  no-primal-objective                       NO
 !  no-dual-objective                         NO
 !  scale-problem                             0
-!  pre-solve-problem                         NO
-!  write-presolved-sif                       NO
-!  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 53
 !  write-scaled-sif                          NO
 !  scaled-sif-file-name                      SCALED.SIF
 !  scaled-sif-file-device                    58
@@ -139,25 +132,21 @@
       INTEGER ( KIND = ip_ ) :: scale = 0
       INTEGER ( KIND = ip_ ) :: dfiledevice = 26
       INTEGER ( KIND = ip_ ) :: ifiledevice = 51
-      INTEGER ( KIND = ip_ ) :: pfiledevice = 53
       INTEGER ( KIND = ip_ ) :: qfiledevice = 58
       INTEGER ( KIND = ip_ ) :: rfiledevice = 47
       INTEGER ( KIND = ip_ ) :: sfiledevice = 62
       LOGICAL :: write_problem_data   = .FALSE.
       LOGICAL :: write_initial_sif    = .FALSE.
-      LOGICAL :: write_presolved_sif  = .FALSE.
       LOGICAL :: write_scaled_sif     = .FALSE.
       LOGICAL :: write_solution       = .FALSE.
       LOGICAL :: write_result_summary = .FALSE.
       CHARACTER ( LEN = 30 ) :: dfilename = 'WCP.data'
       CHARACTER ( LEN = 30 ) :: ifilename = 'INITIAL.SIF'
-      CHARACTER ( LEN = 30 ) :: pfilename = 'PRESOLVE.SIF'
       CHARACTER ( LEN = 30 ) :: qfilename = 'SCALED.SIF'
       CHARACTER ( LEN = 30 ) :: rfilename = 'WCPRES.d'
       CHARACTER ( LEN = 30 ) :: sfilename = 'WCPSOL.d'
       LOGICAL :: no_primal_objective = .FALSE.
       LOGICAL :: no_dual_objective = .FALSE.
-      LOGICAL :: do_presolve = .FALSE.
       LOGICAL :: do_solve = .TRUE.
       LOGICAL :: fulsol = .FALSE.
       REAL ( KIND = rp_ ) :: pert_bnd = zero
@@ -175,9 +164,6 @@
       TYPE ( WCP_inform_type ) :: WCP_inform
       TYPE ( WCP_data_type ) :: data
       TYPE ( QPT_problem_type ) :: prob
-      TYPE ( PRESOLVE_control_type ) :: PRE_control
-      TYPE ( PRESOLVE_inform_type )  :: PRE_inform
-      TYPE ( PRESOLVE_data_type )    :: PRE_data
       TYPE ( SCALE_trans_type ) :: SCALE_trans
       TYPE ( SCALE_data_type ) :: SCALE_data
       TYPE ( SCALE_control_type ) :: SCALE_control
@@ -329,7 +315,7 @@
                                    prob%A%val, prob%A%ptr, m + 1, IW, liw,     &
                                    out, out, i )
       ELSE
-        prob%A%ptr = 0
+        prob%A%ptr = 1
       END IF
 
 !  Deallocate arrays holding matrix row indices
@@ -340,7 +326,7 @@
       IF ( ALLOCATED( prob%H%type ) ) DEALLOCATE( prob%H%type )
       CALL SMT_put( prob%H%type, 'SPARSE_BY_ROWS', smt_stat )
       ALLOCATE( prob%H%col( 0 ), prob%H%val( 0 ), prob%H%ptr( n + 1 ) )
-      prob%H%ptr = 0
+      prob%H%ptr = 1
 
       prob%new_problem_structure = .TRUE.
 
@@ -376,24 +362,20 @@
         spec( 6 )%keyword = 'initial-sif-file-device'
         spec( 7 )%keyword = ''
         spec( 8 )%keyword = 'scale-problem'
-        spec( 9 )%keyword = 'pre-solve-problem'
-        spec( 10 )%keyword = 'write-presolved-sif'
-        spec( 11 )%keyword = 'presolved-sif-file-name'
-        spec( 12 )%keyword = 'presolved-sif-file-device'
-        spec( 13 )%keyword = 'solve-problem'
-        spec( 14 )%keyword = 'print-full-solution'
-        spec( 15 )%keyword = 'write-solution'
-        spec( 16 )%keyword = 'solution-file-name'
-        spec( 17 )%keyword = 'solution-file-device'
-        spec( 18 )%keyword = 'write-result-summary'
-        spec( 19 )%keyword = 'result-summary-file-name'
-        spec( 20 )%keyword = 'result-summary-file-device'
-        spec( 21 )%keyword = 'perturb-bounds-by'
-        spec( 22 )%keyword = 'write-scaled-sif'
-        spec( 23 )%keyword = 'scaled-sif-file-name'
-        spec( 24 )%keyword = 'scaled-sif-file-device'
-        spec( 25 )%keyword = 'no-primal-objective'
-        spec( 26 )%keyword = 'no-dual-objective'
+        spec( 9 )%keyword = 'solve-problem'
+        spec( 10 )%keyword = 'print-full-solution'
+        spec( 11 )%keyword = 'write-solution'
+        spec( 12 )%keyword = 'solution-file-name'
+        spec( 13 )%keyword = 'solution-file-device'
+        spec( 14 )%keyword = 'write-result-summary'
+        spec( 15 )%keyword = 'result-summary-file-name'
+        spec( 16 )%keyword = 'result-summary-file-device'
+        spec( 17 )%keyword = 'perturb-bounds-by'
+        spec( 18 )%keyword = 'write-scaled-sif'
+        spec( 19 )%keyword = 'scaled-sif-file-name'
+        spec( 20 )%keyword = 'scaled-sif-file-device'
+        spec( 21 )%keyword = 'no-primal-objective'
+        spec( 22 )%keyword = 'no-dual-objective'
 
 !   Read the specfile
 
@@ -408,24 +390,20 @@
         CALL SPECFILE_assign_string ( spec( 5 ), ifilename, errout )
         CALL SPECFILE_assign_integer( spec( 6 ), ifiledevice, errout )
         CALL SPECFILE_assign_integer( spec( 8 ), scale, errout )
-        CALL SPECFILE_assign_logical( spec( 9 ), do_presolve, errout )
-        CALL SPECFILE_assign_logical( spec( 10 ), write_presolved_sif, errout )
-        CALL SPECFILE_assign_string ( spec( 11 ), pfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 12 ), pfiledevice, errout )
-        CALL SPECFILE_assign_logical( spec( 13 ), do_solve, errout )
-        CALL SPECFILE_assign_logical( spec( 14 ), fulsol, errout )
-        CALL SPECFILE_assign_logical( spec( 15 ), write_solution, errout )
-        CALL SPECFILE_assign_string ( spec( 16 ), sfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 17 ), sfiledevice, errout )
-        CALL SPECFILE_assign_logical( spec( 18 ), write_result_summary, errout )
-        CALL SPECFILE_assign_string ( spec( 19 ), rfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 20 ), rfiledevice, errout )
-        CALL SPECFILE_assign_real( spec( 21 ), pert_bnd, errout )
-        CALL SPECFILE_assign_logical( spec( 22 ), write_scaled_sif, errout )
-        CALL SPECFILE_assign_string ( spec( 23 ), qfilename, errout )
-        CALL SPECFILE_assign_integer( spec( 24 ), qfiledevice, errout )
-        CALL SPECFILE_assign_logical( spec( 25 ), no_primal_objective, errout )
-        CALL SPECFILE_assign_logical( spec( 26 ), no_dual_objective, errout )
+        CALL SPECFILE_assign_logical( spec( 9 ), do_solve, errout )
+        CALL SPECFILE_assign_logical( spec( 10 ), fulsol, errout )
+        CALL SPECFILE_assign_logical( spec( 11 ), write_solution, errout )
+        CALL SPECFILE_assign_string ( spec( 12 ), sfilename, errout )
+        CALL SPECFILE_assign_integer( spec( 13 ), sfiledevice, errout )
+        CALL SPECFILE_assign_logical( spec( 14 ), write_result_summary, errout )
+        CALL SPECFILE_assign_string ( spec( 15 ), rfilename, errout )
+        CALL SPECFILE_assign_integer( spec( 16 ), rfiledevice, errout )
+        CALL SPECFILE_assign_real( spec( 17 ), pert_bnd, errout )
+        CALL SPECFILE_assign_logical( spec( 18 ), write_scaled_sif, errout )
+        CALL SPECFILE_assign_string ( spec( 19 ), qfilename, errout )
+        CALL SPECFILE_assign_integer( spec( 20 ), qfiledevice, errout )
+        CALL SPECFILE_assign_logical( spec( 21 ), no_primal_objective, errout )
+        CALL SPECFILE_assign_logical( spec( 22 ), no_dual_objective, errout )
       END IF
 
 !  Perturb bounds if required
@@ -521,10 +499,9 @@
         WRITE( out, "( /, ' ** objective function removed as requested ** ' )" )
       IF ( printo ) WRITE( out, 2200 ) n, m, A_ne
 
-!  If the preprocessor is to be used, or the problem to be output,
-!  allocate sufficient space
+!  If the problem is to be output, allocate sufficient space
 
-      IF ( write_initial_sif .OR. do_presolve ) THEN
+      IF ( write_initial_sif ) THEN
 
         ALLOCATE( prob%X_status( n ), STAT = alloc_stat )
         IF ( alloc_stat /= 0 ) THEN
@@ -545,7 +522,7 @@
         IF ( write_initial_sif ) THEN
           CALL QPT_write_to_sif( prob, pname, ifilename, ifiledevice,          &
                                  .FALSE., .FALSE., infinity )
-          IF ( .NOT. ( do_presolve .OR. do_solve ) ) STOP
+          IF ( .NOT. do_solve ) STOP
         END IF
       END IF
 
@@ -569,49 +546,6 @@
         IF ( write_scaled_sif )                                                &
           CALL QPT_write_to_sif( prob, pname, qfilename, qfiledevice,          &
                                  .FALSE., .FALSE., infinity )
-      END IF
-
-!  Presolve
-
-      IF ( do_presolve ) THEN
-
-        CALL CPU_TIME( timep1 )
-
-!       set the control variables
-
-        CALL PRESOLVE_initialize( PRE_control, PRE_inform, PRE_data )
-        IF ( is_specfile )                                                     &
-          CALL PRESOLVE_read_specfile( input_specfile, PRE_control, PRE_inform )
-
-        IF ( PRE_inform%status /= 0 ) STOP
-
-!       Overide some defaults
-
-        PRE_control%infinity   = WCP_control%infinity
-        PRE_control%c_accuracy = ten * WCP_control%stop_p
-        PRE_control%z_accuracy = ten * WCP_control%stop_d
-
-!  Call the presolver
-
-        CALL PRESOLVE_apply( prob, PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status < 0 ) THEN
-          WRITE( out, "( ' ERROR return from PRESOLVE (status =', I6, ')' )" ) &
-            PRE_inform%status
-          STOP
-        END IF
-
-        CALL CPU_TIME( timep2 )
-
-        A_ne = MAX( 0, prob%A%ptr( prob%m + 1 ) - 1 )
-        IF ( printo ) WRITE( out, 2300 ) prob%n, prob%m, A_ne,                 &
-           timep2 - timep1, PRE_inform%nbr_transforms
-
-!  If required, write a SIF file containing the presolved problem
-
-        IF ( write_presolved_sif ) THEN
-          CALL QPT_write_to_sif( prob, pname, pfilename, pfiledevice,          &
-                                 .FALSE., .FALSE., PRE_control%infinity )
-        END IF
       END IF
 
 !  Call the optimizer
@@ -705,31 +639,6 @@
         qfval  = prob%f
       END IF
 
-!  Restore from presolve
-
-      IF ( do_presolve ) THEN
-        IF ( PRE_control%print_level >= DEBUG )                                &
-          CALL QPT_write_problem( out, prob )
-        CALL CPU_TIME( timep3 )
-        CALL PRESOLVE_restore( prob, PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status /= 0 .AND. printo )                             &
-          WRITE( out, " ( /, ' Warning: info%status following',                &
-       &  ' PRESOLVE_restore is ', I5, / ) " ) PRE_inform%status
-!       IF ( PRE_inform%status /= 0 ) STOP
-        qfval = prob%q
-        CALL PRESOLVE_terminate( PRE_control, PRE_inform, PRE_data )
-        IF ( PRE_inform%status /= 0 .AND. printo )                             &
-          WRITE( out, " ( /, ' Warning: info%status following',                &
-       &    ' PRESOLVE_terminate is ', I5, / ) " ) PRE_inform%status
-!       IF ( PRE_inform%status /= 0 ) STOP
-        IF ( .NOT. do_solve ) STOP
-        CALL CPU_TIME( timep4 )
-        IF ( printo ) WRITE( out, 2210 )                                       &
-          timep4 - timep3, timep2 - timep1 + timep4 - timep3
-      ELSE
-        PRE_control%print_level = TRACE
-      END IF
-
 !  If the problem was scaled, unscale it.
 
       IF ( scale < 0 ) THEN
@@ -811,9 +720,6 @@
       IF ( status == 0 .OR. status == - 8 .OR. status == - 4 ) THEN
         l = 4
         IF ( fulsol ) l = n
-        IF ( do_presolve ) THEN
-          IF ( PRE_control%print_level >= DEBUG ) l = n
-        END IF
 
 !  Print details of the primal and dual variables
 
@@ -869,9 +775,6 @@
 
           WRITE( out, 2040 )
           l = 2  ; IF ( fulsol ) l = m
-          IF ( do_presolve ) THEN
-            IF ( PRE_control%print_level >= DEBUG ) l = m
-          END IF
           DO j = 1, 2
             IF ( j == 1 ) THEN
               ir = 1 ; ic = MIN( l, m )
@@ -1098,13 +1001,6 @@
  2190 FORMAT( A10, 8I7, 0P, F8.2 )
  2200 FORMAT( /, ' problem dimensions:  n = ', I7, ' m = ', I7,                &
               ' a_ne = ', I9 )
- 2300 FORMAT( /, ' after presolve - ', /,                                      &
-              ' updated dimensions:  n = ', I7, ' m = ', I7,                   &
-              ' a_ne = ', I9, /,                                               &
-              ' preprocessing time     =', F9.2,                               &
-              '        number of transformations =', I10 )
- 2210 FORMAT( /, ' postprocessing complete: time = ', F9.2,                    &
-              ' total processing time =', F9.2 )
  2250 FORMAT( /, ' Problem:    ', A10, /, ' Solver :   ', A5,                  &
               /, ' Objective:', ES24.16 )
 

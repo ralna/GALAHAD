@@ -8,10 +8,6 @@ MAIN
 ! no-primal-objective                               no
 ! no-dual-objective                                 no
 ! scale-problem                                     0
-! pre-solve-problem                                 no
-! write-presolved-sif                               no
-! presolved-sif-file-name                           PRESOLVE.SIF
-! presolved-sif-file-device                         53
 ! write-scaled-sif                                  no
 ! scaled-sif-file-name                              SCALED.SIF
 ! scaled-sif-file-device                            58
@@ -31,6 +27,4 @@ INCLUDE FDC
 INCLUDE SBLS
 
 INCLUDE SLS
-
-INCLUDE PRESOLVE
 
