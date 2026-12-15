@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:56 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:12 GMT.
 
 #include "galahad_modules.h"
 
@@ -2201,7 +2201,7 @@
 
 !  Local variables
 
-     INTEGER ( KIND = ip_ ) :: i, j, k, l, m, n, lwork, info
+     INTEGER ( KIND = ip_ ) :: k, m, n, lwork, info
      REAL ( KIND = rp_ ) :: rmax
      REAL ( KIND = rp_ ), DIMENSION( 1 ) :: WORK_query
 

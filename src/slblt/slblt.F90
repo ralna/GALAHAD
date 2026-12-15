@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:31 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -84,8 +84,7 @@
               SLBLT_analyse, SLBLT_analyse_coord, SLBLT_factor, SLBLT_solve,   &
               SLBLT_factorize, SLBLT_enquire, SLBLT_alter_d, SLBLT_part_solve, &
               SLBLT_free, SLBLT_enquire_posdef, SLBLT_enquire_indef,           &
-              SLBLT_alter, SLBLT_control_type, SLBLT_inform_type,              &
-              SLBLT_analyse_matrix,                                            &
+              SLBLT_alter, SLBLT_analyse_matrix,                               &
               SLBLT_reset_control, SLBLT_factorize_matrix, SLBLT_solve_system, &
               SLBLT_partial_solve, SLBLT_information
 
@@ -4122,6 +4121,7 @@
 
     nemin = control%nemin
     IF ( nemin < 1 ) nemin = nemin_default
+    nemin = MIN( nemin, n + 1 )
 
 !  perform basic analysis so we can decide upon subtrees we want to construct
 

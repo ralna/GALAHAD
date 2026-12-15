@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:18 GMT.
 
 #include "galahad_modules.h"
 
@@ -682,8 +682,8 @@
    CALL quiet( control )
    control%ordering = 0
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = 0,  &
-                     no order' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
+                     'ordering = 0, no order' )
    order = (/ 1, 2, 2, 4, 5 /)
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,        &
                        order = order )
@@ -1100,7 +1100,6 @@
 
    SUBROUTINE case_no_saved_scaling( )
    TYPE( SLBLT_control_type ) :: control
-   TYPE( SLBLT_inform_type ) :: inform
    INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
    INTEGER( ip_ ), ALLOCATABLE :: row( : )
    REAL( rp_ ), ALLOCATABLE :: val( : )
@@ -2170,7 +2169,7 @@
    TYPE( SLBLT_control_type ) :: control
    TYPE( SLBLT_inform_type ) :: inform
    REAL( rp_ ) :: a( nh, nh ), xs( nh ), b( nh ), x( nh ), x2( nh, 2 )
-   REAL( rp_ ) :: y( nh ), dd( 2, nh )
+   REAL( rp_ ) :: dd( 2, nh )
    INTEGER( ip_ ) :: perm( nh ), perm_out( nh ), pivots( nh ), i, j, f
    CHARACTER( LEN = 17 ), DIMENSION( 4 ) :: fmt = (/ 'COORDINATE       ',      &
      'SPARSE_BY_ROWS   ', 'SPARSE_BY_COLUMNS', 'DENSE            ' /)
