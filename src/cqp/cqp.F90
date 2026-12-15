@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
 
 #include "galahad_modules.h"
 
@@ -119,7 +119,8 @@
                 CQP_information, CQP_merit_value, CQP_potential_value,         &
                 CQP_Lagrangian_gradient, CQP_compute_stepsize,                 &
                 CQP_compute_v_alpha, CQP_compute_lmaxstep,                     &
-                CQP_compute_pmaxstep, CQP_pounce_multipliers
+                CQP_compute_pmaxstep, CQP_pounce_multipliers,                  &
+                CQP_pounce_terminate
 
 !----------------------
 !   I n t e r f a c e s
@@ -662,6 +663,22 @@
 
         TYPE ( RPD_inform_type ) :: RPD_inform
       END TYPE
+
+!  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+!   workspace for the multiplier recovery in CQP_pounce_multipliers
+!  - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+!  this is held in the component cqp_pounce (of CLASS(*), as QPD lies below
+!  CQP) of the data structure, rather than as local variables, so that the
+!  large BLLS structures are not put on the stack
+
+      TYPE, PUBLIC :: CQP_pounce_data_type
+        TYPE ( QPT_problem_type ) :: lls
+        TYPE ( BLLS_data_type ) :: blls_data
+        TYPE ( BLLS_control_type ) :: blls_control
+        TYPE ( BLLS_inform_type ) :: blls_inform
+        TYPE ( USERDATA_type ) :: userdata
+      END TYPE CQP_pounce_data_type
 
 !  - - - - - - - - - - - -
 !   full_data derived type
@@ -2382,7 +2399,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -2415,7 +2433,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE IF ( prob%Hessian_kind == 1 ) THEN
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2450,7 +2469,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -2483,7 +2503,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE IF ( prob%Hessian_kind == 2 ) THEN
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2518,7 +2539,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -2552,7 +2574,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2590,7 +2613,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2626,7 +2650,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         ELSE
           IF ( lbfgs ) THEN
@@ -2663,7 +2688,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2699,7 +2725,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         END IF
       END IF
@@ -2978,7 +3005,7 @@
                                   H_val, H_col, H_ptr, H_lm, WEIGHT, X0, G,    &
                                   C_last, X_last, Y_last, Z_last,              &
                                   C_stat, B_Stat, H_free, A_active, X_free,    &
-                                  SOL_pounce, SBLS_pounce_data )
+                                  SOL_pounce, SBLS_pounce_data, pounce_data )
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 !
@@ -3309,6 +3336,7 @@
       TYPE ( SBLS_data_type ), INTENT( INOUT ) :: SBLS_data
       TYPE ( SMT_type ), INTENT( INOUT ), OPTIONAL :: H_free, A_active
       TYPE ( SBLS_data_type ), INTENT( INOUT ), OPTIONAL :: SBLS_pounce_data
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ), OPTIONAL :: pounce_data
       TYPE ( ROOTS_data_type ), INTENT( INOUT ) :: ROOTS_data
 
 !  Parameters
@@ -3706,7 +3734,8 @@
         .AND. PRESENT( X_last ) .AND. PRESENT( Y_last ) .AND. PRESENT( Z_last )&
         .AND. PRESENT( H_free ) .AND. PRESENT( A_active )                      &
         .AND. PRESENT( X_free ) .AND. PRESENT( SBLS_pounce_data )              &
-        .AND. PRESENT( SOL_pounce ) .AND. .NOT. diagonal_hessian
+        .AND. PRESENT( SOL_pounce ) .AND. PRESENT( pounce_data )               &
+        .AND. .NOT. diagonal_hessian
       optimal = .FALSE. ; stat_known = .FALSE.
       first_pounce = .TRUE. ; final_pounce = .FALSE.
       IF ( pounce ) THEN
@@ -7484,7 +7513,8 @@
                                Hessian_kind, gradient_kind, target_kind,       &
                                C_stat, B_stat, X_free, SOL_pounce, H_free,     &
                                A_active,                                       &
-                               SBLS_pounce_data, control, inform, optimal,     &
+                               SBLS_pounce_data, pounce_data,                  &
+                               control, inform, optimal,                       &
                                H_val = H_val, h_col = H_col, h_ptr = H_ptr,    &
                                h_lm = H_lm, WEIGHT = WEIGHT, X0 = X0, G = G )
 
@@ -7862,7 +7892,8 @@
                              Hessian_kind, gradient_kind, target_kind,         &
                              C_stat, B_stat, X_free, SOL_pounce, H_free,       &
                              A_active,                                         &
-                             SBLS_pounce_data, control, inform, optimal,       &
+                             SBLS_pounce_data, pounce_data,                    &
+                             control, inform, optimal,                         &
                              H_val = H_val, h_col = H_col, h_ptr = H_ptr,      &
                              h_lm = H_lm, WEIGHT = WEIGHT, X0 = X0, G = G )
 
@@ -8136,6 +8167,15 @@
       IF ( inform%SBLS_pounce_inform%status /= 0 ) THEN
         inform%status = GALAHAD_error_deallocate
         inform%bad_alloc = 'cqp: data%SBLS_pounce'
+        IF ( control%deallocate_error_fatal ) RETURN
+      END IF
+
+!  Deallocate the workspace used to recover the multipliers when pouncing
+
+      CALL CQP_pounce_terminate( data%cqp_pounce, inform%status,               &
+                                 inform%alloc_status )
+      IF ( inform%status /= GALAHAD_ok ) THEN
+        inform%bad_alloc = 'cqp: data%cqp_pounce'
         IF ( control%deallocate_error_fatal ) RETURN
       END IF
 
@@ -11316,8 +11356,9 @@
                               C_l, C_u, X_l, X_u, X, C, Y, Z,                  &
                               Hessian_kind, gradient_kind, target_kind,        &
                               C_stat, X_stat, X_free, SOL, H_free, A_active,   &
-                              SBLS_data, control, inform, optimal,             &
-                              H_val, H_col, H_ptr, H_lm, WEIGHT, X0, G )
+                              SBLS_data, pounce_data, control, inform,         &
+                              optimal, H_val, H_col, H_ptr, H_lm, WEIGHT, X0,  &
+                              G )
 
 !  Dummy arguments
 
@@ -11344,6 +11385,7 @@
       TYPE ( CQP_inform_type ), INTENT( INOUT ) :: inform
       LOGICAL, INTENT( OUT ) :: optimal
       TYPE ( SBLS_data_type ), INTENT( INOUT ) :: sbls_data
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
 
 !  optional dummy arguments
 
@@ -12231,7 +12273,7 @@
                                       X_l, X_u, C_stat, X_stat, GHX,           &
                                       Y_in, Z_in, Y, Z,                        &
                                       tol_stat * ( one + g_max + hx_max ),     &
-                                      control, inform, success )
+                                      pounce_data, control, inform, success )
         IF ( inform%status /= GALAHAD_ok ) GO TO 900
         IF ( success ) GO TO 100
       END IF
@@ -12272,12 +12314,162 @@
 
       END SUBROUTINE CQP_pounce
 
-!-*-*-  C Q P _ P O U N C E _ M U L T I P L I E R S  S U B R O U T I N E -*-*-
+!-*-    C Q P _ P O U N C E _ M U L T I P L I E R S   S U B R O U T I N E    -*-
 
       SUBROUTINE CQP_pounce_multipliers( n, m, A_val, A_col, A_ptr, C_l, C_u,  &
                                           X_l, X_u, C_stat, X_stat, GHX,       &
                                           Y_in, Z_in, Y, Z, stop_d,            &
+                                          pounce_data, control, inform,        &
+                                          success )
+
+!  Find Lagrange multipliers y_A and dual variables z_B for the active
+!  constraints and bounds that best satisfy the stationarity condition, as
+!  described in CQP_pounce_multipliers_main. The workspace required is held in
+!  pounce_data, which is allocated (as a CQP_pounce_data_type) on first use
+
+!  Arguments:
+
+!  pounce_data is the workspace, which should be the component cqp_pounce of
+!   the data structure. It is allocated if it is not already, and should be
+!   deallocated by CQP_pounce_terminate
+!  the remaining arguments are as for CQP_pounce_multipliers_main
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m + 1 ) :: A_ptr
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( : ) :: A_col
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( : ) :: A_val
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( m ) :: C_l, C_u
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n ) :: X_l, X_u
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m ) :: C_stat
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( n ) :: X_stat
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n ) :: GHX, Z_in
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( m ) :: Y_in
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: Y
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: Z
+      REAL ( KIND = rp_ ), INTENT( IN ) :: stop_d
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      TYPE ( CQP_control_type ), INTENT( IN ) :: control
+      TYPE ( CQP_inform_type ), INTENT( INOUT ) :: inform
+      LOGICAL, INTENT( OUT ) :: success
+
+      success = .FALSE.
+
+!  allocate the workspace if necessary
+
+      IF ( .NOT. ALLOCATED( pounce_data ) ) THEN
+        CALL CQP_pounce_allocate( pounce_data, inform%alloc_status )
+        IF ( inform%alloc_status /= 0 ) THEN
+          inform%status = GALAHAD_error_allocate
+          inform%bad_alloc = 'cqp: data%cqp_pounce'
+          RETURN
+        END IF
+      END IF
+
+!  recover the multipliers
+
+      SELECT TYPE ( pounce_data )
+      TYPE IS ( CQP_pounce_data_type )
+        CALL CQP_pounce_multipliers_main( n, m, A_val, A_col, A_ptr, C_l, C_u, &
+                                          X_l, X_u, C_stat, X_stat, GHX,       &
+                                          Y_in, Z_in, Y, Z, stop_d,            &
+                                          pounce_data%lls,                     &
+                                          pounce_data%blls_data,               &
+                                          pounce_data%blls_control,            &
+                                          pounce_data%blls_inform,             &
+                                          pounce_data%userdata,                &
                                           control, inform, success )
+      END SELECT
+      RETURN
+
+!  End of CQP_pounce_multipliers
+
+      END SUBROUTINE CQP_pounce_multipliers
+
+!-*-*-*-   C Q P _ P O U N C E _ A L L O C A T E   S U B R O U T I N E   -*-*-*-
+
+      SUBROUTINE CQP_pounce_allocate( pounce_data, alloc_status )
+!GCC$ ATTRIBUTES NOINLINE :: CQP_pounce_allocate
+
+!  Allocate pounce_data as a CQP_pounce_data_type. gfortran builds a default-
+!  initialized copy of the type on the stack to do so, and this is kept in a
+!  separate (not inlined) procedure so that the copy only occupies the stack
+!  while the allocation takes place
+
+!  Dummy arguments
+
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: alloc_status
+
+      ALLOCATE( CQP_pounce_data_type :: pounce_data, STAT = alloc_status )
+      RETURN
+
+!  End of CQP_pounce_allocate
+
+      END SUBROUTINE CQP_pounce_allocate
+
+!-*-*-    C Q P _ P O U N C E _ T E R M I N A T E   S U B R O U T I N E    -*-*-
+
+      SUBROUTINE CQP_pounce_terminate( pounce_data, status, alloc_status )
+
+!  Deallocate the workspace pounce_data used by CQP_pounce_multipliers
+
+!  Arguments:
+
+!  pounce_data is the workspace, which should be the component cqp_pounce of
+!   the data structure
+!  status is set to GALAHAD_ok if the deallocation succeeds, and to
+!   GALAHAD_error_deallocate otherwise
+!  alloc_status is the status returned by the last deallocation
+
+!  Dummy arguments
+
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status, alloc_status
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: dstat
+
+      status = GALAHAD_ok ; alloc_status = 0
+      IF ( .NOT. ALLOCATED( pounce_data ) ) RETURN
+
+!  BLLS and the least-squares problem are normally cleared after each use,
+!  but make sure
+
+      SELECT TYPE ( pounce_data )
+      TYPE IS ( CQP_pounce_data_type )
+        CALL BLLS_terminate( pounce_data%blls_data, pounce_data%blls_control,  &
+                             pounce_data%blls_inform )
+        CALL SPACE_dealloc_array( pounce_data%lls%B, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%X, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%X_l, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%X_u, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%X_status, dstat,             &
+                                  alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%Z, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%R, dstat, alloc_status )
+        CALL SPACE_dealloc_array( pounce_data%lls%G, dstat, alloc_status )
+        CALL SPACE_dealloc_smt_type( pounce_data%lls%Ao, dstat, alloc_status )
+      END SELECT
+      DEALLOCATE( pounce_data, STAT = alloc_status )
+      IF ( alloc_status /= 0 ) status = GALAHAD_error_deallocate
+      RETURN
+
+!  End of CQP_pounce_terminate
+
+      END SUBROUTINE CQP_pounce_terminate
+
+!-*-*-  C Q P _ P O U N C E _ M U L T I P L I E R S  S U B R O U T I N E -*-*-
+
+      SUBROUTINE CQP_pounce_multipliers_main( n, m, A_val, A_col, A_ptr,       &
+                                               C_l, C_u, X_l, X_u, C_stat,     &
+                                               X_stat, GHX, Y_in, Z_in, Y, Z,  &
+                                               stop_d, lls, blls_data,         &
+                                               blls_control, blls_inform,      &
+                                               userdata, control, inform,      &
+                                               success )
 
 !  Given the solution x of the EQP in CQP_pounce, find Lagrange multipliers
 !  y_A for the active constraints and dual variables z_B for the active
@@ -12307,6 +12499,8 @@
 !   recomputed multipliers and dual variables if success is .TRUE., and
 !   are otherwise unchanged
 !  stop_d is the required accuracy of the projected gradient in BLLS
+!  lls, blls_data, blls_control, blls_inform and userdata are workspace for
+!   the least-squares problem and BLLS (see CQP_pounce_multipliers)
 !  control and inform are as for CQP_pounce. inform%status will be set
 !   to a nonzero value only if an allocation or deallocation error occurs
 !  success is set .TRUE. if BLLS succeeded, and .FALSE. otherwise
@@ -12326,6 +12520,11 @@
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: Y
       REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: Z
       REAL ( KIND = rp_ ), INTENT( IN ) :: stop_d
+      TYPE ( QPT_problem_type ), INTENT( INOUT ) :: lls
+      TYPE ( BLLS_data_type ), INTENT( INOUT ) :: blls_data
+      TYPE ( BLLS_control_type ), INTENT( INOUT ) :: blls_control
+      TYPE ( BLLS_inform_type ), INTENT( INOUT ) :: blls_inform
+      TYPE ( USERDATA_type ), INTENT( INOUT ) :: userdata
       TYPE ( CQP_control_type ), INTENT( IN ) :: control
       TYPE ( CQP_inform_type ), INTENT( INOUT ) :: inform
       LOGICAL, INTENT( OUT ) :: success
@@ -12335,11 +12534,6 @@
       INTEGER ( KIND = ip_ ) :: i, j, k, l, nw, ne, alloc_status
       INTEGER ( KIND = ip_ ) :: dstat, dalloc
       CHARACTER ( LEN = 80 ) :: array_name
-      TYPE ( QPT_problem_type ) :: lls
-      TYPE ( BLLS_data_type ) :: blls_data
-      TYPE ( BLLS_control_type ) :: blls_control
-      TYPE ( BLLS_inform_type ) :: blls_inform
-      TYPE ( USERDATA_type ) :: userdata
       REAL ( KIND = rp_ ) :: a_max
       REAL ( KIND = rp_ ), PARAMETER :: stabilisation_factor = 100.0_rp_
       INTEGER ( KIND = ip_ ), PARAMETER :: blls_maxit = 50
@@ -12553,9 +12747,9 @@
       CALL SPACE_dealloc_smt_type( lls%Ao, dstat, dalloc )
       RETURN
 
-!  End of CQP_pounce_multipliers
+!  End of CQP_pounce_multipliers_main
 
-      END SUBROUTINE CQP_pounce_multipliers
+      END SUBROUTINE CQP_pounce_multipliers_main
 
 ! -----------------------------------------------------------------------------
 ! =============================================================================
