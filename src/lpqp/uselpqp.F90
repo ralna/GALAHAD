@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:57 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -94,8 +94,7 @@
 
       INTEGER ( KIND = ip_ ) :: dfiledevice = 26
       INTEGER ( KIND = ip_ ) :: ifiledevice = 51
-!     LOGICAL :: write_problem_data   = .FALSE.
-      LOGICAL :: write_problem_data   = .TRUE.
+      LOGICAL :: write_problem_data   = .FALSE.
       LOGICAL :: write_initial_sif    = .FALSE.
       CHARACTER ( LEN = 30 ) :: dfilename = 'LPQP.data'
       CHARACTER ( LEN = 30 ) :: ifilename = 'ORIG.SIF'

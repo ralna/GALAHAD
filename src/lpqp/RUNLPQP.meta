@@ -1,5 +1,5 @@
 MAIN
-! write-problem-data                                yes
+! write-problem-data                                no
 ! problem-data-file-name                            LPQP.data
 ! problem-data-file-device                          26
 ! write-initial-sif                                 no
