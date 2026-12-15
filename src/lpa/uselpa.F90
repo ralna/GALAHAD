@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:39 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -86,6 +86,8 @@
 
       INTEGER ( KIND = ip_ ) :: i, j, l, nea, loops, n, m, ir, ic, la, liw
       INTEGER ( KIND = ip_ ) :: iores, smt_stat, status
+      INTEGER ( KIND = ip_ ) :: bad_index
+      CHARACTER ( LEN = 6 ) :: bad_component
 !     INTEGER ( KIND = ip_ ) :: np1, npm
       INTEGER ( KIND = ip_ ) :: mfixed, mdegen, nfixed, ndegen, mequal, mredun
       INTEGER ( KIND = ip_ ) :: alloc_stat, cutest_status, A_ne, iter
@@ -499,6 +501,23 @@
 !WRITE( rfiledevice, "(A10, I8, 1X, I8 )" ) pname, n, m
 !CLOSE( rfiledevice )
 !STOP
+      END IF
+
+!  Check that the problem data are finite, and skip the solve if not
+
+      CALL QPT_find_non_finite( prob, bad_component, bad_index )
+      IF ( bad_component /= ' ' ) THEN
+        WRITE( out, "( /, ' The problem data ', A, ' (entry ', I0, ')',        &
+      &   ' are not finite, so the solve is skipped' )" )                      &
+          TRIM( bad_component ), bad_index
+        status = GALAHAD_error_evaluation
+        IF ( write_result_summary ) THEN
+          BACKSPACE( rfiledevice )
+          WRITE( rfiledevice, "( A10, ' non-finite ', A, ', status ', I0 )" )  &
+            pname, TRIM( bad_component ), status
+          CLOSE( rfiledevice )
+        END IF
+        GO TO 900
       END IF
 
 !  Set all default values, and override defaults if requested
@@ -1073,6 +1092,7 @@
 !     END IF
 !     DEALLOCATE( RES )
 
+ 900  CONTINUE
       IF ( is_specfile ) CLOSE( input_specfile )
       DEALLOCATE( prob%X, prob%X_l, prob%X_u, prob%G, VNAME,                   &
                   prob%C_l, prob%C_u, prob%Y, prob%Z, CNAME, EQUATN,           &

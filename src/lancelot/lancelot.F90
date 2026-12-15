@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:09 GMT.
 
 #ifdef LANCELOT_USE_MA57
 #define SILS_initialize MA57_initialize
@@ -921,7 +921,7 @@
          INQUIRE( FILE = control%alive_file, EXIST = alive )
         IF ( .NOT. alive ) THEN
            OPEN( control%alive_unit, FILE = control%alive_file,                &
-                 FORM = 'FORMATTED', STATUS = 'NEW' )
+                 FORM = 'FORMATTED', STATUS = 'REPLACE' )
            REWIND control%alive_unit
            WRITE( control%alive_unit, "( ' LANCELOT rampages onwards ' )" )
            CLOSE( control%alive_unit )

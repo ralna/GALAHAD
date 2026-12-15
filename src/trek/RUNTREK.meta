@@ -1,5 +1,4 @@
 MAIN
-! write-problem-data                                no
 ! write-result-summary                              yes
 ! trek-result-summary-file-name                     TREKRES.d
 ! trek-result-summary-file-device                   47

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:08 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -84,7 +84,6 @@
      INTEGER ( KIND = ip_ ) :: trs_sfiledevice = 62
      INTEGER ( KIND = ip_ ) :: ms_sfiledevice = 63
      LOGICAL :: fulsol = .FALSE.
-     LOGICAL :: write_problem_data   = .FALSE.
      LOGICAL :: write_solution       = .FALSE.
 !    LOGICAL :: write_result_summary = .FALSE.
      LOGICAL :: write_result_summary = .TRUE.
@@ -118,7 +117,6 @@
 
 !   Define the keywords
 
-       spec( 1 )%keyword  = 'write-problem-data'
        spec( 2 )%keyword  = 'write-result-summary'
        spec( 3 )%keyword  = 'trs-result-summary-file-name'
        spec( 4 )%keyword = 'trs-result-summary-file-device'
@@ -138,7 +136,6 @@
 
 !   Interpret the result
 
-       CALL SPECFILE_assign_logical( spec( 1 ), write_problem_data, errout )
        CALL SPECFILE_assign_logical( spec( 2 ), write_result_summary, errout )
        CALL SPECFILE_assign_string ( spec( 3 ), trs_rfilename, errout )
        CALL SPECFILE_assign_integer( spec( 4 ), trs_rfiledevice, errout )

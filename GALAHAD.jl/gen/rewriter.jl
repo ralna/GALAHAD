@@ -4,7 +4,7 @@ packages = ("arc", "bgo", "blls", "bllsb", "bnls", "bqp", "bqpb", "bsc",
             "eqp", "expo", "fdc", "fit", "glrt", "gls", "gltr", "hash",
             "ir", "l1qp", "l2rt", "lhs", "llsr", "llst", "lms", "lpa", "lpb",
             "lpqp", "lsqp", "lsrt", "lstr", "nls", "nodend", "nrek", "presolve",
-            "psls", "qpa", "qpb", "roots", "rpd", "rqs", "sbls", "scu",
+            "psls", "qp", "qpa", "qpb", "roots", "rpd", "rqs", "sbls", "scu",
             "sec", "sha", "sils", "slls", "sllsb", "sls", "snls", "slblt",
             "ssls", "trb", "trek", "trs", "tru", "ugo", "uls", "version", "wcp")
 
@@ -27,7 +27,7 @@ nonparametric_structures_int = ("arc_time_type", "bgo_time_type", "blls_time_typ
                                 "llsr_history_type", "llst_time_type", "llst_history_type",
                                 "lms_time_type", "lpa_time_type", "lpb_time_type",
                                 "lsqp_time_type", "nls_time_type", "psls_time_type",
-                                "qpa_time_type", "qpb_time_type", "rqs_time_type",
+                                "qp_time_type", "qpa_time_type", "qpb_time_type", "rqs_time_type",
                                 "rqs_history_type", "sbls_time_type", "scu_control_type",
                                 "slls_time_type", "sllsb_time_type", "sls_time_type",
                                 "snls_time_type", "trb_time_type", "trek_time_type",
@@ -226,7 +226,7 @@ function rewrite!(path::String, name::String, optimized::Bool)
         local variant_INT
         local variant_T
         if (structure_name ∉ nonparametric_structures_float) && (structure_name ∉ nonparametric_structures_int)
-          structure = replace(structure, structure_name => structure_name * "{T,INT}")
+          structure = replace(structure, Regex("\\b$(structure_name)\\b") => structure_name * "{T,INT}")
           structures = structures * "Ref{$(structure_name){Float32,Int32}}()[]\n"
           structures = structures * "Ref{$(structure_name){Float32,Int64}}()[]\n"
           structures = structures * "Ref{$(structure_name){Float64,Int32}}()[]\n"
@@ -239,12 +239,12 @@ function rewrite!(path::String, name::String, optimized::Bool)
           variant_INT = true
           variant_T = true
         elseif (structure_name ∈ nonparametric_structures_float) && (structure_name ∉ nonparametric_structures_int)
-          structure = replace(structure, structure_name => structure_name * "{INT}")
+          structure = replace(structure, Regex("\\b$(structure_name)\\b") => structure_name * "{INT}")
           structures = structures * "Ref{$(structure_name){Int32}}()[]\n"
           structures = structures * "Ref{$(structure_name){Int64}}()[]\n"
           global galahad_mp["common"][name] = galahad_mp["common"][name] * "\n" * galahad_c(structure, "common", true, false)
         elseif (structure_name ∉ nonparametric_structures_float) && (structure_name ∈ nonparametric_structures_int)
-          structure = replace(structure, structure_name => structure_name * "{T}")
+          structure = replace(structure, Regex("\\b$(structure_name)\\b") => structure_name * "{T}")
           structures = structures * "Ref{$(structure_name){Float32}}()[]\n"
           structures = structures * "Ref{$(structure_name){Float64}}()[]\n"
           structures = structures * "Ref{$(structure_name){Float128}}()[]\n"
