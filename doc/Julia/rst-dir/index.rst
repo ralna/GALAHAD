@@ -24,8 +24,8 @@ transparently to the underlying fortran.
    bco
    nlp
    ls
-   lp
-   qp
+   lp_packages
+   qp_packages
    reg
    sys
    go

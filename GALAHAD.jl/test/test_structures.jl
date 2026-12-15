@@ -771,6 +771,23 @@ Ref{psls_inform_type{Float64,Int64}}()[]
 Ref{psls_inform_type{Float128,Int32}}()[]
 Ref{psls_inform_type{Float128,Int64}}()[]
 
+# Structures for qp
+Ref{qp_control_type{Float32,Int32}}()[]
+Ref{qp_control_type{Float32,Int64}}()[]
+Ref{qp_control_type{Float64,Int32}}()[]
+Ref{qp_control_type{Float64,Int64}}()[]
+Ref{qp_control_type{Float128,Int32}}()[]
+Ref{qp_control_type{Float128,Int64}}()[]
+Ref{qp_time_type{Float32}}()[]
+Ref{qp_time_type{Float64}}()[]
+Ref{qp_time_type{Float128}}()[]
+Ref{qp_inform_type{Float32,Int32}}()[]
+Ref{qp_inform_type{Float32,Int64}}()[]
+Ref{qp_inform_type{Float64,Int32}}()[]
+Ref{qp_inform_type{Float64,Int64}}()[]
+Ref{qp_inform_type{Float128,Int32}}()[]
+Ref{qp_inform_type{Float128,Int64}}()[]
+
 # Structures for qpa
 Ref{qpa_control_type{Float32,Int32}}()[]
 Ref{qpa_control_type{Float32,Int64}}()[]

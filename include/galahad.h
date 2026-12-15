@@ -374,6 +374,7 @@
 #include "galahad_nrek.h"
 #include "galahad_presolve.h"
 #include "galahad_psls.h"
+#include "galahad_qp.h"
 #include "galahad_qpa.h"
 #include "galahad_qpb.h"
 #include "galahad_roots.h"
