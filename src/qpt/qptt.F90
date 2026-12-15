@@ -1,8 +1,10 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-04 AT 11:57 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:54 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPT_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_QPT_precision
+   USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_VALUE, IEEE_QUIET_NAN,        &
+                                            IEEE_POSITIVE_INF
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infinity = 10.0_rp_ ** 20 !solver-dependent
    TYPE ( QPT_problem_type ) :: p
@@ -36,7 +38,14 @@
 ! problem data complete
 ! now call minimizer ....
 ! ...
-! ... minimization call completed. Deallocate arrays
+! ... minimization call completed.
+
+!  check that QPT_find_non_finite finds the first non-finite data
+
+   CALL FINITE_TESTS( p )
+
+!  Deallocate arrays
+
    DEALLOCATE( p%name, p%G, p%X_l, p%X_u, p%C, p%C_l, p%C_u, p%X, p%Y, p%Z )
    DEALLOCATE( p%H%val, p%H%row, p%H%col, p%H%type )
    DEALLOCATE( p%A%val, p%A%row, p%A%col, p%A%type )
@@ -48,6 +57,129 @@
    WRITE( 6, "( ' run terminated successfully ' )" )
 
    CONTAINS
+
+!-*-*-*-*-*-*-*-   F I N I T E _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
+
+     SUBROUTINE FINITE_TESTS( p )
+
+!  Poison each component of the problem p in turn with a NaN or an infinity,
+!  and check that QPT_find_non_finite reports the right component and entry
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( INOUT ) :: p
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: failures
+     REAL ( KIND = rp_ ) :: nan, inf, save
+     REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: h_save
+
+     nan = IEEE_VALUE( nan, IEEE_QUIET_NAN )
+     inf = IEEE_VALUE( inf, IEEE_POSITIVE_INF )
+     failures = 0
+
+!  the original data, with some infinite bounds, are finite
+
+     CALL CHECK( p, failures, 'clean', ' ', 0_ip_ )
+
+!  the objective constant, gradient and starting point
+
+     save = p%f
+     p%f = nan
+     CALL CHECK( p, failures, 'f', 'f', 0_ip_ )
+     p%f = save
+     save = p%G( 2 ) ; p%G( 2 ) = inf
+     CALL CHECK( p, failures, 'G', 'G', 2_ip_ )
+     p%gradient_kind = 0 ; CALL CHECK( p, failures, 'G unused', ' ', 0_ip_ )
+     p%gradient_kind = - 1 ; p%G( 2 ) = save
+     save = p%X( 3 )
+     p%X( 3 ) = - inf
+     CALL CHECK( p, failures, 'X', 'X', 3_ip_ )
+     p%X( 3 ) = save
+
+!  the Hessian in co-ordinate, sparse-by-rows and dense formats
+
+     save = p%H%val( 3 ) ; p%H%val( 3 ) = nan
+     CALL CHECK( p, failures, 'H coordinate', 'H', 3_ip_ )
+     p%Hessian_kind = 0 ; CALL CHECK( p, failures, 'H unused', ' ', 0_ip_ )
+     p%Hessian_kind = - 1
+     p%H%ne = 2
+     CALL CHECK( p, failures, 'H beyond ne', ' ', 0_ip_ )
+     p%H%ne = h_ne
+     CALL QPT_put_H( p%H%type, 'SPARSE_BY_ROWS' )
+     ALLOCATE( p%H%ptr( n + 1 ) ) ; p%H%ptr = (/ 1, 2, 3, 5 /)
+     CALL CHECK( p, failures, 'H sparse by rows', 'H', 3_ip_ )
+     DEALLOCATE( p%H%ptr )
+     p%H%val( 3 ) = save
+     ALLOCATE( h_save( h_ne ) ) ; h_save = p%H%val ; DEALLOCATE( p%H%val )
+     ALLOCATE( p%H%val( ( n * ( n + 1 ) ) / 2 ) )
+     CALL QPT_put_H( p%H%type, 'DENSE' )
+     p%H%val = 1.0_rp_ ; p%H%val( 6 ) = inf
+     CALL CHECK( p, failures, 'H dense', 'H', 6_ip_ )
+     DEALLOCATE( p%H%val ) ; ALLOCATE( p%H%val( h_ne ) ) ; p%H%val = h_save
+     DEALLOCATE( h_save )
+     CALL QPT_put_H( p%H%type, 'COORDINATE' )
+
+!  the Jacobian
+
+     save = p%A%val( 4 ) ; p%A%val( 4 ) = nan
+     CALL CHECK( p, failures, 'A', 'A', 4_ip_ ) ; p%A%val( 4 ) = save
+
+!  the bounds may be infinite, but not NaN
+
+     save = p%X_l( 1 ) ; p%X_l( 1 ) = - inf
+     CALL CHECK( p, failures, 'X_l infinite', ' ', 0_ip_ )
+     p%X_l( 1 ) = nan
+     CALL CHECK( p, failures, 'X_l', 'X_l', 1_ip_ )
+     p%X_l( 1 ) = save
+     save = p%X_u( 2 ) ; p%X_u( 2 ) = nan
+     CALL CHECK( p, failures, 'X_u', 'X_u', 2_ip_ ) ; p%X_u( 2 ) = save
+     save = p%C_l( 2 ) ; p%C_l( 2 ) = nan
+     CALL CHECK( p, failures, 'C_l', 'C_l', 2_ip_ ) ; p%C_l( 2 ) = save
+     save = p%C_u( 1 ) ; p%C_u( 1 ) = inf
+     CALL CHECK( p, failures, 'C_u infinite', ' ', 0_ip_ )
+     p%C_u( 1 ) = nan
+     CALL CHECK( p, failures, 'C_u', 'C_u', 1_ip_ )
+     p%C_u( 1 ) = save
+
+     IF ( failures > 0 ) STOP 1
+     WRITE( 6, "( ' finite-data tests: all passed' )" )
+     RETURN
+
+!  End of subroutine FINITE_TESTS
+
+     END SUBROUTINE FINITE_TESTS
+
+!-*-*-*-*-*-*-*-*-*-*   C H E C K   S U B R O U T I N E   -*-*-*-*-*-*-*-*-*-*-*
+
+     SUBROUTINE CHECK( p, failures, case, expected_component, expected_index )
+
+!  Check that QPT_find_non_finite reports expected_component and
+!  expected_index for the problem p, and count a failure if not
+
+!  Dummy arguments
+
+     TYPE ( QPT_problem_type ), INTENT( IN ) :: p
+     INTEGER ( KIND = ip_ ), INTENT( INOUT ) :: failures
+     CHARACTER ( LEN = * ), INTENT( IN ) :: case, expected_component
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: expected_index
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: index
+     CHARACTER ( LEN = 6 ) :: component
+
+     CALL QPT_find_non_finite( p, component, index )
+     IF ( component /= expected_component .OR. index /= expected_index ) THEN
+       WRITE( 6, "( 1X, A, ': component ', A, ', entry ', I0, ' FAILED' )" )   &
+         case, TRIM( component ), index
+       failures = failures + 1
+     END IF
+
+!  End of subroutine CHECK
+
+     END SUBROUTINE CHECK
 
 !-*-*-*-*-*-*-   K E Y W O R D _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-*-
 

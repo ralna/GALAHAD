@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:39 GMT.
 
 #include "galahad_modules.h"
 
@@ -100,6 +100,10 @@
 
       USE GALAHAD_STRING, ONLY: STRING_upper
 
+!     checks for finite values
+
+      USE, INTRINSIC :: IEEE_ARITHMETIC, ONLY: IEEE_IS_FINITE, IEEE_IS_NAN
+
 !     Exit codes
 
       USE GALAHAD_SYMBOLS,                                                    &
@@ -119,7 +123,7 @@
 
       PUBLIC :: SMT_type, SMT_put, SMT_get, QPT_put_H, QPT_put_A,              &
                 QPT_keyword_H, QPT_keyword_A,                                  &
-                QPT_summarize_problem,                                         &
+                QPT_summarize_problem, QPT_find_non_finite,                    &
                 QPT_write_problem, QPT_write_to_sif,                           &
                 QPT_A_from_D_to_S, QPT_A_from_S_to_D,                          &
                 QPT_A_from_C_to_S, QPT_A_from_S_to_C,                          &
@@ -712,6 +716,227 @@
 !  end of subroutine QPT_summarize_problem
 
       END SUBROUTINE QPT_summarize_problem
+
+!===============================================================================
+
+      SUBROUTINE QPT_find_non_finite( prob, component, index )
+
+!  Find the first component of the data of the problem prob whose value is
+!  not finite. The objective constant f, the gradient g, the starting point
+!  x, the weights w and target x0 (if used), and the values of the Hessian H
+!  and Jacobian A (in any of the supported storage schemes) must be finite.
+!  The bounds x_l, x_u, c_l and c_u may be infinite, but must not be NaN
+
+!  Dummy arguments
+
+!  prob      the problem
+!  component the name of the first offending component ('f', 'G', 'X',
+!            'WEIGHT', 'X0', 'H', 'A', 'X_l', 'X_u', 'C_l' or 'C_u'),
+!            or blank if all the data are finite
+!  index     the position of the first offending value within the array
+!            holding that component (in particular, within H%val or A%val),
+!            or 0 if all the data are finite or the component is f
+
+      TYPE ( QPT_problem_type ), INTENT( IN ) :: prob
+      CHARACTER ( LEN = * ), INTENT( OUT ) :: component
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: index
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: n, m, ne
+
+      component = ' ' ; index = 0
+      n = prob%n ; m = prob%m
+
+!  the objective constant and gradient
+
+      IF ( .NOT. IEEE_IS_FINITE( prob%f ) ) THEN
+        component = 'f' ; RETURN
+      END IF
+
+      IF ( prob%gradient_kind /= ALL_ZEROS .AND.                               &
+           prob%gradient_kind /= ALL_ONES ) THEN
+        IF ( ALLOCATED( prob%G ) ) THEN
+          CALL QPT_first_non_finite( prob%G, MIN( n, SIZE( prob%G ) ), index )
+          IF ( index > 0 ) THEN
+            component = 'G' ; RETURN
+          END IF
+        END IF
+      END IF
+
+!  the starting point
+
+      IF ( ALLOCATED( prob%X ) ) THEN
+        CALL QPT_first_non_finite( prob%X, MIN( n, SIZE( prob%X ) ), index )
+        IF ( index > 0 ) THEN
+          component = 'X' ; RETURN
+        END IF
+      END IF
+
+!  the Hessian, or the weights and target of the least-distance objective
+
+      SELECT CASE ( prob%Hessian_kind )
+      CASE ( 0 )
+      CASE ( 1, 2 )
+        IF ( prob%Hessian_kind == 2 .AND. ALLOCATED( prob%WEIGHT ) ) THEN
+          CALL QPT_first_non_finite( prob%WEIGHT,                              &
+                                     MIN( n, SIZE( prob%WEIGHT ) ), index )
+          IF ( index > 0 ) THEN
+            component = 'WEIGHT' ; RETURN
+          END IF
+        END IF
+        IF ( prob%target_kind /= ALL_ZEROS .AND.                               &
+             prob%target_kind /= ALL_ONES .AND. ALLOCATED( prob%X0 ) ) THEN
+          CALL QPT_first_non_finite( prob%X0, MIN( n, SIZE( prob%X0 ) ), index )
+          IF ( index > 0 ) THEN
+            component = 'X0' ; RETURN
+          END IF
+        END IF
+      CASE DEFAULT
+        IF ( ALLOCATED( prob%H%type ) .AND. ALLOCATED( prob%H%val ) ) THEN
+          SELECT CASE ( SMT_get( prob%H%type ) )
+          CASE ( 'COORDINATE' )
+            ne = prob%H%ne
+          CASE ( 'SPARSE_BY_ROWS', 'SPARSE_BY_COLUMNS' )
+            ne = 0
+            IF ( ALLOCATED( prob%H%ptr ) ) THEN
+              IF ( SIZE( prob%H%ptr ) > n ) ne = prob%H%ptr( n + 1 ) - 1
+            END IF
+          CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+            ne = ( n * ( n + 1 ) ) / 2
+          CASE ( 'DIAGONAL' )
+            ne = n
+          CASE ( 'SCALED_IDENTITY' )
+            ne = 1
+          CASE DEFAULT
+            ne = 0
+          END SELECT
+          CALL QPT_first_non_finite( prob%H%val,                               &
+                                     MIN( ne, SIZE( prob%H%val ) ), index )
+          IF ( index > 0 ) THEN
+            component = 'H' ; RETURN
+          END IF
+        END IF
+      END SELECT
+
+!  the Jacobian
+
+      IF ( m > 0 .AND. ALLOCATED( prob%A%type ) .AND.                          &
+           ALLOCATED( prob%A%val ) ) THEN
+        SELECT CASE ( SMT_get( prob%A%type ) )
+        CASE ( 'COORDINATE' )
+          ne = prob%A%ne
+        CASE ( 'SPARSE_BY_ROWS' )
+          ne = 0
+          IF ( ALLOCATED( prob%A%ptr ) ) THEN
+            IF ( SIZE( prob%A%ptr ) > m ) ne = prob%A%ptr( m + 1 ) - 1
+          END IF
+        CASE ( 'SPARSE_BY_COLUMNS' )
+          ne = 0
+          IF ( ALLOCATED( prob%A%ptr ) ) THEN
+            IF ( SIZE( prob%A%ptr ) > n ) ne = prob%A%ptr( n + 1 ) - 1
+          END IF
+        CASE ( 'DENSE', 'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS' )
+          ne = m * n
+        CASE DEFAULT
+          ne = 0
+        END SELECT
+        CALL QPT_first_non_finite( prob%A%val, MIN( ne, SIZE( prob%A%val ) ),  &
+                                   index )
+        IF ( index > 0 ) THEN
+          component = 'A' ; RETURN
+        END IF
+      END IF
+
+!  the bounds
+
+      IF ( ALLOCATED( prob%X_l ) ) THEN
+        CALL QPT_first_nan( prob%X_l, MIN( n, SIZE( prob%X_l ) ), index )
+        IF ( index > 0 ) THEN
+          component = 'X_l' ; RETURN
+        END IF
+      END IF
+      IF ( ALLOCATED( prob%X_u ) ) THEN
+        CALL QPT_first_nan( prob%X_u, MIN( n, SIZE( prob%X_u ) ), index )
+        IF ( index > 0 ) THEN
+          component = 'X_u' ; RETURN
+        END IF
+      END IF
+      IF ( m > 0 .AND. ALLOCATED( prob%C_l ) ) THEN
+        CALL QPT_first_nan( prob%C_l, MIN( m, SIZE( prob%C_l ) ), index )
+        IF ( index > 0 ) THEN
+          component = 'C_l' ; RETURN
+        END IF
+      END IF
+      IF ( m > 0 .AND. ALLOCATED( prob%C_u ) ) THEN
+        CALL QPT_first_nan( prob%C_u, MIN( m, SIZE( prob%C_u ) ), index )
+        IF ( index > 0 ) THEN
+          component = 'C_u' ; RETURN
+        END IF
+      END IF
+      RETURN
+
+!  End of subroutine QPT_find_non_finite
+
+      END SUBROUTINE QPT_find_non_finite
+
+!===============================================================================
+
+      SUBROUTINE QPT_first_non_finite( v, n, index )
+
+!  Find the index of the first of the values v(1:n) that is not finite,
+!  or 0 if they are all finite
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
+      REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: v
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: index
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i
+
+      DO i = 1, n
+        IF ( .NOT. IEEE_IS_FINITE( v( i ) ) ) THEN
+          index = i ; RETURN
+        END IF
+      END DO
+      index = 0
+      RETURN
+
+!  End of subroutine QPT_first_non_finite
+
+      END SUBROUTINE QPT_first_non_finite
+
+!===============================================================================
+
+      SUBROUTINE QPT_first_nan( v, n, index )
+
+!  Find the index of the first of the values v(1:n) that is NaN, or 0 if
+!  there are none
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
+      REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: v
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: index
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i
+
+      DO i = 1, n
+        IF ( IEEE_IS_NAN( v( i ) ) ) THEN
+          index = i ; RETURN
+        END IF
+      END DO
+      index = 0
+      RETURN
+
+!  End of subroutine QPT_first_nan
+
+      END SUBROUTINE QPT_first_nan
 
 !===============================================================================
 
