@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:39 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -83,6 +83,8 @@
 !  Scalars
 
       INTEGER ( KIND = ip_ ) :: i, j, l, nea, n, m, ir, ic, la, liw, iores
+      INTEGER ( KIND = ip_ ) :: bad_index
+      CHARACTER ( LEN = 6 ) :: bad_component
       INTEGER ( KIND = ip_ ) :: smt_stat, status
 !     INTEGER ( KIND = ip_ ) :: np1, npm
       INTEGER ( KIND = ip_ ) :: mfixed, mdegen, nfixed, ndegen, mequal, mredun
@@ -523,6 +525,23 @@
 !WRITE( rfiledevice, "(A10, I8, 1X, I8 )" ) pname, n, m
 !CLOSE( rfiledevice )
 !STOP
+      END IF
+
+!  Check that the problem data are finite, and skip the solve if not
+
+      CALL QPT_find_non_finite( prob, bad_component, bad_index )
+      IF ( bad_component /= ' ' ) THEN
+        WRITE( out, "( /, ' The problem data ', A, ' (entry ', I0, ')',        &
+      &   ' are not finite, so the solve is skipped' )" )                      &
+          TRIM( bad_component ), bad_index
+        status = GALAHAD_error_evaluation
+        IF ( write_result_summary ) THEN
+          BACKSPACE( rfiledevice )
+          WRITE( rfiledevice, "( A10, ' non-finite ', A, ', status ', I0 )" )  &
+            pname, TRIM( bad_component ), status
+          CLOSE( rfiledevice )
+        END IF
+        GO TO 900
       END IF
 
 !     SCALE_control%print_level = DLP_control%print_level
@@ -1062,6 +1081,7 @@
 !        WRITE( out, 2100 ) ( RES( i ), i = MAX( j + 1, npm - 11 ), npm )
 !     END IF
 !     DEALLOCATE( RES )
+ 900  CONTINUE
       DEALLOCATE( VNAME, CNAME, C )
       IF ( is_specfile ) CLOSE( input_specfile )
 
