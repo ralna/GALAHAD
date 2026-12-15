@@ -1,7 +1,4 @@
 MAIN
-! write-problem-data                                no
-! problem-data-file-name                            SNLS.data
-! problem-data-file-device                          26
 ! print-full-solution                               no
 ! write-solution                                    yes
 ! solution-file-name                                SNLSSOL.d

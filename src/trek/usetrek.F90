@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-10-29 AT 08:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:08 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -106,7 +106,6 @@
      INTEGER ( KIND = ip_ ) :: gltr_rfiledevice = 49
      INTEGER ( KIND = ip_ ) :: gltr_sfiledevice = 64
      LOGICAL :: fulsol = .FALSE.
-     LOGICAL :: write_problem_data   = .FALSE.
      LOGICAL :: write_solution       = .FALSE.
 !    LOGICAL :: write_result_summary = .FALSE.
      LOGICAL :: write_result_summary = .TRUE.
@@ -147,7 +146,6 @@
 
 !   define the keywords
 
-       spec( 1 )%keyword = 'write-problem-data'
        spec( 2 )%keyword = 'write-result-summary'
        spec( 3 )%keyword = 'trek-result-summary-file-name'
        spec( 4 )%keyword = 'trek-result-summary-file-device'
@@ -176,7 +174,6 @@
 
 !   interpret the result
 
-       CALL SPECFILE_assign_logical( spec( 1 ), write_problem_data, errout )
        CALL SPECFILE_assign_logical( spec( 2 ), write_result_summary, errout )
        CALL SPECFILE_assign_string ( spec( 3 ), trek_rfilename, errout )
        CALL SPECFILE_assign_integer( spec( 4 ), trek_rfiledevice, errout )

@@ -1,5 +1,4 @@
 MAIN
-! write-problem-data                                no
 ! write-result-summary                              yes
 ! dps-result-summary-file-name                      DPSRES.d
 ! dps-result-summary-file-device                    47
