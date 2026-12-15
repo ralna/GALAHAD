@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
 
 #include "galahad_modules.h"
 
@@ -1791,7 +1791,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -1824,7 +1825,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE IF ( prob%Hessian_kind == 1 ) THEN
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -1859,7 +1861,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -1892,7 +1895,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE IF ( prob%Hessian_kind == 2 ) THEN
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -1927,7 +1931,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -1961,7 +1966,8 @@ MODULE GALAHAD_CDQP_precision
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -1999,7 +2005,8 @@ MODULE GALAHAD_CDQP_precision
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2035,7 +2042,8 @@ MODULE GALAHAD_CDQP_precision
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         ELSE
           IF ( lbfgs ) THEN
@@ -2072,7 +2080,8 @@ MODULE GALAHAD_CDQP_precision
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2108,7 +2117,8 @@ MODULE GALAHAD_CDQP_precision
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         END IF
       END IF

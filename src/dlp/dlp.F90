@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
 
 #include "galahad_modules.h"
 
@@ -60,7 +60,8 @@
       USE GALAHAD_GLTR_precision
       USE GALAHAD_NORMS_precision, ONLY: TWO_norm
       USE GALAHAD_CQP_precision, ONLY: CQP_control_type, CQP_inform_type,      &
-                                       CQP_pounce_multipliers
+                                       CQP_pounce_multipliers,                 &
+                                       CQP_pounce_terminate
       USE GALAHAD_DQP_precision, DLP_control_type => DQP_control_type,         &
                                  DLP_time_type => DQP_time_type,               &
                                  DLP_inform_type => DQP_inform_type
@@ -68,7 +69,8 @@
 
       PRIVATE
       PUBLIC :: DLP_initialize, DLP_read_specfile, DLP_solve,                  &
-                DLP_next_perturbation, DLP_pounce, DLP_terminate,              &
+                DLP_next_perturbation, DLP_pounce, DLP_pounce_terminate,       &
+                DLP_terminate,                                                 &
                 QPT_problem_type,                                              &
                 SMT_type, SMT_put, SMT_get, DLP_Ax, DLP_data_type,             &
                 DLP_dims_type, DLP_control_type, DLP_time_type, DLP_inform_type
@@ -124,6 +126,25 @@
       REAL ( KIND = rp_ ), PARAMETER :: beta_search = half
       REAL ( KIND = rp_ ), PARAMETER :: mu_search = 0.1_rp_
       REAL ( KIND = rp_ ), PARAMETER :: obj_unbounded = - epsmch ** ( - 2 )
+
+!-------------------------------------------------
+!  D e r i v e d   t y p e   d e f i n i t i o n s
+!-------------------------------------------------
+
+!  workspace for DLP_pounce. This is held in the component dlp_pounce (of
+!  CLASS(*), as QPD lies below DLP) of the data structure, rather than as
+!  local variables, so that the large SLS and CQP structures are not put on
+!  the stack. cqp_pounce is the workspace for CQP_pounce_multipliers
+
+      TYPE, PUBLIC :: DLP_pounce_data_type
+        TYPE ( SMT_type ) :: K_pounce
+        TYPE ( SLS_data_type ) :: sls_data
+        TYPE ( SLS_control_type ) :: sls_control
+        TYPE ( SLS_inform_type ) :: sls_inform
+        TYPE ( CQP_control_type ) :: cqp_control
+        TYPE ( CQP_inform_type ) :: cqp_inform
+        CLASS ( * ), ALLOCATABLE :: cqp_pounce
+      END TYPE DLP_pounce_data_type
 
     CONTAINS
 
@@ -1173,7 +1194,8 @@
                              prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
                              prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
                              prob%C, prob%gradient_kind, C_stat, X_stat,       &
-                             dqp_control, inform, pounced, G = prob%G )
+                             data%dlp_pounce, dqp_control, inform, pounced,    &
+                             G = prob%G )
 
 !  otherwise, recover the active set from DQP's internal record of it
 
@@ -1207,7 +1229,8 @@
                              prob%A%col, prob%A%ptr, prob%C_l, prob%C_u,       &
                              prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
                              prob%C, prob%gradient_kind, C_stat_pounce,        &
-                             X_stat_pounce, dqp_control, inform, pounced,      &
+                             X_stat_pounce, data%dlp_pounce, dqp_control,      &
+                             inform, pounced,                                  &
                              G = prob%G )
             DEALLOCATE( C_stat_pounce, X_stat_pounce,                          &
                         STAT = inform%alloc_status )
@@ -1469,6 +1492,12 @@
 
       CALL DQP_terminate( data, control, inform )
 
+!  deallocate the workspace used when pouncing
+
+      CALL DLP_pounce_terminate( data%dlp_pounce, inform%status,               &
+                                 inform%alloc_status )
+      IF ( inform%status /= GALAHAD_ok )                                       &
+        inform%bad_alloc = 'dlp: data%dlp_pounce'
       RETURN
 
 !  End of subroutine DLP_terminate
@@ -2292,11 +2321,150 @@
 
       END SUBROUTINE DLP_next_perturbation
 
-!-*-*-*-*-*-*-*-*-   D L P _ P O U N C E   S U B R O U T I N E   -*-*-*-*-*-*-*-
+!-*-*-*-*-*-*-*-    D L P _ P O U N C E   S U B R O U T I N E    -*-*-*-*-*-*-*-
 
       SUBROUTINE DLP_pounce( n, m, dims, A_val, A_col, A_ptr, C_l, C_u,        &
                              X_l, X_u, X, Y, Z, C, gradient_kind, C_stat,      &
-                             X_stat, control, inform, optimal, G )
+                             X_stat, pounce_data, control, inform, optimal, G )
+
+!  Try to find the solution of the LP directly from an approximate solution
+!  of the perturbed LP and its active set, as described in DLP_pounce_main.
+!  The workspace required is held in pounce_data, which is allocated (as a
+!  DLP_pounce_data_type) on first use
+
+!  Arguments:
+
+!  pounce_data is the workspace, which should be the component dlp_pounce of
+!   the data structure. It is allocated if it is not already, and should be
+!   deallocated by DLP_pounce_terminate
+!  the remaining arguments are as for DLP_pounce_main
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m, gradient_kind
+      TYPE ( DLP_dims_type ), INTENT( IN ) :: dims
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( m + 1 ) :: A_ptr
+      INTEGER ( KIND = ip_ ), INTENT( IN ), DIMENSION( A_ptr( m + 1 ) - 1 ) :: &
+                                            A_col
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( A_ptr( m + 1 ) - 1 ) ::    &
+                                         A_val
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( m ) :: C_l, C_u
+      REAL ( KIND = rp_ ), INTENT( IN ), DIMENSION( n ) :: X_l, X_u
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( n ) :: X, Z
+      REAL ( KIND = rp_ ), INTENT( INOUT ), DIMENSION( m ) :: Y, C
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( m ) :: C_stat
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( n ) :: X_stat
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      TYPE ( DLP_control_type ), INTENT( IN ) :: control
+      TYPE ( DLP_inform_type ), INTENT( INOUT ) :: inform
+      LOGICAL, INTENT( OUT ) :: optimal
+      REAL ( KIND = rp_ ), INTENT( IN ), OPTIONAL, DIMENSION( n ) :: G
+
+      optimal = .FALSE.
+
+!  allocate the workspace if necessary
+
+      IF ( .NOT. ALLOCATED( pounce_data ) ) THEN
+        CALL DLP_pounce_allocate( pounce_data, inform%alloc_status )
+        IF ( inform%alloc_status /= 0 ) THEN
+          inform%status = GALAHAD_error_allocate
+          inform%bad_alloc = 'dlp: data%dlp_pounce'
+          RETURN
+        END IF
+      END IF
+
+!  pounce
+
+      SELECT TYPE ( pounce_data )
+      TYPE IS ( DLP_pounce_data_type )
+        CALL DLP_pounce_main( n, m, dims, A_val, A_col, A_ptr, C_l, C_u,       &
+                              X_l, X_u, X, Y, Z, C, gradient_kind, C_stat,     &
+                              X_stat, pounce_data%K_pounce,                    &
+                              pounce_data%sls_data, pounce_data%sls_control,   &
+                              pounce_data%sls_inform, pounce_data%cqp_control, &
+                              pounce_data%cqp_inform, pounce_data%cqp_pounce,  &
+                              control, inform, optimal, G = G )
+      END SELECT
+      RETURN
+
+!  end of subroutine DLP_pounce
+
+      END SUBROUTINE DLP_pounce
+
+!-*-*-*-   D L P _ P O U N C E _ A L L O C A T E   S U B R O U T I N E   -*-*-*-
+
+      SUBROUTINE DLP_pounce_allocate( pounce_data, alloc_status )
+!GCC$ ATTRIBUTES NOINLINE :: DLP_pounce_allocate
+
+!  Allocate pounce_data as a DLP_pounce_data_type. gfortran builds a default-
+!  initialized copy of the type on the stack to do so, and this is kept in a
+!  separate (not inlined) procedure so that the copy only occupies the stack
+!  while the allocation takes place
+
+!  Dummy arguments
+
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: alloc_status
+
+      ALLOCATE( DLP_pounce_data_type :: pounce_data, STAT = alloc_status )
+      RETURN
+
+!  end of subroutine DLP_pounce_allocate
+
+      END SUBROUTINE DLP_pounce_allocate
+
+!-*-*-    D L P _ P O U N C E _ T E R M I N A T E   S U B R O U T I N E    -*-*-
+
+      SUBROUTINE DLP_pounce_terminate( pounce_data, status, alloc_status )
+
+!  Deallocate the workspace pounce_data used by DLP_pounce
+
+!  Arguments:
+
+!  pounce_data is the workspace, which should be the component dlp_pounce of
+!   the data structure
+!  status is set to GALAHAD_ok if the deallocation succeeds, and to
+!   GALAHAD_error_deallocate otherwise
+!  alloc_status is the status returned by the last deallocation
+
+!  Dummy arguments
+
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: pounce_data
+      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status, alloc_status
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: dstat
+
+      status = GALAHAD_ok ; alloc_status = 0
+      IF ( .NOT. ALLOCATED( pounce_data ) ) RETURN
+
+!  SLS and K_pounce are normally cleared after each use, but make sure
+
+      SELECT TYPE ( pounce_data )
+      TYPE IS ( DLP_pounce_data_type )
+        CALL SLS_terminate( pounce_data%sls_data, pounce_data%sls_control,     &
+                            pounce_data%sls_inform )
+        CALL SPACE_dealloc_smt_type( pounce_data%K_pounce, dstat, alloc_status )
+        CALL CQP_pounce_terminate( pounce_data%cqp_pounce, status,             &
+                                   alloc_status )
+        IF ( status /= GALAHAD_ok ) RETURN
+      END SELECT
+      DEALLOCATE( pounce_data, STAT = alloc_status )
+      IF ( alloc_status /= 0 ) status = GALAHAD_error_deallocate
+      RETURN
+
+!  end of subroutine DLP_pounce_terminate
+
+      END SUBROUTINE DLP_pounce_terminate
+
+!-*-*-*-*-*-*-*-*-   D L P _ P O U N C E   S U B R O U T I N E   -*-*-*-*-*-*-*-
+
+      SUBROUTINE DLP_pounce_main( n, m, dims, A_val, A_col, A_ptr, C_l, C_u,   &
+                                  X_l, X_u, X, Y, Z, C, gradient_kind, C_stat, &
+                                  X_stat, K_pounce, sls_data, sls_control,     &
+                                  sls_inform, cqp_control, cqp_inform,         &
+                                  cqp_pounce, control, inform, optimal, G )
 
 ! =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
 !
@@ -2360,6 +2528,13 @@
       TYPE ( DLP_inform_type ), INTENT( INOUT ) :: inform
       LOGICAL, INTENT( OUT ) :: optimal
       REAL ( KIND = rp_ ), INTENT( IN ), OPTIONAL, DIMENSION( n ) :: G
+      TYPE ( SMT_type ), INTENT( INOUT ) :: K_pounce
+      TYPE ( SLS_data_type ), INTENT( INOUT ) :: sls_data
+      TYPE ( SLS_control_type ), INTENT( INOUT ) :: sls_control
+      TYPE ( SLS_inform_type ), INTENT( INOUT ) :: sls_inform
+      TYPE ( CQP_control_type ), INTENT( INOUT ) :: cqp_control
+      TYPE ( CQP_inform_type ), INTENT( INOUT ) :: cqp_inform
+      CLASS ( * ), ALLOCATABLE, INTENT( INOUT ) :: cqp_pounce
 
 !  Local variables
 
@@ -2371,12 +2546,6 @@
       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_stat_p, FREE
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_p, C_p, Y_p, Z_p
       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: GRAD, SOL
-      TYPE ( SMT_type ) :: K_pounce
-      TYPE ( SLS_data_type ) :: sls_data
-      TYPE ( SLS_control_type ) :: sls_control
-      TYPE ( SLS_inform_type ) :: sls_inform
-      TYPE ( CQP_control_type ) :: cqp_control
-      TYPE ( CQP_inform_type ) :: cqp_inform
 
 !  the relative tolerances used to identify constraints and bounds that lie
 !  on their bounds, and to accept the stationarity residual (as for CQP's
@@ -2585,7 +2754,8 @@
       CALL CQP_pounce_multipliers( n, m, A_val, A_col, A_ptr, C_l, C_u,        &
                                    X_l, X_u, C_stat_p, X_stat_p, GRAD, Y, Z,   &
                                    Y_p, Z_p, tol_stat * ( one + g_max ),       &
-                                   cqp_control, cqp_inform, success )
+                                   cqp_pounce, cqp_control, cqp_inform,        &
+                                   success )
       IF ( cqp_inform%status /= GALAHAD_ok ) THEN
         inform%status = cqp_inform%status
         inform%alloc_status = cqp_inform%alloc_status
@@ -2627,9 +2797,9 @@
         DEALLOCATE( K_pounce%type, STAT = alloc_status )
       RETURN
 
-!  end of subroutine DLP_pounce
+!  end of subroutine DLP_pounce_main
 
-      END SUBROUTINE DLP_pounce
+      END SUBROUTINE DLP_pounce_main
 
 !  end of module DLP
 
