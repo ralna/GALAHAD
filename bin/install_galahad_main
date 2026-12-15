@@ -6,7 +6,7 @@
 # syntax: install_galahad_main
 
 # N. Gould, D. Orban & Ph. Toint
-# ( Last modified on 5th July 2026 at 10:45 GMT )
+# ( Last modified on 15th December 2026 at 09:05 GMT )
 
 #  function to create missing symblic links
 
@@ -642,13 +642,15 @@ echo 'MUMPS="'$MUMPS'"'                                            >> $SYSFILE
 echo 'UMFPACK="'$UMFPACK'"'                                        >> $SYSFILE
 echo 'BPMPD="'$BPMPD'"'                                            >> $SYSFILE
 echo 'BQPD="'$BQPD'"'                                              >> $SYSFILE
+echo 'CLARABELINCLUDE="'$CLARABELINCLUDE'"'                        >> $SYSFILE
+echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'HIGHS="'$HIGHS'"'                                            >> $SYSFILE
 echo 'NAGLIB="'$NAGLIB'"'                                          >> $SYSFILE
 echo 'OSQP="'$OSQP'"'                                              >> $SYSFILE
+echo 'QPALMINCLUDE=""'                                             >> $SYSFILE
 echo 'QPALM="'$QPALM'"'                                            >> $SYSFILE
+echo 'QPALMINCLUDE="'$QPALMINCLUDE'"'                              >> $SYSFILE
 echo 'QPOASES="'$QPOASES'"'                                        >> $SYSFILE
-echo 'CLARABELINCLUDE="'$CLARABELINCLUDE'"'                        >> $SYSFILE
-echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'SCS="'$SCS'"'                                                >> $SYSFILE
 echo 'PLPLOT="'$PLPLOT'"'                                          >> $SYSFILE
 
@@ -856,6 +858,11 @@ echo '#  -- BQPD --'                                               >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'BQPD = '$BQPD                                                >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
+echo '#  -- CLARABEL -- (see src/external/clarabel/README.clarabel)' >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'CLARABELINCLUDE = '$CLARABELINCLUDE                          >> $MAKEFILE
+echo 'CLARABEL = '$CLARABEL                                        >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
 echo '#  --  HIGHS --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'HIGHS = '$HIGHS                                              >> $MAKEFILE
@@ -876,11 +883,6 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  -- QPOASES --'                                            >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'QPOASES = '$QPOASES                                          >> $MAKEFILE
-echo ' '                                                           >> $MAKEFILE
-echo '#  -- CLARABEL -- (see src/external/clarabel/README.clarabel)' >> $MAKEFILE
-echo ' '                                                           >> $MAKEFILE
-echo 'CLARABELINCLUDE = '$CLARABELINCLUDE                          >> $MAKEFILE
-echo 'CLARABEL = '$CLARABEL                                        >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- SCS -- (see src/external/scs/README.scs)'              >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
