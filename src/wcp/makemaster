@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for the GALAHAD WCP package
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2023-05-11
+#  This version: 2026-12-15
 
 #  include standard GALAHAD makefile defaults before package-specifics
 
@@ -45,7 +45,7 @@ PYDEPENDS =
 
 #  auxililiary packages that are needed for tests (prepend with make_)
 
-TESTDEPS = make_presolve
+TESTDEPS =
 
 #  tests to be performed (preprend with test_)
 
