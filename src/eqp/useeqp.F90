@@ -19,6 +19,7 @@
       USE CUTEST_INTERFACE_precision
       USE GALAHAD_CLOCK
       USE GALAHAD_QPT_precision
+      USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_evaluation
       USE GALAHAD_EQP_precision
       USE GALAHAD_SPECFILE_precision
       USE GALAHAD_STRING, ONLY: STRING_upper_word
@@ -71,6 +72,8 @@
 
       INTEGER ( KIND = ip_ ) :: n, m, neh, nea, A_ne, H_ne
       INTEGER ( KIND = ip_ ) :: la, lh, iores, i, j, k, l, ir, ic
+      INTEGER ( KIND = ip_ ) :: bad_index
+      CHARACTER ( LEN = 6 ) :: bad_component
 !     INTEGER ( KIND = ip_ ) :: np1, npm
 !     INTEGER ( KIND = ip_ ) :: factorization_integer, factorization_real
       INTEGER ( KIND = ip_ ) :: status, cutest_status, alloc_stat, smt_stat
@@ -465,6 +468,24 @@
         WRITE( rfiledevice, "( /, ' Problem ', ( 20A ) )" ) pname
       END IF
 
+!  Check that the problem data are finite, and skip the solve if not
+
+      CALL QPT_find_non_finite( prob, bad_component, bad_index )
+      IF ( bad_component /= ' ' ) THEN
+        WRITE( out, "( /, ' The problem data ', A, ' (entry ', I0, ')',        &
+      &   ' are not finite, so the solve is skipped' )" )                      &
+          TRIM( bad_component ), bad_index
+        status = GALAHAD_error_evaluation
+        IF ( write_result_summary ) THEN
+          BACKSPACE( rfiledevice )
+          WRITE( rfiledevice, "( A10, ' non-finite ', A, ', status ', I0 )" )  &
+            pname, TRIM( bad_component ), status
+          CLOSE( rfiledevice )
+        END IF
+        DEALLOCATE( VNAME, CNAME )
+        GO TO 900
+      END IF
+
 !  If required, open files for the results
 
       IF ( write_1line_summary ) THEN
@@ -647,6 +668,7 @@
          EQP_inform%time%clock_factorize + EQP_inform%time%clocK_solve,        &
          EQP_control%inner_stop_relative
       END IF
+ 900  CONTINUE
       IF ( is_specfile ) CLOSE( input_specfile )
 
       CALL CUTEST_cterminate_r( cutest_status )

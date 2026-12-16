@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
 
 #include "galahad_modules.h"
 
@@ -58,7 +58,7 @@
       USE GALAHAD_DQP_precision
       USE GALAHAD_DLP_precision, ONLY: DLP_control_type, DLP_read_specfile,    &
                                        DLP_next_perturbation, DLP_pounce,      &
-                                       DLP_initialize
+                                       DLP_initialize, DLP_pounce_terminate
       USE GALAHAD_RPD_precision, ONLY: RPD_inform_type,                        &
                                        RPD_write_qp_problem_data
       USE GALAHAD_ROOTS_precision, ONLY: ROOTS_terminate
@@ -2035,7 +2035,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2070,7 +2071,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         ELSE
           IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2105,7 +2107,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2139,7 +2142,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         END IF
       ELSE IF ( prob%Hessian_kind == 1 ) THEN
@@ -2174,7 +2178,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -2207,7 +2212,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE IF ( prob%Hessian_kind == 2 ) THEN
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2242,7 +2248,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         ELSE
           CALL CQP_solve_main( data%dims, prob%n, prob%m,                      &
                                prob%A%val, prob%A%col, prob%A%ptr,             &
@@ -2276,7 +2283,8 @@
                                H_free = data%H_free, A_active = data%A_active, &
                                X_free = data%X_free,                           &
                                SOL_pounce = data%SOL_pounce,                   &
-                               SBLS_pounce_data = data%SBLS_pounce_data )
+                               SBLS_pounce_data = data%SBLS_pounce_data,       &
+                               pounce_data = data%cqp_pounce )
         END IF
       ELSE
         IF ( prob%gradient_kind == 0 .OR. prob%gradient_kind == 1 ) THEN
@@ -2314,7 +2322,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2350,7 +2359,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         ELSE
           IF ( lbfgs ) THEN
@@ -2387,7 +2397,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           ELSE
             CALL CQP_solve_main( data%dims, prob%n, prob%m,                    &
                                  prob%A%val, prob%A%col, prob%A%ptr,           &
@@ -2423,7 +2434,8 @@
                                  A_active = data%A_active,                     &
                                  X_free = data%X_free,                         &
                                  SOL_pounce = data%SOL_pounce,                 &
-                                 SBLS_pounce_data = data%SBLS_pounce_data )
+                                 SBLS_pounce_data = data%SBLS_pounce_data,     &
+                                 pounce_data = data%cqp_pounce )
           END IF
         END IF
       END IF
@@ -3050,7 +3062,8 @@ H_loop: DO i = 1, prob%n
                              prob%X_l, prob%X_u, prob%X, prob%Y, prob%Z,       &
                              prob%C, prob%gradient_kind,                       &
                              data%C_stat( : prob%m ), data%X_stat( : prob%n ), &
-                             dqp_control, inform%DQP_inform, pounced,          &
+                             data%dlp_pounce, dqp_control, inform%DQP_inform,  &
+                             pounced,                                          &
                              G = prob%G )
             IF ( inform%DQP_inform%status /= GALAHAD_ok ) EXIT
             IF ( pounced ) THEN
@@ -3761,6 +3774,17 @@ H_loop: DO i = 1, prob%n
         inform%status = inform%DQP_inform%status
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
+
+!  Deallocate the workspace used by DLP_pounce
+
+      CALL DLP_pounce_terminate( data%dlp_pounce, inform%DQP_inform%status,    &
+                                 inform%DQP_inform%alloc_status )
+      IF ( inform%DQP_inform%status /= GALAHAD_ok ) THEN
+        inform%status = inform%DQP_inform%status
+        inform%alloc_status = inform%DQP_inform%alloc_status
+        inform%bad_alloc = 'l1qp: data%dlp_pounce'
+        IF ( control%deallocate_error_fatal ) RETURN
+      END IF
 
 !  Deallocate all arrays allocated by CRO
 

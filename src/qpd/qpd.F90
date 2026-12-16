@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 08:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
 
 #include "galahad_modules.h"
 
@@ -413,6 +413,14 @@
 
        TYPE ( SMT_type ) :: H_free, A_active
        TYPE ( SBLS_data_type ) :: SBLS_pounce_data
+
+!  workspace for the pounce phases of CQP (CQP_pounce_multipliers) and DLP
+!  (DLP_pounce), allocated when first needed. Their types are defined in CQP
+!  and DLP, which lie above QPD, so they are held as unlimited polymorphic
+!  components, and are deallocated by CQP_pounce_terminate and
+!  DLP_pounce_terminate
+
+       CLASS ( * ), ALLOCATABLE :: cqp_pounce, dlp_pounce
 
 !  CLLS derived type components
 
