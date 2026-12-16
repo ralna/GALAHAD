@@ -96,7 +96,7 @@
 !  result-summary-file-device                47
 !  write-oneline-result-summary              NO
 !  result-oneline-summary-file-name          LLSRES_1line.d
-!  result-oneline-summary-file-device        47
+!  result-oneline-summary-file-device        48
 ! END RUNLLS SPECIFICATIONS
 
 !  Default values for specfile-defined parameters

@@ -99,24 +99,24 @@
 !  problem-data-file-name                   LANCELOT.data
 !  problem-data-file-device                 26
 !  random-start                             NO
-!  write-solution                           YES
+!  write-solution                           NO
 !  solution-file-name                       LANCELOTSOL.d
 !  solution-file-device                     62
 !  write-solution-vector                    NO
 !  solution-vector-file-name                LANCELOTSOLVEC.d
 !  solution-vector-file-device              63
-!  write-result-summary                     YES
+!  write-result-summary                     NO
 !  result-summary-file-name                 LANCELOTRES.d
 !  result-summary-file-device               47
 !  check-all-derivatives                    NO
-!  check-derivatives                        YES
-!  check-element-derivatives                YES
-!  check-group-derivatives                  YES
+!  check-derivatives                        NO
+!  check-element-derivatives                NO
+!  check-group-derivatives                  NO
 !  ignore-derivative-bugs                   NO
 !  ignore-element-derivative-bugs           NO
 !  ignore-group-derivative-bugs             NO
 !  get-scaling-factors                      NO
-!  scaling-print-level                      1
+!  scaling-print-level                      0
 !  use-scaling-factors                      NO
 !  use-constraint-scaling-factors           NO
 !  use-variable-scaling-factors             NO
@@ -126,7 +126,7 @@
 !  restart-data-file-name                   LANCELOTSAVE.d
 !  restart-data-file-device                 59
 !  save-data-for-restart-every              0
-!  multi-start                              0
+!  multi-start                              1
 ! END RUNLANCELOT SPECIFICATIONS
 
 !  Output file characteristics

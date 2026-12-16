@@ -8,19 +8,19 @@ MAIN
 ! compute-orthogonal-projection                     no
 ! least-squares-qp                                  F
 ! scale-problem                                     0
-! pre-solve-problem                                 no
+! pre-solve-problem                                 yes
 ! write-presolved-sif                               no
 ! presolved-sif-file-name                           PRESOLVE.SIF
 ! presolved-sif-file-device                         53
 ! write-scaled-sif                                  no
 ! scaled-sif-file-name                              SCALED.SIF
 ! scaled-sif-file-device                            58
-! solve-problem                                     no
+! solve-problem                                     yes
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! solution-file-name                                QPBSOL.d
 ! solution-file-device                              62
-! write-result-summary                              yes
+! write-result-summary                              no
 ! result-summary-file-name                          QPBRES.d
 ! result-summary-file-device                        47
 

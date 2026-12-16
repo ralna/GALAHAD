@@ -7,7 +7,7 @@ MAIN
 ! gltr-result-summary-file-name                     GLTRRES.d
 ! gltr-result-summary-file-device                   49
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! trek-solution-file-name                           TREKSOL.d
 ! trek-solution-file-device                         62
 ! trs-solution-file-name                            TRSSOL.d

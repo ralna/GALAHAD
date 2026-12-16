@@ -122,11 +122,11 @@
 !  solve-consistent-system                       NO
 !  transpose-problem                             NO
 !  preconditioner                                0
-!  mi35-size-l                                   750
-!  mi35-size-r                                   750
+!  mi35-size-l                                   20
+!  mi35-size-r                                   20
 !  mi35-scale                                    1
-!  mi35-tau1                                     0.0
-!  mi35-tau2                                     0.0
+!  mi35-tau1                                     0.001
+!  mi35-tau2                                     0.001
 !  trust-region-radius                           1.0D+20
 !  print-full-solution                           NO
 !  write-solution                                NO

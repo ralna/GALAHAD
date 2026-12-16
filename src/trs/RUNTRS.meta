@@ -5,7 +5,7 @@ MAIN
 ! ms-result-summary-file-name                       MSRES.d
 ! ms-result-summary-file-device                     48
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! trs-solution-file-name                            TRSSOL.d
 ! trs-solution-file-device                          62
 ! ms-solution-file-name                             MSSOL.d

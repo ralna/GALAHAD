@@ -127,7 +127,7 @@
 !  pre-solve-problem                         YES
 !  write-presolved-sif                       NO
 !  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 52
+!  presolved-sif-file-device                 53
 !  write-scaled-sif                          NO
 !  scaled-sif-file-name                      SCALED.SIF
 !  scaled-sif-file-device                    58

@@ -117,7 +117,7 @@
 !  pre-solve-problem                         YES
 !  write-presolved-sif                       NO
 !  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 52
+!  presolved-sif-file-device                 53
 !  solve-problem                             YES
 !  print-full-solution                       NO
 !  write-solution                            NO

@@ -108,7 +108,7 @@
 !  result-summary-file-device                47
 !  write-oneline-result-summary              NO
 !  result-oneline-summary-file-name          EQPRES_1line.d
-!  result-oneline-summary-file-device        47
+!  result-oneline-summary-file-device        48
 ! END RUNEQP SPECIFICATIONS
 
 !  Default values for specfile-defined parameters
