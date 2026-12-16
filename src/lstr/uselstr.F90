@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -64,6 +64,11 @@
 !  Dummy argument
 
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: input
+
+!  Save the local variables, so that the large derived types are not
+!  put on the stack
+
+      SAVE
 
 !  Parameters
 

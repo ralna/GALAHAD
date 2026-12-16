@@ -102,6 +102,11 @@
 
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: input
 
+!  Save the local variables, so that the large derived types are not
+!  put on the stack
+
+      SAVE
+
 !  Parameters
 
       REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
