@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 10:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:29 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_TRU_test_deck
    USE GALAHAD_USERDATA_precision
@@ -252,7 +252,17 @@
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) i, inform%status
      END IF
-     CALL CHECK_SOLUTION( i )
+
+!  the diagonalising norm (test 3) needs a linear solver that can alter the
+!  diagonal blocks of its factors, which some (e.g. PaStiX, MA86, MA87)
+!  cannot; TRU then correctly reports GALAHAD_error_alter_diagonal
+
+     IF ( i == 3 .AND. inform%status == GALAHAD_error_alter_diagonal ) THEN
+       WRITE( 6, "( ' test 3 skipped: the linear solver cannot alter',         &
+      &  ' the diagonal of its factors' )" )
+     ELSE
+       CALL CHECK_SOLUTION( i )
+     END IF
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
    END DO
