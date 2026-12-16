@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-17 AT 15:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 13:16 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -557,6 +557,41 @@
 
     END SUBROUTINE copy_inform_out
 
+!  The Fortran control, inform and full-data types are large. gfortran builds
+!  a default-initialized copy of a derived type on the stack whenever one is
+!  allocated, so the allocations are made in the following routines, whose
+!  stack is released on return, rather than in sllsb_initialize
+
+!  allocate a Fortran full-data type
+
+    SUBROUTINE allocate_full_data( fdata, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_full_data
+    TYPE ( f_sllsb_full_data_type ), POINTER :: fdata
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( fdata, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_full_data
+
+!  allocate a Fortran control type
+
+    SUBROUTINE allocate_control( fcontrol, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_control
+    TYPE ( f_sllsb_control_type ), ALLOCATABLE :: fcontrol
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( fcontrol, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_control
+
+!  allocate a Fortran inform type
+
+    SUBROUTINE allocate_inform( finform, alloc_stat )
+!GCC$ ATTRIBUTES NOINLINE :: allocate_inform
+    TYPE ( f_sllsb_inform_type ), ALLOCATABLE :: finform
+    INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
+    ALLOCATE( finform, STAT = alloc_stat )
+    RETURN
+    END SUBROUTINE allocate_inform
+
   END MODULE GALAHAD_SLLSB_precision_ciface
 
 !  -------------------------------------
@@ -565,6 +600,7 @@
 
   SUBROUTINE sllsb_initialize( cdata, ccontrol, status ) BIND( C )
   USE GALAHAD_SLLSB_precision_ciface
+  USE GALAHAD_SYMBOLS, ONLY: GALAHAD_error_allocate
   IMPLICIT NONE
 
 !  dummy arguments
@@ -575,14 +611,21 @@
 
 !  local variables
 
+  INTEGER ( KIND = ipc_ ) :: alloc_stat
   TYPE ( f_sllsb_full_data_type ), POINTER :: fdata
-  TYPE ( f_sllsb_control_type ) :: fcontrol
-  TYPE ( f_sllsb_inform_type ) :: finform
+  TYPE ( f_sllsb_control_type ), ALLOCATABLE :: fcontrol
+  TYPE ( f_sllsb_inform_type ), ALLOCATABLE :: finform
   LOGICAL :: f_indexing
 
-!  allocate fdata
+!  allocate fdata, and the large Fortran types (see allocate_full_data)
 
-  ALLOCATE( fdata ); cdata = C_LOC( fdata )
+  CALL allocate_control( fcontrol, alloc_stat )
+  IF ( alloc_stat == 0 ) CALL allocate_inform( finform, alloc_stat )
+  IF ( alloc_stat == 0 ) CALL allocate_full_data( fdata, alloc_stat )
+  IF ( alloc_stat /= 0 ) THEN
+    cdata = C_NULL_PTR ; status = GALAHAD_error_allocate ; RETURN
+  END IF
+  cdata = C_LOC( fdata )
 
 !  initialize required fortran types
 
@@ -598,6 +641,7 @@
 
   CALL copy_control_out( fcontrol, ccontrol, f_indexing )
 
+  DEALLOCATE( fcontrol, finform )
   RETURN
 
   END SUBROUTINE sllsb_initialize
