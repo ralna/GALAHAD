@@ -4,7 +4,7 @@ MAIN
 ! lqr-result-summary-file-name                      LQRRES.d
 ! lqr-result-summary-file-device                    47
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! lqr-solution-file-name                            LQRSOL.d
 ! lqr-solution-file-device                          62
 ! radius                                            1.0

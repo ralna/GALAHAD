@@ -1,20 +1,20 @@
 MAIN
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! solution-file-name                                TRUSOL.d
 ! solution-file-device                              62
 ! write-result-summary                              yes
 ! result-summary-file-name                          TRURES.d
 ! result-summary-file-device                        47
 ! check-all-derivatives                             no
-! check-derivatives                                 yes
-! check-element-derivatives                         yes
-! check-group-derivatives                           yes
+! check-derivatives                                 no
+! check-element-derivatives                         no
+! check-group-derivatives                           no
 ! ignore-derivative-bugs                            no
 ! ignore-element-derivative-bugs                    no
 ! ignore-group-derivative-bugs                      no
 ! get-scaling-factors                               no
-! scaling-print-level                               1
+! scaling-print-level                               0
 ! use-scaling-factors                               no
 ! use-constraint-scaling-factors                    no
 ! use-variable-scaling-factors                      no

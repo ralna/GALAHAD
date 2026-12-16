@@ -1,11 +1,11 @@
 MAIN
 ! write-result-summary                              yes
 ! rqs-result-summary-file-name                      RQSRES.d
-! rqs-result-summary-file-device                    49
+! rqs-result-summary-file-device                    47
 ! print-full-solution                               no
-! write-solution                                    yes
+! write-solution                                    no
 ! rqs-solution-file-name                            RQSSOL.d
-! rqs-solution-file-device                          63
+! rqs-solution-file-device                          62
 ! order                                             3.0
 ! weight                                            1.0
 
