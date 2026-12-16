@@ -205,6 +205,14 @@ if build_openmp
   if cc.get_id() == 'nvidia_hpc'
     add_global_arguments('-mp', language : 'c')
   elif cc.get_id() == 'gcc' or cc.get_id() == 'clang' or cc.get_id() == 'clang-cl'
+    # Apple clang, the default C compiler on macOS, rejects -fopenmp; stop
+    # here rather than half way through the compilation
+    if not cc.has_argument('-fopenmp')
+      error('The C compiler ' + cc.get_id() + ' ' + cc.version() +
+            ' does not support -fopenmp. Select a C compiler with OpenMP' +
+            ' support, for instance CC=gcc-15 with the Homebrew GCC on macOS,' +
+            ' or configure GALAHAD without OpenMP with -Dopenmp=false.')
+    endif
     add_global_arguments('-fopenmp', language : 'c')
   elif cc.get_id() == 'intel' or cc.get_id() == 'intel-llvm'
     add_global_arguments('-qopenmp', language : 'c')
