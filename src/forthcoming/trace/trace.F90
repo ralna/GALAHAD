@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 14:34 GMT.
 
 #include "galahad_modules.h"
 
@@ -1365,7 +1365,7 @@
      TYPE ( TRACE_control_type ), INTENT( IN ) :: control
      TYPE ( TRACE_inform_type ), INTENT( INOUT ) :: inform
      TYPE ( TRACE_data_type ), INTENT( INOUT ) :: data
-     TYPE ( GALAHAD_USERDATA_type ), INTENT( INOUT ) :: userdata
+     TYPE ( USERDATA_type ), INTENT( INOUT ) :: userdata
      OPTIONAL :: eval_F, eval_G, eval_H, eval_HPROD, eval_PREC
 
 !----------------------------------
