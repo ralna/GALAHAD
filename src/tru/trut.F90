@@ -11,10 +11,14 @@
    TYPE ( TRU_data_type ) :: data
    TYPE ( USERDATA_type ) :: userdata
    EXTERNAL :: FUN, GRAD, HESS, HESSPROD, PREC
-   INTEGER ( KIND = ip_ ) :: i, s, scratch_out
+   INTEGER ( KIND = ip_ ) :: i, s, scratch_out, failures
    logical :: alive
    REAL ( KIND = rp_ ), PARAMETER :: p = 4.0_rp_
-   REAL ( KIND = rp_ ) :: dum
+!  the minimum of the generic problem: x_1 + x_3 + p = x_2 + x_3 = 0 and
+!  cos(x_1) = - 1
+   REAL ( KIND = rp_ ), PARAMETER :: f_min = - 1.0_rp_
+   REAL ( KIND = rp_ ) :: dum, tol
+   failures = 0 ; tol = EPSILON( 1.0_rp_ ) ** 0.33_rp_
 ! start problem data
    nlp%n = 1 ; nlp%H%ne = 1                     ! dimensions
    ALLOCATE( nlp%X( nlp%n ), nlp%G( nlp%n ) )
@@ -123,6 +127,10 @@
      &     F6.1, ' status = ', I6 )" ) i, inform%iter, inform%obj, inform%status
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) s, inform%status
+     END IF
+     IF ( inform%status /= - s ) THEN
+       WRITE( 6, "( ' FAILED: expected exit status ', I0 )" ) - s
+       failures = failures + 1
      END IF
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
@@ -239,6 +247,10 @@
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     IF ( inform%status /= 0 .OR. ABS( inform%obj - f_min ) > tol ) THEN
+       WRITE( 6, "( ' FAILED: expected status 0 and objective ', F6.1 )" ) f_min
+       failures = failures + 1
+     END IF
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -337,11 +349,19 @@
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     IF ( inform%status /= 0 .OR. ABS( inform%obj - f_min ) > tol ) THEN
+       WRITE( 6, "( ' FAILED: expected status 0 and objective ', F6.1 )" ) f_min
+       failures = failures + 1
+     END IF
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
    END DO
    DEALLOCATE( nlp%X, nlp%G, nlp%H%row, nlp%H%col, nlp%H%val, nlp%H%type,      &
                userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS

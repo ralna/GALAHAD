@@ -1061,6 +1061,16 @@ endif
 # Python tests
 if build_tests and build_pythoniface and build_ciface and build_double and (not int64) and (host_system != 'windows')
 
+  # The scripts test_<package>.py only print their results; the unit tests
+  # <package>_test.py check them, and are run with pytest when it is available
+  pytest_found = run_command(py, '-c', 'import pytest',
+                             check : false).returncode() == 0
+  if not pytest_found
+    warning('pytest was not found, so the Python unit tests ' +
+            '<package>_test.py will not be run')
+  endif
+  pytest_packages = []
+
   foreach test: galahad_python_tests
     package = test[0]
     name = test[1]
@@ -1071,6 +1081,19 @@ if build_tests and build_pythoniface and build_ciface and build_double and (not 
          suite : [package, 'Python'],
          env : ['PYTHONPATH=' + py.get_install_dir()],
          is_parallel : false)
+
+    pytest_file = join_paths('src', package, 'Python', package + '_test.py')
+    if pytest_found and package not in pytest_packages and fs.exists(pytest_file)
+      pytest_packages += package
+      test(package + '_pytest',
+           py,
+           args : ['-m', 'pytest', '-q', '-p', 'no:cacheprovider',
+                   files(pytest_file)],
+           suite : [package, 'Python'],
+           env : ['PYTHONPATH=' + py.get_install_dir(),
+                  'PYTHONDONTWRITEBYTECODE=1'],
+           is_parallel : false)
+    endif
   endforeach
 endif
 
