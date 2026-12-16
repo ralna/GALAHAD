@@ -33,14 +33,14 @@ We provide a precompiled Julia interface for most platforms, please see [GALAHAD
 
 ### Precompiled Python Interface
 We provide a precompiled Python interface for Linux, macOS (Intel & Silicon), and Windows that [can be installed from PyPI](https://pypi.org/project/galahad-optrove/):
-```
+```bash
 pip install galahad-optrove
 ```
 
 ### Installation from source 
 GALAHAD can be installed from source using the [Meson build system](https://mesonbuild.com) (all commands below are to be run from the top of the source tree):
 
-```
+```bash
 meson setup builddir -Dtests=true
 meson compile -C builddir
 meson install -C builddir
@@ -78,7 +78,7 @@ This requires at least GALAHAD v5.6.0 and libHSL v2026.8.4.
 #### CUTEst Test Collection
 GALAHAD can use optimization test problems from the [CUTEst test collection](https://github.com/ralna/CUTEst/blob/master/doc/README). For example, to link GALAHAD with double precision CUTEst:
 
-```
+```bash
 meson setup builddir -Dlibcutest_path=/path/to/CUTEst/lib -Dlibcutest_modules=/path/to/CUTEst/modules -Dsingle=false
 meson compile -C builddir
 meson install -C builddir
@@ -92,7 +92,7 @@ Please follow the [instructions](https://github.com/ralna/CUTEst?tab=readme-ov-f
 
 #### C Interface
 To install the C interface using the [Meson build system](https://mesonbuild.com):
-```
+```bash
 meson setup builddir -Dciface=true
 meson compile -C builddir
 meson install -C builddir
@@ -101,7 +101,7 @@ meson test -C builddir --suite=C
 
 #### Python Interface
 To install the Python interface using the [Meson build system](https://mesonbuild.com):
-```
+```bash
 meson setup builddir -Dpythoniface=true -Dpython.install_env=auto
 meson compile -C builddir
 meson install -C builddir

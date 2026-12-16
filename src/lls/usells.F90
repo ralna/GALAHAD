@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -46,6 +46,11 @@
 
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: input
 
+!  Save the local variables, so that the large derived types are not
+!  put on the stack
+
+      SAVE
+
 !  Parameters
 
       REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
@@ -91,7 +96,7 @@
 !  result-summary-file-device                47
 !  write-oneline-result-summary              NO
 !  result-oneline-summary-file-name          LLSRES_1line.d
-!  result-oneline-summary-file-device        47
+!  result-oneline-summary-file-device        48
 ! END RUNLLS SPECIFICATIONS
 
 !  Default values for specfile-defined parameters
