@@ -1362,6 +1362,8 @@
 !     END IF
 !     DEALLOCATE( RES )
 
+ 900  CONTINUE
+
 !  Deallocate the arrays. Some are only allocated when they are needed, and
 !  prob%X0 may already have been deallocated, so check each in turn (a single
 !  DEALLOCATE statement stops at the first array that is not allocated)
