@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 4.3 - 2024-02-02 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:06 GMT.
 
 #include "galahad_modules.h"
 
@@ -713,6 +713,18 @@
    USE GALAHAD_KINDS_precision
    USE LANCELOTST_precision
    IMPLICIT NONE
+
+!  a name for the alive file that differs between the precisions, as the tests
+!  of the different precisions may run at the same time in the same directory,
+!  and some of them delete the file
+
+#ifdef REAL_32
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_lancelotst_s.d'
+#elif defined( REAL_128 )
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_lancelotst_q.d'
+#else
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_lancelotst_d.d'
+#endif
    REAL ( KIND = rp_ ), PARAMETER :: infinity = 10.0_rp_ ** 20
    TYPE ( LANCELOT_control_type ) :: control
    TYPE ( LANCELOT_inform_type ) :: info
@@ -818,6 +830,7 @@
 !  problem data complete
 
      CALL LANCELOT_initialize( data, control )  ! Initialize control parameters
+     control%alive_file = alive_file
 !    control%maxit = 100 ; control%out = 6 ; control%print_level = 1
 !    control%maxit = 100 ; control%out = 6 ; control%print_level = 6
      control%stopg = 0.00001_rp_ ; control%stopc = 0.00001_rp_
@@ -975,6 +988,7 @@
 !  problem data complete
 
      CALL LANCELOT_initialize( data, control )  ! Initialize control parameters
+     control%alive_file = alive_file
 !    control%maxit = 100 ; control%out = 6 ; control%print_level = 1
 !    control%maxit = 100 ; control%out = 6 ; control%print_level = 6
      control%stopg = EPSILON( 1.0_rp_ ) ** 0.333
@@ -1175,6 +1189,7 @@
 !  problem data complete
 
      CALL LANCELOT_initialize( data, control )  ! Initialize control parameters
+     control%alive_file = alive_file
      IF ( class == 3 ) THEN
        control%maxit = 100 ; control%out = 6 ! ; control%print_level = 1
      END IF

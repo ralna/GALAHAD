@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:39 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -76,6 +76,8 @@
 !  Scalars
 
       INTEGER ( KIND = ip_ ) :: n, m, ir, ic, la, lh, liw, iores, smt_stat
+      INTEGER ( KIND = ip_ ) :: bad_index
+      CHARACTER ( LEN = 6 ) :: bad_component
 !     INTEGER ( KIND = ip_ ) :: np1, npm
       INTEGER ( KIND = ip_ ) :: i, j, l, neh, nea, status
       INTEGER ( KIND = ip_ ) :: mfixed, mdegen, nfixed, ndegen, mequal, mredun
@@ -495,6 +497,23 @@
         WRITE( rfiledevice, "( A10 )" ) pname
       END IF
 
+!  Check that the problem data are finite, and skip the solve if not
+
+      CALL QPT_find_non_finite( prob, bad_component, bad_index )
+      IF ( bad_component /= ' ' ) THEN
+        WRITE( out, "( /, ' The problem data ', A, ' (entry ', I0, ')',        &
+      &   ' are not finite, so the solve is skipped' )" )                      &
+          TRIM( bad_component ), bad_index
+        status = GALAHAD_error_evaluation
+        IF ( write_result_summary ) THEN
+          BACKSPACE( rfiledevice )
+          WRITE( rfiledevice, "( A10, ' non-finite ', A, ', status ', I0 )" )  &
+            pname, TRIM( bad_component ), status
+          CLOSE( rfiledevice )
+        END IF
+        GO TO 900
+      END IF
+
       CALL QP_initialize( solver, data, QP_control, QP_inform )
       IF ( is_specfile )                                                       &
         CALL QP_read_specfile( QP_control, input_specfile )
@@ -804,6 +823,7 @@
         CLOSE( rfiledevice )
       END IF
 
+ 900  CONTINUE
       DEALLOCATE( VNAME, CNAME )
       IF ( is_specfile ) CLOSE( input_specfile )
       CALL CUTEST_cterminate_r( cutest_status )
