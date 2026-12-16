@@ -136,6 +136,13 @@ CC=icc FC=ifort meson setup builddir/pc64.lnx.ifr [options...]
 CC=icx FC=ifx meson setup builddir/pc64.lnx.ifx [options...]
 CC=nvc FC=nvfortran meson setup builddir/pc64.lnx.nvf -Dc_std=none [options...]
 ```
+
+On macOS the default C compiler is Apple clang, which does not support
+`-fopenmp`. Use the GCC compilers from Homebrew instead, for instance
+```shell
+CC=gcc-15 FC=gfortran-15 meson setup builddir [options...]
+```
+or configure GALAHAD without OpenMP with `-Dopenmp=false`.
 See https://mesonbuild.com/Reference-tables.html for supported compilers
 and linkers.
 
