@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.2 - 2025-05-04 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -60,6 +60,11 @@
       INTEGER ( KIND = ip_ ), INTENT( IN ) :: input
       LOGICAL, OPTIONAL, INTENT( IN ) :: close_input
 
+!  Save the local variables, so that the large derived types are not
+!  put on the stack
+
+      SAVE
+
 !  Parameters
 
       REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
@@ -112,7 +117,7 @@
 !  result-summary-file-name                          SBLSRES.d
 !  result-summary-file-device                        47
 !  least-squares-qp                                  NO
-!  barrier-perturbation                              1.0
+!  barrier-perturbation                              0.0
 !  add-slacks                                        NO
 ! END RUNSBLS SPECIFICATIONS
 

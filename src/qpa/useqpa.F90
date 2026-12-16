@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -70,6 +70,11 @@
 
      INTEGER ( KIND = ip_ ), INTENT( IN ) :: input
 
+!  Save the local variables, so that the large derived types are not
+!  put on the stack
+
+     SAVE
+
 !  Parameters
 
      REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
@@ -127,7 +132,7 @@
 !  pre-solve-problem                         YES
 !  write-presolved-sif                       NO
 !  presolved-sif-file-name                   PRESOLVE.SIF
-!  presolved-sif-file-device                 52
+!  presolved-sif-file-device                 53
 !  write-scaled-sif                          NO
 !  scaled-sif-file-name                      SCALED.SIF
 !  scaled-sif-file-device                    58
