@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -301,7 +301,8 @@
      IF ( is_specfile ) CLOSE( input_specfile )
      CALL UGO_terminate( data, control, inform )
      CALL CUTEST_terminate( nlp, cutest_inform, userdata )
-     DEALLOCATE( S, V, STAT = i )
+     DEALLOCATE( S, STAT = i )
+     DEALLOCATE( V, STAT = i )
      RETURN
 
 !  Non-executable statements

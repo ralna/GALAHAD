@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "galahad_elgrra.h"
@@ -1484,18 +1484,45 @@
 ! De-allocate all arrays
 
      CALL LANCELOT_terminate( data, control, inform )
-     DEALLOCATE( prob%ISTADG, prob%ISTGPA, prob%ISTADA, STAT = alloc_status )
-     DEALLOCATE( prob%GXEQX , prob%IELING, prob%ISTAEV, STAT = alloc_status )
-     DEALLOCATE( prob%ISTEPA, prob%ITYPEG, GTYPES, STAT = alloc_status )
-     DEALLOCATE( prob%ITYPEE, prob%IELVAR, prob%ICNA, STAT = alloc_status )
-     DEALLOCATE( prob%ISTADH, prob%INTVAR, IVAR, STAT = alloc_status )
-     DEALLOCATE( ICALCG, ICALCF, prob%A, prob%B, prob%X, STAT = alloc_status )
-     DEALLOCATE( prob%GPVALU, prob%EPVALU, prob%ESCALE, STAT = alloc_status )
-     DEALLOCATE( prob%GSCALE, prob%VSCALE, XT    , DGRAD , STAT = alloc_status )
-     DEALLOCATE( Q , FT, GVALS , prob%BL, prob%BU, ETYPES, STAT = alloc_status )
-     DEALLOCATE( prob%INTREP, prob%GNAMES, prob%VNAMES, STAT = alloc_status )
+     DEALLOCATE( prob%ISTADG, STAT = alloc_status )
+     DEALLOCATE( prob%ISTGPA, STAT = alloc_status )
+     DEALLOCATE( prob%ISTADA, STAT = alloc_status )
+     DEALLOCATE( prob%GXEQX, STAT = alloc_status )
+     DEALLOCATE( prob%IELING, STAT = alloc_status )
+     DEALLOCATE( prob%ISTAEV, STAT = alloc_status )
+     DEALLOCATE( prob%ISTEPA, STAT = alloc_status )
+     DEALLOCATE( prob%ITYPEG, STAT = alloc_status )
+     DEALLOCATE( GTYPES, STAT = alloc_status )
+     DEALLOCATE( prob%ITYPEE, STAT = alloc_status )
+     DEALLOCATE( prob%IELVAR, STAT = alloc_status )
+     DEALLOCATE( prob%ICNA, STAT = alloc_status )
+     DEALLOCATE( prob%ISTADH, STAT = alloc_status )
+     DEALLOCATE( prob%INTVAR, STAT = alloc_status )
+     DEALLOCATE( IVAR, STAT = alloc_status )
+     DEALLOCATE( ICALCG, STAT = alloc_status )
+     DEALLOCATE( ICALCF, STAT = alloc_status )
+     DEALLOCATE( prob%A, STAT = alloc_status )
+     DEALLOCATE( prob%B, STAT = alloc_status )
+     DEALLOCATE( prob%X, STAT = alloc_status )
+     DEALLOCATE( prob%GPVALU, STAT = alloc_status )
+     DEALLOCATE( prob%EPVALU, STAT = alloc_status )
+     DEALLOCATE( prob%ESCALE, STAT = alloc_status )
+     DEALLOCATE( prob%GSCALE, STAT = alloc_status )
+     DEALLOCATE( prob%VSCALE, STAT = alloc_status )
+     DEALLOCATE( XT, STAT = alloc_status )
+     DEALLOCATE( DGRAD, STAT = alloc_status )
+     DEALLOCATE( Q, STAT = alloc_status )
+     DEALLOCATE( FT, STAT = alloc_status )
+     DEALLOCATE( GVALS, STAT = alloc_status )
+     DEALLOCATE( prob%BL, STAT = alloc_status )
+     DEALLOCATE( prob%BU, STAT = alloc_status )
+     DEALLOCATE( ETYPES, STAT = alloc_status )
+     DEALLOCATE( prob%INTREP, STAT = alloc_status )
+     DEALLOCATE( prob%GNAMES, STAT = alloc_status )
+     DEALLOCATE( prob%VNAMES, STAT = alloc_status )
      IF ( ialgor > 1 ) THEN
-       DEALLOCATE( prob%Y, prob%C, STAT = alloc_status )
+       DEALLOCATE( prob%Y, STAT = alloc_status )
+       DEALLOCATE( prob%C, STAT = alloc_status )
        DEALLOCATE( prob%KNDOFG, STAT = alloc_status )
      END IF
 
