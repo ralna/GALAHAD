@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-11-23 AT 15:35 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 10:27 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_TRU_test_deck
    USE GALAHAD_USERDATA_precision
@@ -11,10 +11,19 @@
    TYPE ( TRU_data_type ) :: data
    TYPE ( USERDATA_type ) :: userdata
    EXTERNAL :: FUN, GRAD, HESS, HESSPROD, PREC
-   INTEGER ( KIND = ip_ ) :: i, s, scratch_out
+   INTEGER ( KIND = ip_ ) :: i, s, scratch_out, failures
    logical :: alive
    REAL ( KIND = rp_ ), PARAMETER :: p = 4.0_rp_
+!  every local minimizer of the generic problem has x_1 + x_3 + p =
+!  x_2 + x_3 = 0 and cos(x_1) = - 1, and so the same objective value f_min
+   REAL ( KIND = rp_ ), PARAMETER :: f_min = - 1.0_rp_
+!  TRU stops once ||g|| <= stop_g = MAX( control%stop_g_absolute,
+!  control%stop_g_relative * ||g_0|| ). Near a minimizer the error in f is
+!  then of order stop_g ** 2 times the inverse curvature, so a modest
+!  multiple of stop_g bounds it in every precision
+   REAL ( KIND = rp_ ), PARAMETER :: obj_tol_factor = 10.0_rp_
    REAL ( KIND = rp_ ) :: dum
+   failures = 0
 ! start problem data
    nlp%n = 1 ; nlp%H%ne = 1                     ! dimensions
    ALLOCATE( nlp%X( nlp%n ), nlp%G( nlp%n ) )
@@ -123,6 +132,10 @@
      &     F6.1, ' status = ', I6 )" ) i, inform%iter, inform%obj, inform%status
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) s, inform%status
+     END IF
+     IF ( inform%status /= - s ) THEN
+       WRITE( 6, "( ' FAILED: expected exit status ', I0 )" ) - s
+       failures = failures + 1
      END IF
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
@@ -239,6 +252,7 @@
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     CALL CHECK_SOLUTION( i )
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -337,14 +351,46 @@
      ELSE
        WRITE( 6, "( I2, ': TRU_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     CALL CHECK_SOLUTION( i )
 
      CALL TRU_terminate( data, control, inform )  ! delete internal workspace
    END DO
    DEALLOCATE( nlp%X, nlp%G, nlp%H%row, nlp%H%col, nlp%H%val, nlp%H%type,      &
                userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!  check that solve i converged: the exit status is 0, the first-order
+!  optimality condition holds to the accuracy TRU was asked for, and the
+!  objective agrees with f_min to within a multiple of that accuracy (this
+!  last test is valid only because every local minimizer of the generic
+!  problem has the same objective value). data%stop_g is the gradient
+!  threshold TRU applied, and must be read before TRU_terminate
+
+     SUBROUTINE CHECK_SOLUTION( i )
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: i
+     IF ( inform%status /= 0 ) THEN
+       WRITE( 6, "( ' FAILED: test ', I0, ' exit status ', I0,                 &
+      &  ', expected 0' )" ) i, inform%status
+       failures = failures + 1
+     ELSE IF ( inform%norm_g > data%stop_g ) THEN
+       WRITE( 6, "( ' FAILED: test ', I0, ' ||g|| = ', ES10.2,                 &
+      &  ' exceeds the stopping threshold ', ES10.2 )" )                       &
+         i, inform%norm_g, data%stop_g
+       failures = failures + 1
+     ELSE IF ( ABS( inform%obj - f_min ) > obj_tol_factor * data%stop_g ) THEN
+       WRITE( 6, "( ' FAILED: test ', I0, ' objective ', ES12.4,               &
+      &  ' differs from ', ES12.4, ' by more than ', ES10.2 )" )               &
+         i, inform%obj, f_min, obj_tol_factor * data%stop_g
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_SOLUTION
+
      SUBROUTINE WHICH_sls( control )
      TYPE ( TRU_control_type ) :: control
 #include "galahad_sls_defaults_ls.h"
