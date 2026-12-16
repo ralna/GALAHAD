@@ -1,10 +1,22 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_TRACE_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_TRACE_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+
+!  a name for the alive file that differs between the tests and the
+!  precisions, as tests that run at the same time must not share it
+
+#ifdef REAL_32
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_tracet_s.d'
+#elif defined( REAL_128 )
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_tracet_q.d'
+#else
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_tracet_d.d'
+#endif
+
    TYPE ( NLPT_problem_type ):: nlp
    TYPE ( TRACE_control_type ) :: control
    TYPE ( TRACE_inform_type ) :: inform
@@ -61,6 +73,7 @@
      IF ( s == - GALAHAD_error_sort ) CYCLE
      IF ( s > 24 .AND. s < 40 ) CYCLE
      CALL TRACE_initialize( data, control, inform )  ! Initialize control params
+     control%alive_file = alive_file
 !    control%print_level = 1
      inform%status = 1                           ! set for initial entry
      nlp%n = 1
@@ -150,6 +163,7 @@
 
    DO i = 1, 7
      CALL TRACE_initialize( data, control, inform )  ! Initialize control params
+     control%alive_file = alive_file
 !    control%print_level = 1
      inform%status = 1                        ! set for initial entry
      nlp%X = 1.0_rp_                           ! start from one
@@ -251,6 +265,7 @@
 
    DO i = 1, 6
      CALL TRACE_initialize( data, control, inform )  ! Initialize control params
+     control%alive_file = alive_file
 !    control%print_level = 1
      inform%status = 1                          ! set for initial entry
      nlp%X = 1.0_rp_                             ! start from one
