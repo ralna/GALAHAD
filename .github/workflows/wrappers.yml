@@ -1,4 +1,4 @@
-name: Julia interface
+name: Wrappers
 on:
   push:
     branches:
@@ -11,9 +11,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Regenerate the C headers included by galahad_c.h and the Julia wrappers in
+# GALAHAD.jl with GALAHAD.jl/gen/wrapper.jl, and check both are up to date.
 jobs:
   build:
-    name: Check the Julia wrappers in GALAHAD.jl
+    name: Check galahad_c.h and the Julia wrappers in GALAHAD.jl
     runs-on: ubuntu-latest
     steps:
       - name: Checkout GALAHAD
@@ -29,13 +31,33 @@ jobs:
           version: 1
           arch: x64
 
-      - name: Regenerate the Julia wrappers
+      - name: Regenerate the C headers and the Julia wrappers
         shell: bash
         run: |
           cd GALAHAD.jl/gen
           julia --color=no --project -e 'using Pkg; Pkg.instantiate()'
           julia --color=no --project wrapper.jl
-          cd ../..
+
+      - name: Check the headers used in galahad_c.h
+        shell: bash
+        run: |
+          git diff --quiet include || {
+          echo "❌ The headers included by galahad_c.h are out of date. ❌";
+          echo "Please run wrapper.jl in GALAHAD.jl/gen to regenerate them:";
+          echo "";
+          echo "cd GALAHAD.jl/gen";
+          echo "julia --project -e 'using Pkg; Pkg.instantiate()'";
+          echo "julia --project wrapper.jl";
+          echo "";
+          echo "You can also find the instructions at:";
+          echo "https://github.com/ralna/GALAHAD/blob/master/GALAHAD.jl/gen/README.md";
+          exit 1;
+          }
+
+      - name: Check the Julia wrappers
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
           git diff --quiet GALAHAD.jl || {
           echo "❌ The Julia wrappers are out of date. ❌";
           echo "Please run wrapper.jl in GALAHAD.jl/gen to regenerate them:";
@@ -48,3 +70,10 @@ jobs:
           echo "https://github.com/ralna/GALAHAD/blob/master/GALAHAD.jl/gen/README.md";
           exit 1;
           }
+
+      - name: Check galahad.h with Clang.jl
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          cd GALAHAD.jl/gen
+          julia --color=no --project -e 'include("wrapper.jl"); check_galahad_headers()'
