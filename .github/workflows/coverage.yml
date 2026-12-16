@@ -12,6 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   coverage:
     runs-on: ubuntu-latest
@@ -25,7 +28,7 @@ jobs:
         python-version: '3.11'
 
     - name: Install compilers
-      uses: fortran-lang/setup-fortran@main
+      uses: fortran-lang/setup-fortran@58ce1d6468104b254e86ec3bbf9c7107f39b73a5 # v1.11.3
       with:
         compiler: gcc
         version: 15
