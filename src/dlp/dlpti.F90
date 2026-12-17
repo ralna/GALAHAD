@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 11:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 16:22 GMT.
 
 #include "galahad_modules.h"
 
@@ -135,7 +135,16 @@
                             X_l, X_u, X, C, Y, Z, X_stat, C_stat )
        END SELECT
        CALL DLP_information( data, inform, status )
-       IF ( inform%status == GALAHAD_ok .AND.                                  &
+
+!  the linear solver chosen for the tests may not be available, or may not
+!  provide what is needed (PaStiX, for example, cannot provide the pivots)
+
+       IF ( inform%status == GALAHAD_error_unknown_solver .OR.                 &
+            inform%status == GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( A2, ' solve ', I0, ': status ', I0, ' skipped' )" )      &
+           st, solve, inform%status
+         EXIT
+       ELSE IF ( inform%status == GALAHAD_ok .AND.                             &
             ABS( inform%obj - f_opt( solve ) ) <= tol ) THEN
          WRITE( 6, "( A2, ' solve ', I0, ':', I6, ' iterations. Optimal',      &
         &  ' objective value = ', F5.2, ' status = ', I0 )" )                  &
