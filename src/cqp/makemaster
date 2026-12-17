@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for the GALAHAD CQP package
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2023-05-12
+#  This version: 2026-12-17
 
 #  include standard GALAHAD makefile defaults before package-specifics
 
@@ -46,7 +46,7 @@ PYDEPENDENCIES = make_pyiface_sbls_deps make_pyiface_sbls make_pyiface_fdc \
 
 #  other python interface packages that depend on current interface package
 
-PYDEPENDS = l1qp_pyiface
+PYDEPENDS = l1qp_pyiface qp_pyiface
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
