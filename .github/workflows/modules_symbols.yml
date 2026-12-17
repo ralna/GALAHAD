@@ -1,4 +1,4 @@
-name: Modules
+name: Modules & Symbols
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ concurrency:
 
 jobs:
   build:
-    name: GALAHAD -- Check modules
+    name: GALAHAD -- Check modules and symbols
     runs-on: ubuntu-latest
     steps:
       - name: Checkout GALAHAD
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -36,8 +36,8 @@ jobs:
       - name: Setup GALAHAD
         shell: bash
         run: |
-          meson setup builddir_int32 --buildtype=debug -Dquadruple=true -Dint64=false -Dexamples=false -Dtests=false -Dlibblas= -Dliblapack=
-          meson setup builddir_int64 --buildtype=debug -Dquadruple=true -Dint64=true -Dexamples=false -Dtests=false -Dlibblas= -Dliblapack=
+          meson setup builddir_int32 --buildtype=debug -Dquadruple=true -Dint64=false -Dexamples=false -Dtests=false -Dbinaries=true -Dlibblas= -Dliblapack=
+          meson setup builddir_int64 --buildtype=debug -Dquadruple=true -Dint64=true -Dexamples=false -Dtests=false -Dbinaries=true -Dlibblas= -Dliblapack=
 
       - name: Build GALAHAD
         shell: bash
@@ -46,10 +46,14 @@ jobs:
           meson compile -C builddir_int64
 
       - name: Install Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
           version: 1
           arch: x64
 
       - name: Check the modules
         run: julia --color=no .github/julia/check_modules.jl
+
+      - name: Check the symbols
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_symbols.jl

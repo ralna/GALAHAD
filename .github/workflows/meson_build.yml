@@ -45,10 +45,10 @@ jobs:
       INRIA_SRC: ~/inria-src
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -351,7 +351,7 @@ jobs:
       - name: Restore the SCOTCH / PaStiX sources
         id: inria-cache
         if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.INRIA_SRC }}
           key: inria-src-${{ runner.os }}-scotch-${{ env.VERSION_SCOTCH }}-pastix-${{ env.VERSION_PASTIX }}
@@ -384,7 +384,7 @@ jobs:
       # save straight away, so that the cache is kept even if a later step fails
       - name: Save the SCOTCH / PaStiX sources
         if: inputs.compiler == 'gcc' && inputs.os != 'windows-latest' && steps.inria-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ env.INRIA_SRC }}
           key: ${{ steps.inria-cache.outputs.cache-primary-key }}
@@ -632,7 +632,7 @@ jobs:
             meson compile -C builddir
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ${{ inputs.os }}_${{ inputs.compiler }}-v${{ inputs.version }}_Int${{ inputs.int }}${{ inputs.symmetric_solver && format('_SLS-{0}_DLS-{1}', inputs.symmetric_solver, inputs.definite_solver) || '' }}_meson-log.txt
@@ -643,7 +643,7 @@ jobs:
         run: |
           meson install -C builddir
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ${{ inputs.os }}_${{ inputs.compiler }}-v${{ inputs.version }}_Int${{ inputs.int }}${{ inputs.symmetric_solver && format('_SLS-{0}_DLS-{1}', inputs.symmetric_solver, inputs.definite_solver) || '' }}_install-log.txt
@@ -667,7 +667,7 @@ jobs:
           fi
           meson test -C builddir --timeout-multiplier 8
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ${{ inputs.os }}_${{ inputs.compiler }}-v${{ inputs.version }}_Int${{ inputs.int }}${{ inputs.symmetric_solver && format('_SLS-{0}_DLS-{1}', inputs.symmetric_solver, inputs.definite_solver) || '' }}_testlog.txt
@@ -675,7 +675,7 @@ jobs:
 
       - name: Install Julia
         if: (inputs.os != 'windows-latest' || inputs.compiler != 'intel')
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
 
       - name: Test GALAHAD.jl
         if: (inputs.os != 'windows-latest' || inputs.compiler != 'intel') && (inputs.sanitizers == 'false')

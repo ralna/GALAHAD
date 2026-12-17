@@ -1,0 +1,51 @@
+name: Checks
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, synchronize, reopened]
+# Cancel the runs for a pull request that are superseded by a newer push to
+# it (runs for pushes to master are never cancelled: each has its own group)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Static consistency checks of the sources, each a Julia script in .github/julia.
+# Every check runs even if an earlier one fails, so that all problems are reported.
+jobs:
+  checks:
+    name: GALAHAD -- Consistency checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GALAHAD
+        uses: actions/checkout@v7
+
+      - name: Install Julia
+        uses: julia-actions/setup-julia@v3
+        with:
+          version: 1
+          arch: x64
+
+      - name: Check copies C <---> Fortran
+        run: julia --color=no .github/julia/check_copies.jl
+
+      - name: Check that run_sif and run_qplib know every package
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_demuxers.jl
+
+      - name: Check files for Meson
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_files.jl
+
+      - name: Check headers
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_headers.jl
+
+      - name: Check the Fortran macros
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_macros.jl
+
+      - name: Check structures
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_structures.jl
