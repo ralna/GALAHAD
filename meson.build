@@ -309,6 +309,16 @@ galahad_c_tests = []
 # Python tests for the Python interfaces
 galahad_python_tests = []
 
+# Environment of every test, so that a bare "meson test" passes: the tests
+# that read the QPLIB example examples/ALLINIT.qplib find it through
+# $GALAHAD, and SSIDS (selected by default) aborts unless the OpenMP
+# variables OMP_CANCELLATION and OMP_PROC_BIND are both TRUE
+add_test_setup('galahad',
+               env : ['GALAHAD=' + meson.project_source_root(),
+                      'OMP_CANCELLATION=TRUE',
+                      'OMP_PROC_BIND=TRUE'],
+               is_default : true)
+
 # Folders that contain headers and Fortran modules
 libgalahad_include = [include_directories('include'),
                       include_directories('src/dum/include'),
