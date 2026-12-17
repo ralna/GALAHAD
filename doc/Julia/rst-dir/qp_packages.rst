@@ -12,7 +12,7 @@ Quadratic Programming
 **Author:** `Jaroslav Fowkes <jaroslav.fowkes@stfc.ac.uk>`_, `Nick Gould <nick.gould@stfc.ac.uk>`_, `Alexis Montoison <alexis.montoison@polymtl.ca>`_ and `Dominique Orban <dominique.orban@polymtl.ca>`_
 
 GALAHAD [1]_ is a suite of open-source routines for large-scale continuous
-optimization.  Currently there are ten packages designed to solve quadratic
+optimization.  Currently there are eleven packages designed to solve quadratic
 programming problems of various kinds.
 
 .. toctree::
@@ -29,6 +29,7 @@ programming problems of various kinds.
    L1QP - l_1 penalty and convex quadratic programming using an interior-point method <l1qp>
    LSQP - linear or separable convex quadratic programming using an interior-point trust-region method <lsqp>
    QPA - non-convex quadratic programming using an active-set method <qpa>
+   QP - a common interface to a variety of quadratic programming solvers <qp>
    QPB - non-convex quadratic programming using an interior-point method <qpb>
 
 
