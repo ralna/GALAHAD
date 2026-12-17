@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -1428,11 +1428,20 @@ write(6,*) ' m, n, = ', A_ls%m, A_ls%n, ' check flag ', info_mi35%flag
       CASE ( mi35_preconditioner )
         DEALLOCATE( RHS, STAT = alloc_stat )
       CASE ( mi35_with_c_preconditioner )
-        DEALLOCATE( RHS, S%ptr, S%row, S%col, S%val, STAT = alloc_stat )
+        DEALLOCATE( RHS, STAT = alloc_stat )
+        DEALLOCATE( S%ptr, STAT = alloc_stat )
+        DEALLOCATE( S%row, STAT = alloc_stat )
+        DEALLOCATE( S%col, STAT = alloc_stat )
+        DEALLOCATE( S%val, STAT = alloc_stat )
       CASE DEFAULT
       END SELECT
 
-      DEALLOCATE( X, V, W, B, U, RES, STAT = alloc_stat )
+      DEALLOCATE( X, STAT = alloc_stat )
+      DEALLOCATE( V, STAT = alloc_stat )
+      DEALLOCATE( W, STAT = alloc_stat )
+      DEALLOCATE( B, STAT = alloc_stat )
+      DEALLOCATE( U, STAT = alloc_stat )
+      DEALLOCATE( RES, STAT = alloc_stat )
       IF ( is_specfile ) CLOSE( input_specfile )
 
       CALL CUTEST_cterminate_r( cutest_status )

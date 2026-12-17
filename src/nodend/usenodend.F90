@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -222,8 +222,14 @@
         CALL CUTEST_csetup_r( cutest_status, input, out, io_buffer,            &
                               n, m, X, X_l, X_u, Y, C_l, C_u, EQUATN, LINEAR,  &
                               0_ip_, 0_ip_, 0_ip_ )
-        DEALLOCATE( X, X_l, X_u, Y, C_l, C_u, EQUATN, LINEAR,                  &
-                    STAT = alloc_stat )
+        DEALLOCATE( X, STAT = alloc_stat )
+        DEALLOCATE( X_l, STAT = alloc_stat )
+        DEALLOCATE( X_u, STAT = alloc_stat )
+        DEALLOCATE( Y, STAT = alloc_stat )
+        DEALLOCATE( C_l, STAT = alloc_stat )
+        DEALLOCATE( C_u, STAT = alloc_stat )
+        DEALLOCATE( EQUATN, STAT = alloc_stat )
+        DEALLOCATE( LINEAR, STAT = alloc_stat )
 
 !  determine the number of nonzeros in the Jacobian J and Hessian H
 
@@ -270,7 +276,9 @@
         END IF
         CALL CUTEST_usetup_r( cutest_status, input, out, io_buffer,            &
                               n, X, X_l, X_u )
-        DEALLOCATE( X, X_l, X_u, STAT = alloc_stat )
+        DEALLOCATE( X, STAT = alloc_stat )
+        DEALLOCATE( X_l, STAT = alloc_stat )
+        DEALLOCATE( X_u, STAT = alloc_stat )
 
 !  determine the number of nonzeros in the Hessian H
 
@@ -554,7 +562,8 @@ write(6,"( 7I5 )" ) ptype, ctype, iptype, rtype, oflags, pfactor, nseps
            END DO
           END DO
         END IF
-        DEALLOCATE( MAT%row, MAT%col, STAT = alloc_stat )
+        DEALLOCATE( MAT%row, STAT = alloc_stat )
+        DEALLOCATE( MAT%col, STAT = alloc_stat )
         CLOSE( rfiledevice )
 
 !  ---------------------------------------------------------------
@@ -669,7 +678,8 @@ write(6,"( 7I5 )" ) ptype, ctype, iptype, rtype, oflags, pfactor, nseps
 !           END DO
           END IF
         END DO
-        DEALLOCATE( MAT%row, MAT%col, STAT = alloc_stat )
+        DEALLOCATE( MAT%row, STAT = alloc_stat )
+        DEALLOCATE( MAT%col, STAT = alloc_stat )
       END IF
 
 !  terminate
