@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:19 GMT.
 
 #include "galahad_modules.h"
 
@@ -1264,6 +1264,38 @@
      END IF
      CALL SLS_terminate( sdata, control, inform )
      WRITE( 6, "( ' SLS specification file test passed' )" )
+   END BLOCK
+
+!  check that SLS_enquire may be called without D after a definite slblt
+!  factorization (pivot_control = 2)
+
+   BLOCK
+     TYPE ( SMT_type ) :: dmatrix
+     TYPE ( SLS_data_type ), SAVE :: ddata
+     TYPE ( SLS_control_type ), SAVE :: control
+     TYPE ( SLS_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: dperm( 3 ), dstat
+     dmatrix%n = 3 ; dmatrix%ne = 3
+     CALL SMT_put( dmatrix%type, 'COORDINATE', dstat )
+     ALLOCATE( dmatrix%row( 3 ), dmatrix%col( 3 ), dmatrix%val( 3 ) )
+     dmatrix%row = (/ 1_ip_, 2_ip_, 3_ip_ /)
+     dmatrix%col = (/ 1_ip_, 2_ip_, 3_ip_ /)
+     dmatrix%val = (/ 2.0_rp_, 3.0_rp_, 4.0_rp_ /)
+     CALL SLS_initialize( 'slblt', ddata, control, inform )
+     control%pivot_control = 2
+     CALL SLS_analyse( dmatrix, ddata, control, inform )
+     IF ( inform%status == GALAHAD_ok )                                        &
+       CALL SLS_factorize( dmatrix, ddata, control, inform )
+     IF ( inform%status == GALAHAD_ok )                                        &
+       CALL SLS_enquire( ddata, inform, PERM = dperm )
+     IF ( inform%status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( ' SLS definite enquire test FAILED, status ', I0 )" )      &
+         inform%status
+       STOP 1
+     END IF
+     CALL SLS_terminate( ddata, control, inform )
+     DEALLOCATE( dmatrix%row, dmatrix%col, dmatrix%val, dmatrix%type )
+     WRITE( 6, "( ' SLS definite enquire test passed' )" )
    END BLOCK
 
    STOP
