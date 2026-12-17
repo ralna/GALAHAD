@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -813,12 +813,35 @@
       END IF
 
       IF ( is_specfile ) CLOSE( input_specfile )
-      DEALLOCATE( prob%X, prob%X_l, prob%X_u, prob%G, VNAME,                   &
-                  prob%C_l, prob%C_u, prob%Y, prob%Z, CNAME, EQUATN,           &
-                  prob%C, prob%A%row, prob%A%col, prob%A%val, prob%A%ptr,      &
-                  prob%H%row, prob%H%col, prob%H%val, prob%H%ptr,              &
-                  prob%A%type, prob%H%type, C%type,                            &
-                  SOL, C%row, C%col, C%val, AY, HX, STAT = alloc_stat )
+      DEALLOCATE( prob%X, STAT = alloc_stat )
+      DEALLOCATE( prob%X_l, STAT = alloc_stat )
+      DEALLOCATE( prob%X_u, STAT = alloc_stat )
+      DEALLOCATE( prob%G, STAT = alloc_stat )
+      DEALLOCATE( VNAME, STAT = alloc_stat )
+      DEALLOCATE( prob%C_l, STAT = alloc_stat )
+      DEALLOCATE( prob%C_u, STAT = alloc_stat )
+      DEALLOCATE( prob%Y, STAT = alloc_stat )
+      DEALLOCATE( prob%Z, STAT = alloc_stat )
+      DEALLOCATE( CNAME, STAT = alloc_stat )
+      DEALLOCATE( EQUATN, STAT = alloc_stat )
+      DEALLOCATE( prob%C, STAT = alloc_stat )
+      DEALLOCATE( prob%A%row, STAT = alloc_stat )
+      DEALLOCATE( prob%A%col, STAT = alloc_stat )
+      DEALLOCATE( prob%A%val, STAT = alloc_stat )
+      DEALLOCATE( prob%A%ptr, STAT = alloc_stat )
+      DEALLOCATE( prob%H%row, STAT = alloc_stat )
+      DEALLOCATE( prob%H%col, STAT = alloc_stat )
+      DEALLOCATE( prob%H%val, STAT = alloc_stat )
+      DEALLOCATE( prob%H%ptr, STAT = alloc_stat )
+      DEALLOCATE( prob%A%type, STAT = alloc_stat )
+      DEALLOCATE( prob%H%type, STAT = alloc_stat )
+      DEALLOCATE( C%type, STAT = alloc_stat )
+      DEALLOCATE( SOL, STAT = alloc_stat )
+      DEALLOCATE( C%row, STAT = alloc_stat )
+      DEALLOCATE( C%col, STAT = alloc_stat )
+      DEALLOCATE( C%val, STAT = alloc_stat )
+      DEALLOCATE( AY, STAT = alloc_stat )
+      DEALLOCATE( HX, STAT = alloc_stat )
       CALL CUTEST_cterminate_r( cutest_status )
       GO TO 920
       RETURN

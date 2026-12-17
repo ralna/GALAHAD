@@ -1,5 +1,5 @@
-   PROGRAM GALAHAD_QPF_EXAMPLE  !  GALAHAD 5.1 - 2024-10-28 AT 08:20 GMT.
-   USE GALAHAD_QPF_double                       ! double precision version
+   PROGRAM GALAHAD_QPF_EXAMPLE  !  GALAHAD 5.6 - 2026-12-16 AT 14:34 GMT.
+   USE GALAHAD_QPF_double                      ! double precision version
    IMPLICIT NONE
    INTEGER, PARAMETER :: rp = KIND( 1.0D+0 )    ! set precision
    TYPE ( NLPT_problem_type ):: nlp
@@ -21,43 +21,42 @@
    nlp%X_l = - 50.0_rp ; nlp%X_u = 50.0_rp      ! variable bounds
    nlp%C_l = 0.0_rp ; nlp%C_u = infinity        ! constraint bounds
 !  sparse row-wise storage format for the Jacobian
-   CALL SMT_put( nlp%J%type, 'SPARSE_BY_ROWS', s ) ! Specify sparse row storage
-   ALLOCATE( nlp%J%val( j_ne ), nlp%J%col( j_ne ), nlp%H%ptr( m + 1 ) )
+   CALL SMT_put( nlp%J%type, 'SPARSE_BY_ROWS', s ) ! specify sparse row storage
+   ALLOCATE( nlp%J%val( j_ne ), nlp%J%col( j_ne ), nlp%J%ptr( m + 1 ) )
    nlp%J%col = (/ 1, 2, 1, 2, 1, 2, 1, 2, 1, 2 /)  ! Jacobian J
    nlp%J%ptr = (/ 1, 3, 5, 7, 9, 11 /)
 !  sparse co-ordinate storage format for the Hessian
-   CALL SMT_put( nlp%H%type, 'COORDINATE', s )  ! Specify co-ordinate storage
+   CALL SMT_put( nlp%H%type, 'COORDINATE', s )  ! specify co-ordinate storage
    ALLOCATE( nlp%H%val( h_ne ), nlp%H%row( h_ne ), nlp%H%col( h_ne ) )
    nlp%H%row = (/ 1, 2 /)              ! Hessian H
    nlp%H%col = (/ 1, 2 /)              ! NB lower triangle
 ! problem data complete
-   ALLOCATE( userdata%real( 1 ) )               ! Allocate space for parameter
-   userdata%real( 1 ) = p                       ! Record parameter, p
-   CALL QPF_initialize( data, control, inform ) ! Initialize control parameters
+   ALLOCATE( userdata%real( 1 ) )                ! allocate space for parameter
+   userdata%real( 1 ) = p                        ! record parameter, p
+   CALL QPF_initialize( data, control, inform ) ! initialize control parameters
    control%subproblem_direct = .TRUE.
    control%max_it = 20
    control%max_eval = 100
-   control%print_level = 1
+!  control%print_level = 1
+!  control%tru_control%print_level = 1
    control%stop_abs_p = 1.0D-5
    control%stop_abs_d = 1.0D-5
    control%stop_abs_c = 1.0D-5
-
-!  control%tru_control%print_level = 1
-   inform%status = 1                            ! set for initial entry
+   inform%status = 1                             ! set for initial entry
    CALL QPF_solve( nlp, control, inform, data, userdata, eval_FC = FC,         &
-                   eval_GJ = GJ, eval_HL = HL ) ! Solve problem
-   IF ( inform%status == 0 ) THEN               ! Successful return
+                    eval_GJ = GJ, eval_HL = HL ) ! solve problem
+   IF ( inform%status == 0 ) THEN                ! successful return
      WRITE( 6, "( ' QPF: ', I0, ' major iterations -',                         &
     &     ' optimal objective value =',                                        &
     &       ES12.4, /, ' Optimal solution = ', ( 5ES12.4 ) )" )                &
      inform%iter, inform%obj, nlp%X
-   ELSE                                         ! Error returns
+   ELSE                                          ! error returns
      WRITE( 6, "( ' QPF_solve exit status = ', I6 ) " ) inform%status
    END IF
    CALL QPF_terminate( data, control, inform )  ! delete internal workspace
-   DEALLOCATE( nlp%X, nlp%G, nlp%H%val, nlp%H%row, nlp%H%col, userdata%real )
+   DEALLOCATE( nlp%X, nlp%GL, nlp%H%val, nlp%H%row, nlp%H%col, userdata%real )
    DEALLOCATE( nlp%J%val, nlp%J%col, nlp%J%ptr )
-   DEALLOCATE( nlp%C, nlp%X_l, nlp%X_u, nlp%C_l, nlp%C_u )
+   DEALLOCATE( nlp%C, nlp%X_l, nlp%X_u, nlp%C_l, nlp%C_u, nlp%G )
    END PROGRAM GALAHAD_QPF_EXAMPLE
 
    SUBROUTINE FC( status, X, userdata, F, C )
@@ -68,12 +67,12 @@
    REAL ( kind = rp ), OPTIONAL, INTENT( OUT ) :: F
    REAL ( kind = rp ), DIMENSION( : ), OPTIONAL, INTENT( OUT ) :: C
    TYPE ( USERDATA_type ), INTENT( INOUT ) :: userdata
-   REAL ( KIND = rp ) :: r
+   REAL ( kind = rp ) :: r
    r = userdata%real( 1 )
    f = X( 1 ) ** 2 + X( 2 ) ** 2
    C( 1 ) = X( 1 ) + X( 2 ) - 1.0_rp
    C( 2 ) = X( 1 ) ** 2 + X( 2 ) ** 2 - 1.0_rp
-   C( 3 ) = r * X( 1 ) ** 2 + X( 2 ) ** 2 - rp
+   C( 3 ) = r * X( 1 ) ** 2 + X( 2 ) ** 2 - r
    C( 4 ) = X( 1 ) ** 2 - X( 2 )
    C( 5 ) = X( 2 ) ** 2 - X( 1 )
    status = 0
@@ -87,7 +86,7 @@
    REAL ( KIND = rp ), DIMENSION( : ), OPTIONAL, INTENT( OUT ) :: G
    REAL ( KIND = rp ), DIMENSION( : ), OPTIONAL, INTENT( OUT ) :: J_val
    TYPE ( USERDATA_type ), INTENT( INOUT ) :: userdata
-   REAL ( KIND = rp ) :: r
+   REAL ( kind = rp ) :: r
    r = userdata%real( 1 )
    G( 1 ) = 2.0_rp * X( 1 )
    G( 2 ) = 2.0_rp * X( 2 )
@@ -101,6 +100,7 @@
    J_val( 8 ) = - 1.0_rp
    J_val( 9 ) = - 1.0_rp
    J_val( 10 ) = 2.0_rp * X( 2 )
+   status = 0
    END SUBROUTINE GJ
 
    SUBROUTINE HL( status, X, Y, userdata, H_val )
@@ -108,11 +108,11 @@
    INTEGER, PARAMETER :: rp = KIND( 1.0D+0 )
    INTEGER, INTENT( OUT ) :: status
    REAL ( KIND = rp ), DIMENSION( : ), INTENT( IN ) :: X, Y
-   REAL ( KIND = rp ), DIMENSION( : ), INTENT( OUT ) ::H_val
+   REAL ( KIND = rp ), DIMENSION( : ), INTENT( OUT ) :: H_val
    TYPE ( USERDATA_type ), INTENT( INOUT ) :: userdata
-   LOGICAL, OPTIONAL, INTENT( IN ) :: no_f
-   REAL ( KIND = rp ) :: r
+   REAL ( kind = rp ) :: r
    r = userdata%real( 1 )
-   H_val( 1 ) = 2.0_rp - 2.0_rp * ( Y( 2 ) + r * Y( 3 ) +  Y( 4 ) )
+   H_val( 1 ) = 2.0_rp - 2.0_rp * ( Y( 2 ) + r * Y( 3 ) + Y( 4 ) )
    H_val( 2 ) = 2.0_rp - 2.0_rp * ( Y( 2 ) + Y( 3 ) + Y( 5 ) )
+   status = 0
    END SUBROUTINE HL

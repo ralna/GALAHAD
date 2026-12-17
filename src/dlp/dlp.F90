@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 14:15 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 
@@ -1232,8 +1232,8 @@
                              X_stat_pounce, data%dlp_pounce, dqp_control,      &
                              inform, pounced,                                  &
                              G = prob%G )
-            DEALLOCATE( C_stat_pounce, X_stat_pounce,                          &
-                        STAT = inform%alloc_status )
+            DEALLOCATE( C_stat_pounce, STAT = inform%alloc_status )
+            DEALLOCATE( X_stat_pounce, STAT = inform%alloc_status )
           END IF
           IF ( inform%status /= GALAHAD_ok ) EXIT
           IF ( pounced ) THEN
@@ -2784,8 +2784,14 @@
 !  deallocate workspace
 
   900 CONTINUE
-      DEALLOCATE( C_stat_p, X_stat_p, FREE, X_p, C_p, Y_p, Z_p, GRAD,          &
-                  STAT = alloc_status )
+      DEALLOCATE( C_stat_p, STAT = alloc_status )
+      DEALLOCATE( X_stat_p, STAT = alloc_status )
+      DEALLOCATE( FREE, STAT = alloc_status )
+      DEALLOCATE( X_p, STAT = alloc_status )
+      DEALLOCATE( C_p, STAT = alloc_status )
+      DEALLOCATE( Y_p, STAT = alloc_status )
+      DEALLOCATE( Z_p, STAT = alloc_status )
+      DEALLOCATE( GRAD, STAT = alloc_status )
       IF ( ALLOCATED( SOL ) ) DEALLOCATE( SOL, STAT = alloc_status )
       IF ( ALLOCATED( K_pounce%row ) )                                         &
         DEALLOCATE( K_pounce%row, STAT = alloc_status )

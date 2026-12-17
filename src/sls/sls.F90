@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:19 GMT.
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -8342,9 +8342,12 @@
        IF ( PRESENT( PERTURBATION ) ) inform%status = GALAHAD_error_access_pert
        IF ( data%must_be_definite ) THEN
          IF ( PRESENT( PIVOTS ) ) inform%status = GALAHAD_error_access_pivots
-         CALL MA97_enquire_posdef( data%ma97_akeep, data%ma97_fkeep,           &
-                                   data%ma97_control, data%ma97_info, D( 1, :) )
-         D( 2, : ) = 0.0_rp_
+         IF ( PRESENT( D ) ) THEN
+           CALL MA97_enquire_posdef( data%ma97_akeep, data%ma97_fkeep,         &
+                                     data%ma97_control, data%ma97_info,        &
+                                     D( 1, : ) )
+           D( 2, : ) = 0.0_rp_
+         END IF
        ELSE
          IF ( PRESENT( PIVOTS ) ) THEN
            CALL SPACE_resize_array( data%n, data%INVP,                         &
@@ -8388,10 +8391,14 @@
        IF ( PRESENT( PERTURBATION ) ) inform%status = GALAHAD_error_access_pert
        IF ( data%must_be_definite ) THEN
          IF ( PRESENT( PIVOTS ) ) inform%status = GALAHAD_error_access_pivots
-         CALL SLBLT_enquire_posdef( data%slblt_akeep, data%slblt_fkeep,        &
-                                    data%slblt_control, data%slblt_inform,     &
-                                    D( 1, : ) )
-         D( 2, : ) = 0.0_rp_
+         IF ( PRESENT( D ) ) THEN
+           CALL SLBLT_enquire_posdef( data%slblt_akeep, data%slblt_fkeep,      &
+                                      data%slblt_control, data%slblt_inform,   &
+                                      D( 1, : ) )
+           D( 2, : ) = 0.0_rp_
+           IF ( data%slblt_inform%status < 0 )                                 &
+             CALL SLS_copy_inform_from_slblt( inform, data%slblt_inform )
+         END IF
        ELSE
          IF ( PRESENT( PIVOTS ) ) THEN
            CALL SPACE_resize_array( data%n, data%INVP,                         &

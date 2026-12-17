@@ -20,6 +20,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Least privilege: jobs only read the repository unless they widen this
 permissions:
   contents: read
 
@@ -33,10 +34,10 @@ jobs:
         int: ['32', '64']
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up Python
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@v7
       with:
         python-version: '3.12'
 
@@ -94,7 +95,7 @@ jobs:
 
     - name: Upload test logs on failure
       if: ${{ failure() }}
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: poison-testlog-int${{ matrix.int }}
         path: builddir/meson-logs/testlog.txt

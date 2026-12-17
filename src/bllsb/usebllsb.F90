@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 13:10 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 #include "cutest_routines.h"
@@ -290,7 +290,8 @@
       CALL CUTEST_csetup_r( cutest_status, input, out,                         &
                             io_buffer, n, m, X, X_l, X_u, Y, C_l, C_u,         &
                             EQUATN, LINEAR, 0_ip_, 0_ip_, 0_ip_ )
-      DEALLOCATE( Y, LINEAR, STAT = alloc_stat )
+      DEALLOCATE( Y, STAT = alloc_stat )
+      DEALLOCATE( LINEAR, STAT = alloc_stat )
 
 !  count the number of slack variables, and set problem dimensions
 
@@ -323,7 +324,8 @@
       prob%X_l( : n ) = X_l( : n )
       prob%X_u( : n ) = X_u( : n )
       prob%Z( : prob%n ) = one
-      DEALLOCATE( X_l, X_u, STAT = alloc_stat )
+      DEALLOCATE( X_l, STAT = alloc_stat )
+      DEALLOCATE( X_u, STAT = alloc_stat )
 
 !  determine the number of entries in the Jacobian, and set its dimensions
 
@@ -365,7 +367,12 @@
           END IF
         END DO
       END IF
-      DEALLOCATE( X, C, C_l, C_u, CNAME, EQUATN, STAT = alloc_stat )
+      DEALLOCATE( X, STAT = alloc_stat )
+      DEALLOCATE( C, STAT = alloc_stat )
+      DEALLOCATE( C_l, STAT = alloc_stat )
+      DEALLOCATE( C_u, STAT = alloc_stat )
+      DEALLOCATE( CNAME, STAT = alloc_stat )
+      DEALLOCATE( EQUATN, STAT = alloc_stat )
 
 !  ------------------- problem set-up complete ----------------------
 
@@ -849,9 +856,18 @@
       END IF
 
       IF ( is_specfile ) CLOSE( input_specfile )
-      DEALLOCATE( prob%X, prob%X_l, prob%X_u, prob%Z, prob%R, VNAME,           &
-                  prob%Ao%row, prob%Ao%col, prob%Ao%val, prob%Ao%ptr,          &
-                  prob%Ao%type, prob%X_status, STAT = alloc_stat )
+      DEALLOCATE( prob%X, STAT = alloc_stat )
+      DEALLOCATE( prob%X_l, STAT = alloc_stat )
+      DEALLOCATE( prob%X_u, STAT = alloc_stat )
+      DEALLOCATE( prob%Z, STAT = alloc_stat )
+      DEALLOCATE( prob%R, STAT = alloc_stat )
+      DEALLOCATE( VNAME, STAT = alloc_stat )
+      DEALLOCATE( prob%Ao%row, STAT = alloc_stat )
+      DEALLOCATE( prob%Ao%col, STAT = alloc_stat )
+      DEALLOCATE( prob%Ao%val, STAT = alloc_stat )
+      DEALLOCATE( prob%Ao%ptr, STAT = alloc_stat )
+      DEALLOCATE( prob%Ao%type, STAT = alloc_stat )
+      DEALLOCATE( prob%X_status, STAT = alloc_stat )
       CALL CUTEST_cterminate_r( cutest_status )
       GO TO 920
 

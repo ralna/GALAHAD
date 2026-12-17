@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
 
 #include "galahad_modules.h"
 
@@ -583,7 +583,8 @@
 !  this ensures that the diagonal perturbation to H is large enough
 
           prob%H%val( H_ne - n + 1 : H_ne ) = lambda_lower
-          DEALLOCATE( D, O, STAT = alloc_stat )
+          DEALLOCATE( D, STAT = alloc_stat )
+          DEALLOCATE( O, STAT = alloc_stat )
 
         ELSE IF ( sls_inform%status < 0 ) THEN
           WRITE( 6, '( A, I0 )' )                                              &

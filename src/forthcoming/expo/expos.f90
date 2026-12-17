@@ -1,4 +1,4 @@
-   PROGRAM GALAHAD_EXPO_EXAMPLE  !  GALAHAD 5.3 - 2025-07-25 AT 11:15 GMT.
+   PROGRAM GALAHAD_EXPO_EXAMPLE  !  GALAHAD 5.6 - 2026-12-16 AT 14:34 GMT.
    USE GALAHAD_EXPO_double                      ! double precision version
    IMPLICIT NONE
    INTEGER, PARAMETER :: rp = KIND( 1.0D+0 )    ! set precision
@@ -22,7 +22,7 @@
    nlp%C_l = 0.0_rp ; nlp%C_u = infinity        ! constraint bounds
 !  sparse row-wise storage format for the Jacobian
    CALL SMT_put( nlp%J%type, 'SPARSE_BY_ROWS', s ) ! specify sparse row storage
-   ALLOCATE( nlp%J%val( j_ne ), nlp%J%col( j_ne ), nlp%H%ptr( m + 1 ) )
+   ALLOCATE( nlp%J%val( j_ne ), nlp%J%col( j_ne ), nlp%J%ptr( m + 1 ) )
    nlp%J%col = (/ 1, 2, 1, 2, 1, 2, 1, 2, 1, 2 /)  ! Jacobian J
    nlp%J%ptr = (/ 1, 3, 5, 7, 9, 11 /)
 !  sparse co-ordinate storage format for the Hessian
@@ -100,6 +100,7 @@
    J_val( 8 ) = - 1.0_rp
    J_val( 9 ) = - 1.0_rp
    J_val( 10 ) = 2.0_rp * X( 2 )
+   status = 0
    END SUBROUTINE GJ
 
    SUBROUTINE HL( status, X, Y, userdata, H_val )
@@ -113,4 +114,5 @@
    r = userdata%real( 1 )
    H_val( 1 ) = 2.0_rp - 2.0_rp * ( Y( 2 ) + r * Y( 3 ) + Y( 4 ) )
    H_val( 2 ) = 2.0_rp - 2.0_rp * ( Y( 2 ) + Y( 3 ) + Y( 5 ) )
+   status = 0
    END SUBROUTINE HL

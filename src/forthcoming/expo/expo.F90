@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 14:34 GMT.
 
 #include "galahad_modules.h"
 
@@ -1138,10 +1138,11 @@
 !        should then set data%eval_status to a non-zero value.
 !     4. The user should compute the Hessian of the Lagrangian function
 !        nabla_xx f(x) - sum_i=1^m y_i c_i(x) at the point x indicated in nlp%X
-!        and y in nlp%Y and then re-enter the subroutine. The nonzeros of the
-!        Hessian should be set in nlp%H%val in the same order as in the storage
-!        scheme already established in nlp%H, and data%eval_status should be
-!        set to 0. If the user is unable to evaluate a component of the Hessian
+!        and y = - nlp%Y (note the sign) and then re-enter the subroutine. The
+!        nonzeros of the Hessian should be set in nlp%H%val in the same order
+!        as in the storage scheme already established in nlp%H, and
+!        data%eval_status should be set to 0. If the user is unable to
+!        evaluate a component of the Hessian
 !        - for instance, if a component of the Hessian is undefined at x - the
 !        user need not set nlp%H%val, but should then set data%eval_status to
 !        a non-zero value.
@@ -1699,18 +1700,23 @@
      data%control%try_sqp_start = MIN( data%control%try_sqp_start,             &
                                        data%control%try_advanced_start )
 
-!  record the number of nonzeos in the upper triangle of the Hessian
+!  record the number of nonzeros in the lower triangle of the Hessian (there
+!  are none if the Hessian is only available via products)
 
-     SELECT CASE ( SMT_get( nlp%H%type ) )
-     CASE ( 'COORDINATE' )
-       data%h_ne = nlp%H%ne
-     CASE ( 'SPARSE_BY_ROWS' )
-       data%h_ne = nlp%H%PTR( nlp%n + 1 ) - 1
-     CASE ( 'DENSE' )
-       data%h_ne = nlp%H%n * ( nlp%n + 1 ) / 2
-     CASE DEFAULT
-       data%h_ne = nlp%n
-     END SELECT
+     IF ( data%control%hessian_available ) THEN
+       SELECT CASE ( SMT_get( nlp%H%type ) )
+       CASE ( 'COORDINATE' )
+         data%h_ne = nlp%H%ne
+       CASE ( 'SPARSE_BY_ROWS' )
+         data%h_ne = nlp%H%PTR( nlp%n + 1 ) - 1
+       CASE ( 'DENSE' )
+         data%h_ne = nlp%n * ( nlp%n + 1 ) / 2
+       CASE DEFAULT
+         data%h_ne = nlp%n
+       END SELECT
+     ELSE
+       data%h_ne = 0
+     END IF
 
 !  record the number of nonzeros in the constraint Jacobian
 
@@ -2859,7 +2865,7 @@ stop
        IF ( inform%primal_infeasibility <= data%stop_p .AND.                   &
             inform%dual_infeasibility <= data%stop_d .AND.                     &
             inform%complementary_slackness <= data%stop_c ) THEN
-         GO TO 800
+         inform%status = GALAHAD_ok ; GO TO 800
        END IF
 
 !  update the penalty parameters
@@ -3669,7 +3675,7 @@ stop
                    dual_infeasibility, complementary_slackness,                &
                    data%max_mu, data%iter_advanced, 0, data%clock_now
              END IF
-             GO TO 800
+             inform%status = GALAHAD_ok ; GO TO 800
            END IF
 
 !  compute the advanced-start residuals

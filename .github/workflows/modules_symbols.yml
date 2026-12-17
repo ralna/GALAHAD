@@ -1,4 +1,4 @@
-name: Symbols
+name: Modules & Symbols
 on:
   push:
     branches:
@@ -11,19 +11,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Least privilege: jobs only read the repository unless they widen this
 permissions:
   contents: read
 
 jobs:
   build:
-    name: GALAHAD -- Check symbols
+    name: GALAHAD -- Check modules and symbols
     runs-on: ubuntu-latest
     steps:
       - name: Checkout GALAHAD
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
@@ -49,10 +50,14 @@ jobs:
           meson compile -C builddir_int64
 
       - name: Install Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
           version: 1
           arch: x64
 
+      - name: Check the modules
+        run: julia --color=no .github/julia/check_modules.jl
+
       - name: Check the symbols
+        if: ${{ !cancelled() }}
         run: julia --color=no .github/julia/check_symbols.jl

@@ -5,6 +5,7 @@ on:
     tags:
       - 'v*'
 
+# Least privilege: jobs only read the repository unless they widen this
 permissions:
   contents: read
 
@@ -28,16 +29,16 @@ jobs:
 
     steps:
       - name: Checkout GALAHAD
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
           version: "1.7"
           arch: x64
 
       - name: Cache Julia packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.julia
           key: julia-${{ runner.os }}-1.7-binarybuilder
@@ -60,7 +61,7 @@ jobs:
             ${{ matrix.platform }} --verbose
 
       - name: Upload BinaryBuilder tarball
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}-${{ matrix.variant }}
           path: products/*.tar.gz
@@ -75,10 +76,10 @@ jobs:
 
     steps:
       - name: Checkout GALAHAD
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@v3
         with:
           version: "1.7"
           arch: x64
@@ -89,7 +90,7 @@ jobs:
           echo "GALAHAD_RELEASE=${{ github.ref_name }}" >> $GITHUB_ENV
 
       - name: Download all tarballs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: products
           merge-multiple: true
