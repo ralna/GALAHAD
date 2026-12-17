@@ -215,55 +215,55 @@ bool sils_update_control(struct sils_control_type *control,
 PyObject* sils_make_options_dict(const struct sils_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    //PyDict_SetItemString(py_options, "ICNTL",
+    //GALAHAD_DICT_SET_NEW(py_options, "ICNTL",
     //                     PyLong_FromLong(control->ICNTL));
-    PyDict_SetItemString(py_options, "lp",
+    GALAHAD_DICT_SET_NEW(py_options, "lp",
                          PyLong_FromLong(control->lp));
-    PyDict_SetItemString(py_options, "wp",
+    GALAHAD_DICT_SET_NEW(py_options, "wp",
                          PyLong_FromLong(control->wp));
-    PyDict_SetItemString(py_options, "mp",
+    GALAHAD_DICT_SET_NEW(py_options, "mp",
                          PyLong_FromLong(control->mp));
-    PyDict_SetItemString(py_options, "sp",
+    GALAHAD_DICT_SET_NEW(py_options, "sp",
                          PyLong_FromLong(control->sp));
-    PyDict_SetItemString(py_options, "ldiag",
+    GALAHAD_DICT_SET_NEW(py_options, "ldiag",
                          PyLong_FromLong(control->ldiag));
-    PyDict_SetItemString(py_options, "la",
+    GALAHAD_DICT_SET_NEW(py_options, "la",
                          PyLong_FromLong(control->la));
-    PyDict_SetItemString(py_options, "liw",
+    GALAHAD_DICT_SET_NEW(py_options, "liw",
                          PyLong_FromLong(control->liw));
-    PyDict_SetItemString(py_options, "maxla",
+    GALAHAD_DICT_SET_NEW(py_options, "maxla",
                          PyLong_FromLong(control->maxla));
-    PyDict_SetItemString(py_options, "maxliw",
+    GALAHAD_DICT_SET_NEW(py_options, "maxliw",
                          PyLong_FromLong(control->maxliw));
-    PyDict_SetItemString(py_options, "pivoting",
+    GALAHAD_DICT_SET_NEW(py_options, "pivoting",
                          PyLong_FromLong(control->pivoting));
-    PyDict_SetItemString(py_options, "nemin",
+    GALAHAD_DICT_SET_NEW(py_options, "nemin",
                          PyLong_FromLong(control->nemin));
-    PyDict_SetItemString(py_options, "factorblocking",
+    GALAHAD_DICT_SET_NEW(py_options, "factorblocking",
                          PyLong_FromLong(control->factorblocking));
-    PyDict_SetItemString(py_options, "solveblocking",
+    GALAHAD_DICT_SET_NEW(py_options, "solveblocking",
                          PyLong_FromLong(control->solveblocking));
-    PyDict_SetItemString(py_options, "thresh",
+    GALAHAD_DICT_SET_NEW(py_options, "thresh",
                          PyLong_FromLong(control->thresh));
-    PyDict_SetItemString(py_options, "ordering",
+    GALAHAD_DICT_SET_NEW(py_options, "ordering",
                          PyLong_FromLong(control->ordering));
-    PyDict_SetItemString(py_options, "scaling",
+    GALAHAD_DICT_SET_NEW(py_options, "scaling",
                          PyLong_FromLong(control->scaling));
-    //PyDict_SetItemString(py_options, "CNTL",
+    //GALAHAD_DICT_SET_NEW(py_options, "CNTL",
     //                     PyFloat_FromDouble(control->CNTL));
-    PyDict_SetItemString(py_options, "multiplier",
+    GALAHAD_DICT_SET_NEW(py_options, "multiplier",
                          PyFloat_FromDouble(control->multiplier));
-    PyDict_SetItemString(py_options, "reduce",
+    GALAHAD_DICT_SET_NEW(py_options, "reduce",
                          PyFloat_FromDouble(control->reduce));
-    PyDict_SetItemString(py_options, "u",
+    GALAHAD_DICT_SET_NEW(py_options, "u",
                          PyFloat_FromDouble(control->u));
-    PyDict_SetItemString(py_options, "static_tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "static_tolerance",
                          PyFloat_FromDouble(control->static_tolerance));
-    PyDict_SetItemString(py_options, "static_level",
+    GALAHAD_DICT_SET_NEW(py_options, "static_level",
                          PyFloat_FromDouble(control->static_level));
-    PyDict_SetItemString(py_options, "tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "tolerance",
                          PyFloat_FromDouble(control->tolerance));
-    PyDict_SetItemString(py_options, "convergence",
+    GALAHAD_DICT_SET_NEW(py_options, "convergence",
                          PyFloat_FromDouble(control->convergence));
 
     return py_options;
@@ -286,39 +286,39 @@ PyObject* sils_make_options_dict(const struct sils_control_type *control){
 PyObject* sils_make_ainfo_dict(const struct sils_ainfo_type *ainfo){
     PyObject *py_ainfo = PyDict_New();
 
-    PyDict_SetItemString(py_ainfo, "flag",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "flag",
                          PyLong_FromLong(ainfo->flag));
-    PyDict_SetItemString(py_ainfo, "more",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "more",
                          PyLong_FromLong(ainfo->more));
-    PyDict_SetItemString(py_ainfo, "nsteps",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nsteps",
                          PyLong_FromLong(ainfo->nsteps));
-    PyDict_SetItemString(py_ainfo, "nrltot",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nrltot",
                          PyLong_FromLong(ainfo->nrltot));
-    PyDict_SetItemString(py_ainfo, "nirtot",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nirtot",
                          PyLong_FromLong(ainfo->nirtot));
-    PyDict_SetItemString(py_ainfo, "nrlnec",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nrlnec",
                          PyLong_FromLong(ainfo->nrlnec));
-    PyDict_SetItemString(py_ainfo, "nirnec",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nirnec",
                          PyLong_FromLong(ainfo->nirnec));
-    PyDict_SetItemString(py_ainfo, "nrladu",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "nrladu",
                          PyLong_FromLong(ainfo->nrladu));
-    PyDict_SetItemString(py_ainfo, "niradu",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "niradu",
                          PyLong_FromLong(ainfo->niradu));
-    PyDict_SetItemString(py_ainfo, "ncmpa",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "ncmpa",
                          PyLong_FromLong(ainfo->ncmpa));
-    PyDict_SetItemString(py_ainfo, "oor",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "oor",
                          PyLong_FromLong(ainfo->oor));
-    PyDict_SetItemString(py_ainfo, "dup",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "dup",
                          PyLong_FromLong(ainfo->dup));
-    PyDict_SetItemString(py_ainfo, "maxfrt",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "maxfrt",
                          PyLong_FromLong(ainfo->maxfrt));
-    PyDict_SetItemString(py_ainfo, "stat",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "stat",
                          PyLong_FromLong(ainfo->stat));
-    PyDict_SetItemString(py_ainfo, "faulty",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "faulty",
                          PyLong_FromLong(ainfo->faulty));
-    PyDict_SetItemString(py_ainfo, "opsa",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "opsa",
                          PyFloat_FromDouble(ainfo->opsa));
-    PyDict_SetItemString(py_ainfo, "opse",
+    GALAHAD_DICT_SET_NEW(py_ainfo, "opse",
                          PyFloat_FromDouble(ainfo->opse));
 
     return py_ainfo;
@@ -331,61 +331,61 @@ PyObject* sils_make_ainfo_dict(const struct sils_ainfo_type *ainfo){
 PyObject* sils_make_finfo_dict(const struct sils_finfo_type *finfo){
     PyObject *py_finfo = PyDict_New();
 
-    PyDict_SetItemString(py_finfo, "flag",
+    GALAHAD_DICT_SET_NEW(py_finfo, "flag",
                          PyLong_FromLong(finfo->flag));
-    PyDict_SetItemString(py_finfo, "more",
+    GALAHAD_DICT_SET_NEW(py_finfo, "more",
                          PyLong_FromLong(finfo->more));
-    PyDict_SetItemString(py_finfo, "maxfrt",
+    GALAHAD_DICT_SET_NEW(py_finfo, "maxfrt",
                          PyLong_FromLong(finfo->maxfrt));
-    PyDict_SetItemString(py_finfo, "nebdu",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nebdu",
                          PyLong_FromLong(finfo->nebdu));
-    PyDict_SetItemString(py_finfo, "nrlbdu",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nrlbdu",
                          PyLong_FromLong(finfo->nrlbdu));
-    PyDict_SetItemString(py_finfo, "nirbdu",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nirbdu",
                          PyLong_FromLong(finfo->nirbdu));
-    PyDict_SetItemString(py_finfo, "nrltot",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nrltot",
                          PyLong_FromLong(finfo->nrltot));
-    PyDict_SetItemString(py_finfo, "nirtot",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nirtot",
                          PyLong_FromLong(finfo->nirtot));
-    PyDict_SetItemString(py_finfo, "nrlnec",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nrlnec",
                          PyLong_FromLong(finfo->nrlnec));
-    PyDict_SetItemString(py_finfo, "nirnec",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nirnec",
                          PyLong_FromLong(finfo->nirnec));
-    PyDict_SetItemString(py_finfo, "ncmpbr",
+    GALAHAD_DICT_SET_NEW(py_finfo, "ncmpbr",
                          PyLong_FromLong(finfo->ncmpbr));
-    PyDict_SetItemString(py_finfo, "ncmpbi",
+    GALAHAD_DICT_SET_NEW(py_finfo, "ncmpbi",
                          PyLong_FromLong(finfo->ncmpbi));
-    PyDict_SetItemString(py_finfo, "ntwo",
+    GALAHAD_DICT_SET_NEW(py_finfo, "ntwo",
                          PyLong_FromLong(finfo->ntwo));
-    PyDict_SetItemString(py_finfo, "neig",
+    GALAHAD_DICT_SET_NEW(py_finfo, "neig",
                          PyLong_FromLong(finfo->neig));
-    PyDict_SetItemString(py_finfo, "delay",
+    GALAHAD_DICT_SET_NEW(py_finfo, "delay",
                          PyLong_FromLong(finfo->delay));
-    PyDict_SetItemString(py_finfo, "signc",
+    GALAHAD_DICT_SET_NEW(py_finfo, "signc",
                          PyLong_FromLong(finfo->signc));
-    PyDict_SetItemString(py_finfo, "nstatic",
+    GALAHAD_DICT_SET_NEW(py_finfo, "nstatic",
                          PyLong_FromLong(finfo->nstatic));
-    PyDict_SetItemString(py_finfo, "modstep",
+    GALAHAD_DICT_SET_NEW(py_finfo, "modstep",
                          PyLong_FromLong(finfo->modstep));
-    PyDict_SetItemString(py_finfo, "rank",
+    GALAHAD_DICT_SET_NEW(py_finfo, "rank",
                          PyLong_FromLong(finfo->rank));
-    PyDict_SetItemString(py_finfo, "stat",
+    GALAHAD_DICT_SET_NEW(py_finfo, "stat",
                          PyLong_FromLong(finfo->stat));
-    PyDict_SetItemString(py_finfo, "faulty",
+    GALAHAD_DICT_SET_NEW(py_finfo, "faulty",
                          PyLong_FromLong(finfo->faulty));
-    PyDict_SetItemString(py_finfo, "step",
+    GALAHAD_DICT_SET_NEW(py_finfo, "step",
                          PyLong_FromLong(finfo->step));
-    PyDict_SetItemString(py_finfo, "opsa",
+    GALAHAD_DICT_SET_NEW(py_finfo, "opsa",
                          PyFloat_FromDouble(finfo->opsa));
-    PyDict_SetItemString(py_finfo, "opse",
+    GALAHAD_DICT_SET_NEW(py_finfo, "opse",
                          PyFloat_FromDouble(finfo->opse));
-    PyDict_SetItemString(py_finfo, "opsb",
+    GALAHAD_DICT_SET_NEW(py_finfo, "opsb",
                          PyFloat_FromDouble(finfo->opsb));
-    PyDict_SetItemString(py_finfo, "maxchange",
+    GALAHAD_DICT_SET_NEW(py_finfo, "maxchange",
                          PyFloat_FromDouble(finfo->maxchange));
-    PyDict_SetItemString(py_finfo, "smin",
+    GALAHAD_DICT_SET_NEW(py_finfo, "smin",
                          PyFloat_FromDouble(finfo->smin));
-    PyDict_SetItemString(py_finfo, "smax",
+    GALAHAD_DICT_SET_NEW(py_finfo, "smax",
                          PyFloat_FromDouble(finfo->smax));
 
     return py_finfo;
@@ -398,19 +398,19 @@ PyObject* sils_make_finfo_dict(const struct sils_finfo_type *finfo){
 PyObject* sils_make_sinfo_dict(const struct sils_sinfo_type *sinfo){
     PyObject *py_sinfo = PyDict_New();
 
-    PyDict_SetItemString(py_sinfo, "flag",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "flag",
                          PyLong_FromLong(sinfo->flag));
-    PyDict_SetItemString(py_sinfo, "stat",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "stat",
                          PyLong_FromLong(sinfo->stat));
-    PyDict_SetItemString(py_sinfo, "cond",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "cond",
                          PyFloat_FromDouble(sinfo->cond));
-    PyDict_SetItemString(py_sinfo, "cond2",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "cond2",
                          PyFloat_FromDouble(sinfo->cond2));
-    PyDict_SetItemString(py_sinfo, "berr",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "berr",
                          PyFloat_FromDouble(sinfo->berr));
-    PyDict_SetItemString(py_sinfo, "berr2",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "berr2",
                          PyFloat_FromDouble(sinfo->berr2));
-    PyDict_SetItemString(py_sinfo, "error",
+    GALAHAD_DICT_SET_NEW(py_sinfo, "error",
                          PyFloat_FromDouble(sinfo->error));
 
     return py_sinfo;

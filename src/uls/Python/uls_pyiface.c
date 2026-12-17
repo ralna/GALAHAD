@@ -222,55 +222,55 @@ bool uls_update_control(struct uls_control_type *control,
 PyObject* uls_make_options_dict(const struct uls_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "warning",
+    GALAHAD_DICT_SET_NEW(py_options, "warning",
                          PyLong_FromLong(control->warning));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "print_level_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level_solver",
                          PyLong_FromLong(control->print_level_solver));
-    PyDict_SetItemString(py_options, "initial_fill_in_factor",
+    GALAHAD_DICT_SET_NEW(py_options, "initial_fill_in_factor",
                          PyLong_FromLong(control->initial_fill_in_factor));
-    PyDict_SetItemString(py_options, "min_real_factor_size",
+    GALAHAD_DICT_SET_NEW(py_options, "min_real_factor_size",
                          PyLong_FromLong(control->min_real_factor_size));
-    PyDict_SetItemString(py_options, "min_integer_factor_size",
+    GALAHAD_DICT_SET_NEW(py_options, "min_integer_factor_size",
                          PyLong_FromLong(control->min_integer_factor_size));
-    PyDict_SetItemString(py_options, "max_factor_size",
+    GALAHAD_DICT_SET_NEW(py_options, "max_factor_size",
                          PyLong_FromLong(control->max_factor_size));
-    PyDict_SetItemString(py_options, "blas_block_size_factorize",
+    GALAHAD_DICT_SET_NEW(py_options, "blas_block_size_factorize",
                          PyLong_FromLong(control->blas_block_size_factorize));
-    PyDict_SetItemString(py_options, "blas_block_size_solve",
+    GALAHAD_DICT_SET_NEW(py_options, "blas_block_size_solve",
                          PyLong_FromLong(control->blas_block_size_solve));
-    PyDict_SetItemString(py_options, "pivot_control",
+    GALAHAD_DICT_SET_NEW(py_options, "pivot_control",
                          PyLong_FromLong(control->pivot_control));
-    PyDict_SetItemString(py_options, "pivot_search_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "pivot_search_limit",
                          PyLong_FromLong(control->pivot_search_limit));
-    PyDict_SetItemString(py_options, "minimum_size_for_btf",
+    GALAHAD_DICT_SET_NEW(py_options, "minimum_size_for_btf",
                          PyLong_FromLong(control->minimum_size_for_btf));
-    PyDict_SetItemString(py_options, "max_iterative_refinements",
+    GALAHAD_DICT_SET_NEW(py_options, "max_iterative_refinements",
                          PyLong_FromLong(control->max_iterative_refinements));
-    PyDict_SetItemString(py_options, "stop_if_singular",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_if_singular",
                          PyBool_FromLong(control->stop_if_singular));
-    PyDict_SetItemString(py_options, "array_increase_factor",
+    GALAHAD_DICT_SET_NEW(py_options, "array_increase_factor",
                          PyFloat_FromDouble(control->array_increase_factor));
-    PyDict_SetItemString(py_options, "switch_to_full_code_density",
+    GALAHAD_DICT_SET_NEW(py_options, "switch_to_full_code_density",
                          PyFloat_FromDouble(control->switch_to_full_code_density));
-    PyDict_SetItemString(py_options, "array_decrease_factor",
+    GALAHAD_DICT_SET_NEW(py_options, "array_decrease_factor",
                          PyFloat_FromDouble(control->array_decrease_factor));
-    PyDict_SetItemString(py_options, "relative_pivot_tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "relative_pivot_tolerance",
                          PyFloat_FromDouble(control->relative_pivot_tolerance));
-    PyDict_SetItemString(py_options, "absolute_pivot_tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "absolute_pivot_tolerance",
                          PyFloat_FromDouble(control->absolute_pivot_tolerance));
-    PyDict_SetItemString(py_options, "zero_tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "zero_tolerance",
                          PyFloat_FromDouble(control->zero_tolerance));
-    PyDict_SetItemString(py_options, "acceptable_residual_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "acceptable_residual_relative",
                          PyFloat_FromDouble(control->acceptable_residual_relative));
-    PyDict_SetItemString(py_options, "acceptable_residual_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "acceptable_residual_absolute",
                          PyFloat_FromDouble(control->acceptable_residual_absolute));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
 
     return py_options;
@@ -293,54 +293,54 @@ PyObject* uls_make_options_dict(const struct uls_control_type *control){
 PyObject* uls_make_inform_dict(const struct uls_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "more_info",
+    GALAHAD_DICT_SET_NEW(py_inform, "more_info",
                          PyLong_FromLong(inform->more_info));
-    PyDict_SetItemString(py_inform, "out_of_range",
+    GALAHAD_DICT_SET_NEW(py_inform, "out_of_range",
                          PyLong_FromLong(inform->out_of_range));
-    PyDict_SetItemString(py_inform, "duplicates",
+    GALAHAD_DICT_SET_NEW(py_inform, "duplicates",
                          PyLong_FromLong(inform->duplicates));
-    PyDict_SetItemString(py_inform, "entries_dropped",
+    GALAHAD_DICT_SET_NEW(py_inform, "entries_dropped",
                          PyLong_FromLong(inform->entries_dropped));
-    PyDict_SetItemString(py_inform, "workspace_factors",
+    GALAHAD_DICT_SET_NEW(py_inform, "workspace_factors",
                          PyLong_FromLong(inform->workspace_factors));
-    PyDict_SetItemString(py_inform, "compresses",
+    GALAHAD_DICT_SET_NEW(py_inform, "compresses",
                          PyLong_FromLong(inform->compresses));
-    PyDict_SetItemString(py_inform, "entries_in_factors",
+    GALAHAD_DICT_SET_NEW(py_inform, "entries_in_factors",
                          PyLong_FromLong(inform->entries_in_factors));
-    PyDict_SetItemString(py_inform, "rank",
+    GALAHAD_DICT_SET_NEW(py_inform, "rank",
                          PyLong_FromLong(inform->rank));
-    PyDict_SetItemString(py_inform, "structural_rank",
+    GALAHAD_DICT_SET_NEW(py_inform, "structural_rank",
                          PyLong_FromLong(inform->structural_rank));
-    PyDict_SetItemString(py_inform, "pivot_control",
+    GALAHAD_DICT_SET_NEW(py_inform, "pivot_control",
                          PyLong_FromLong(inform->pivot_control));
-    PyDict_SetItemString(py_inform, "iterative_refinements",
+    GALAHAD_DICT_SET_NEW(py_inform, "iterative_refinements",
                          PyLong_FromLong(inform->iterative_refinements));
-    PyDict_SetItemString(py_inform, "alternative",
+    GALAHAD_DICT_SET_NEW(py_inform, "alternative",
                          PyBool_FromLong(inform->alternative));
-    PyDict_SetItemString(py_inform, "solver",
+    GALAHAD_DICT_SET_NEW(py_inform, "solver",
                          PyUnicode_FromString(inform->solver));
-    PyDict_SetItemString(py_inform, "gls_ainfo",
+    GALAHAD_DICT_SET_NEW(py_inform, "gls_ainfo",
                          gls_make_ainfo_dict(&inform->gls_ainfo));
-    PyDict_SetItemString(py_inform, "gls_finfo",
+    GALAHAD_DICT_SET_NEW(py_inform, "gls_finfo",
                          gls_make_finfo_dict(&inform->gls_finfo));
-    PyDict_SetItemString(py_inform, "gls_sinfo",
+    GALAHAD_DICT_SET_NEW(py_inform, "gls_sinfo",
                          gls_make_sinfo_dict(&inform->gls_sinfo));
-    //PyDict_SetItemString(py_inform, "ma48_ainfo",
+    //GALAHAD_DICT_SET_NEW(py_inform, "ma48_ainfo",
     //                     ma48_make_inform_dict(&inform->ma48_ainfo));
-    //PyDict_SetItemString(py_inform, "ma48_finfo",
+    //GALAHAD_DICT_SET_NEW(py_inform, "ma48_finfo",
     //                     ma48_make_inform_dict(&inform->ma48_finfo));
-    //PyDict_SetItemString(py_inform, "ma48_sinfo",
+    //GALAHAD_DICT_SET_NEW(py_inform, "ma48_sinfo",
     //                     ma48_make_inform_dict(&inform->ma48_sinfo));
-    PyDict_SetItemString(py_inform, "lapack_error",
+    GALAHAD_DICT_SET_NEW(py_inform, "lapack_error",
                          PyLong_FromLong(inform->lapack_error));
     // Set time nested dictionary
-    //PyDict_SetItemString(py_inform, "time",
+    //GALAHAD_DICT_SET_NEW(py_inform, "time",
     //                     uls_make_time_dict(&inform->time));
 
     return py_inform;

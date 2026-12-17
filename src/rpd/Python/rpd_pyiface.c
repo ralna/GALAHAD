@@ -100,17 +100,17 @@ bool rpd_update_control(struct rpd_control_type *control,
 PyObject* rpd_make_options_dict(const struct rpd_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "qplib",
+    GALAHAD_DICT_SET_NEW(py_options, "qplib",
                          PyLong_FromLong(control->qplib));
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
     return py_options;
 }
@@ -122,17 +122,17 @@ PyObject* rpd_make_options_dict(const struct rpd_control_type *control){
 PyObject* rpd_make_inform_dict(const struct rpd_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "io_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "io_status",
                          PyLong_FromLong(inform->io_status));
-    PyDict_SetItemString(py_inform, "line",
+    GALAHAD_DICT_SET_NEW(py_inform, "line",
                          PyLong_FromLong(inform->line));
-    PyDict_SetItemString(py_inform, "p_type",
+    GALAHAD_DICT_SET_NEW(py_inform, "p_type",
                          PyUnicode_FromString(inform->p_type));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
     return py_inform;
 }

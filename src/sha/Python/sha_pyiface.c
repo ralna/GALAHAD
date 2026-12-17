@@ -142,31 +142,31 @@ bool sha_update_control(struct sha_control_type *control,
 PyObject* sha_make_options_dict(const struct sha_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "approximation_algorithm",
+    GALAHAD_DICT_SET_NEW(py_options, "approximation_algorithm",
                          PyLong_FromLong(control->approximation_algorithm));
-    PyDict_SetItemString(py_options, "dense_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "dense_linear_solver",
                          PyLong_FromLong(control->dense_linear_solver));
-    PyDict_SetItemString(py_options, "extra_differences",
+    GALAHAD_DICT_SET_NEW(py_options, "extra_differences",
                          PyLong_FromLong(control->extra_differences));
-    PyDict_SetItemString(py_options, "sparse_row",
+    GALAHAD_DICT_SET_NEW(py_options, "sparse_row",
                          PyLong_FromLong(control->sparse_row));
-    PyDict_SetItemString(py_options, "recursion_max",
+    GALAHAD_DICT_SET_NEW(py_options, "recursion_max",
                          PyLong_FromLong(control->recursion_max));
-    PyDict_SetItemString(py_options, "recursion_entries_required",
+    GALAHAD_DICT_SET_NEW(py_options, "recursion_entries_required",
                          PyLong_FromLong(control->recursion_entries_required));
-    PyDict_SetItemString(py_options, "average_off_diagonals",
+    GALAHAD_DICT_SET_NEW(py_options, "average_off_diagonals",
                          PyBool_FromLong(control->average_off_diagonals));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -178,23 +178,23 @@ PyObject* sha_make_options_dict(const struct sha_control_type *control){
 PyObject* sha_make_inform_dict(const struct sha_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "max_degree",
+    GALAHAD_DICT_SET_NEW(py_inform, "max_degree",
                          PyLong_FromLong(inform->max_degree));
-    PyDict_SetItemString(py_inform, "differences_needed",
+    GALAHAD_DICT_SET_NEW(py_inform, "differences_needed",
                          PyLong_FromLong(inform->differences_needed));
-    PyDict_SetItemString(py_inform, "max_reduced_degree",
+    GALAHAD_DICT_SET_NEW(py_inform, "max_reduced_degree",
                          PyLong_FromLong(inform->max_reduced_degree));
-    PyDict_SetItemString(py_inform, "bad_row",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_row",
                          PyLong_FromLong(inform->bad_row));
-    PyDict_SetItemString(py_inform, "approximation_algorithm_used",
+    GALAHAD_DICT_SET_NEW(py_inform, "approximation_algorithm_used",
                          PyLong_FromLong(inform->approximation_algorithm_used));
-    PyDict_SetItemString(py_inform, "max_off_diagonal_difference",
+    GALAHAD_DICT_SET_NEW(py_inform, "max_off_diagonal_difference",
                          PyFloat_FromDouble(inform->max_off_diagonal_difference));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
     return py_inform;
 }

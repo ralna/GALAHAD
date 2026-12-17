@@ -118,23 +118,23 @@ bool convert_update_control(struct convert_control_type *control,
 PyObject* convert_make_options_dict(const struct convert_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "transpose",
+    GALAHAD_DICT_SET_NEW(py_options, "transpose",
                          PyBool_FromLong(control->transpose));
-    PyDict_SetItemString(py_options, "sum_duplicates",
+    GALAHAD_DICT_SET_NEW(py_options, "sum_duplicates",
                          PyBool_FromLong(control->sum_duplicates));
-    PyDict_SetItemString(py_options, "order",
+    GALAHAD_DICT_SET_NEW(py_options, "order",
                          PyBool_FromLong(control->order));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -146,9 +146,9 @@ static PyObject* convert_make_time_dict(const struct convert_time_type *time){
     PyObject *py_time = PyDict_New();
 
     // Set float/double time entries
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
     return py_time;
 }
@@ -159,17 +159,17 @@ static PyObject* convert_make_time_dict(const struct convert_time_type *time){
 // NB not static as it is used for nested control within BLLS Python interface
 PyObject* convert_make_inform_dict(const struct convert_inform_type *inform){
     PyObject *py_inform = PyDict_New();
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "duplicates",
+    GALAHAD_DICT_SET_NEW(py_inform, "duplicates",
                          PyLong_FromLong(inform->duplicates));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          convert_make_time_dict(&inform->time));
     return py_inform;
 }

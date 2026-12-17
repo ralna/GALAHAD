@@ -282,77 +282,77 @@ bool nodend_update_control(struct nodend_control_type *control,
 PyObject* nodend_make_options_dict(const struct nodend_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "version",
+    GALAHAD_DICT_SET_NEW(py_options, "version",
                          PyUnicode_FromString(control->version));
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "no_metis_4_use_5_instead",
+    GALAHAD_DICT_SET_NEW(py_options, "no_metis_4_use_5_instead",
                          PyBool_FromLong(control->no_metis_4_use_5_instead));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
-    PyDict_SetItemString(py_options, "metis4_ptype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_ptype",
                          PyLong_FromLong(control->metis4_ptype));
-    PyDict_SetItemString(py_options, "metis4_ctype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_ctype",
                          PyLong_FromLong(control->metis4_ctype));
-    PyDict_SetItemString(py_options, "metis4_itype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_itype",
                          PyLong_FromLong(control->metis4_itype));
-    PyDict_SetItemString(py_options, "metis4_rtype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_rtype",
                          PyLong_FromLong(control->metis4_rtype));
-    PyDict_SetItemString(py_options, "metis4_dbglvl",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_dbglvl",
                          PyLong_FromLong(control->metis4_dbglvl));
-    PyDict_SetItemString(py_options, "metis4_oflags",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_oflags",
                          PyLong_FromLong(control->metis4_oflags));
-    PyDict_SetItemString(py_options, "metis4_pfactor",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_pfactor",
                          PyLong_FromLong(control->metis4_pfactor));
-    PyDict_SetItemString(py_options, "metis4_nseps",
+    GALAHAD_DICT_SET_NEW(py_options, "metis4_nseps",
                          PyLong_FromLong(control->metis4_nseps));
-    PyDict_SetItemString(py_options, "metis5_ptype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ptype",
                          PyLong_FromLong(control->metis5_ptype));
-    PyDict_SetItemString(py_options, "metis5_objtype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_objtype",
                          PyLong_FromLong(control->metis5_objtype));
-    PyDict_SetItemString(py_options, "metis5_ctype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ctype",
                          PyLong_FromLong(control->metis5_ctype));
-    PyDict_SetItemString(py_options, "metis5_iptype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_iptype",
                          PyLong_FromLong(control->metis5_iptype));
-    PyDict_SetItemString(py_options, "metis5_rtype",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_rtype",
                          PyLong_FromLong(control->metis5_rtype));
-    PyDict_SetItemString(py_options, "metis5_dbglvl",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_dbglvl",
                          PyLong_FromLong(control->metis5_dbglvl));
-    PyDict_SetItemString(py_options, "metis5_niter",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_niter",
                          PyLong_FromLong(control->metis5_niter));
-    PyDict_SetItemString(py_options, "metis5_ncuts",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ncuts",
                          PyLong_FromLong(control->metis5_ncuts));
-    PyDict_SetItemString(py_options, "metis5_seed",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_seed",
                          PyLong_FromLong(control->metis5_seed));
-    PyDict_SetItemString(py_options, "metis5_no2hop",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_no2hop",
                          PyLong_FromLong(control->metis5_no2hop));
-    PyDict_SetItemString(py_options, "metis5_minconn",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_minconn",
                          PyLong_FromLong(control->metis5_minconn));
-    PyDict_SetItemString(py_options, "metis5_contig",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_contig",
                          PyLong_FromLong(control->metis5_contig));
-    PyDict_SetItemString(py_options, "metis5_compress",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_compress",
                          PyLong_FromLong(control->metis5_compress));
-    PyDict_SetItemString(py_options, "metis5_ccorder",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ccorder",
                          PyLong_FromLong(control->metis5_ccorder));
-    PyDict_SetItemString(py_options, "metis5_pfactor",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_pfactor",
                          PyLong_FromLong(control->metis5_pfactor));
-    PyDict_SetItemString(py_options, "metis5_nseps",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_nseps",
                          PyLong_FromLong(control->metis5_nseps));
-    PyDict_SetItemString(py_options, "metis5_ufactor",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ufactor",
                          PyLong_FromLong(control->metis5_ufactor));
-    PyDict_SetItemString(py_options, "metis5_niparts",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_niparts",
                          PyLong_FromLong(control->metis5_niparts));
-    PyDict_SetItemString(py_options, "metis5_ondisk",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_ondisk",
                          PyLong_FromLong(control->metis5_ondisk));
-    PyDict_SetItemString(py_options, "metis5_dropedges",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_dropedges",
                          PyLong_FromLong(control->metis5_dropedges));
-    PyDict_SetItemString(py_options, "metis5_twohop",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_twohop",
                          PyLong_FromLong(control->metis5_twohop));
-    PyDict_SetItemString(py_options, "metis5_fast",
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_fast",
                          PyLong_FromLong(control->metis5_fast ));
 
    return py_options;
@@ -366,13 +366,13 @@ static PyObject* nodend_make_time_dict(const struct nodend_time_type *time){
 
     // Set float/double time entries
 
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "metis",
+    GALAHAD_DICT_SET_NEW(py_time, "metis",
                          PyFloat_FromDouble(time->metis));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_metis",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_metis",
                          PyFloat_FromDouble(time->clock_metis));
 
     return py_time;
@@ -385,17 +385,17 @@ static PyObject* nodend_make_time_dict(const struct nodend_time_type *time){
 PyObject* nodend_make_inform_dict(const struct nodend_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "version",
+    GALAHAD_DICT_SET_NEW(py_inform, "version",
                          PyUnicode_FromString(inform->version));
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          nodend_make_time_dict(&inform->time));
 
     return py_inform;

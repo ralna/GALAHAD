@@ -178,43 +178,43 @@ bool lstr_update_control(struct lstr_control_type *control,
 PyObject* lstr_make_options_dict(const struct lstr_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "start_print",
+    GALAHAD_DICT_SET_NEW(py_options, "start_print",
                          PyLong_FromLong(control->start_print));
-    PyDict_SetItemString(py_options, "stop_print",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_print",
                          PyLong_FromLong(control->stop_print));
-    PyDict_SetItemString(py_options, "print_gap",
+    GALAHAD_DICT_SET_NEW(py_options, "print_gap",
                          PyLong_FromLong(control->print_gap));
-    PyDict_SetItemString(py_options, "itmin",
+    GALAHAD_DICT_SET_NEW(py_options, "itmin",
                          PyLong_FromLong(control->itmin));
-    PyDict_SetItemString(py_options, "itmax",
+    GALAHAD_DICT_SET_NEW(py_options, "itmax",
                          PyLong_FromLong(control->itmax));
-    PyDict_SetItemString(py_options, "itmax_on_boundary",
+    GALAHAD_DICT_SET_NEW(py_options, "itmax_on_boundary",
                          PyLong_FromLong(control->itmax_on_boundary));
-    PyDict_SetItemString(py_options, "bitmax",
+    GALAHAD_DICT_SET_NEW(py_options, "bitmax",
                          PyLong_FromLong(control->bitmax));
-    PyDict_SetItemString(py_options, "extra_vectors",
+    GALAHAD_DICT_SET_NEW(py_options, "extra_vectors",
                          PyLong_FromLong(control->extra_vectors));
-    PyDict_SetItemString(py_options, "stop_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_relative",
                          PyFloat_FromDouble(control->stop_relative));
-    PyDict_SetItemString(py_options, "stop_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_absolute",
                          PyFloat_FromDouble(control->stop_absolute));
-    PyDict_SetItemString(py_options, "fraction_opt",
+    GALAHAD_DICT_SET_NEW(py_options, "fraction_opt",
                          PyFloat_FromDouble(control->fraction_opt));
-    PyDict_SetItemString(py_options, "time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "time_limit",
                          PyFloat_FromDouble(control->time_limit));
-    PyDict_SetItemString(py_options, "steihaug_toint",
+    GALAHAD_DICT_SET_NEW(py_options, "steihaug_toint",
                          PyBool_FromLong(control->steihaug_toint));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
 
     return py_options;
@@ -236,31 +236,31 @@ PyObject* lstr_make_options_dict(const struct lstr_control_type *control){
 PyObject* lstr_make_inform_dict(const struct lstr_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "iter",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter",
                          PyLong_FromLong(inform->iter));
-    PyDict_SetItemString(py_inform, "iter_pass2",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter_pass2",
                          PyLong_FromLong(inform->iter_pass2));
-    PyDict_SetItemString(py_inform, "biters",
+    GALAHAD_DICT_SET_NEW(py_inform, "biters",
                          PyLong_FromLong(inform->biters));
-    PyDict_SetItemString(py_inform, "biter_min",
+    GALAHAD_DICT_SET_NEW(py_inform, "biter_min",
                          PyLong_FromLong(inform->biter_min));
-    PyDict_SetItemString(py_inform, "biter_max",
+    GALAHAD_DICT_SET_NEW(py_inform, "biter_max",
                          PyLong_FromLong(inform->biter_max));
-    PyDict_SetItemString(py_inform, "multiplier",
+    GALAHAD_DICT_SET_NEW(py_inform, "multiplier",
                          PyFloat_FromDouble(inform->multiplier));
-    PyDict_SetItemString(py_inform, "x_norm",
+    GALAHAD_DICT_SET_NEW(py_inform, "x_norm",
                          PyFloat_FromDouble(inform->x_norm));
-    PyDict_SetItemString(py_inform, "r_norm",
+    GALAHAD_DICT_SET_NEW(py_inform, "r_norm",
                          PyFloat_FromDouble(inform->r_norm));
-    PyDict_SetItemString(py_inform, "Atr_norm",
+    GALAHAD_DICT_SET_NEW(py_inform, "Atr_norm",
                          PyFloat_FromDouble(inform->Atr_norm));
-    PyDict_SetItemString(py_inform, "biter_mean",
+    GALAHAD_DICT_SET_NEW(py_inform, "biter_mean",
                          PyFloat_FromDouble(inform->biter_mean));
 
     return py_inform;

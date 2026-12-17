@@ -124,25 +124,25 @@ bool bsc_update_control(struct bsc_control_type *control,
 PyObject* bsc_make_options_dict(const struct bsc_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "max_col",
+    GALAHAD_DICT_SET_NEW(py_options, "max_col",
                          PyLong_FromLong(control->max_col));
-    PyDict_SetItemString(py_options, "new_a",
+    GALAHAD_DICT_SET_NEW(py_options, "new_a",
                          PyLong_FromLong(control->new_a));
-    PyDict_SetItemString(py_options, "extra_space_s",
+    GALAHAD_DICT_SET_NEW(py_options, "extra_space_s",
                          PyLong_FromLong(control->extra_space_s));
-    PyDict_SetItemString(py_options, "s_also_by_column",
+    GALAHAD_DICT_SET_NEW(py_options, "s_also_by_column",
                          PyBool_FromLong(control->s_also_by_column));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -154,19 +154,19 @@ PyObject* bsc_make_options_dict(const struct bsc_control_type *control){
 PyObject* bsc_make_inform_dict(const struct bsc_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "max_col_a",
+    GALAHAD_DICT_SET_NEW(py_inform, "max_col_a",
                          PyLong_FromLong(inform->max_col_a));
-    PyDict_SetItemString(py_inform, "exceeds_max_col",
+    GALAHAD_DICT_SET_NEW(py_inform, "exceeds_max_col",
                          PyLong_FromLong(inform->exceeds_max_col));
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          PyFloat_FromDouble(inform->time));
-    PyDict_SetItemString(py_inform, "clock_time",
+    GALAHAD_DICT_SET_NEW(py_inform, "clock_time",
                          PyFloat_FromDouble(inform->clock_time));
     return py_inform;
 }

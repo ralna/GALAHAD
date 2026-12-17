@@ -273,62 +273,62 @@ bool ugo_update_control(struct ugo_control_type *control, PyObject *py_options){
 PyObject* ugo_make_options_dict(const struct ugo_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "start_print",
+    GALAHAD_DICT_SET_NEW(py_options, "start_print",
                          PyLong_FromLong(control->start_print));
-    PyDict_SetItemString(py_options, "stop_print",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_print",
                          PyLong_FromLong(control->stop_print));
-    PyDict_SetItemString(py_options, "print_gap",
+    GALAHAD_DICT_SET_NEW(py_options, "print_gap",
                          PyLong_FromLong(control->print_gap));
-    PyDict_SetItemString(py_options, "maxit",
+    GALAHAD_DICT_SET_NEW(py_options, "maxit",
                          PyLong_FromLong(control->maxit));
-    PyDict_SetItemString(py_options, "initial_points",
+    GALAHAD_DICT_SET_NEW(py_options, "initial_points",
                          PyLong_FromLong(control->initial_points));
-    PyDict_SetItemString(py_options, "storage_increment",
+    GALAHAD_DICT_SET_NEW(py_options, "storage_increment",
                          PyLong_FromLong(control->storage_increment));
-    PyDict_SetItemString(py_options, "buffer",
+    GALAHAD_DICT_SET_NEW(py_options, "buffer",
                          PyLong_FromLong(control->buffer));
-    PyDict_SetItemString(py_options, "lipschitz_estimate_used",
+    GALAHAD_DICT_SET_NEW(py_options, "lipschitz_estimate_used",
                          PyLong_FromLong(control->lipschitz_estimate_used));
-    PyDict_SetItemString(py_options, "next_interval_selection",
+    GALAHAD_DICT_SET_NEW(py_options, "next_interval_selection",
                          PyLong_FromLong(control->next_interval_selection));
-    PyDict_SetItemString(py_options, "refine_with_newton",
+    GALAHAD_DICT_SET_NEW(py_options, "refine_with_newton",
                          PyLong_FromLong(control->refine_with_newton));
-    PyDict_SetItemString(py_options, "alive_unit",
+    GALAHAD_DICT_SET_NEW(py_options, "alive_unit",
                          PyLong_FromLong(control->alive_unit));
-    PyDict_SetItemString(py_options, "alive_file",
+    GALAHAD_DICT_SET_NEW(py_options, "alive_file",
                          PyUnicode_FromString(control->alive_file));
-    PyDict_SetItemString(py_options, "stop_length",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_length",
                          PyFloat_FromDouble(control->stop_length));
-    PyDict_SetItemString(py_options, "small_g_for_newton",
+    GALAHAD_DICT_SET_NEW(py_options, "small_g_for_newton",
                          PyFloat_FromDouble(control->small_g_for_newton));
-    PyDict_SetItemString(py_options, "small_g",
+    GALAHAD_DICT_SET_NEW(py_options, "small_g",
                          PyFloat_FromDouble(control->small_g));
-    PyDict_SetItemString(py_options, "obj_sufficient",
+    GALAHAD_DICT_SET_NEW(py_options, "obj_sufficient",
                          PyFloat_FromDouble(control->obj_sufficient));
-    PyDict_SetItemString(py_options, "global_lipschitz_constant",
+    GALAHAD_DICT_SET_NEW(py_options, "global_lipschitz_constant",
                          PyFloat_FromDouble(control->global_lipschitz_constant))
 ;
-    PyDict_SetItemString(py_options, "reliability_parameter",
+    GALAHAD_DICT_SET_NEW(py_options, "reliability_parameter",
                          PyFloat_FromDouble(control->reliability_parameter));
-    PyDict_SetItemString(py_options, "lipschitz_lower_bound",
+    GALAHAD_DICT_SET_NEW(py_options, "lipschitz_lower_bound",
                          PyFloat_FromDouble(control->lipschitz_lower_bound));
-    PyDict_SetItemString(py_options, "cpu_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "cpu_time_limit",
                          PyFloat_FromDouble(control->cpu_time_limit));
-    PyDict_SetItemString(py_options, "clock_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "clock_time_limit",
                          PyFloat_FromDouble(control->clock_time_limit));
-    PyDict_SetItemString(py_options, "second_derivative_available",
+    GALAHAD_DICT_SET_NEW(py_options, "second_derivative_available",
                          PyBool_FromLong(control->second_derivative_available));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
 
     return py_options;
@@ -341,9 +341,9 @@ static PyObject* ugo_make_time_dict(const struct ugo_time_type *time){
     PyObject *py_time = PyDict_New();
 
     // Set float/double time entries
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
 
     return py_time;
@@ -357,25 +357,25 @@ PyObject* ugo_make_inform_dict(const struct ugo_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
     // Set int inform entries
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "iter",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter",
                          PyLong_FromLong(inform->iter));
-    PyDict_SetItemString(py_inform, "f_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "f_eval",
                          PyLong_FromLong(inform->f_eval));
-    PyDict_SetItemString(py_inform, "g_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "g_eval",
                          PyLong_FromLong(inform->g_eval));
-    PyDict_SetItemString(py_inform, "h_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "h_eval",
                          PyLong_FromLong(inform->h_eval));
 
     // Set char inform entries
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time", ugo_make_time_dict(&inform->time));
+    GALAHAD_DICT_SET_NEW(py_inform, "time", ugo_make_time_dict(&inform->time));
 
     return py_inform;
 }

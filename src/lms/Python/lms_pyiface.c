@@ -118,23 +118,23 @@ bool lms_update_control(struct lms_control_type *control,
 PyObject* lms_make_options_dict(const struct lms_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "memory_length",
+    GALAHAD_DICT_SET_NEW(py_options, "memory_length",
                          PyLong_FromLong(control->memory_length));
-    PyDict_SetItemString(py_options, "method",
+    GALAHAD_DICT_SET_NEW(py_options, "method",
                          PyLong_FromLong(control->method));
-    PyDict_SetItemString(py_options, "any_method",
+    GALAHAD_DICT_SET_NEW(py_options, "any_method",
                          PyBool_FromLong(control->any_method));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -146,21 +146,21 @@ static PyObject* lms_make_time_dict(const struct lms_time_type *time){
     PyObject *py_time = PyDict_New();
 
     // Set float/double time entries
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "setup",
+    GALAHAD_DICT_SET_NEW(py_time, "setup",
                          PyFloat_FromDouble(time->setup));
-    PyDict_SetItemString(py_time, "form",
+    GALAHAD_DICT_SET_NEW(py_time, "form",
                          PyFloat_FromDouble(time->form));
-    PyDict_SetItemString(py_time, "apply",
+    GALAHAD_DICT_SET_NEW(py_time, "apply",
                          PyFloat_FromDouble(time->apply));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_setup",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_setup",
                          PyFloat_FromDouble(time->clock_setup));
-    PyDict_SetItemString(py_time, "clock_form",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_form",
                          PyFloat_FromDouble(time->clock_form));
-    PyDict_SetItemString(py_time, "clock_apply",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_apply",
                          PyFloat_FromDouble(time->clock_apply));
     return py_time;
 }
@@ -172,19 +172,19 @@ static PyObject* lms_make_time_dict(const struct lms_time_type *time){
 PyObject* lms_make_inform_dict(const struct lms_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "length",
+    GALAHAD_DICT_SET_NEW(py_inform, "length",
                          PyLong_FromLong(inform->length));
-    PyDict_SetItemString(py_inform, "updates_skipped",
+    GALAHAD_DICT_SET_NEW(py_inform, "updates_skipped",
                          PyBool_FromLong(inform->updates_skipped));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          lms_make_time_dict(&inform->time));
     return py_inform;
 }
