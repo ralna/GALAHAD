@@ -13,119 +13,97 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  windows-gcc-build:
+  # The full build and tests on every supported platform. Intel macOS
+  # (macos-15-intel) is no longer tested here; the release scripts and the
+  # Python wheels still build and test it for releases.
+  build:
     name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
     strategy:
       fail-fast: false
       matrix:
-        os: ['windows-latest']
-        arch: ['x64']
+        os: ['ubuntu-latest', 'ubuntu-24.04-arm', 'macos-latest', 'windows-latest']
         compiler: ['gcc']
         version: ['15']
         int: ['32', '64']
-        sanitizers: ['false']
+        # To test other compilers, add them here, e.g.
+        # include:
+        #   - { os: ubuntu-latest, compiler: intel,      version: '2025.2', int: '32' }
+        #   - { os: ubuntu-latest, compiler: intel,      version: '2025.2', int: '64' }
+        #   - { os: ubuntu-latest, compiler: nvidia-hpc, version: '25.7',   int: '32' }
+        #   - { os: ubuntu-latest, compiler: nvidia-hpc, version: '25.7',   int: '64' }
     uses: ./.github/workflows/meson_build.yml
     with:
       os: ${{ matrix.os }}
       compiler: ${{ matrix.compiler }}
       version: ${{ matrix.version }}
       int: ${{ matrix.int }}
-      sanitizers: ${{ matrix.sanitizers }}
+      sanitizers: 'false'
 
-  mac-linux-gcc-build:
-    name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
+  # The build with AddressSanitizer, once for each linear solver
+  sanitizers:
+    name: Sanitizers/Int${{ matrix.int }} - SLS=${{ matrix.solver.sls }} / DLS=${{ matrix.solver.dls }}
     strategy:
       fail-fast: false
       matrix:
-        # Intel macOS (macos-15-intel) is no longer tested here; the release
-        # scripts and the Python wheels still build and test it for releases
-        os: ['ubuntu-latest']
-        arch: ['x64']
-        compiler: ['gcc']
-        version: ['15']
         int: ['32', '64']
-        sanitizers: ['false']
+        # Each entry selects the symmetric (indefinite) solver `sls` and the
+        # definite solver `dls` exercised by the test drivers at run time.
+        solver:
+          - { sls: 'sytr',   dls: 'potr'   }   # LAPACK dense (default fallback)
+          - { sls: 'sytr',   dls: 'pbtr'   }   # LAPACK banded (definite)
+          - { sls: 'slblt',  dls: 'slblt'  }   # GALAHAD's embedded SLBLT
+          - { sls: 'mumps',  dls: 'mumps'  }   # MUMPS
+          - { sls: 'pastix', dls: 'pastix' }   # PaStiX
+          # - { sls: 'sils',   dls: 'sils'   }   # HSL MA27
+          # - { sls: 'ma57',   dls: 'ma57'   }   # HSL MA57
+          # - { sls: 'ma77',   dls: 'ma77'   }   # HSL MA77 (out-of-core)
+          # - { sls: 'ma86',   dls: 'ma86'   }   # HSL MA86
+          # - { sls: 'ma97',   dls: 'ma97'   }   # HSL MA97
+          # - { sls: 'sytr',   dls: 'ma87'   }   # HSL MA87 (definite only)
     uses: ./.github/workflows/meson_build.yml
     with:
-      os: ${{ matrix.os }}
-      compiler: ${{ matrix.compiler }}
-      version: ${{ matrix.version }}
+      os: ubuntu-latest
+      compiler: gcc
+      version: '15'
       int: ${{ matrix.int }}
-      sanitizers: ${{ matrix.sanitizers }}
+      sanitizers: 'true'
+      symmetric_solver: ${{ matrix.solver.sls }}
+      definite_solver: ${{ matrix.solver.dls }}
 
-  silicon-gcc-build:
-    name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
+  # GALAHAD.jl against the published binaries (GALAHAD_jll). Only run when
+  # asked for with [GALAHAD.jl] in the commit message (push) or in the title
+  # (pull request); otherwise no runner is started at all. GALAHAD.jl is also
+  # tested against the library built here, at the end of every build job.
+  julia:
+    name: Julia 1 - ${{ matrix.os }} - ${{ matrix.arch }} - ${{ github.event_name }}
+    if: >-
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[GALAHAD.jl]')) ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.title, '[GALAHAD.jl]'))
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # Apple silicon macOS (latest) for pull requests and pushes to master
-        os: ['macos-latest']
-        arch: ['arm64']
-        compiler: ['gcc']
-        version: ['15']
-        int: ['32', '64']
-        sanitizers: ['false']
-    uses: ./.github/workflows/meson_build.yml
-    with:
-      os: ${{ matrix.os }}
-      compiler: ${{ matrix.compiler }}
-      version: ${{ matrix.version }}
-      int: ${{ matrix.int }}
-      sanitizers: ${{ matrix.sanitizers }}
+        # Intel macOS (macos-15-intel) is no longer tested
+        include:
+          - { os: ubuntu-latest,    arch: x64 }
+          - { os: windows-latest,   arch: x64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+          - { os: macos-latest,     arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
 
-  arm-linux-build:
-    name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ['ubuntu-24.04-arm']
-        arch: ['arm64']
-        compiler: ['gcc']
-        version: ['15']
-        int: ['32', '64']
-        sanitizers: ['false']
-    uses: ./.github/workflows/meson_build.yml
-    with:
-      os: ${{ matrix.os }}
-      compiler: ${{ matrix.compiler }}
-      version: ${{ matrix.version }}
-      int: ${{ matrix.int }}
-      sanitizers: ${{ matrix.sanitizers }}
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+          arch: ${{ matrix.arch }}
 
-  # intel-build:
-  #   name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       os: [ubuntu-latest]
-  #       compiler: ['intel']
-  #       arch: ['x64']
-  #       version: ['2025.2']
-  #       int: ['32', '64']
-  #       sanitizers: ['false']
-  #   uses: ./.github/workflows/meson_build.yml
-  #   with:
-  #     os: ${{ matrix.os }}
-  #     compiler: ${{ matrix.compiler }}
-  #     version: ${{ matrix.version }}
-  #     int: ${{ matrix.int }}
-  #     sanitizers: ${{ matrix.sanitizers }}
+      - name: Set environment variables for OpenMP
+        shell: bash
+        run: |
+          echo "OMP_CANCELLATION=TRUE" >> $GITHUB_ENV
+          echo "OMP_PROC_BIND=TRUE" >> $GITHUB_ENV
 
-  # nvidia-build:
-  #   name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       os: [ubuntu-latest]
-  #       arch: ['x64']
-  #       compiler: ['nvidia-hpc']
-  #       version: ['25.7']
-  #       int: ['32', '64']
-  #       sanitizers: ['false']
-  #   uses: ./.github/workflows/meson_build.yml
-  #   with:
-  #     os: ${{ matrix.os }}
-  #     compiler: ${{ matrix.compiler }}
-  #     version: ${{ matrix.version }}
-  #     int: ${{ matrix.int }}
-  #     sanitizers: ${{ matrix.sanitizers }}
+      - name: Test GALAHAD.jl
+        shell: bash
+        run: |
+          julia --color=no -e 'using Pkg; Pkg.develop(path="GALAHAD.jl"); Pkg.test("GALAHAD")'

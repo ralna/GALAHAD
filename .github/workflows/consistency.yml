@@ -1,0 +1,139 @@
+name: Consistency
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Cancel the runs for a pull request that are superseded by a newer push to
+# it (runs for pushes to master are never cancelled: each has its own group)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Static checks of the sources (Julia scripts in .github/julia), then a check
+  # that the C headers included by galahad_c.h and the Julia wrappers in
+  # GALAHAD.jl, regenerated with GALAHAD.jl/gen/wrapper.jl, are up to date.
+  # Every check runs even if an earlier one fails, so that all problems are
+  # reported.
+  checks:
+    name: GALAHAD -- Consistency checks and wrappers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GALAHAD
+        uses: actions/checkout@v7
+
+      - name: Set the environment variable GALAHAD
+        shell: bash
+        run: echo "GALAHAD=$GITHUB_WORKSPACE" >> $GITHUB_ENV
+
+      - name: Install Julia
+        uses: julia-actions/setup-julia@v3
+        with:
+          version: 1
+          arch: x64
+
+      # copies:     C <---> Fortran copies
+      # demuxers:   run_sif and run_qplib know every package
+      # files:      files for Meson
+      # headers:    headers
+      # macros:     Fortran macros
+      # structures: structures
+      - name: Run the consistency checks
+        shell: bash
+        run: |
+          rc=0
+          for check in copies demuxers files headers macros structures; do
+            echo "::group::check_${check}.jl"
+            julia --color=no .github/julia/check_${check}.jl || { rc=1; echo "::error::check_${check}.jl failed"; }
+            echo "::endgroup::"
+          done
+          exit $rc
+
+      - name: Regenerate the C headers and the Julia wrappers
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          cd GALAHAD.jl/gen
+          julia --color=no --project -e 'using Pkg; Pkg.instantiate()'
+          julia --color=no --project wrapper.jl
+
+      - name: Check the headers used in galahad_c.h and the Julia wrappers
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          rc=0
+          for dir in include GALAHAD.jl; do
+            git diff --quiet $dir || {
+            rc=1
+            if [[ "$dir" == "include" ]]; then
+              echo "❌ The headers included by galahad_c.h are out of date. ❌"
+            else
+              echo "❌ The Julia wrappers are out of date. ❌"
+            fi
+            }
+          done
+          if [[ $rc != 0 ]]; then
+            echo "Please run wrapper.jl in GALAHAD.jl/gen to regenerate them:"
+            echo ""
+            echo "cd GALAHAD.jl/gen"
+            echo "julia --project -e 'using Pkg; Pkg.instantiate()'"
+            echo "julia --project wrapper.jl"
+            echo ""
+            echo "You can also find the instructions at:"
+            echo "https://github.com/ralna/GALAHAD/blob/master/GALAHAD.jl/gen/README.md"
+          fi
+          exit $rc
+
+      - name: Check galahad.h with Clang.jl
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          cd GALAHAD.jl/gen
+          julia --color=no --project -e 'include("wrapper.jl"); check_galahad_headers()'
+
+  # Build GALAHAD with 32- and 64-bit integers and check its modules and symbols
+  modules_symbols:
+    name: GALAHAD -- Check modules and symbols
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GALAHAD
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install Meson and Ninja
+        run: pip install meson ninja
+
+      - name: Install compilers
+        uses: fortran-lang/setup-fortran@main
+        with:
+          compiler: "gcc"
+          version: "15"
+
+      - name: Setup and build GALAHAD
+        shell: bash
+        run: |
+          for int in 32 64; do
+            INT64=$([[ $int == 64 ]] && echo true || echo false)
+            meson setup builddir_int$int --buildtype=debug -Dquadruple=true -Dint64=$INT64 -Dexamples=false -Dtests=false -Dbinaries=true -Dlibblas= -Dliblapack=
+            meson compile -C builddir_int$int
+          done
+
+      - name: Install Julia
+        uses: julia-actions/setup-julia@v3
+        with:
+          version: 1
+          arch: x64
+
+      - name: Check the modules
+        run: julia --color=no .github/julia/check_modules.jl
+
+      - name: Check the symbols
+        if: ${{ !cancelled() }}
+        run: julia --color=no .github/julia/check_symbols.jl

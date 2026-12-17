@@ -23,7 +23,7 @@
 !
 !  When a new package with a QPLIB interface is added to GALAHAD, register it
 !  in its meson.build (galahad_qplib_packages), add its name to the array
-!  packages and add a CASE below. The workflow .github/workflows/checks.yml
+!  packages and add a CASE below. The workflow .github/workflows/consistency.yml
 !  checks that all three are in step.
 
    PROGRAM RUN_QPLIB_precision
