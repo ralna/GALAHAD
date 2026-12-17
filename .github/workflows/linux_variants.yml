@@ -12,8 +12,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Lean gcc 15 builds on Linux, without third-party solvers, that differ only in
-# their Meson options and in what is run afterwards:
+# gcc 15 builds on Linux, without third-party solvers, that differ only in
+# their Meson options and in what is run around the build:
 #
 # poison:      build with "poisoned" automatic variables so that
 #              use-of-uninitialised-memory bugs (which otherwise only crash
@@ -32,6 +32,10 @@ concurrency:
 #              references to control or inform components that have been
 #              renamed or removed, and interfaces that are inconsistent with
 #              the Fortran packages.
+#
+# coverage:    all three precisions, with the tests and the run_sif drivers
+#              (which need CUTEst and SIFDecode), measured with gcovr and
+#              uploaded to Codecov.
 jobs:
   variant:
     name: ${{ matrix.name }}
@@ -44,6 +48,7 @@ jobs:
             artifact: poison-int32
             test: true
             meson_args: >-
+              -Dlibblas= -Dliblapack=
               -Dint64=false -Dquadruple=true -Dtests=true -Dciface=true
               -Db_sanitize=address
               -Dc_args="-ftrivial-auto-var-init=pattern"
@@ -52,6 +57,7 @@ jobs:
             artifact: poison-int64
             test: true
             meson_args: >-
+              -Dlibblas= -Dliblapack=
               -Dint64=true -Dquadruple=true -Dtests=true -Dciface=true
               -Db_sanitize=address
               -Dc_args="-ftrivial-auto-var-init=pattern"
@@ -60,7 +66,15 @@ jobs:
             artifact: matlab-stub
             test: false
             meson_args: >-
+              -Dlibblas= -Dliblapack=
               -Dsingle=false -Dquadruple=false -Dtests=false -Dciface=false
+          - name: Coverage
+            artifact: coverage
+            test: true
+            meson_args: >-
+              -Db_coverage=true -Dsingle=true -Ddouble=true -Dquadruple=true
+              -Dtests=true -Dbinaries=true
+              -Dlibcutest_path=$CUTEST/lib -Dlibcutest_modules=../CUTEst/modules
     steps:
     - name: Checkout code
       uses: actions/checkout@v7
@@ -80,7 +94,7 @@ jobs:
       run: |
         sudo apt update
         sudo apt install -y ninja-build libhwloc-dev
-        pip install meson
+        pip install meson gcovr
 
     - name: Set the environment variables
       shell: bash
@@ -89,10 +103,45 @@ jobs:
         echo "OMP_CANCELLATION=TRUE" >> $GITHUB_ENV
         echo "OMP_PROC_BIND=TRUE" >> $GITHUB_ENV
         echo "LSAN_OPTIONS=suppressions=$GITHUB_WORKSPACE/.github/lsan_suppressions.txt" >> $GITHUB_ENV
+        echo "CUTEST=$GITHUB_WORKSPACE/../CUTEst" >> $GITHUB_ENV
+        echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
+
+    # CUTEst is needed by run_sif_<precision>, and sifdecoder (SIFDecode) by the
+    # meson tests that decode the SIF examples for it
+    - name: Install CUTEst
+      if: matrix.artifact == 'coverage'
+      shell: bash
+      run: |
+        VERSION_CUTEST="2.7.2"
+        cd ..
+        wget https://github.com/ralna/CUTEst/archive/refs/tags/v${VERSION_CUTEST}.tar.gz
+        tar -xzvf v${VERSION_CUTEST}.tar.gz
+        cd CUTEst-${VERSION_CUTEST}
+        meson setup builddir --buildtype=debug \
+                             --prefix=$CUTEST \
+                             -Ddefault_library=shared \
+                             -Dquadruple=true \
+                             -Dtests=false
+        meson compile -C builddir
+        meson install -C builddir
+
+    - name: Install SIFDecode
+      if: matrix.artifact == 'coverage'
+      shell: bash
+      run: |
+        VERSION_SIFDECODE="3.1.2"
+        cd ..
+        wget https://github.com/ralna/SIFDecode/archive/refs/tags/v${VERSION_SIFDECODE}.tar.gz
+        tar -xzvf v${VERSION_SIFDECODE}.tar.gz
+        cd SIFDecode-${VERSION_SIFDECODE}
+        meson setup builddir --buildtype=release --prefix=$CUTEST
+        meson compile -C builddir
+        meson install -C builddir
+        echo "$CUTEST/bin" >> "$GITHUB_PATH"
 
     - name: Setup
       run: |
-        meson setup builddir --buildtype=debug -Dlibblas= -Dliblapack= ${{ matrix.meson_args }}
+        meson setup builddir --buildtype=debug ${{ matrix.meson_args }}
 
     - name: Compilation
       run: meson compile -C builddir
@@ -104,6 +153,44 @@ jobs:
     - name: Compile the Matlab interfaces against the stub
       if: matrix.artifact == 'matlab-stub'
       run: .github/matlab_stub/compile_matlab.sh builddir
+
+    # Only the objects of the GALAHAD libraries and of the generic drivers
+    # run_qplib_<precision> and run_sif_<precision> (which hold the QPLIB
+    # drivers) are analysed. The test programs are built as executables
+    # <test>_<precision>, whose objects live in builddir/<test>_<precision>.p
+    # and are skipped by --exclude-directories, so new tests never need to be
+    # listed here (the SIF examples, compiled into the shared modules
+    # sif_<problem>_<precision>, are skipped too). Third-party code shipped with
+    # GALAHAD (METIS 4, 5.1 and 5.2) and the dummy placeholders for optional
+    # external libraries (src/dum, the HSL stubs in src/external/hsl) are
+    # excluded too: they are not GALAHAD code, or can never be executed here.
+    - name: Generate coverage report
+      if: matrix.artifact == 'coverage'
+      run: |
+        mkdir -p builddir/coverage
+        gcovr --root . builddir \
+              --exclude-directories '(?!(.*/)?run_(qplib|sif)_).*_(single|double|quadruple)\.p' \
+              --exclude 'src/external/metis4/' \
+              --exclude 'src/nodend/metis5[12]/' \
+              --exclude 'src/dum/' \
+              --exclude 'src/external/hsl/' \
+              --xml builddir/coverage.xml \
+              --html-details builddir/coverage/index.html \
+              --print-summary
+
+    - name: Upload the HTML coverage report
+      if: matrix.artifact == 'coverage'
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage-report
+        path: builddir/coverage/
+
+    - name: Upload coverage report to Codecov
+      if: matrix.artifact == 'coverage'
+      uses: codecov/codecov-action@v7
+      with:
+        files: builddir/coverage.xml
+        token: ${{ secrets.CODECOV_TOKEN }}
 
     - name: Upload test logs on failure
       if: ${{ failure() && matrix.test }}
