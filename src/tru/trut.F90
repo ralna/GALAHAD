@@ -5,6 +5,18 @@
    USE GALAHAD_TRU_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+
+!  a name for the alive file that differs between the tests and the
+!  precisions, as tests that run at the same time must not share it
+
+#ifdef REAL_32
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_trut_s.d'
+#elif defined( REAL_128 )
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_trut_q.d'
+#else
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_trut_d.d'
+#endif
+
    TYPE ( NLPT_problem_type ):: nlp
    TYPE ( TRU_control_type ) :: control
    TYPE ( TRU_inform_type ) :: inform
@@ -70,6 +82,7 @@
        CYCLE
      END SELECT
      CALL TRU_initialize( data, control,inform ) ! Initialize control parameters
+     control%alive_file = alive_file
      CALL WHICH_sls( control )
      control%out = 0 ; control%error = 0
 !     control%print_level = 4
@@ -167,6 +180,7 @@
 
    DO i = 1, 7
      CALL TRU_initialize( data, control, inform )! Initialize control parameters
+     control%alive_file = alive_file
      CALL WHICH_sls( control )
 !    control%print_level = 1
      inform%status = 1                            ! set for initial entry
@@ -288,6 +302,7 @@
 
    DO i = 1, 6
      CALL TRU_initialize( data, control, inform )! Initialize control parameters
+     control%alive_file = alive_file
      CALL WHICH_sls( control )
 !    control%print_level = 1
      inform%status = 1                             ! set for initial entry
