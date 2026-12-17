@@ -1,10 +1,22 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-06 AT 13:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_NLS_test_deck
    USE GALAHAD_USERDATA_precision
    USE GALAHAD_NLS_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+
+!  a name for the alive file that differs between the tests and the
+!  precisions, as tests that run at the same time must not share it
+
+#ifdef REAL_32
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_nlst_s.d'
+#elif defined( REAL_128 )
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_nlst_q.d'
+#else
+   CHARACTER ( LEN = * ), PARAMETER :: alive_file = 'ALIVE_nlst_d.d'
+#endif
+
    TYPE ( NLPT_problem_type ):: nlp
    TYPE ( NLS_control_type ) :: control
    TYPE ( NLS_inform_type ) :: inform
@@ -53,6 +65,7 @@
 
    DO i = 1, 18
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+     control%alive_file = alive_file
      CALL WHICH_sls( control )
 !    control%print_level = 4
 !    control%RQS_control%print_level = 4
@@ -250,6 +263,7 @@
 
    DO i = 1, 17
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+     control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
      CALL WHICH_sls( control )
@@ -592,6 +606,7 @@
 !        DO usew = 0, 0
 !if(usew /=0) cycle
          CALL NLS_initialize( data, control, inform )! Initialize controls
+         control%alive_file = alive_file
 !        control%print_level = 1
 !        control%subproblem_control%print_level = 1
 !        control%glrt_control%print_level = 1
@@ -703,6 +718,7 @@
    DO i = 1, 6
 !  DO i = 3, 3
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+     control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
      CALL WHICH_sls( control )
@@ -855,6 +871,7 @@
      DO i = 1, 2
 !    DO i = 2, 2
        CALL NLS_initialize( data, control, inform ) ! Initialize control params
+       control%alive_file = alive_file
 !      control%print_level = 1
 !      control%subproblem_control%print_level = 1
        CALL WHICH_sls( control )

@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           pip install meson
-          pip install ninja numpy
+          pip install ninja numpy pytest
 
       - name: Set the environment variables
         shell: bash
