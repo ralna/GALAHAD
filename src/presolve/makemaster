@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for the GALAHAD PRESOLVE package
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2023-05-11
+#  This version: 2026-12-17
 
 #  include standard GALAHAD makefile defaults before package-specifics
 
@@ -41,7 +41,7 @@ PYDEPENDENCIES =
 
 #  other python interface packages that depend on current interface package
 
-PYDEPENDS =
+PYDEPENDS = qp_pyiface
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 

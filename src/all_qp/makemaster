@@ -1,7 +1,7 @@
 # Main body of the installation makefile for all the GALAHAD QP packages
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-12-14
+#  This version: 2026-12-17
 
 #  ===========================================================================
 #  ====================  package-dependent parts  ============================
@@ -60,7 +60,7 @@ PYDEPENDENCIES = make_pyiface_sils make_pyiface_gls \
                  make_pyiface_lpa make_pyiface_lpb \
                  make_pyiface_slls make_pyiface_sllsb \
                  make_pyiface_presolve make_pyiface_lpqp \
-                 make_pyiface_l1qp
+                 make_pyiface_l1qp make_pyiface_qp
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
@@ -161,7 +161,8 @@ TEST_PYIFACE = make_pyiface_lpa_test make_pyiface_lpb_test \
                make_pyiface_dqp_test make_pyiface_rpd_test \
                make_pyiface_cro_test make_pyiface_presolve_test \
                make_pyiface_slls_test make_pyiface_sllsb_test \
-               make_pyiface_clls_test make_pyiface_l1qp_test
+               make_pyiface_clls_test make_pyiface_l1qp_test \
+               make_pyiface_qp_test
 
 #  all packages in the QP section
 
@@ -1363,6 +1364,11 @@ make_pyiface_lsqp_test:
 	( cd $(GALAHAD)/src/lsqp ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_pyiface \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lsqp )
+
+make_pyiface_qp_test:
+	( cd $(GALAHAD)/src/qp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_pyiface \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/qp )
 
 make_pyiface_qpa_test:
 	( cd $(GALAHAD)/src/qpa ; \
