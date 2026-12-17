@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 14:34 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 06:53 GMT.
 
 #include "galahad_modules.h"
 
@@ -1966,10 +1966,44 @@
 !  allocate space
 
        IF ( data%control%subproblem_direct .AND. scale ) THEN
-         ALLOCATE( data%H%row( nlp%H%ne ), data%H%col( nlp%H%ne ),             &
-                   data%H%val( nlp%H%ne ), data%G( nlp%n ), STAT = i )
+         array_name = 'trace: data%H%row'
+         CALL SPACE_resize_array( nlp%H%ne, data%H%row, inform%status,         &
+                inform%alloc_status, array_name = array_name,                  &
+                deallocate_error_fatal = control%deallocate_error_fatal,       &
+                exact_size = control%space_critical,                           &
+                bad_alloc = inform%bad_alloc, out = control%error )
+         IF ( inform%status /= 0 ) GO TO 980
+
+         array_name = 'trace: data%H%col'
+         CALL SPACE_resize_array( nlp%H%ne, data%H%col, inform%status,         &
+                inform%alloc_status, array_name = array_name,                  &
+                deallocate_error_fatal = control%deallocate_error_fatal,       &
+                exact_size = control%space_critical,                           &
+                bad_alloc = inform%bad_alloc, out = control%error )
+         IF ( inform%status /= 0 ) GO TO 980
+
+         array_name = 'trace: data%H%val'
+         CALL SPACE_resize_array( nlp%H%ne, data%H%val, inform%status,         &
+                inform%alloc_status, array_name = array_name,                  &
+                deallocate_error_fatal = control%deallocate_error_fatal,       &
+                exact_size = control%space_critical,                           &
+                bad_alloc = inform%bad_alloc, out = control%error )
+         IF ( inform%status /= 0 ) GO TO 980
+
+         array_name = 'trace: data%G'
+         CALL SPACE_resize_array( nlp%n, data%G, inform%status,                &
+                inform%alloc_status, array_name = array_name,                  &
+                deallocate_error_fatal = control%deallocate_error_fatal,       &
+                exact_size = control%space_critical,                           &
+                bad_alloc = inform%bad_alloc, out = control%error )
+         IF ( inform%status /= 0 ) GO TO 980
+
          data%H%n = nlp%H%n ; data%H%ne = nlp%H%ne
-         CALL SMT_put( data%H%type, 'COORDINATE', i )
+         CALL SMT_put( data%H%type, 'COORDINATE', inform%alloc_status )
+         IF ( inform%alloc_status /= 0 ) THEN
+           inform%status = GALAHAD_error_allocate
+           inform%bad_alloc = 'trace: data%H%type' ; GO TO 980
+         END IF
          data%H%row( : nlp%H%ne ) = nlp%H%row( : nlp%H%ne )
          data%H%col( : nlp%H%ne ) = nlp%H%col( : nlp%H%ne )
        END IF
@@ -3834,6 +3868,18 @@
 
      array_name = 'trace: data%X_best'
      CALL SPACE_dealloc_array( data%X_best,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'trace: data%H'
+     CALL SPACE_dealloc_smt_type( data%H,                                      &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'trace: data%G'
+     CALL SPACE_dealloc_array( data%G,                                         &
         inform%status, inform%alloc_status, array_name = array_name,           &
         bad_alloc = inform%bad_alloc, out = control%error )
      IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
