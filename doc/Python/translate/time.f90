@@ -44,25 +44,25 @@ program time
         select case ( type )
         case ( 'i' )
           write( out, 1 ) trim( name ), trim( name )
-1 format( '    PyDict_SetItemString(py_time, "', A, '",', /,                   &
+1 format( '    GALAHAD_DICT_SET_NEW(py_time, "', A, '",', /,                   &
           '                         PyLong_FromLong(time->', A, '));' )
         case ( 'r' )
           write( out, 2 ) trim( name ), trim( name )
-2 format( '    PyDict_SetItemString(py_time, "', A, '",', /,                   &
+2 format( '    GALAHAD_DICT_SET_NEW(py_time, "', A, '",', /,                   &
           '                         PyFloat_FromDouble(time->', A, '));' )
         case ( 'l' )
           write( out, 3 ) trim( name ), trim( name )
-3 format( '    PyDict_SetItemString(py_time, "', A, '",', /,                   &
+3 format( '    GALAHAD_DICT_SET_NEW(py_time, "', A, '",', /,                   &
           '                         PyBool_FromLong(time->', A, '));' )
         case ( 'c' )
           write( out, 4 ) trim( name ), trim( name )
-4 format( '    PyDict_SetItemString(py_time, "', A, '",', /,                   &
+4 format( '    GALAHAD_DICT_SET_NEW(py_time, "', A, '",', /,                   &
           '                         PyUnicode_FromString(time->', A, '));' )
         case ( 't' )
           name =  REPEAT( ' ', 120 )
           name( 1 : line_length - i - 7 ) = line( i + 3 : line_length - 5 )
           write( out, 5 ) trim( name ), trim( name ), trim( name )
-5 format( '    PyDict_SetItemString(py_time, "', A, '_time",', /,              &
+5 format( '    GALAHAD_DICT_SET_NEW(py_time, "', A, '_time",', /,              &
           '                         ', A, '_make_inform_dict(&time->',         &
                                        A, '_time));' )
         end select

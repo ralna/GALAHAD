@@ -130,27 +130,27 @@ bool ir_update_control(struct ir_control_type *control,
 PyObject* ir_make_options_dict(const struct ir_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "itref_max",
+    GALAHAD_DICT_SET_NEW(py_options, "itref_max",
                          PyLong_FromLong(control->itref_max));
-    PyDict_SetItemString(py_options, "acceptable_residual_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "acceptable_residual_relative",
                          PyFloat_FromDouble(control->acceptable_residual_relative));
-    PyDict_SetItemString(py_options, "acceptable_residual_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "acceptable_residual_absolute",
                          PyFloat_FromDouble(control->acceptable_residual_absolute));
-    PyDict_SetItemString(py_options, "required_residual_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "required_residual_relative",
                          PyFloat_FromDouble(control->required_residual_relative));
-    PyDict_SetItemString(py_options, "record_residuals",
+    GALAHAD_DICT_SET_NEW(py_options, "record_residuals",
                          PyBool_FromLong(control->record_residuals));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
     return py_options;
 }
@@ -162,15 +162,15 @@ PyObject* ir_make_options_dict(const struct ir_control_type *control){
 PyObject* ir_make_inform_dict(const struct ir_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "norm_initial_residual",
+    GALAHAD_DICT_SET_NEW(py_inform, "norm_initial_residual",
                          PyFloat_FromDouble(inform->norm_initial_residual));
-    PyDict_SetItemString(py_inform, "norm_final_residual",
+    GALAHAD_DICT_SET_NEW(py_inform, "norm_final_residual",
                          PyFloat_FromDouble(inform->norm_final_residual));
     return py_inform;
 }

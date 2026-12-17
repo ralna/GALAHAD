@@ -280,77 +280,77 @@ bool presolve_update_control(struct presolve_control_type *control,
 PyObject* presolve_make_options_dict(const struct presolve_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "termination",
+    GALAHAD_DICT_SET_NEW(py_options, "termination",
                          PyLong_FromLong(control->termination));
-    PyDict_SetItemString(py_options, "max_nbr_transforms",
+    GALAHAD_DICT_SET_NEW(py_options, "max_nbr_transforms",
                          PyLong_FromLong(control->max_nbr_transforms));
-    PyDict_SetItemString(py_options, "max_nbr_passes",
+    GALAHAD_DICT_SET_NEW(py_options, "max_nbr_passes",
                          PyLong_FromLong(control->max_nbr_passes));
-    PyDict_SetItemString(py_options, "c_accuracy",
+    GALAHAD_DICT_SET_NEW(py_options, "c_accuracy",
                          PyFloat_FromDouble(control->c_accuracy));
-    PyDict_SetItemString(py_options, "z_accuracy",
+    GALAHAD_DICT_SET_NEW(py_options, "z_accuracy",
                          PyFloat_FromDouble(control->z_accuracy));
-    PyDict_SetItemString(py_options, "infinity",
+    GALAHAD_DICT_SET_NEW(py_options, "infinity",
                          PyFloat_FromDouble(control->infinity));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "errout",
+    GALAHAD_DICT_SET_NEW(py_options, "errout",
                          PyLong_FromLong(control->errout));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "dual_transformations",
+    GALAHAD_DICT_SET_NEW(py_options, "dual_transformations",
                          PyBool_FromLong(control->dual_transformations));
-    PyDict_SetItemString(py_options, "redundant_xc",
+    GALAHAD_DICT_SET_NEW(py_options, "redundant_xc",
                          PyBool_FromLong(control->redundant_xc));
-    PyDict_SetItemString(py_options, "primal_constraints_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "primal_constraints_freq",
                          PyLong_FromLong(control->primal_constraints_freq));
-    PyDict_SetItemString(py_options, "dual_constraints_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "dual_constraints_freq",
                          PyLong_FromLong(control->dual_constraints_freq));
-    PyDict_SetItemString(py_options, "singleton_columns_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "singleton_columns_freq",
                          PyLong_FromLong(control->singleton_columns_freq));
-    PyDict_SetItemString(py_options, "doubleton_columns_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "doubleton_columns_freq",
                          PyLong_FromLong(control->doubleton_columns_freq));
-    PyDict_SetItemString(py_options, "unc_variables_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "unc_variables_freq",
                          PyLong_FromLong(control->unc_variables_freq));
-    PyDict_SetItemString(py_options, "dependent_variables_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "dependent_variables_freq",
                          PyLong_FromLong(control->dependent_variables_freq));
-    PyDict_SetItemString(py_options, "sparsify_rows_freq",
+    GALAHAD_DICT_SET_NEW(py_options, "sparsify_rows_freq",
                          PyLong_FromLong(control->sparsify_rows_freq));
-    PyDict_SetItemString(py_options, "max_fill",
+    GALAHAD_DICT_SET_NEW(py_options, "max_fill",
                          PyLong_FromLong(control->max_fill));
-    PyDict_SetItemString(py_options, "transf_file_nbr",
+    GALAHAD_DICT_SET_NEW(py_options, "transf_file_nbr",
                          PyLong_FromLong(control->transf_file_nbr));
-    PyDict_SetItemString(py_options, "transf_buffer_size",
+    GALAHAD_DICT_SET_NEW(py_options, "transf_buffer_size",
                          PyLong_FromLong(control->transf_buffer_size));
-    PyDict_SetItemString(py_options, "transf_file_status",
+    GALAHAD_DICT_SET_NEW(py_options, "transf_file_status",
                          PyLong_FromLong(control->transf_file_status));
-    PyDict_SetItemString(py_options, "transf_file_name",
+    GALAHAD_DICT_SET_NEW(py_options, "transf_file_name",
                          PyUnicode_FromString(control->transf_file_name));
-    PyDict_SetItemString(py_options, "y_sign",
+    GALAHAD_DICT_SET_NEW(py_options, "y_sign",
                          PyLong_FromLong(control->y_sign));
-    PyDict_SetItemString(py_options, "inactive_y",
+    GALAHAD_DICT_SET_NEW(py_options, "inactive_y",
                          PyLong_FromLong(control->inactive_y));
-    PyDict_SetItemString(py_options, "z_sign",
+    GALAHAD_DICT_SET_NEW(py_options, "z_sign",
                          PyLong_FromLong(control->z_sign));
-    PyDict_SetItemString(py_options, "inactive_z",
+    GALAHAD_DICT_SET_NEW(py_options, "inactive_z",
                          PyLong_FromLong(control->inactive_z));
-    PyDict_SetItemString(py_options, "final_x_bounds",
+    GALAHAD_DICT_SET_NEW(py_options, "final_x_bounds",
                          PyLong_FromLong(control->final_x_bounds));
-    PyDict_SetItemString(py_options, "final_z_bounds",
+    GALAHAD_DICT_SET_NEW(py_options, "final_z_bounds",
                          PyLong_FromLong(control->final_z_bounds));
-    PyDict_SetItemString(py_options, "final_c_bounds",
+    GALAHAD_DICT_SET_NEW(py_options, "final_c_bounds",
                          PyLong_FromLong(control->final_c_bounds));
-    PyDict_SetItemString(py_options, "final_y_bounds",
+    GALAHAD_DICT_SET_NEW(py_options, "final_y_bounds",
                          PyLong_FromLong(control->final_y_bounds));
-    PyDict_SetItemString(py_options, "check_primal_feasibility",
+    GALAHAD_DICT_SET_NEW(py_options, "check_primal_feasibility",
                          PyLong_FromLong(control->check_primal_feasibility));
-    PyDict_SetItemString(py_options, "check_dual_feasibility",
+    GALAHAD_DICT_SET_NEW(py_options, "check_dual_feasibility",
                          PyLong_FromLong(control->check_dual_feasibility));
-    PyDict_SetItemString(py_options, "pivot_tol",
+    GALAHAD_DICT_SET_NEW(py_options, "pivot_tol",
                          PyFloat_FromDouble(control->pivot_tol));
-    PyDict_SetItemString(py_options, "min_rel_improve",
+    GALAHAD_DICT_SET_NEW(py_options, "min_rel_improve",
                          PyFloat_FromDouble(control->min_rel_improve));
-    PyDict_SetItemString(py_options, "max_growth_factor",
+    GALAHAD_DICT_SET_NEW(py_options, "max_growth_factor",
                          PyFloat_FromDouble(control->max_growth_factor));
     return py_options;
 }
@@ -362,9 +362,9 @@ PyObject* presolve_make_options_dict(const struct presolve_control_type *control
 PyObject* presolve_make_inform_dict(const struct presolve_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "nbr_transforms",
+    GALAHAD_DICT_SET_NEW(py_inform, "nbr_transforms",
                          PyLong_FromLong(inform->nbr_transforms));
 
     //npy_intp cdim[] = {3,81};
@@ -376,7 +376,7 @@ PyObject* presolve_make_inform_dict(const struct presolve_inform_type *inform){
     //    *(message + (i*81) + j) = inform->message[i][j];
     //  }
     //}
-    //PyDict_SetItemString(py_inform, "message", (PyObject *) py_message);
+    //GALAHAD_DICT_SET_NEW(py_inform, "message", (PyObject *) py_message);
 
     return py_inform;
 }

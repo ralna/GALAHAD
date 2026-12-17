@@ -186,39 +186,39 @@ bool cro_update_control(struct cro_control_type *control,
 PyObject* cro_make_options_dict(const struct cro_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "max_schur_complement",
+    GALAHAD_DICT_SET_NEW(py_options, "max_schur_complement",
                          PyLong_FromLong(control->max_schur_complement));
-    PyDict_SetItemString(py_options, "infinity",
+    GALAHAD_DICT_SET_NEW(py_options, "infinity",
                          PyFloat_FromDouble(control->infinity));
-    PyDict_SetItemString(py_options, "feasibility_tolerance",
+    GALAHAD_DICT_SET_NEW(py_options, "feasibility_tolerance",
                          PyFloat_FromDouble(control->feasibility_tolerance));
-    PyDict_SetItemString(py_options, "check_io",
+    GALAHAD_DICT_SET_NEW(py_options, "check_io",
                          PyBool_FromLong(control->check_io));
-    PyDict_SetItemString(py_options, "refine_solution",
+    GALAHAD_DICT_SET_NEW(py_options, "refine_solution",
                          PyBool_FromLong(control->refine_solution));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "symmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "symmetric_linear_solver",
                          PyUnicode_FromString(control->symmetric_linear_solver));
-    PyDict_SetItemString(py_options, "unsymmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "unsymmetric_linear_solver",
                          PyUnicode_FromString(control->unsymmetric_linear_solver));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
-    PyDict_SetItemString(py_options, "sls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "sls_options",
                          sls_make_options_dict(&control->sls_control));
-    PyDict_SetItemString(py_options, "sbls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "sbls_options",
                          sbls_make_options_dict(&control->sbls_control));
-    PyDict_SetItemString(py_options, "uls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "uls_options",
                          uls_make_options_dict(&control->uls_control));
-    PyDict_SetItemString(py_options, "ir_options",
+    GALAHAD_DICT_SET_NEW(py_options, "ir_options",
                          ir_make_options_dict(&control->ir_control));
 
     return py_options;
@@ -233,21 +233,21 @@ static PyObject* cro_make_time_dict(const struct cro_time_type *time){
 
     // Set float/double time entries
 
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "analyse",
                          PyFloat_FromDouble(time->analyse));
-    PyDict_SetItemString(py_time, "factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "factorize",
                          PyFloat_FromDouble(time->factorize));
-    PyDict_SetItemString(py_time, "solve",
+    GALAHAD_DICT_SET_NEW(py_time, "solve",
                          PyFloat_FromDouble(time->solve));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_analyse",
                          PyFloat_FromDouble(time->clock_analyse));
-    PyDict_SetItemString(py_time, "clock_factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_factorize",
                          PyFloat_FromDouble(time->clock_factorize));
-    PyDict_SetItemString(py_time, "clock_solve",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_solve",
                          PyFloat_FromDouble(time->clock_solve));
 
     return py_time;
@@ -260,31 +260,31 @@ static PyObject* cro_make_time_dict(const struct cro_time_type *time){
 PyObject* cro_make_inform_dict(const struct cro_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "dependent",
+    GALAHAD_DICT_SET_NEW(py_inform, "dependent",
                          PyLong_FromLong(inform->dependent));
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          cro_make_time_dict(&inform->time));
 
     // Set dictionaries from subservient packages
-    PyDict_SetItemString(py_inform, "sls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "sls_inform",
                          sls_make_inform_dict(&inform->sls_inform));
-    PyDict_SetItemString(py_inform, "sbls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "sbls_inform",
                          sbls_make_inform_dict(&inform->sbls_inform));
-    PyDict_SetItemString(py_inform, "uls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "uls_inform",
                          uls_make_inform_dict(&inform->uls_inform));
-    PyDict_SetItemString(py_inform, "scu_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "scu_status",
                          PyLong_FromLong(inform->scu_status));
-    //PyDict_SetItemString(py_inform, "scu_inform",
+    //GALAHAD_DICT_SET_NEW(py_inform, "scu_inform",
     //                     scu_make_inform_dict(&inform->scu_inform));
-    PyDict_SetItemString(py_inform, "ir_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "ir_inform",
                          ir_make_inform_dict(&inform->ir_inform));
 
     return py_inform;

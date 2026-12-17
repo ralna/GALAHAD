@@ -75,16 +75,20 @@ PyObject* scu_make_options_dict(const struct scu_control_type *control){
 PyObject* scu_make_inform_dict(const struct scu_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
     npy_intp idim[] = {3};
     PyArrayObject *py_inertia =
       (PyArrayObject*) PyArray_ZEROS(1, idim, NPY_INT, 0);
+    if (py_inertia == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     int *inertia = (int *) PyArray_DATA(py_inertia);
     for(int i=0; i<3; i++) inertia[i] = inform->inertia[i];
-    PyDict_SetItemString(py_inform, "inertia", (PyObject *) py_inertia);
+    GALAHAD_DICT_SET_NEW(py_inform, "inertia", (PyObject *) py_inertia);
 
     return py_inform;
 }

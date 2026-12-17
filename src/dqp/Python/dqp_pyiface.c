@@ -414,115 +414,115 @@ bool dqp_update_control(struct dqp_control_type *control,
 PyObject* dqp_make_options_dict(const struct dqp_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "start_print",
+    GALAHAD_DICT_SET_NEW(py_options, "start_print",
                          PyLong_FromLong(control->start_print));
-    PyDict_SetItemString(py_options, "stop_print",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_print",
                          PyLong_FromLong(control->stop_print));
-    PyDict_SetItemString(py_options, "print_gap",
+    GALAHAD_DICT_SET_NEW(py_options, "print_gap",
                          PyLong_FromLong(control->print_gap));
-    PyDict_SetItemString(py_options, "dual_starting_point",
+    GALAHAD_DICT_SET_NEW(py_options, "dual_starting_point",
                          PyLong_FromLong(control->dual_starting_point));
-    PyDict_SetItemString(py_options, "maxit",
+    GALAHAD_DICT_SET_NEW(py_options, "maxit",
                          PyLong_FromLong(control->maxit));
-    PyDict_SetItemString(py_options, "max_sc",
+    GALAHAD_DICT_SET_NEW(py_options, "max_sc",
                          PyLong_FromLong(control->max_sc));
-    PyDict_SetItemString(py_options, "cauchy_only",
+    GALAHAD_DICT_SET_NEW(py_options, "cauchy_only",
                          PyLong_FromLong(control->cauchy_only));
-    PyDict_SetItemString(py_options, "arc_search_maxit",
+    GALAHAD_DICT_SET_NEW(py_options, "arc_search_maxit",
                          PyLong_FromLong(control->arc_search_maxit));
-    PyDict_SetItemString(py_options, "cg_maxit",
+    GALAHAD_DICT_SET_NEW(py_options, "cg_maxit",
                          PyLong_FromLong(control->cg_maxit));
-    PyDict_SetItemString(py_options, "explore_optimal_subspace",
+    GALAHAD_DICT_SET_NEW(py_options, "explore_optimal_subspace",
                          PyLong_FromLong(control->explore_optimal_subspace));
-    PyDict_SetItemString(py_options, "restore_problem",
+    GALAHAD_DICT_SET_NEW(py_options, "restore_problem",
                          PyLong_FromLong(control->restore_problem));
-    PyDict_SetItemString(py_options, "sif_file_device",
+    GALAHAD_DICT_SET_NEW(py_options, "sif_file_device",
                          PyLong_FromLong(control->sif_file_device));
-    PyDict_SetItemString(py_options, "qplib_file_device",
+    GALAHAD_DICT_SET_NEW(py_options, "qplib_file_device",
                          PyLong_FromLong(control->qplib_file_device));
-    PyDict_SetItemString(py_options, "rho",
+    GALAHAD_DICT_SET_NEW(py_options, "rho",
                          PyFloat_FromDouble(control->rho));
-    PyDict_SetItemString(py_options, "infinity",
+    GALAHAD_DICT_SET_NEW(py_options, "infinity",
                          PyFloat_FromDouble(control->infinity));
-    PyDict_SetItemString(py_options, "stop_abs_p",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_abs_p",
                          PyFloat_FromDouble(control->stop_abs_p));
-    PyDict_SetItemString(py_options, "stop_rel_p",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_rel_p",
                          PyFloat_FromDouble(control->stop_rel_p));
-    PyDict_SetItemString(py_options, "stop_abs_d",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_abs_d",
                          PyFloat_FromDouble(control->stop_abs_d));
-    PyDict_SetItemString(py_options, "stop_rel_d",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_rel_d",
                          PyFloat_FromDouble(control->stop_rel_d));
-    PyDict_SetItemString(py_options, "stop_abs_c",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_abs_c",
                          PyFloat_FromDouble(control->stop_abs_c));
-    PyDict_SetItemString(py_options, "stop_rel_c",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_rel_c",
                          PyFloat_FromDouble(control->stop_rel_c));
-    PyDict_SetItemString(py_options, "stop_cg_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_cg_relative",
                          PyFloat_FromDouble(control->stop_cg_relative));
-    PyDict_SetItemString(py_options, "stop_cg_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_cg_absolute",
                          PyFloat_FromDouble(control->stop_cg_absolute));
-    PyDict_SetItemString(py_options, "cg_zero_curvature",
+    GALAHAD_DICT_SET_NEW(py_options, "cg_zero_curvature",
                          PyFloat_FromDouble(control->cg_zero_curvature));
-    PyDict_SetItemString(py_options, "max_growth",
+    GALAHAD_DICT_SET_NEW(py_options, "max_growth",
                          PyFloat_FromDouble(control->max_growth));
-    PyDict_SetItemString(py_options, "identical_bounds_tol",
+    GALAHAD_DICT_SET_NEW(py_options, "identical_bounds_tol",
                          PyFloat_FromDouble(control->identical_bounds_tol));
-    PyDict_SetItemString(py_options, "cpu_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "cpu_time_limit",
                          PyFloat_FromDouble(control->cpu_time_limit));
-    PyDict_SetItemString(py_options, "clock_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "clock_time_limit",
                          PyFloat_FromDouble(control->clock_time_limit));
-    PyDict_SetItemString(py_options, "initial_perturbation",
+    GALAHAD_DICT_SET_NEW(py_options, "initial_perturbation",
                          PyFloat_FromDouble(control->initial_perturbation));
-    PyDict_SetItemString(py_options, "perturbation_reduction",
+    GALAHAD_DICT_SET_NEW(py_options, "perturbation_reduction",
                          PyFloat_FromDouble(control->perturbation_reduction));
-    PyDict_SetItemString(py_options, "final_perturbation",
+    GALAHAD_DICT_SET_NEW(py_options, "final_perturbation",
                          PyFloat_FromDouble(control->final_perturbation));
-    PyDict_SetItemString(py_options, "factor_optimal_matrix",
+    GALAHAD_DICT_SET_NEW(py_options, "factor_optimal_matrix",
                          PyBool_FromLong(control->factor_optimal_matrix));
-    PyDict_SetItemString(py_options, "remove_dependencies",
+    GALAHAD_DICT_SET_NEW(py_options, "remove_dependencies",
                          PyBool_FromLong(control->remove_dependencies));
-    PyDict_SetItemString(py_options, "treat_zero_bounds_as_general",
+    GALAHAD_DICT_SET_NEW(py_options, "treat_zero_bounds_as_general",
                          PyBool_FromLong(control->treat_zero_bounds_as_general));
-    PyDict_SetItemString(py_options, "exact_arc_search",
+    GALAHAD_DICT_SET_NEW(py_options, "exact_arc_search",
                          PyBool_FromLong(control->exact_arc_search));
-    PyDict_SetItemString(py_options, "subspace_direct",
+    GALAHAD_DICT_SET_NEW(py_options, "subspace_direct",
                          PyBool_FromLong(control->subspace_direct));
-    PyDict_SetItemString(py_options, "subspace_alternate",
+    GALAHAD_DICT_SET_NEW(py_options, "subspace_alternate",
                          PyBool_FromLong(control->subspace_alternate));
-    PyDict_SetItemString(py_options, "subspace_arc_search",
+    GALAHAD_DICT_SET_NEW(py_options, "subspace_arc_search",
                          PyBool_FromLong(control->subspace_arc_search));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "generate_sif_file",
+    GALAHAD_DICT_SET_NEW(py_options, "generate_sif_file",
                          PyBool_FromLong(control->generate_sif_file));
-    PyDict_SetItemString(py_options, "generate_qplib_file",
+    GALAHAD_DICT_SET_NEW(py_options, "generate_qplib_file",
                          PyBool_FromLong(control->generate_qplib_file));
-    PyDict_SetItemString(py_options, "symmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "symmetric_linear_solver",
                          PyUnicode_FromString(control->symmetric_linear_solver));
-    PyDict_SetItemString(py_options, "definite_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "definite_linear_solver",
                          PyUnicode_FromString(control->definite_linear_solver));
-    PyDict_SetItemString(py_options, "unsymmetric_linear_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "unsymmetric_linear_solver",
                          PyUnicode_FromString(control->unsymmetric_linear_solver));
-    PyDict_SetItemString(py_options, "sif_file_name",
+    GALAHAD_DICT_SET_NEW(py_options, "sif_file_name",
                          PyUnicode_FromString(control->sif_file_name));
-    PyDict_SetItemString(py_options, "qplib_file_name",
+    GALAHAD_DICT_SET_NEW(py_options, "qplib_file_name",
                          PyUnicode_FromString(control->qplib_file_name));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
-    PyDict_SetItemString(py_options, "fdc_options",
+    GALAHAD_DICT_SET_NEW(py_options, "fdc_options",
                          fdc_make_options_dict(&control->fdc_control));
-    PyDict_SetItemString(py_options, "sls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "sls_options",
                          sls_make_options_dict(&control->sls_control));
-    PyDict_SetItemString(py_options, "sbls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "sbls_options",
                          sbls_make_options_dict(&control->sbls_control));
-    //PyDict_SetItemString(py_options, "gltr_options",
+    //GALAHAD_DICT_SET_NEW(py_options, "gltr_options",
     //                     gltr_make_options_dict(&control->gltr_control));
 
     return py_options;
@@ -536,33 +536,33 @@ static PyObject* dqp_make_time_dict(const struct dqp_time_type *time){
 
     // Set float/double time entries
 
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "preprocess",
+    GALAHAD_DICT_SET_NEW(py_time, "preprocess",
                          PyFloat_FromDouble(time->preprocess));
-    PyDict_SetItemString(py_time, "find_dependent",
+    GALAHAD_DICT_SET_NEW(py_time, "find_dependent",
                          PyFloat_FromDouble(time->find_dependent));
-    PyDict_SetItemString(py_time, "analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "analyse",
                          PyFloat_FromDouble(time->analyse));
-    PyDict_SetItemString(py_time, "factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "factorize",
                          PyFloat_FromDouble(time->factorize));
-    PyDict_SetItemString(py_time, "solve",
+    GALAHAD_DICT_SET_NEW(py_time, "solve",
                          PyFloat_FromDouble(time->solve));
-    PyDict_SetItemString(py_time, "search",
+    GALAHAD_DICT_SET_NEW(py_time, "search",
                          PyFloat_FromDouble(time->search));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_preprocess",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_preprocess",
                          PyFloat_FromDouble(time->clock_preprocess));
-    PyDict_SetItemString(py_time, "clock_find_dependent",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_find_dependent",
                          PyFloat_FromDouble(time->clock_find_dependent));
-    PyDict_SetItemString(py_time, "clock_analyse",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_analyse",
                          PyFloat_FromDouble(time->clock_analyse));
-    PyDict_SetItemString(py_time, "clock_factorize",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_factorize",
                          PyFloat_FromDouble(time->clock_factorize));
-    PyDict_SetItemString(py_time, "clock_solve",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_solve",
                          PyFloat_FromDouble(time->clock_solve));
-    PyDict_SetItemString(py_time, "clock_search",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_search",
                          PyFloat_FromDouble(time->clock_search));
 
     return py_time;
@@ -573,76 +573,84 @@ static PyObject* dqp_make_time_dict(const struct dqp_time_type *time){
 /* Take the inform struct from C and turn it into a python dictionary */
 // NB not static as it is used for nested informs within other Python interfaces
 PyObject* dqp_make_inform_dict(const struct dqp_inform_type *inform){
-    PyObject *py_inform = PyDict_New();
-
-    PyDict_SetItemString(py_inform, "status",
-                         PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
-                         PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
-                         PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "iter",
-                         PyLong_FromLong(inform->iter));
-    PyDict_SetItemString(py_inform, "cg_iter",
-                         PyLong_FromLong(inform->cg_iter));
-    PyDict_SetItemString(py_inform, "factorization_status",
-                         PyLong_FromLong(inform->factorization_status));
-    PyDict_SetItemString(py_inform, "factorization_integer",
-                         PyLong_FromLong(inform->factorization_integer));
-    PyDict_SetItemString(py_inform, "factorization_real",
-                         PyLong_FromLong(inform->factorization_real));
-    PyDict_SetItemString(py_inform, "nfacts",
-                         PyLong_FromLong(inform->nfacts));
-    PyDict_SetItemString(py_inform, "threads",
-                         PyLong_FromLong(inform->threads));
-    PyDict_SetItemString(py_inform, "obj",
-                         PyFloat_FromDouble(inform->obj));
-    PyDict_SetItemString(py_inform, "primal_infeasibility",
-                         PyFloat_FromDouble(inform->primal_infeasibility));
-    PyDict_SetItemString(py_inform, "dual_infeasibility",
-                         PyFloat_FromDouble(inform->dual_infeasibility));
-    PyDict_SetItemString(py_inform, "complementary_slackness",
-                         PyFloat_FromDouble(inform->complementary_slackness));
-    PyDict_SetItemString(py_inform, "non_negligible_pivot",
-                         PyFloat_FromDouble(inform->non_negligible_pivot));
-    PyDict_SetItemString(py_inform, "feasible",
-                         PyBool_FromLong(inform->feasible));
-
     // for NumPy arrays (needed when called from other Python interfaces,
     // as the NumPy C API is initialized separately for each source file)
     import_array();
+
+    PyObject *py_inform = PyDict_New();
+
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
+                         PyLong_FromLong(inform->status));
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
+                         PyLong_FromLong(inform->alloc_status));
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
+                         PyUnicode_FromString(inform->bad_alloc));
+    GALAHAD_DICT_SET_NEW(py_inform, "iter",
+                         PyLong_FromLong(inform->iter));
+    GALAHAD_DICT_SET_NEW(py_inform, "cg_iter",
+                         PyLong_FromLong(inform->cg_iter));
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_status",
+                         PyLong_FromLong(inform->factorization_status));
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_integer",
+                         PyLong_FromLong(inform->factorization_integer));
+    GALAHAD_DICT_SET_NEW(py_inform, "factorization_real",
+                         PyLong_FromLong(inform->factorization_real));
+    GALAHAD_DICT_SET_NEW(py_inform, "nfacts",
+                         PyLong_FromLong(inform->nfacts));
+    GALAHAD_DICT_SET_NEW(py_inform, "threads",
+                         PyLong_FromLong(inform->threads));
+    GALAHAD_DICT_SET_NEW(py_inform, "obj",
+                         PyFloat_FromDouble(inform->obj));
+    GALAHAD_DICT_SET_NEW(py_inform, "primal_infeasibility",
+                         PyFloat_FromDouble(inform->primal_infeasibility));
+    GALAHAD_DICT_SET_NEW(py_inform, "dual_infeasibility",
+                         PyFloat_FromDouble(inform->dual_infeasibility));
+    GALAHAD_DICT_SET_NEW(py_inform, "complementary_slackness",
+                         PyFloat_FromDouble(inform->complementary_slackness));
+    GALAHAD_DICT_SET_NEW(py_inform, "non_negligible_pivot",
+                         PyFloat_FromDouble(inform->non_negligible_pivot));
+    GALAHAD_DICT_SET_NEW(py_inform, "feasible",
+                         PyBool_FromLong(inform->feasible));
 
     // include checkpoint arrays
     npy_intp cdim[] = {16};
     PyArrayObject *py_iter =
       (PyArrayObject*) PyArray_ZEROS(1, cdim, NPY_INT, 0);
+    if (py_iter == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     int *iter = (int *) PyArray_DATA(py_iter);
     for(int i=0; i<16; i++) iter[i] = inform->checkpointsIter[i];
-    PyDict_SetItemString(py_inform, "checkpointsIter", (PyObject *) py_iter);
+    GALAHAD_DICT_SET_NEW(py_inform, "checkpointsIter", (PyObject *) py_iter);
     PyArrayObject *py_time =
       (PyArrayObject*) PyArray_SimpleNew(1, cdim, NPY_DOUBLE);
+    if (py_time == NULL) {
+        Py_DECREF(py_inform);
+        return NULL;
+    }
     double *time = (double *) PyArray_DATA(py_time);
     for(int i=0; i<16; i++) time[i] = inform->checkpointsTime[i];
-    PyDict_SetItemString(py_inform, "checkpointsTime", (PyObject *) py_time);
+    GALAHAD_DICT_SET_NEW(py_inform, "checkpointsTime", (PyObject *) py_time);
 
     // Set time nested dictionary
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          dqp_make_time_dict(&inform->time));
 
     // Set dictionaries from subservient packages
-    PyDict_SetItemString(py_inform, "fdc_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "fdc_inform",
                          fdc_make_inform_dict(&inform->fdc_inform));
-    PyDict_SetItemString(py_inform, "sls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "sls_inform",
                          sls_make_inform_dict(&inform->sls_inform));
-     PyDict_SetItemString(py_inform, "sbls_inform",
+     GALAHAD_DICT_SET_NEW(py_inform, "sbls_inform",
                           sbls_make_inform_dict(&inform->sbls_inform));
-    // PyDict_SetItemString(py_inform, "gltr_inform",
+    // GALAHAD_DICT_SET_NEW(py_inform, "gltr_inform",
     //                      gltr_make_inform_dict(&inform->gltr_inform));
-    PyDict_SetItemString(py_inform, "scu_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "scu_status",
                          PyLong_FromLong(inform->scu_status));
-    //PyDict_SetItemString(py_inform, "scu_inform",
+    //GALAHAD_DICT_SET_NEW(py_inform, "scu_inform",
     //                     scu_make_inform_dict(&inform->scu_inform));
-    PyDict_SetItemString(py_inform, "rpd_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "rpd_inform",
                          rpd_make_inform_dict(&inform->rpd_inform));
 
     return py_inform;

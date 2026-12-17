@@ -32,6 +32,28 @@ static const int NPY_IPC = (sizeof(ipc_) == 8) ? NPY_INT64 : NPY_INT32;
 
 
 /*
+ * The dictionary builders own the new reference returned by each expression.
+ * PyDict_SetItemString keeps its own reference. Release ours even if insertion
+ * fails, and return NULL with the original exception on any failure.
+ *
+ * Use only in builders that return the dictionary and own no other resources.
+ * Pass a new reference as expr. The arguments are evaluated at most once.
+ */
+#define GALAHAD_DICT_SET_NEW(dict, key, expr) do {                         \
+    PyObject *const galahad_dict_ = (dict);                                \
+    if (galahad_dict_ == NULL) return NULL;                                \
+    PyObject *const galahad_value_ = (expr);                               \
+    if (galahad_value_ == NULL ||                                          \
+        PyDict_SetItemString(galahad_dict_, (key), galahad_value_) < 0) {  \
+        Py_XDECREF(galahad_value_);                                        \
+        Py_DECREF(galahad_dict_);                                          \
+        return NULL;                                                       \
+    }                                                                      \
+    Py_DECREF(galahad_value_);                                             \
+} while (0)
+
+
+/*
  * Check and handle general status error codes
  *
  * Warnings return true so the caller returns its results. If Python treats

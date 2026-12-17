@@ -390,85 +390,85 @@ bool bnls_update_control(struct bnls_control_type *control,
 PyObject* bnls_make_options_dict(const struct bnls_control_type *control){
     PyObject *py_options = PyDict_New();
 
-    PyDict_SetItemString(py_options, "error",
+    GALAHAD_DICT_SET_NEW(py_options, "error",
                          PyLong_FromLong(control->error));
-    PyDict_SetItemString(py_options, "out",
+    GALAHAD_DICT_SET_NEW(py_options, "out",
                          PyLong_FromLong(control->out));
-    PyDict_SetItemString(py_options, "print_level",
+    GALAHAD_DICT_SET_NEW(py_options, "print_level",
                          PyLong_FromLong(control->print_level));
-    PyDict_SetItemString(py_options, "start_print",
+    GALAHAD_DICT_SET_NEW(py_options, "start_print",
                          PyLong_FromLong(control->start_print));
-    PyDict_SetItemString(py_options, "stop_print",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_print",
                          PyLong_FromLong(control->stop_print));
-    PyDict_SetItemString(py_options, "print_gap",
+    GALAHAD_DICT_SET_NEW(py_options, "print_gap",
                          PyLong_FromLong(control->print_gap));
-    PyDict_SetItemString(py_options, "maxit",
+    GALAHAD_DICT_SET_NEW(py_options, "maxit",
                          PyLong_FromLong(control->maxit));
-    PyDict_SetItemString(py_options, "alive_unit",
+    GALAHAD_DICT_SET_NEW(py_options, "alive_unit",
                          PyLong_FromLong(control->alive_unit));
-    PyDict_SetItemString(py_options, "alive_file",
+    GALAHAD_DICT_SET_NEW(py_options, "alive_file",
                          PyUnicode_FromString(control->alive_file));
-    PyDict_SetItemString(py_options, "jacobian_available",
+    GALAHAD_DICT_SET_NEW(py_options, "jacobian_available",
                          PyLong_FromLong(control->jacobian_available));
-    PyDict_SetItemString(py_options, "subproblem_solver",
+    GALAHAD_DICT_SET_NEW(py_options, "subproblem_solver",
                          PyLong_FromLong(control->subproblem_solver));
-    PyDict_SetItemString(py_options, "non_monotone",
+    GALAHAD_DICT_SET_NEW(py_options, "non_monotone",
                          PyLong_FromLong(control->non_monotone));
-    PyDict_SetItemString(py_options, "weight_update_strategy",
+    GALAHAD_DICT_SET_NEW(py_options, "weight_update_strategy",
                          PyLong_FromLong(control->weight_update_strategy));
-    PyDict_SetItemString(py_options, "infinity",
+    GALAHAD_DICT_SET_NEW(py_options, "infinity",
                          PyFloat_FromDouble(control->infinity));
-    PyDict_SetItemString(py_options, "stop_r_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_r_absolute",
                          PyFloat_FromDouble(control->stop_r_absolute));
-    PyDict_SetItemString(py_options, "stop_r_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_r_relative",
                          PyFloat_FromDouble(control->stop_r_relative));
-    PyDict_SetItemString(py_options, "stop_pg_absolute",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_pg_absolute",
                          PyFloat_FromDouble(control->stop_pg_absolute));
-    PyDict_SetItemString(py_options, "stop_pg_relative",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_pg_relative",
                          PyFloat_FromDouble(control->stop_pg_relative));
-    PyDict_SetItemString(py_options, "stop_s",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_s",
                          PyFloat_FromDouble(control->stop_s));
-    PyDict_SetItemString(py_options, "stop_pg_switch",
+    GALAHAD_DICT_SET_NEW(py_options, "stop_pg_switch",
                          PyFloat_FromDouble(control->stop_pg_switch));
-    PyDict_SetItemString(py_options, "initial_weight",
+    GALAHAD_DICT_SET_NEW(py_options, "initial_weight",
                          PyFloat_FromDouble(control->initial_weight));
-    PyDict_SetItemString(py_options, "minimum_weight",
+    GALAHAD_DICT_SET_NEW(py_options, "minimum_weight",
                          PyFloat_FromDouble(control->minimum_weight));
-    PyDict_SetItemString(py_options, "eta_successful",
+    GALAHAD_DICT_SET_NEW(py_options, "eta_successful",
                          PyFloat_FromDouble(control->eta_successful));
-    PyDict_SetItemString(py_options, "eta_very_successful",
+    GALAHAD_DICT_SET_NEW(py_options, "eta_very_successful",
                          PyFloat_FromDouble(control->eta_very_successful));
-    PyDict_SetItemString(py_options, "eta_too_successful",
+    GALAHAD_DICT_SET_NEW(py_options, "eta_too_successful",
                          PyFloat_FromDouble(control->eta_too_successful));
-    PyDict_SetItemString(py_options, "weight_decrease_min",
+    GALAHAD_DICT_SET_NEW(py_options, "weight_decrease_min",
                          PyFloat_FromDouble(control->weight_decrease_min));
-    PyDict_SetItemString(py_options, "weight_decrease",
+    GALAHAD_DICT_SET_NEW(py_options, "weight_decrease",
                          PyFloat_FromDouble(control->weight_decrease));
-    PyDict_SetItemString(py_options, "weight_increase",
+    GALAHAD_DICT_SET_NEW(py_options, "weight_increase",
                          PyFloat_FromDouble(control->weight_increase));
-    PyDict_SetItemString(py_options, "weight_increase_max",
+    GALAHAD_DICT_SET_NEW(py_options, "weight_increase_max",
                          PyFloat_FromDouble(control->weight_increase_max));
-      PyDict_SetItemString(py_options, "switch_to_newton",
+      GALAHAD_DICT_SET_NEW(py_options, "switch_to_newton",
                          PyFloat_FromDouble(control->switch_to_newton));
-    PyDict_SetItemString(py_options, "cpu_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "cpu_time_limit",
                          PyFloat_FromDouble(control->cpu_time_limit));
-    PyDict_SetItemString(py_options, "clock_time_limit",
+    GALAHAD_DICT_SET_NEW(py_options, "clock_time_limit",
                          PyFloat_FromDouble(control->clock_time_limit));
-    PyDict_SetItemString(py_options, "newton_acceleration",
+    GALAHAD_DICT_SET_NEW(py_options, "newton_acceleration",
                          PyBool_FromLong(control->newton_acceleration));
-    PyDict_SetItemString(py_options, "magic_step",
+    GALAHAD_DICT_SET_NEW(py_options, "magic_step",
                          PyBool_FromLong(control->magic_step));
-    PyDict_SetItemString(py_options, "print_obj",
+    GALAHAD_DICT_SET_NEW(py_options, "print_obj",
                          PyBool_FromLong(control->print_obj));
-    PyDict_SetItemString(py_options, "space_critical",
+    GALAHAD_DICT_SET_NEW(py_options, "space_critical",
                          PyBool_FromLong(control->space_critical));
-    PyDict_SetItemString(py_options, "deallocate_error_fatal",
+    GALAHAD_DICT_SET_NEW(py_options, "deallocate_error_fatal",
                          PyBool_FromLong(control->deallocate_error_fatal));
-    PyDict_SetItemString(py_options, "prefix",
+    GALAHAD_DICT_SET_NEW(py_options, "prefix",
                          PyUnicode_FromString(control->prefix));
-    PyDict_SetItemString(py_options, "blls_options",
+    GALAHAD_DICT_SET_NEW(py_options, "blls_options",
                          blls_make_options_dict(&control->blls_control));
-    PyDict_SetItemString(py_options, "bllsb_options",
+    GALAHAD_DICT_SET_NEW(py_options, "bllsb_options",
                          bllsb_make_options_dict(&control->bllsb_control));
 
     return py_options;
@@ -482,17 +482,17 @@ static PyObject* bnls_make_time_dict(const struct bnls_time_type *time){
 
     // Set float/double time entries
 
-    PyDict_SetItemString(py_time, "total",
+    GALAHAD_DICT_SET_NEW(py_time, "total",
                          PyFloat_FromDouble(time->total));
-    PyDict_SetItemString(py_time, "blls",
+    GALAHAD_DICT_SET_NEW(py_time, "blls",
                          PyFloat_FromDouble(time->blls));
-    PyDict_SetItemString(py_time, "bllsb",
+    GALAHAD_DICT_SET_NEW(py_time, "bllsb",
                          PyFloat_FromDouble(time->bllsb));
-    PyDict_SetItemString(py_time, "clock_total",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_total",
                          PyFloat_FromDouble(time->clock_total));
-    PyDict_SetItemString(py_time, "clock_blls",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_blls",
                          PyFloat_FromDouble(time->clock_blls));
-    PyDict_SetItemString(py_time, "clock_bllsb",
+    GALAHAD_DICT_SET_NEW(py_time, "clock_bllsb",
                          PyFloat_FromDouble(time->clock_bllsb));
 
     return py_time;
@@ -505,37 +505,37 @@ static PyObject* bnls_make_time_dict(const struct bnls_time_type *time){
 PyObject* bnls_make_inform_dict(const struct bnls_inform_type *inform){
     PyObject *py_inform = PyDict_New();
 
-    PyDict_SetItemString(py_inform, "status",
+    GALAHAD_DICT_SET_NEW(py_inform, "status",
                          PyLong_FromLong(inform->status));
-    PyDict_SetItemString(py_inform, "alloc_status",
+    GALAHAD_DICT_SET_NEW(py_inform, "alloc_status",
                          PyLong_FromLong(inform->alloc_status));
-    PyDict_SetItemString(py_inform, "bad_alloc",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_alloc",
                          PyUnicode_FromString(inform->bad_alloc));
-    PyDict_SetItemString(py_inform, "bad_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "bad_eval",
                          PyUnicode_FromString(inform->bad_eval));
-    PyDict_SetItemString(py_inform, "iter",
+    GALAHAD_DICT_SET_NEW(py_inform, "iter",
                          PyLong_FromLong(inform->iter));
-    PyDict_SetItemString(py_inform, "inner_iter",
+    GALAHAD_DICT_SET_NEW(py_inform, "inner_iter",
                          PyLong_FromLong(inform->inner_iter));
-    PyDict_SetItemString(py_inform, "r_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "r_eval",
                          PyLong_FromLong(inform->r_eval));
-    PyDict_SetItemString(py_inform, "jr_eval",
+    GALAHAD_DICT_SET_NEW(py_inform, "jr_eval",
                          PyLong_FromLong(inform->jr_eval));
-    PyDict_SetItemString(py_inform, "obj",
+    GALAHAD_DICT_SET_NEW(py_inform, "obj",
                          PyFloat_FromDouble(inform->obj));
-    PyDict_SetItemString(py_inform, "norm_r",
+    GALAHAD_DICT_SET_NEW(py_inform, "norm_r",
                          PyFloat_FromDouble(inform->norm_r));
-    PyDict_SetItemString(py_inform, "norm_g",
+    GALAHAD_DICT_SET_NEW(py_inform, "norm_g",
                          PyFloat_FromDouble(inform->norm_g));
-    PyDict_SetItemString(py_inform, "norm_pg",
+    GALAHAD_DICT_SET_NEW(py_inform, "norm_pg",
                          PyFloat_FromDouble(inform->norm_pg));
-    PyDict_SetItemString(py_inform, "weight",
+    GALAHAD_DICT_SET_NEW(py_inform, "weight",
                          PyFloat_FromDouble(inform->weight));
-    PyDict_SetItemString(py_inform, "time",
+    GALAHAD_DICT_SET_NEW(py_inform, "time",
                          bnls_make_time_dict(&inform->time));
-    PyDict_SetItemString(py_inform, "blls_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "blls_inform",
                          blls_make_inform_dict(&inform->blls_inform));
-    PyDict_SetItemString(py_inform, "bllsb_inform",
+    GALAHAD_DICT_SET_NEW(py_inform, "bllsb_inform",
                          bllsb_make_inform_dict(&inform->bllsb_inform));
 
     return py_inform;
