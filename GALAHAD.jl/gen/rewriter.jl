@@ -1,6 +1,6 @@
 # Note: "hsl" is handled explicitly.
 packages = ("arc", "bgo", "blls", "bllsb", "bnls", "bqp", "bqpb", "bsc",
-            "clls", "convert", "cqp", "cro", "dgo", "dps", "dqp",
+            "clls", "convert", "cqp", "cro", "dgo", "dlp", "dps", "dqp",
             "eqp", "expo", "fdc", "fit", "glrt", "gls", "gltr", "hash",
             "ir", "l1qp", "l2rt", "lhs", "llsr", "llst", "lms", "lpa", "lpb",
             "lpqp", "lsqp", "lsrt", "lstr", "nls", "nodend", "nrek", "presolve",

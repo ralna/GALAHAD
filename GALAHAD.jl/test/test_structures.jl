@@ -209,6 +209,8 @@ Ref{dgo_inform_type{Float64,Int64}}()[]
 Ref{dgo_inform_type{Float128,Int32}}()[]
 Ref{dgo_inform_type{Float128,Int64}}()[]
 
+# Structures for dlp
+
 # Structures for dps
 Ref{dps_control_type{Float32,Int32}}()[]
 Ref{dps_control_type{Float32,Int64}}()[]

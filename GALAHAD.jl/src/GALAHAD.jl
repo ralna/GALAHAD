@@ -128,6 +128,9 @@ include("wrappers/dgo.jl")
 # dqp requires fdc, sls, sils, uls, gls, sbls, gltr, scu, rpd, nodend.
 include("wrappers/dqp.jl")
 
+# dlp requires dqp, fdc, sls, sils, uls, gls, sbls, gltr, scu, rpd, nodend.
+include("wrappers/dlp.jl")
+
 # l1qp requires lpqp, cqp, dqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, roots, cro, ir, scu, rpd, nodend.
 include("wrappers/l1qp.jl")
 
