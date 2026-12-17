@@ -79,8 +79,8 @@ affect:
 - all three precisions (quadruple precision often exposes tolerances
   that are too tight);
 - AddressSanitizer, for anything that allocates or frees memory;
-- the different linear solvers (`.github/workflows/sanitizers.yml` shows
-  the matrix), since not every solver offers every feature: for
+- the different linear solvers (`.github/workflows/meson.yml` shows
+  the matrix in its sanitizers job), since not every solver offers every feature: for
   example, PaStiX and MUMPS cannot return the pivots or the block
   diagonal of their factors;
 - the C interface under gfortran 14 as well as 15.
