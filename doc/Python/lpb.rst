@@ -402,9 +402,10 @@ functions
 
             * **-3**
 
-              The restriction n > 0 or m > 0 or requirement that type contains
-              its relevant string 'dense', 'coordinate' or 'sparse_by_rows'
-              has been violated.
+              The restriction n > 0 or m >= 0 or requirement that type
+              contains its relevant string 'dense', 'dense_by_rows',
+              'dense_by_columns', 'coordinate', 'sparse_by_rows' or
+              'sparse_by_columns' has been violated.
 
             * **-4**
 

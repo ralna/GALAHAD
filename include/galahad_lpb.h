@@ -1,7 +1,7 @@
 //* \file galahad_lpb.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-07 AT 11:39 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 15:18 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_LPB C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -946,11 +946,14 @@ void lpb_solve_lp( void **data,
        array is written on unit control.error and the returned allocation
        status and a string containing the name of the offending array
        are held in inform.alloc_status and inform.bad_alloc respectively.
-  \li -3. The restrictions n > 0 and m > 0 or requirement that A_type contains
-       its relevant string 'dense', 'coordinate' or 'sparse_by_rows'
-        has been violated.
-  \li -5. The simple-bound constraints are inconsistent.
-  \li -7. The constraints appear to have no feasible point.
+  \li -3. The restrictions n > 0 and m >= 0 or requirement that A_type
+       contains its relevant string 'dense', 'dense_by_rows',
+       'dense_by_columns', 'coordinate', 'sparse_by_rows' or
+       'sparse_by_columns' has been violated.
+  \li -4. The constraint bounds are inconsistent.
+  \li -5. The constraints appear to have no feasible point.
+  \li -7. The objective function appears to be unbounded from below on the
+       feasible set.
   \li -9. The analysis phase of the factorization failed; the return status
          from the factorization package is given in the component
          inform.factor_status
