@@ -26,6 +26,7 @@ if build_ciface
                            'galahad_cqp.h',
                            'galahad_cro.h',
                            'galahad_dgo.h',
+                           'galahad_dlp.h',
                            'galahad_dps.h',
                            'galahad_dqp.h',
                            'galahad_eqp.h',

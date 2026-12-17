@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:21 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 11:25 GMT.
 
 #include "galahad_modules.h"
 
@@ -42,7 +42,8 @@
       USE GALAHAD_SYMBOLS
       USE GALAHAD_STRING, ONLY: STRING_pleural, STRING_verb_pleural,           &
                                        STRING_ies, STRING_are, STRING_ordinal, &
-                                       STRING_their, STRING_integer_6
+                                       STRING_their, STRING_integer_6,  &
+                                       STRING_upper_case
       USE GALAHAD_SPACE_precision
       USE GALAHAD_SMT_precision
       USE GALAHAD_QPT_precision
@@ -70,10 +71,23 @@
       PRIVATE
       PUBLIC :: DLP_initialize, DLP_read_specfile, DLP_solve,                  &
                 DLP_next_perturbation, DLP_pounce, DLP_pounce_terminate,       &
-                DLP_terminate,                                                 &
+                DLP_terminate, DLP_full_initialize, DLP_full_terminate,        &
+                DLP_import, DLP_reset_control, DLP_solve_lp, DLP_information,  &
                 QPT_problem_type,                                              &
                 SMT_type, SMT_put, SMT_get, DLP_Ax, DLP_data_type,             &
                 DLP_dims_type, DLP_control_type, DLP_time_type, DLP_inform_type
+
+!----------------------
+!   I n t e r f a c e s
+!----------------------
+
+     INTERFACE DLP_initialize
+       MODULE PROCEDURE DLP_initialize, DLP_full_initialize
+     END INTERFACE DLP_initialize
+
+     INTERFACE DLP_terminate
+       MODULE PROCEDURE DLP_terminate, DLP_full_terminate
+     END INTERFACE DLP_terminate
 
 !----------------------
 !   P a r a m e t e r s
@@ -146,6 +160,18 @@
         CLASS ( * ), ALLOCATABLE :: cqp_pounce
       END TYPE DLP_pounce_data_type
 
+!  - - - - - - - - - - - -
+!   full_data derived type
+!  - - - - - - - - - - - -
+
+      TYPE, PUBLIC :: DLP_full_data_type
+        LOGICAL :: f_indexing = .TRUE.
+        TYPE ( DLP_data_type ) :: DLP_data
+        TYPE ( DLP_control_type ) :: DLP_control
+        TYPE ( DLP_inform_type ) :: DLP_inform
+        TYPE ( QPT_problem_type ) :: prob
+      END TYPE DLP_full_data_type
+
     CONTAINS
 
 !-*-*-*-*-*-   D L P _ I N I T I A L I Z E   S U B R O U T I N E   -*-*-*-*-*
@@ -194,6 +220,38 @@
 !  End of DLP_initialize
 
       END SUBROUTINE DLP_initialize
+
+!- G A L A H A D -  D L P _ F U L L _ I N I T I A L I Z E  S U B R O U T I N E -
+
+     SUBROUTINE DLP_full_initialize( data, control, inform )
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!   Provide default values for DLP controls
+
+!   Arguments:
+
+!   data     private internal data
+!   control  a structure containing control information. See preamble
+!   inform   a structure containing output information. See preamble
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     TYPE ( DLP_control_type ), INTENT( OUT ) :: control
+     TYPE ( DLP_inform_type ), INTENT( OUT ) :: inform
+
+     CALL DLP_initialize( data%dlp_data, control, inform )
+
+     RETURN
+
+!  End of subroutine DLP_full_initialize
+
+     END SUBROUTINE DLP_full_initialize
 
 !-*-*-*-*-   D L P _ R E A D _ S P E C F I L E  S U B R O U T I N E   -*-*-*-
 
@@ -1504,6 +1562,102 @@
 
       END SUBROUTINE DLP_terminate
 
+! -  G A L A H A D -  D L P _ f u l l _ t e r m i n a t e  S U B R O U T I N E -
+
+     SUBROUTINE DLP_full_terminate( data, control, inform )
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!   Deallocate all private storage
+
+!  *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     TYPE ( DLP_control_type ), INTENT( IN ) :: control
+     TYPE ( DLP_inform_type ), INTENT( INOUT ) :: inform
+
+!-----------------------------------------------
+!   L o c a l   V a r i a b l e s
+!-----------------------------------------------
+
+     CHARACTER ( LEN = 80 ) :: array_name
+
+!  deallocate workspace
+
+     CALL DLP_terminate( data%dlp_data, control, inform )
+
+!  deallocate any internal problem arrays
+
+     array_name = 'dlp: data%prob%X'
+     CALL SPACE_dealloc_array( data%prob%X,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%X_l'
+     CALL SPACE_dealloc_array( data%prob%X_l,                                  &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%X_u'
+     CALL SPACE_dealloc_array( data%prob%X_u,                                  &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%G'
+     CALL SPACE_dealloc_array( data%prob%G,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%Y'
+     CALL SPACE_dealloc_array( data%prob%Y,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%Z'
+     CALL SPACE_dealloc_array( data%prob%Z,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%C'
+     CALL SPACE_dealloc_array( data%prob%C,                                    &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%C_l'
+     CALL SPACE_dealloc_array( data%prob%C_l,                                  &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%C_u'
+     CALL SPACE_dealloc_array( data%prob%C_u,                                  &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     array_name = 'dlp: data%prob%A'
+     CALL SPACE_dealloc_smt_type( data%prob%A,                                 &
+        inform%status, inform%alloc_status, array_name = array_name,           &
+        bad_alloc = inform%bad_alloc, out = control%error )
+     IF ( control%deallocate_error_fatal .AND. inform%status /= 0 ) RETURN
+
+     RETURN
+
+!  End of subroutine DLP_full_terminate
+
+     END SUBROUTINE DLP_full_terminate
+
 !-*-*-*- D L P _ N E X T _ P E R T U R B A T I O N   S U B R O U T I N E  -*-*-
 
       SUBROUTINE DLP_next_perturbation( n, m, dims, A_val, A_col, A_ptr,       &
@@ -2807,6 +2961,567 @@
 
       END SUBROUTINE DLP_pounce_main
 
+! -----------------------------------------------------------------------------
+! =============================================================================
+! -----------------------------------------------------------------------------
+!              specific interfaces to make calls from C easier
+! -----------------------------------------------------------------------------
+! =============================================================================
+! -----------------------------------------------------------------------------
+
+!-*-*-*-*-  G A L A H A D -  D L P _ i m p o r t _ S U B R O U T I N E -*-*-*-*-
+
+     SUBROUTINE DLP_import( control, data, status, n, m,                       &
+                            A_type, A_ne, A_row, A_col, A_ptr )
+
+!  import fixed problem data into internal storage prior to solution.
+!  Arguments are as follows:
+
+!  control is a derived type whose components are described in the leading
+!   comments to DLP_solve
+!
+!  data is a scalar variable of type DLP_full_data_type used for internal data
+!
+!  status is a scalar variable of type default integer that indicates the
+!   success or otherwise of the import. Possible values are:
+!
+!    0. The import was successful, and the package is ready for the solve phase
+!
+!   -1. An allocation error occurred. A message indicating the offending
+!       array is written on unit control.error, and the returned allocation
+!       status and a string containing the name of the offending array
+!       are held in inform.alloc_status and inform.bad_alloc respectively.
+!   -2. A deallocation error occurred.  A message indicating the offending
+!       array is written on unit control.error and the returned allocation
+!       status and a string containing the name of the offending array
+!       are held in inform.alloc_status and inform.bad_alloc respectively.
+!  -79. An optional array required by the chosen storage scheme (for example
+!       A_ptr for 'SPARSE_BY_ROWS') has not been provided.
+!  -90. A storage type does not contain one of the relevant strings 'DENSE',
+!       'DENSE_BY_ROWS', 'DENSE_BY_COLUMNS', 'COORDINATE', 'SPARSE_BY_ROWS' or
+!       'SPARSE_BY_COLUMNS'.
+!
+!  n is a scalar variable of type default integer, that holds the number of
+!   variables
+!
+!  m is a scalar variable of type default integer, that holds the number of
+!   general linear constraints
+!
+!  A_type is a character string that specifies the constraint matrix storage
+!   scheme used. It should be one of 'coordinate', 'sparse_by_rows',
+!   'sparse_by_columns', 'dense', 'dense_by_rows' or 'dense_by_columns';
+!   lower or upper case variants are allowed
+!
+!  A_ne is a scalar variable of type default integer, that holds the number of
+!   entries in A in the sparse co-ordinate storage scheme. It need not be set
+!  for any of the other schemes.
+!
+!  A_row is a rank-one array of type default integer, that holds the row
+!   indices of A in the sparse co-ordinate storage scheme. It need not be set
+!   for any of the other schemes, and in this case can be of length 0
+!
+!  A_col is a rank-one array of type default integer, that holds the column
+!   indices of A in either the sparse co-ordinate, or the sparse row-wise
+!   storage scheme. It need not be set when the dense scheme is used, and
+!   in this case can be of length 0
+!
+!  A_ptr is a rank-one array of dimension m+1 and type default integer,
+!   that holds the starting position of each row of A, as well as the total
+!   number of entries plus one, in the sparse row-wise storage scheme.
+!   It need not be set when the other schemes are used, and in this case
+!   can be of length 0
+!
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( DLP_control_type ), INTENT( INOUT ) :: control
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, m, A_ne
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+     CHARACTER ( LEN = * ), INTENT( IN ) :: A_type
+     INTEGER ( KIND = ip_ ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: A_row
+     INTEGER ( KIND = ip_ ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: A_col
+     INTEGER ( KIND = ip_ ), DIMENSION( : ), OPTIONAL, INTENT( IN ) :: A_ptr
+
+!  local variables
+
+     INTEGER ( KIND = ip_ ) :: error
+     LOGICAL :: deallocate_error_fatal, space_critical
+     CHARACTER ( LEN = 80 ) :: array_name
+
+!  copy control to data
+
+     WRITE( control%out, "( '' )", ADVANCE = 'no') ! prevents ifort bug
+     data%dlp_control = control
+
+     error = data%dlp_control%error
+     space_critical = data%dlp_control%space_critical
+     deallocate_error_fatal = data%dlp_control%deallocate_error_fatal
+
+!  allocate vector space if required
+
+     array_name = 'dlp: data%prob%X'
+     CALL SPACE_resize_array( n, data%prob%X,                                  &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%X_l'
+     CALL SPACE_resize_array( n, data%prob%X_l,                                &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%X_u'
+     CALL SPACE_resize_array( n, data%prob%X_u,                                &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%Z'
+     CALL SPACE_resize_array( n, data%prob%Z,                                  &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%C'
+     CALL SPACE_resize_array( m, data%prob%C,                                  &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%C_l'
+     CALL SPACE_resize_array( m, data%prob%C_l,                                &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%C_u'
+     CALL SPACE_resize_array( m, data%prob%C_u,                                &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     array_name = 'dlp: data%prob%Y'
+     CALL SPACE_resize_array( m, data%prob%Y,                                  &
+            data%dlp_inform%status, data%dlp_inform%alloc_status,              &
+            array_name = array_name,                                           &
+            deallocate_error_fatal = deallocate_error_fatal,                   &
+            exact_size = space_critical,                                       &
+            bad_alloc = data%dlp_inform%bad_alloc, out = error )
+     IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+!  put data into the required components of the qpt storage type
+
+     data%prob%n = n ; data%prob%m = m
+
+!  set A appropriately in the qpt storage type
+
+     SELECT CASE ( STRING_upper_case( A_type ) )
+     CASE ( 'coordinate', 'COORDINATE' )
+       IF ( .NOT. ( PRESENT( A_row ) .AND. PRESENT( A_col ) ) ) THEN
+         data%dlp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'COORDINATE',                           &
+                     data%dlp_inform%alloc_status )
+       IF ( data%dlp_inform%alloc_status /= 0 ) THEN
+         data%dlp_inform%status = GALAHAD_error_allocate
+         data%dlp_inform%bad_alloc = 'dlp: data%prob%A%type'
+         GO TO 900
+       END IF
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = A_ne
+
+       array_name = 'dlp: data%prob%A%row'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%col'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%col,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne )
+         data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne )
+       ELSE
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne ) + 1
+         data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'sparse_by_rows', 'SPARSE_BY_ROWS' )
+       IF ( .NOT. ( PRESENT( A_ptr ) .AND. PRESENT( A_col ) ) ) THEN
+         data%dlp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'SPARSE_BY_ROWS',                       &
+                     data%dlp_inform%alloc_status )
+       IF ( data%dlp_inform%alloc_status /= 0 ) THEN
+         data%dlp_inform%status = GALAHAD_error_allocate
+         data%dlp_inform%bad_alloc = 'dlp: data%prob%A%type'
+         GO TO 900
+       END IF
+       data%prob%A%n = n ; data%prob%A%m = m
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ne = A_ptr( m + 1 ) - 1
+       ELSE
+         data%prob%A%ne = A_ptr( m + 1 )
+       END IF
+       array_name = 'dlp: data%prob%A%ptr'
+       CALL SPACE_resize_array( m + 1, data%prob%A%ptr,                        &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%col'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%col,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ptr( : m + 1 ) = A_ptr( : m + 1 )
+         data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne )
+       ELSE
+         data%prob%A%ptr( : m + 1 ) = A_ptr( : m + 1 ) + 1
+         data%prob%A%col( : data%prob%A%ne ) = A_col( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'SPARSE_BY_COLUMNS' )
+       IF ( .NOT. ( PRESENT( A_ptr ) .AND. PRESENT( A_row ) ) ) THEN
+         data%dlp_inform%status = GALAHAD_error_optional
+         GO TO 900
+       END IF
+       CALL SMT_put( data%prob%A%type, 'SPARSE_BY_COLUMNS',                    &
+                     data%dlp_inform%alloc_status )
+       IF ( data%dlp_inform%alloc_status /= 0 ) THEN
+         data%dlp_inform%status = GALAHAD_error_allocate
+         data%dlp_inform%bad_alloc = 'dlp: data%prob%A%type'
+         GO TO 900
+       END IF
+       data%prob%A%n = n ; data%prob%A%m = m
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ne = A_ptr( n + 1 ) - 1
+       ELSE
+         data%prob%A%ne = A_ptr( n + 1 )
+       END IF
+       array_name = 'dlp: data%prob%A%ptr'
+       CALL SPACE_resize_array( n + 1, data%prob%A%ptr,                        &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%row'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       array_name = 'dlp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+       IF ( data%f_indexing ) THEN
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 )
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne )
+       ELSE
+         data%prob%A%ptr( : n + 1 ) = A_ptr( : n + 1 ) + 1
+         data%prob%A%row( : data%prob%A%ne ) = A_row( : data%prob%A%ne ) + 1
+       END IF
+
+     CASE ( 'dense', 'DENSE', 'DENSE_BY_ROWS' )
+       CALL SMT_put( data%prob%A%type, 'DENSE',                                &
+                     data%dlp_inform%alloc_status )
+       IF ( data%dlp_inform%alloc_status /= 0 ) THEN
+         data%dlp_inform%status = GALAHAD_error_allocate
+         data%dlp_inform%bad_alloc = 'dlp: data%prob%A%type'
+         GO TO 900
+       END IF
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = m * n
+
+       array_name = 'dlp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     CASE ( 'DENSE_BY_COLUMNS' )
+       CALL SMT_put( data%prob%A%type, 'DENSE_BY_COLUMNS',                     &
+                     data%dlp_inform%alloc_status )
+       IF ( data%dlp_inform%alloc_status /= 0 ) THEN
+         data%dlp_inform%status = GALAHAD_error_allocate
+         data%dlp_inform%bad_alloc = 'dlp: data%prob%A%type'
+         GO TO 900
+       END IF
+       data%prob%A%n = n ; data%prob%A%m = m
+       data%prob%A%ne = m * n
+
+       array_name = 'dlp: data%prob%A%val'
+       CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal = deallocate_error_fatal,                 &
+              exact_size = space_critical,                                     &
+              bad_alloc = data%dlp_inform%bad_alloc, out = error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+
+     CASE DEFAULT
+       data%dlp_inform%status = GALAHAD_error_unknown_storage
+       GO TO 900
+     END SELECT
+
+     status = GALAHAD_ok
+     RETURN
+
+!  error returns
+
+ 900 CONTINUE
+     status = data%dlp_inform%status
+     RETURN
+
+!  End of subroutine DLP_import
+
+     END SUBROUTINE DLP_import
+
+!-  G A L A H A D -  D L P _ r e s e t _ c o n t r o l   S U B R O U T I N E  -
+
+     SUBROUTINE DLP_reset_control( control, data, status )
+
+!  reset control parameters after import if required.
+!  See DLP_solve for a description of the required arguments
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( DLP_control_type ), INTENT( IN ) :: control
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+
+!  set control in internal data
+
+     data%dlp_control = control
+
+!  flag a successful call
+
+     status = GALAHAD_ok
+     RETURN
+
+!  end of subroutine DLP_reset_control
+
+     END SUBROUTINE DLP_reset_control
+
+!-*-*-*-  G A L A H A D -  D L P _ s o l v e _ q p  S U B R O U T I N E  -*-*-*-
+
+     SUBROUTINE DLP_solve_lp( data, status, G, f, A_val, C_l, C_u,             &
+                              X_l, X_u, X, C, Y, Z, X_stat, C_stat )
+
+!  solve the linear programming problem whose structure was previously
+!  imported. See DLP_solve for a description of the required arguments.
+
+!--------------------------------
+!   D u m m y   A r g u m e n t s
+!--------------------------------
+
+!  X is a rank-one array of dimension n and type default
+!   real, that holds the vector of the primal variables, x.
+!   The j-th component of X, j = 1, ... , n, contains (x)_j.
+!
+!  G is a rank-one array of dimension n and type default
+!   real, that holds the vector of linear terms of the objective, g.
+!   The j-th component of G, j = 1, ... , n, contains (g)_j.
+
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: G
+     REAL ( KIND = rp_ ), INTENT( IN ) :: f
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: A_val
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: C_l, C_u
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( IN ) :: X_l, X_u
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( INOUT ) :: X, Y, Z
+     REAL ( KIND = rp_ ), DIMENSION( : ), INTENT( OUT ) :: C
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL, DIMENSION( : ) :: C_stat
+     INTEGER ( KIND = ip_ ), INTENT( OUT ), OPTIONAL, DIMENSION( : ) :: X_stat
+
+!  local variables
+
+     INTEGER ( KIND = ip_ ) :: m, n
+     CHARACTER ( LEN = 80 ) :: array_name
+
+!  recover the dimensions
+
+     m = data%prob%m ; n = data%prob%n
+
+!  save the constant term of the objective function
+
+     data%prob%f = f
+
+!  save the linear term of the objective function
+
+     IF ( COUNT( G( : n ) == zero ) == n ) THEN
+       data%prob%gradient_kind = 0
+     ELSE IF ( COUNT( G( : n ) == one ) == n ) THEN
+       data%prob%gradient_kind = 1
+     ELSE
+       data%prob%gradient_kind = 2
+       array_name = 'dlp: data%prob%G'
+       CALL SPACE_resize_array( n, data%prob%G,                                &
+              data%dlp_inform%status, data%dlp_inform%alloc_status,            &
+              array_name = array_name,                                         &
+              deallocate_error_fatal =                                         &
+                data%dlp_control%deallocate_error_fatal,                       &
+              exact_size = data%dlp_control%space_critical,                    &
+              bad_alloc = data%dlp_inform%bad_alloc,                           &
+              out = data%dlp_control%error )
+       IF ( data%dlp_inform%status /= 0 ) GO TO 900
+       data%prob%G( : n ) = G( : n )
+     END IF
+
+!  save the lower and upper simple bounds
+
+     data%prob%X_l( : n ) = X_l( : n )
+     data%prob%X_u( : n ) = X_u( : n )
+
+!  save the lower and upper constraint bounds
+
+     data%prob%C_l( : m ) = C_l( : m )
+     data%prob%C_u( : m ) = C_u( : m )
+
+!  save the initial primal and dual variables and Lagrange multipliers
+
+     data%prob%X( : n ) = X( : n )
+     data%prob%Z( : n ) = Z( : n )
+     data%prob%Y( : m ) = Y( : m )
+
+!  save the constraint Jacobian entries
+
+     IF ( data%prob%A%ne > 0 )                                                 &
+       data%prob%A%val( : data%prob%A%ne ) = A_val( : data%prob%A%ne )
+
+!  call the solver
+
+     CALL DLP_solve( data%prob, data%dlp_data, data%dlp_control,               &
+                     data%dlp_inform, C_stat = C_stat, X_stat = X_stat )
+
+!  recover the optimal primal and dual variables, Lagrange multipliers and
+!  constraint values
+
+     X( : n ) = data%prob%X( : n )
+     Z( : n ) = data%prob%Z( : n )
+     Y( : m ) = data%prob%Y( : m )
+     C( : m ) = data%prob%C( : m )
+
+     status = data%dlp_inform%status
+     RETURN
+
+!  error returns
+
+ 900 CONTINUE
+     status = data%dlp_inform%status
+     RETURN
+
+!  End of subroutine DLP_solve_lp
+
+     END SUBROUTINE DLP_solve_lp
+
+!-  G A L A H A D -  D L P _ i n f o r m a t i o n   S U B R O U T I N E  -
+
+     SUBROUTINE DLP_information( data, inform, status )
+
+!  return solver information during or after solution by DLP
+!  See DLP_solve for a description of the required arguments
+
+!-----------------------------------------------
+!   D u m m y   A r g u m e n t s
+!-----------------------------------------------
+
+     TYPE ( DLP_full_data_type ), INTENT( INOUT ) :: data
+     TYPE ( DLP_inform_type ), INTENT( OUT ) :: inform
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
+
+!  recover inform from internal data
+
+     inform = data%dlp_inform
+
+!  flag a successful call
+
+     status = GALAHAD_ok
+     RETURN
+
+!  end of subroutine DLP_information
+
+     END SUBROUTINE DLP_information
 !  end of module DLP
 
     END MODULE GALAHAD_DLP_precision

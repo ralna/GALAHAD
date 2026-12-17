@@ -346,6 +346,7 @@
 #include "galahad_cqp.h"
 #include "galahad_cro.h"
 #include "galahad_dgo.h"
+#include "galahad_dlp.h"
 #include "galahad_dps.h"
 #include "galahad_dqp.h"
 #include "galahad_eqp.h"

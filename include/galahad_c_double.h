@@ -5514,6 +5514,22 @@ void dqp_information_64(void **data, struct dqp_inform_type_64 *inform, int64_t 
 void dqp_terminate(void **data, struct dqp_control_type *control, struct dqp_inform_type *inform);
 void dqp_terminate_64(void **data, struct dqp_control_type_64 *control, struct dqp_inform_type_64 *inform);
 
+// C interface for DLP
+void dlp_initialize(void **data, struct dqp_control_type *control, int32_t *status);
+void dlp_initialize_64(void **data, struct dqp_control_type_64 *control, int64_t *status);
+void dlp_read_specfile(struct dqp_control_type *control, char *specfile);
+void dlp_read_specfile_64(struct dqp_control_type_64 *control, char *specfile);
+void dlp_import(struct dqp_control_type *control, void **data, int32_t *status, int32_t n, int32_t m, char *A_type, int32_t A_ne, int32_t *A_row, int32_t *A_col, int32_t *A_ptr);
+void dlp_import_64(struct dqp_control_type_64 *control, void **data, int64_t *status, int64_t n, int64_t m, char *A_type, int64_t A_ne, int64_t *A_row, int64_t *A_col, int64_t *A_ptr);
+void dlp_reset_control(struct dqp_control_type *control, void **data, int32_t *status);
+void dlp_reset_control_64(struct dqp_control_type_64 *control, void **data, int64_t *status);
+void dlp_solve_lp(void **data, int32_t *status, int32_t n, int32_t m, double *g, double f, int32_t a_ne, double *A_val, double *c_l, double *c_u, double *x_l, double *x_u, double *x, double *c, double *y, double *z, int32_t *x_stat, int32_t *c_stat);
+void dlp_solve_lp_64(void **data, int64_t *status, int64_t n, int64_t m, double *g, double f, int64_t a_ne, double *A_val, double *c_l, double *c_u, double *x_l, double *x_u, double *x, double *c, double *y, double *z, int64_t *x_stat, int64_t *c_stat);
+void dlp_information(void **data, struct dqp_inform_type *inform, int32_t *status);
+void dlp_information_64(void **data, struct dqp_inform_type_64 *inform, int64_t *status);
+void dlp_terminate(void **data, struct dqp_control_type *control, struct dqp_inform_type *inform);
+void dlp_terminate_64(void **data, struct dqp_control_type_64 *control, struct dqp_inform_type_64 *inform);
+
 // C interface for EQP
 struct eqp_control_type {
     bool f_indexing;
