@@ -251,11 +251,15 @@ Solve the linear program.
                     A_type contains its relevant string 'dense',
                     'coordinate' or 'sparse_by_rows' has been violated.
 
+		  * **-4**
+                    The constraint bounds are inconsistent.
+
 		  * **-5**
-                    The simple-bound constraints are inconsistent.
+                    The constraints appear to have no feasible point.
 
 		  * **-7**
-                    The constraints appear to have no feasible point.
+                    The objective function appears to be unbounded from
+                    below on the feasible set.
 
 		  * **-9**
                     The analysis phase of the factorization failed; the
