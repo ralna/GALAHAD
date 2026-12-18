@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 11:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 12:02 GMT.
 
 #include "galahad_modules.h"
 
@@ -3265,10 +3265,12 @@
            CASE ( 5 )
              data%G_current( : nlp%n ) = nlp%G( : nlp%n )
 
-!  successful return
+!  successful return. GLTR also stops once the model falls below its f_min;
+!  the step found so far is then used, so that the objective at the trial
+!  point decides whether the problem is unbounded from below
 
            CASE ( GALAHAD_ok, GALAHAD_warning_on_boundary,                     &
-                  GALAHAD_error_max_iterations )
+                  GALAHAD_error_max_iterations, GALAHAD_error_f_min )
              GO TO 320
 
 !  error returns
@@ -4204,10 +4206,12 @@
              CASE ( 5 )
                data%G_current( : nlp%n ) = data%G_cauchy( : nlp%n )
 
-!  successful return
+!  successful return. GLTR also stops once the model falls below its f_min;
+!  the step found so far is then used, so that the objective at the trial
+!  point decides whether the problem is unbounded from below
 
              CASE ( GALAHAD_ok, GALAHAD_warning_on_boundary,                   &
-                    GALAHAD_error_max_iterations )
+                    GALAHAD_error_max_iterations, GALAHAD_error_f_min )
                GO TO 450
 
 !  error returns
