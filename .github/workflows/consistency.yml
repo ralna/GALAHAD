@@ -136,9 +136,5 @@ jobs:
           version: 1
           arch: x64
 
-      - name: Check the modules
-        run: julia --color=no .github/julia/check_modules.jl
-
-      - name: Check the symbols
-        if: ${{ !cancelled() }}
-        run: julia --color=no .github/julia/check_symbols.jl
+      - name: Check the modules and symbols of the libraries
+        run: julia --color=no .github/julia/check_libraries.jl

@@ -95,8 +95,7 @@ the top of the source tree with a plain Julia installation:
 julia .github/julia/check_files.jl       # sources, headers and tests registered in meson
 julia .github/julia/check_headers.jl     # C headers included where they should be
 julia .github/julia/check_structures.jl  # C structs match the Fortran C-interface types
-julia .github/julia/check_symbols.jl     # symbols exported by the libraries
-julia .github/julia/check_modules.jl     # no Fortran module built into two libraries
+julia .github/julia/check_libraries.jl   # no module or symbol in two libraries (after a meson build)
 julia .github/julia/check_copies.jl      # C <--> Fortran copy routines cover every component
 julia .github/julia/check_demuxers.jl    # the SIF and QPLIB demuxers
 julia .github/julia/check_macros.jl      # the macro headers used for the precisions
