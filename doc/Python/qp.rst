@@ -26,8 +26,9 @@ functions
           and 'cdqp'; and the external packages 'bpmpd', 'bqpd', 'clarabel',
           'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases' and 'scs', if they
           are available. Lower or upper case variants are allowed. An
-          unknown or unavailable solver is reported, with
-          inform['status'] = -26, when ``qp.solve_qp`` is called.
+          unknown solver raises a ValueError, while a known solver that
+          is unavailable is reported, with inform['status'] = -26, when
+          ``qp.solve_qp`` is called.
 
       **Returns:**
 

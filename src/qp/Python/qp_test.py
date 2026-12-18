@@ -182,17 +182,6 @@ def test_qp_zero_hessian():
 
 
 def test_qp_unknown_solver():
-    # an unknown solver is reported, with status -26, when the problem is
-    # solved
-    options = qp.initialize('unknown')
-    options['print_level'] = 0
-    H_type, H_ne, H_row, H_col, H_ptr, H_val = h_storage(H, 'coordinate')
-    A_type, A_ne, A_row, A_col, A_ptr, A_val = a_storage(A, 'coordinate')
-    qp.load(n, m, H_type, H_ne, H_row, H_col, H_ptr,
-            A_type, A_ne, A_row, A_col, A_ptr, options)
-    with pytest.warns(RuntimeWarning):
-        qp.solve_qp(n, m, f, g, H_ne, H_val, A_ne, A_val, c_l, c_u,
-                    x_l, x_u, np.zeros(n), np.zeros(m), np.zeros(n))
-    inform = qp.information()
-    qp.terminate()
-    assert inform['status'] == -26
+    # an unknown solver is rejected when QP is initialized
+    with pytest.raises(ValueError):
+        qp.initialize('unknown')
