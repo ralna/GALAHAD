@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.1 - 2024-11-23 AT 15:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LLSR_test_program
    USE GALAHAD_KINDS_precision
@@ -10,6 +10,7 @@
 !  INTEGER ( KIND = ip_ ), PARAMETER :: m = 100, n = 2 * m + 1
    INTEGER ( KIND = ip_ ) :: i, l, p, pass, failures
    REAL ( KIND = rp_ ) :: r_norm_first, r_norm_tol
+   LOGICAL :: have_r_norm
 !  the exit status that each error-exit pass provokes: m = n = 0, weight < 0,
 !  an unknown storage type for A and then for S, and max_factorizations = 1
    INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 5 ) :: error_status = (/      &
@@ -135,6 +136,7 @@
    WRITE( 6, "( /, ' ==== basic tests of storage formats ===== ', / )" )
 
 !  DO data_storage_type = 2, 2
+   have_r_norm = .FALSE.
    DO data_storage_type = 1, 4
      CALL LLSR_initialize( data, control, inform )
      CALL WHICH_sls( control )
@@ -174,12 +176,23 @@
      END IF
      WRITE( 6, "( ' storage type ', A1, ' LLSR_solve exit status = ', I0,      &
     & ' ||r|| = ', F5.2 )" )  st, inform%status, inform%r_norm
+!  a linear solver may be unable to provide the factors that a non-diagonal
+!  S requires (MUMPS, PaStiX), or be unavailable, so skip such formats
+
+     IF ( inform%status == GALAHAD_error_unknown_solver .OR.                   &
+          inform%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' storage type ', A1, ' skipped' )" ) st
+       CYCLE
+     END IF
+
 !  each storage format describes the same problem, so should give the same
-!  residual as the first
+!  residual as the first that was solved
+
      CALL CHECK_STATUS( 'storage type', data_storage_type, inform%status,      &
                         0_ip_ )
-     IF ( data_storage_type == 1 ) THEN
+     IF ( .NOT. have_r_norm ) THEN
        r_norm_first = inform%r_norm
+       have_r_norm = .TRUE.
      ELSE IF ( ABS( inform%r_norm - r_norm_first ) >                           &
                r_norm_tol * MAX( one, r_norm_first ) ) THEN
        WRITE( 6, "( ' FAILED: storage type ', A1, ' ||r|| = ', ES12.4,        &
