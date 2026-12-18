@@ -338,6 +338,16 @@
           END IF
    500   CONTINUE
 
+!  empty the file, which the echo has left after its end-of-file record, so
+!  that a later call can write to it and echoes only its own output
+
+      IF ( control%out > 0 ) THEN
+        REWIND( control%out, ERR = 501 )
+        ENDFILE( control%out, ERR = 501 )
+        REWIND( control%out, ERR = 501 )
+      END IF
+  501 CONTINUE
+
 !       IF ( inform%status == GALAHAD_unavailable_option )                     &
 !         CALL mexErrMsgTxt( ' Required HSL dependency LA04 not installed ' )
 
