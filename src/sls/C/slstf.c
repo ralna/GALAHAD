@@ -143,10 +143,10 @@ ipc_ maxabsarray(rpc_ a[], ipc_ n, rpc_ *maxabs)
  {
     ipc_ i;
     rpc_ b, max;
-    max=abs(a[0]);
+    max=fabs((double) a[0]);
     for(i=1; i<n; i++)
     {
-        b = fabs(a[i]);
+        b = fabs((double) a[i]);
 	if(max<b)
           max=b;
     }

@@ -78,7 +78,7 @@ int main(void) {
         //                  if the natural order is ok
 
         printf(" H from %" d_ipc_ " differences:\n", m);
-        for( ipc_ i = 0; i < ne; i++) printf(" %1.2f", val_est[i]);
+        for( ipc_ i = 0; i < ne; i++) printf(" %1.2f", (double) val_est[i]);
 
         sha_information( &data, &inform, &status );
 
