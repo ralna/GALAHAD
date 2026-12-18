@@ -3,11 +3,19 @@
    PROGRAM GALAHAD_LLSR_test_program
    USE GALAHAD_KINDS_precision
    USE GALAHAD_LLSR_precision
+   USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_, zero = 0.0_rp_
    INTEGER ( KIND = ip_ ), PARAMETER :: m = 10, n = 2 * m + 1
 !  INTEGER ( KIND = ip_ ), PARAMETER :: m = 100, n = 2 * m + 1
-   INTEGER ( KIND = ip_ ) :: i, l, p, pass
+   INTEGER ( KIND = ip_ ) :: i, l, p, pass, failures
+   REAL ( KIND = rp_ ) :: r_norm_first, r_norm_tol
+!  the exit status that each error-exit pass provokes: m = n = 0, weight < 0,
+!  an unknown storage type for A and then for S, and max_factorizations = 1
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 5 ) :: error_status = (/      &
+     GALAHAD_error_restrictions, GALAHAD_error_restrictions,                   &
+     GALAHAD_error_restrictions, GALAHAD_error_restrictions,                   &
+     GALAHAD_error_max_iterations /)
    INTEGER ( KIND = ip_ ) :: data_storage_type, with_s, smt_stat
    REAL ( KIND = rp_ ), DIMENSION( n ) :: X
    REAL ( KIND = rp_ ), DIMENSION( m ) :: B
@@ -63,6 +71,8 @@
 !  Error entries
 !  =============
 
+   failures = 0
+   r_norm_tol = EPSILON( one ) ** 0.5_rp_
    WRITE( 6, "( /, ' ==== error exit tests ====== ', / )" )
 
    CALL SMT_put( A%type, 'COORDINATE', i )
@@ -112,6 +122,8 @@
      END IF
      WRITE( 6, "( ' pass ', I3, ' LLSR_solve exit status = ', I6 )" )          &
             pass, inform%status
+     CALL CHECK_STATUS( 'error exit', pass, inform%status,                     &
+                        error_status( pass ) )
      CALL LLSR_terminate( data, control, inform ) !  delete internal workspace
    END DO
    DEALLOCATE( A%type, S%type )
@@ -162,6 +174,18 @@
      END IF
      WRITE( 6, "( ' storage type ', A1, ' LLSR_solve exit status = ', I0,      &
     & ' ||r|| = ', F5.2 )" )  st, inform%status, inform%r_norm
+!  each storage format describes the same problem, so should give the same
+!  residual as the first
+     CALL CHECK_STATUS( 'storage type', data_storage_type, inform%status,      &
+                        0_ip_ )
+     IF ( data_storage_type == 1 ) THEN
+       r_norm_first = inform%r_norm
+     ELSE IF ( ABS( inform%r_norm - r_norm_first ) >                           &
+               r_norm_tol * MAX( one, r_norm_first ) ) THEN
+       WRITE( 6, "( ' FAILED: storage type ', A1, ' ||r|| = ', ES12.4,        &
+      &  ' differs from ', ES12.4 )" ) st, inform%r_norm, r_norm_first
+       failures = failures + 1
+     END IF
    END DO
 
 !  ==============
@@ -214,6 +238,18 @@
          WRITE( 6, "( ' with power = ', I1, ', S = ', I1, ' & pass = ', I1,    &
         &  ', LLSR_solve exit status = ', I0, ', ||r|| = ', F5.2 )" )          &
            p, with_s, pass, inform%status, inform%r_norm
+         CALL CHECK_STATUS( 'normal exit', pass, inform%status, 0_ip_ )
+!  pass 4 restarts pass 3's problem (inform%status = 5), so should find the
+!  same residual
+         IF ( pass == 3 ) THEN
+           r_norm_first = inform%r_norm
+         ELSE IF ( pass == 4 .AND. ABS( inform%r_norm - r_norm_first ) >       &
+                   r_norm_tol * MAX( one, r_norm_first ) ) THEN
+           WRITE( 6, "( ' FAILED: restart with power = ', I1, ', S = ', I1,    &
+          &  ' ||r|| = ', ES12.4, ' differs from ', ES12.4 )" )                &
+             p, with_s, inform%r_norm, r_norm_first
+           failures = failures + 1
+         END IF
          CALL LLSR_terminate( data, control, inform ) ! delete workspace
        END DO
      END DO
@@ -222,6 +258,10 @@
    DEALLOCATE( S%row, S%col, S%val, S%ptr, S%type, S_dense%val )
    CLOSE( unit = 23 )
 
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -232,5 +272,16 @@
      control%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
      control%SBLS_control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+
+     SUBROUTINE CHECK_STATUS( exit_type, pass, status, expected )
+     CHARACTER ( LEN = * ), INTENT( IN ) :: exit_type
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: pass, status, expected
+     IF ( status /= expected ) THEN
+       WRITE( 6, "( ' FAILED: ', A, ' pass ', I0, ' exit status ', I0,        &
+      &  ', expected ', I0 )" ) exit_type, pass, status, expected
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_STATUS
 
    END PROGRAM GALAHAD_LLSR_test_program
