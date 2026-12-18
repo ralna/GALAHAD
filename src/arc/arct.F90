@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 13:27 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ARC_test_deck
    USE GALAHAD_USERDATA_precision
@@ -8,7 +8,7 @@
    INTEGER ( KIND = ip_ ) :: failures
 
 !  the solves that may stop short of the stopping tolerance in single
-!  precision, as it cannot always reach the accuracy asked for
+!  precision (see passes 6 and 7 below)
 
 #ifdef REAL_32
    INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 1 ) =                &
@@ -278,8 +278,11 @@
      ELSE
        WRITE( 6, "( I2, ': ARC_solve exit status = ', I6 ) " ) i, inform%status
      END IF
-!  the first-order and quasi-Newton models (passes 6 and 7) may reach the
-!  iteration limit before the stopping tolerance in single precision
+!  the first-order and identity-Hessian models (passes 6 and 7) stall in
+!  single precision at a non-stationary point: the actual decrease is then
+!  at the noise level of f, so the ratio cannot fall below eta_successful
+!  (10^-8) and the steps are never rejected, until the iteration limit.
+!  This is a known weakness of ARC's ratio test, to be revisited
      IF ( i >= 6 ) THEN
        CALL CHECK_SOLVE( 'option', inform%status, inform%obj, - 1.0_rp_,       &
                          pass = i, allowed = stalls_in_single )
