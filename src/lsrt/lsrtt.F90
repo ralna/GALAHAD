@@ -3,11 +3,18 @@
    PROGRAM GALAHAD_LSRT_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_LSRT_precision
+   USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
    INTEGER ( KIND = ip_ ), PARAMETER :: n = 50, m = 2 * n  ! problem dimensions
    INTEGER ( KIND = ip_ ), PARAMETER :: m2 = 50, n2 = 2 * m2 ! 2nd problem dims
-   INTEGER ( KIND = ip_ ) :: i, pass, problem, nn
+   INTEGER ( KIND = ip_ ) :: i, pass, problem, nn, failures
+!  the exit status that each error-exit pass provokes: itmax = 0, an invalid
+!  input status, n = 0, sigma < 0 and p < 2 (passes 6 and 7 are not run)
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 2 : 8 ) :: error_status = (/  &
+     GALAHAD_error_max_iterations, GALAHAD_error_input_status,                 &
+     GALAHAD_error_restrictions, GALAHAD_error_restrictions, 0_ip_, 0_ip_,     &
+     GALAHAD_error_restrictions /)
    REAL ( KIND = rp_ ), DIMENSION( n ) :: X, V
    REAL ( KIND = rp_ ), DIMENSION( m ) :: U
    REAL ( KIND = rp_ ), DIMENSION( n2 ) :: X2, V2
@@ -23,6 +30,7 @@
 !  Normal entries
 !  ==============
 
+   failures = 0
    WRITE( 6, "( /, ' ==== normal exits ====== ', / )" )
 
 ! Initialize control parameters
@@ -115,6 +123,9 @@
       &     ' LSRT_solve exit status = ', I6 )" ) problem, pass, inform%status
 !      WRITE( 6, "( ' its, solution and Lagrange multiplier = ', I6, 2ES12.4)")&
 !                inform%iter + inform%iter_pass2, f, inform%multiplier
+       CALL CHECK_STATUS( MERGE( 'problem 1 normal exit',                      &
+                                 'problem 2 normal exit', problem == 1 ),      &
+                          pass, inform%status, 0_ip_ )
        CALL LSRT_terminate( data, control, inform ) ! delete internal workspace
      END DO
    END DO
@@ -170,8 +181,26 @@
       END DO
       WRITE( 6, "( ' pass ', I3, ' LSRT_solve exit status = ', I6 )" )         &
              pass, inform%status
+      CALL CHECK_STATUS( 'error exit', pass, inform%status,                    &
+                         error_status( pass ) )
       CALL LSRT_terminate( data, control, inform ) !  delete internal workspace
    END DO
    CLOSE( unit = 23 )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
+
+   CONTAINS
+
+     SUBROUTINE CHECK_STATUS( exit_type, pass, status, expected )
+     CHARACTER ( LEN = * ), INTENT( IN ) :: exit_type
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: pass, status, expected
+     IF ( status /= expected ) THEN
+       WRITE( 6, "( ' FAILED: ', A, ' pass ', I0, ' exit status ', I0,        &
+      &  ', expected ', I0 )" ) exit_type, pass, status, expected
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_STATUS
 
    END PROGRAM GALAHAD_LSRT_test_deck
