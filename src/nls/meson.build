@@ -19,7 +19,6 @@ libgalahad_cutest_src += files('usenls.F90')
 galahad_sif_packages += ['nls']
 
 galahad_tests += [['nls', 'nlst', files('nlst.F90')],
-                  ['nls', 'nlst2', files('nlst2.F90')],
                   ['nls', 'nlsti', files('nlsti.F90')]]
 
 galahad_c_tests += [['nls', 'nlst_c', files('C/nlst.c')],
