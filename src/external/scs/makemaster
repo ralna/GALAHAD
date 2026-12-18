@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for any optional SCS procedures
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-12-03
+#  This version: 2026-12-18
 
 #  include standard GALAHAD makefile definitions
 
@@ -62,6 +62,24 @@ scs_single_64: $(SCSS64)
 scs_double_64: $(SCSD64)
 	$(RANLIB) $(SLGD64)
 scs_quadruple_64: $(SCSQ64)
+	$(RANLIB) $(SLGQ64)
+
+#  scs_dum
+
+scs_dum_silent: scs_dum_$(PRECIS)
+scs_dum: scs_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: scs ($(PRECIS) $(SUCC)"
+scs_dum_single: $(SCS_DUMS)
+	$(RANLIB) $(SLGS)
+scs_dum_double: $(SCS_DUMD)
+	$(RANLIB) $(SLGD)
+scs_dum_quadruple: $(SCS_DUMQ)
+	$(RANLIB) $(SLGQ)
+scs_dum_single_64: $(SCS_DUMS64)
+	$(RANLIB) $(SLGS64)
+scs_dum_double_64: $(SCS_DUMD64)
+	$(RANLIB) $(SLGD64)
+scs_dum_quadruple_64: $(SCS_DUMQ64)
 	$(RANLIB) $(SLGQ64)
 
 #  tests

@@ -6,7 +6,7 @@
 # syntax: install_galahad_main
 
 # N. Gould, D. Orban & Ph. Toint
-# ( Last modified on 15th December 2026 at 09:05 GMT )
+# ( Last modified on 18th December 2026 at 14:18 GMT )
 
 #  function to create missing symblic links
 
@@ -583,9 +583,9 @@ fi
 if [[ "$QPOASES" == "" ]]; then
   QPOASES="-lgalahad_qpoases"
 fi
-if [[ "$CLARABEL" == "" ]]; then
-  CLARABEL="-lgalahad_clarabel"
-fi
+#if [[ "$CLARABEL" == "" ]]; then
+#  CLARABEL="-lgalahad_clarabel"
+#fi
 if [[ "$SCS" == "" ]]; then
   SCS="-lgalahad_scs"
 fi
