@@ -33,10 +33,10 @@
 --------------------------------------------------------------------------*/
 #ifdef INTEGER_64
   #define IDXTYPEWIDTH 64
-  #define d_ipc_ "ld"
+  #define d_ipc_ PRId64
 #else
   #define IDXTYPEWIDTH 32
-  #define d_ipc_ "d"
+  #define d_ipc_ PRId32
 #endif
 
 /*--------------------------------------------------------------------------

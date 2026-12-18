@@ -112,8 +112,10 @@ int main(void) {
                status, status_apply);
         failures++;
     }else{
-        for( ipc_ i = 0; i < n; i++) if(fabs(x[i] - x_sub[i]) > 1.0e-12){
-            printf(" subset: x[%" d_ipc_ "] = %f, not %f\n", i, x[i], x_sub[i]);
+        for( ipc_ i = 0; i < n; i++)
+          if(fabs((double) (x[i] - x_sub[i])) > 1.0e-12){
+            printf(" subset: x[%" d_ipc_ "] = %f, not %f\n", i,
+                   (double) x[i], (double) x_sub[i]);
             failures++;
         }
     }
@@ -125,8 +127,10 @@ int main(void) {
                status, status_apply);
         failures++;
     }else{
-        for( ipc_ i = 0; i < n; i++) if(fabs(y[i] - x_fix[i]) > 1.0e-12){
-            printf(" update: x[%" d_ipc_ "] = %f, not %f\n", i, y[i], x_fix[i]);
+        for( ipc_ i = 0; i < n; i++)
+          if(fabs((double) (y[i] - x_fix[i])) > 1.0e-12){
+            printf(" update: x[%" d_ipc_ "] = %f, not %f\n", i,
+                   (double) y[i], (double) x_fix[i]);
             failures++;
         }
     }
