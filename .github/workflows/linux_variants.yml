@@ -33,6 +33,16 @@ concurrency:
 #              renamed or removed, and interfaces that are inconsistent with
 #              the Fortran packages.
 #
+# warnings:    all three precisions, the tests and the C interfaces, built
+#              with warnings on (warning_level=2, i.e. -Wall -Wextra) and with
+#              optimisation (which the uninitialised-variable analysis
+#              needs). Only the warnings listed below are errors: each of them
+#              has no occurrence in the code today, so a pull request that
+#              adds one fails. The other warnings are reported but do not
+#              fail the build; once a kind of warning has been cleared from
+#              the code, add it to the list. The default warning_level=0 for
+#              users' builds is unchanged.
+#
 # coverage:    all three precisions, with the tests and the run_sif drivers
 #              (which need CUTEst and SIFDecode), measured with gcovr and
 #              uploaded to Codecov.
@@ -68,6 +78,24 @@ jobs:
             meson_args: >-
               -Dlibblas= -Dliblapack=
               -Dsingle=false -Dquadruple=false -Dtests=false -Dciface=false
+          - name: Warnings/Int32
+            artifact: warnings-int32
+            test: false
+            meson_args: >-
+              -Dlibblas= -Dliblapack= -Doptimization=2
+              -Dint64=false -Dquadruple=true -Dtests=true -Dciface=true
+              -Dwarning_level=2
+              -Dc_args="$WERROR_C"
+              -Dfortran_args="$WERROR_FORTRAN"
+          - name: Warnings/Int64
+            artifact: warnings-int64
+            test: false
+            meson_args: >-
+              -Dlibblas= -Dliblapack= -Doptimization=2
+              -Dint64=true -Dquadruple=true -Dtests=true -Dciface=true
+              -Dwarning_level=2
+              -Dc_args="$WERROR_C"
+              -Dfortran_args="$WERROR_FORTRAN"
           - name: Coverage
             artifact: coverage
             test: true
@@ -102,6 +130,25 @@ jobs:
         echo "GALAHAD=$GITHUB_WORKSPACE" >> $GITHUB_ENV
         echo "OMP_CANCELLATION=TRUE" >> $GITHUB_ENV
         echo "OMP_PROC_BIND=TRUE" >> $GITHUB_ENV
+        # the warnings that fail the Warnings builds (see the top of the file).
+        # -Wuninitialized is left out for Fortran: with -O2, gfortran reports
+        # the temporaries it uses to default-initialise local derived-type
+        # variables (lpat.F90, qpat.F90, scalet.F90, ...) as uninitialised
+        werror_fortran=(
+          -Werror=aliasing -Werror=ampersand -Werror=c-binding-type
+          -Werror=intrinsics-std -Werror=line-truncation -Werror=tabs
+          -Werror=target-lifetime -Werror=integer-division
+          -Werror=real-q-constant -Werror=surprising -Werror=undefined-do-loop
+          -Werror=unused-label
+        )
+        werror_c=(
+          -Werror=absolute-value -Werror=format -Werror=array-bounds
+          -Werror=uninitialized -Werror=maybe-uninitialized
+          -Werror=implicit-function-declaration -Werror=int-conversion
+          -Werror=incompatible-pointer-types -Werror=return-type
+        )
+        echo "WERROR_FORTRAN=${werror_fortran[*]}" >> "$GITHUB_ENV"
+        echo "WERROR_C=${werror_c[*]}" >> "$GITHUB_ENV"
         echo "LSAN_OPTIONS=suppressions=$GITHUB_WORKSPACE/.github/lsan_suppressions.txt" >> $GITHUB_ENV
         echo "CUTEST=$GITHUB_WORKSPACE/../CUTEst" >> $GITHUB_ENV
         echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$GITHUB_WORKSPACE/../CUTEst/lib" >> $GITHUB_ENV
@@ -144,7 +191,25 @@ jobs:
         meson setup builddir --buildtype=debug ${{ matrix.meson_args }}
 
     - name: Compilation
-      run: meson compile -C builddir
+      shell: bash
+      run: |
+        set -o pipefail
+        meson compile -C builddir 2>&1 | tee builddir/compile.log
+
+    # list the warnings that remain, by kind, so that it is easy to see which
+    # one to clear (and add to the error list) next
+    - name: Summarise the warnings
+      if: ${{ !cancelled() && startsWith(matrix.artifact, 'warnings') }}
+      shell: bash
+      run: |
+        {
+          echo "### Warnings (${{ matrix.name }})"
+          echo
+          echo "| Count | Warning |"
+          echo "|---:|---|"
+          grep -oE '\[-W[a-z0-9=-]+\]' builddir/compile.log | tr -d '[]' |
+            sort | uniq -c | sort -rn | awk '{ print "| " $1 " | `" $2 "` |" }'
+        } >> "$GITHUB_STEP_SUMMARY"
 
     - name: Tests
       if: matrix.test
