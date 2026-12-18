@@ -2,7 +2,7 @@ Thanks are due to numerous people over the years who have
 directly or indirectly lead to improvements in GALAHAD packages.
 
 Important direct contributions were made by Coralia Cartis
-and Sue Thorne (nee Dollar) from RAL, Daniel Robinson from Oxford
+and Sue Thorne (nee Dollar) from RAL, Daniel Robinson from Oxford (now Lehigh)
 and Margherita Porcelli from Florence.
 
 Less directly, Mario Arioli, Iain Duff, Jonathan Hogg, John Reid
@@ -17,11 +17,12 @@ analysis of LANCELOT, and his numerous suggestions on how to
 avoid difficulties we had overlooked.
 
 Bug reports, fixes and testing by many folk, including Bill Hager, Philip Gill,
-Elizabeth Wong,  Peter Aptaker, Tobias Kasper, Alex Jacobson,
-Alexi Rozanov & Felix Lieder, Jari Fowkes ... sorry if we inadvertently forgot
-others!
+Elizabeth Wong, Peter Aptaker, Tobias Kasper, Alex Jacobson, Alexi Rozanov, 
+Felix Lieder, Thomas Schmelzer & Sam Doane ... sorry if we inadvertently 
+forgot others!
 
 And of course to our friend, the late Andy Conn, without whom LANCELOT would
 have never happened.
 
-Nick, Dominique and Philippe
+Alexis, Dominique, Jari, Nick and Philippe
+December 2026
