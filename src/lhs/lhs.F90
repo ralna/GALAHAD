@@ -1,20 +1,21 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 13:59 GMT.
 
 #include "galahad_modules.h"
 
 !-*-*-*-*-*-*-*-*-  G A L A H A D _ L H S   M O D U L E  *-*-*-*-*-*-*-*-*-*-
 
-!  This code is distributed under the GNU LGPL license.
-!  Principal author: John Burkardt, 2003-2012
-!  Modularised and "polished" in the GALAHAD way by Nick Gould, 2016
-!
+!  Copyright reserved, Gould/Orban/Toint, for GALAHAD productions
+!  Principal author: Nick Gould
+
 !  History -
-!   see http://people.sc.fsu.edu/~jburkardt/f_src/ihs/ihs.html
 !   originally released GALAHAD Version 2.8. June 29th 2016
+!   re-implemented from the description of the algorithm in
+!    B. Beachkofski and R. Grandhi, "Improved distributed hypercube
+!    sampling", AIAA Paper 2002-1274, GALAHAD Version 5.6, December 2026
 
   MODULE GALAHAD_LHS_precision
 
-     USE GALAHAD_KINDS_precision
+     USE GALAHAD_KINDS_precision, ONLY: ip_, rp_, long_
 
 !     --------------------------------------------------
 !    |                                                  |
@@ -22,12 +23,15 @@
 !    |                                                  |
 !     --------------------------------------------------
 
-     USE GALAHAD_SYMBOLS
-     USE GALAHAD_SPECFILE_precision
-     USE GALAHAD_SPACE_precision
+     USE GALAHAD_SYMBOLS, ONLY: GALAHAD_ok, GALAHAD_error_restrictions
+     USE GALAHAD_SPECFILE_precision, ONLY: SPECFILE_item_type, SPECFILE_read,  &
+                                           SPECFILE_assign_value
+     USE GALAHAD_SPACE_precision, ONLY: SPACE_resize_array, SPACE_dealloc_array
      USE GALAHAD_NORMS_precision, ONLY: TWO_NORM
+     USE GALAHAD_RAND_precision, ONLY: RAND_seed, RAND_set_seed,               &
+                                       RAND_get_seed, RAND_random_integer
 
-     IMPLICIT NONE
+     IMPLICIT NONE ( TYPE, EXTERNAL )
 
      PRIVATE
      PUBLIC :: LHS_initialize, LHS_read_specfile, LHS_ihs, LHS_get_seed,       &
@@ -50,8 +54,12 @@
 !   P a r a m e t e r s
 !----------------------
 
-     INTEGER ( KIND = ip_ ), PARAMETER :: i4_huge = HUGE( 1 )
-     REAL ( KIND = rp_ ), PARAMETER :: r8_huge = HUGE( 1.0_rp_ )
+     REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: infinity = HUGE( one )
+
+!  the random-number generator works modulo 2**31 - 1
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: rand_modulus = 2147483647_ip_
 
 !-------------------------------------------------
 !  D e r i v e d   t y p e   d e f i n i t i o n s
@@ -122,10 +130,10 @@
 !  - - - - - - - - - -
 
      TYPE, PUBLIC :: LHS_data_type
-       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: LIST
-       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: POINT
-       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: AVAIL
-       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: VEC
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: POOL
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: TRIAL
+       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : , : ) :: FREE
+       REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: DIFF
      END TYPE LHS_data_type
 
 !  - - - - - - - - - - - -
@@ -320,487 +328,254 @@
 
      SUBROUTINE LHS_ihs( n_dimen, n_points, seed, X, control, inform, data )
 
-!*****************************************************************************
-!
-!  IHS implements the improved distributed hyper-cube sampling algorithm.
-!
-!  Discussion:
-!
-!    n_points points in an n_dimen dimensional Latin hyper-cube are
-!    to be selected. Each of the coordinate dimensions is discretized
-!    to the values 1 through n_points.  The points are to be chosen in
-!    such a way that no two points have any coordinate value in common.
-!    This is a standard Latin hypercube requirement, and there are
-!    many solutions.
-!
-!    This algorithm differs in that it tries to pick a solution
-!    which has the property that the points are "spread out"
-!    as evenly as possible.  It does this by determining an optimal
-!    even spacing, and using the DUPLICATION factor to allow it
-!    to choose the best of the various options available to it.
-!
-!  Licensing:
-!
-!    This code is distributed under the GNU LGPL license
-!
-!  Modified:
-!
-!    02 April 2003
-!
-!  Author:
-!
-!    John Burkardt
-!
-!  Reference:
-!
-!    Brian Beachkofski, Ramana Grandhi,
-!    Improved Distributed Hypercube Sampling,
+!  find n_points points in an n_dimen-dimensional Latin hypercube using the
+!  improved distributed hypercube sampling (IHS) algorithm of
+
+!    B. Beachkofski and R. Grandhi, "Improved distributed hypercube sampling",
 !    American Institute of Aeronautics and Astronautics Paper 2002-1274
-!
-!  Parameters:
-!
-!    Input, integer, n_dimen, the spatial dimension
-!
-!    Input, integer  n_points, the number of points to be generated
-!
-!    Input/output, integer seed, a seed for the random number generator.
-!      seed should lie between 1 and HUGE(1)-1
-!
-!    Output, integer X(n_dimen,n_points), the points
-!
-!    Output, integer status, successful = 0, error /=0
 
-!    control, inform, data - see LHS_initialize
+!  Each coordinate takes the values 1, ..., n_points, and no two points share
+!  a value in any coordinate. Within this restriction, the points are spread
+!  out as evenly as possible: they are chosen one at a time, each from a set
+!  of %duplication * (number of points still to be chosen) random candidates
+!  formed from the coordinate values still available, as the candidate whose
+!  distance to its nearest previously-chosen point is closest to the optimal
+!  spacing n_points / n_points ** ( 1 / n_dimen )
 
-!*****************************************************************************
+!  Arguments:
 
-!-----------------------------------------------
-!   D u m m y   A r g u m e n t s
-!-----------------------------------------------
+!   n_dimen   (IN) the dimension of the space (n_dimen >= 1)
+!   n_points  (IN) the number of points required (n_points >= 1)
+!   seed      (INOUT) the seed for the random-number generator. It must be
+!             nonzero; on exit it has been updated, so that it may be used
+!             for a further independent sample
+!   X         (OUT) X(:,j) gives the coordinates of the j-th point
+!   control, inform, data - see LHS_initialize. On exit, inform%status is
+!             GALAHAD_ok for success, GALAHAD_error_restrictions if n_dimen,
+!             n_points or seed is invalid, and GALAHAD_error_allocate if
+!             workspace could not be allocated
 
-      INTEGER ( KIND = ip_ ), INTENT( IN ) :: n_dimen, n_points
-      INTEGER ( KIND = ip_ ), INTENT( INOUT ),                                 &
-                              DIMENSION( n_dimen, n_points ) :: X
-      TYPE ( LHS_control_type ), INTENT( IN ) :: control
-      TYPE ( LHS_inform_type ), INTENT( INOUT ) :: inform
-      TYPE ( LHS_data_type ), INTENT( INOUT ) :: data
+!  Dummy arguments
 
-!-----------------------------------------------
-!   L o c a l   V a r i a b l e s
-!-----------------------------------------------
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n_dimen, n_points
+     INTEGER ( KIND = ip_ ), INTENT( INOUT ) :: seed
+     INTEGER ( KIND = ip_ ), INTENT( INOUT ),                                  &
+                             DIMENSION( n_dimen, n_points ) :: X
+     TYPE ( LHS_control_type ), INTENT( IN ) :: control
+     TYPE ( LHS_inform_type ), INTENT( INOUT ) :: inform
+     TYPE ( LHS_data_type ), INTENT( INOUT ) :: data
 
-      INTEGER ( KIND = ip_ ) :: best, count, i, j, k, point_index
-      INTEGER ( KIND = ip_ ) :: seed, duplication
-      REAL ( KIND = rp_ ) :: dist, min_all, min_can, opt
-      CHARACTER ( LEN = 80 ) :: array_name
+!  Local variables
 
-!  set global values
+     INTEGER ( KIND = ip_ ) :: coord, placed, pos, cand, chosen, next, copies
+     INTEGER ( KIND = ip_ ) :: n_free, n_trial, start, held
+     TYPE ( RAND_seed ) :: generator
+     REAL ( KIND = rp_ ) :: spacing, separation, nearest, misfit, least_misfit
+     CHARACTER ( LEN = 80 ) :: array_name
 
-      duplication = MAX( control%duplication, 1 )
-      opt = REAL( n_points, KIND = rp_ ) /                                     &
-      ( REAL( n_points, KIND = rp_ ) ) ** ( 1.0_rp_ /                          &
-        REAL( n_dimen, KIND = rp_ ) )
+!  check the input data
 
-!  allocate sufficient space for the problem
+     IF ( n_dimen < 1 .OR. n_points < 1 .OR. seed == 0 ) THEN
+       IF ( control%error > 0 .AND. control%print_level > 0 )                  &
+         WRITE( control%error, "( A, ' LHS_ihs error: n_dimen = ', I0,         &
+        &  ', n_points = ', I0, ' and seed = ', I0, ' violate n_dimen >= 1,',  &
+        &  ' n_points >= 1 and seed /= 0' )" )                                 &
+           TRIM( control%prefix( 2 : LEN( TRIM( control%prefix ) ) - 1 ) ),    &
+           n_dimen, n_points, seed
+       inform%status = GALAHAD_error_restrictions ; RETURN
+     END IF
 
-     array_name = 'lhs: data%POINT'
-     CALL SPACE_resize_array( n_dimen, duplication * n_points, data%POINT,     &
+!  start the random-number generator from the seed, mapped into the range
+!  [1, rand_modulus - 1]
+
+     start = MOD( seed, rand_modulus )
+     IF ( start < 0 ) start = start + rand_modulus
+     IF ( start == 0 ) start = 1
+     CALL RAND_set_seed( generator, start )
+
+!  allocate workspace: FREE(coord,1:n_free) holds the values still free for
+!  coordinate coord, TRIAL(:,cand) the cand-th candidate point, POOL the
+!  values from which the candidates' coordinates are drawn, and DIFF the
+!  difference between two points
+
+     copies = MAX( control%duplication, 1_ip_ )
+
+     array_name = 'lhs: data%FREE'
+     CALL SPACE_resize_array( n_dimen, n_points, data%FREE,                    &
             inform%status, inform%alloc_status, array_name = array_name,       &
             deallocate_error_fatal = control%deallocate_error_fatal,           &
             exact_size = control%space_critical,                               &
             bad_alloc = inform%bad_alloc, out = control%error )
-     IF ( inform%status /= 0 ) RETURN
+     IF ( inform%status /= GALAHAD_ok ) RETURN
 
-     array_name = 'lhs: data%LIST'
-     CALL SPACE_resize_array( duplication * n_points, data%LIST,               &
+     array_name = 'lhs: data%TRIAL'
+     CALL SPACE_resize_array( n_dimen, copies * n_points, data%TRIAL,          &
             inform%status, inform%alloc_status, array_name = array_name,       &
             deallocate_error_fatal = control%deallocate_error_fatal,           &
             exact_size = control%space_critical,                               &
             bad_alloc = inform%bad_alloc, out = control%error )
-     IF ( inform%status /= 0 ) RETURN
+     IF ( inform%status /= GALAHAD_ok ) RETURN
 
-     array_name = 'lhs: data%AVAIL'
-     CALL SPACE_resize_array( n_dimen, n_points, data%AVAIL,                   &
+     array_name = 'lhs: data%POOL'
+     CALL SPACE_resize_array( copies * n_points, data%POOL,                    &
             inform%status, inform%alloc_status, array_name = array_name,       &
             deallocate_error_fatal = control%deallocate_error_fatal,           &
             exact_size = control%space_critical,                               &
             bad_alloc = inform%bad_alloc, out = control%error )
-     IF ( inform%status /= 0 ) RETURN
+     IF ( inform%status /= GALAHAD_ok ) RETURN
 
-     array_name = 'lhs: data%VEC'
-     CALL SPACE_resize_array( n_dimen, data%VEC,                               &
+     array_name = 'lhs: data%DIFF'
+     CALL SPACE_resize_array( n_dimen, data%DIFF,                              &
             inform%status, inform%alloc_status, array_name = array_name,       &
             deallocate_error_fatal = control%deallocate_error_fatal,           &
             exact_size = control%space_critical,                               &
             bad_alloc = inform%bad_alloc, out = control%error )
-     IF ( inform%status /= 0 ) RETURN
+     IF ( inform%status /= GALAHAD_ok ) RETURN
 
-!  pick the first point
+!  the optimal spacing between points
 
-      CALL i4vec_uniform_ab( n_dimen, 1_ip_, n_points, seed,                   &
-                             X( 1 : n_dimen, n_points ), inform%status )
-      IF ( inform%status /= GALAHAD_ok ) RETURN
-
-!  initialize AVAIL, and set an entry in a random row of each column of
-!  AVAIL to n
-
-      DO j = 1, n_points
-        data%AVAIL( 1 : n_dimen, j ) = j
-      END DO
-
-      DO i = 1, n_dimen
-        data%AVAIL( i, X( i, n_points ) ) = n_points
-      END DO
-
-!  main loop: assign a value to X(1:n_dimen,count) for count = n-1 down to 2
-
-      DO count = n_points - 1, 2, - 1
-
-!  generate valid points
-
-        DO i = 1, n_dimen
-          DO k = 1, duplication
-            data%LIST( count * ( k - 1 ) + 1 : k * count )                     &
-              = data%AVAIL( i, 1 : count )
-          END DO
-
-          DO k = count * duplication, 1, - 1
-            CALL i4_uniform_ab( 1_ip_, k, seed, point_index, inform%status )
-            IF ( inform%status /= GALAHAD_ok ) RETURN
-            data%POINT( i, k ) = data%LIST( point_index )
-            data%LIST( point_index ) = data%LIST( k )
-          END DO
-        END DO
-
-!  for each candidate, determine the distance to all the points that have
-!  already been selected, and save the minimum value
-
-        min_all = r8_huge
-        best = 0
-
-        DO k = 1, duplication * count
-          min_can = r8_huge
-          DO j = count + 1, n_points
-            data%VEC( 1 : n_dimen )                                            &
-              = REAL( data%POINT( 1 : n_dimen, k ) - X( 1 : n_dimen, j ),      &
-                      KIND = rp_ )
-            dist = TWO_NORM( data%VEC( 1 : n_dimen ) )
-            min_can = min ( min_can, dist )
-          END DO
-
-          IF ( ABS( min_can - opt ) < min_all ) THEN
-            min_all = ABS( min_can - opt )
-            best = k
-          END IF
-        END DO
-
-        X( 1 : n_dimen,count ) = data%POINT( 1 : n_dimen,best )
-
-!  having chosen X(*,count), update AVAIL
-
-        DO i = 1, n_dimen
-          DO j = 1, n_points
-            IF ( data%AVAIL( i, j ) == X( i, count ) ) THEN
-              data%AVAIL( i, j ) = data%AVAIL( i, count )
-            END IF
-          END DO
-        END DO
-
-      END DO
-
-!  for the last point, there is only one choice
-
-      X( 1 : n_dimen, 1 ) = data%AVAIL( 1 : n_dimen, 1 )
-
-      inform%status = GALAHAD_ok
-      RETURN
-
-!  internal procedures
-
-      CONTAINS
-
-!-*-  G A L A H A D -  i 4 v e c _ u n i f o r m _ a b  S U B R O U T I N E  -*-
-
-        SUBROUTINE i4vec_uniform_ab( n, a, b, seed, X, status )
-
-!*****************************************************************************
-!
-!! I4VEC_UNIFORM_AB returns a scaled pseudo-random i4vec
-!
-!  Discussion:
-!
-!    An i4vec is a vector of integers
-!
-!    The pseudorandom numbers should be scaled to be uniformly distributed
-!    between a and b
-!
-!  Licensing:
-!
-!    This code is distributed under the GNU LGPL license
-!
-!  Modified:
-!
-!    27 November 2006
-!
-!  Author:
-!
-!    John Burkardt
-!
-!  Parameters:
-!
-!    Input, integer n, the dimension of the vector
-!
-!    Input, integer a, b, the limits of the interval
-!
-!    Input/output, integer seed, the "seed" value, which
-!    should NOT be 0.  On output, seed has been updated
-!
-!    Output, integer X(n), a vector of numbers between a and b
-!
-!    Output, integer status, successful = 0, error /=0
-
-!-----------------------------------------------
-!   D u m m y   A r g u m e n t s
-!-----------------------------------------------
-
-        INTEGER ( KIND = ip_ ), INTENT( IN ) :: n, a, b
-        INTEGER ( KIND = ip_ ), INTENT( INOUT) :: seed
-        INTEGER ( KIND = ip_ ), INTENT( OUT ) :: status
-        INTEGER ( KIND = ip_ ), INTENT( OUT), DIMENSION( n ) :: X
-
-!-----------------------------------------------
-!   L o c a l   V a r i a b l e s
-!-----------------------------------------------
-
-        INTEGER ( KIND = ip_ ) :: i
-        REAL ( kind = sp_ ) :: r
-
-        IF ( seed == 0 ) THEN
-!         write ( *, '(a)' ) ' '
-!         write ( *, '(a)' ) 'I4VEC_UNIFORM_AB - Fatal error!'
-!         write ( *, '(a)' ) '  Input value of SEED = 0.'
-          status = GALAHAD_error_restrictions ; RETURN
-        END IF
-
-        DO i = 1, n
-          k = seed / 127773
-          seed = 16807 * ( seed - k * 127773 ) - k * 2836
-          IF ( seed < 0 ) seed = seed + i4_huge
-          r = REAL( seed, KIND = sp_ ) * 4.656612875E-10
-
-!  scale r to lie between a-0.5 and b+0.5
-
-          r = ( 1.0_sp_ - r ) * ( REAL( MIN( a, b ), kind = sp_ ) - 0.5_sp_ )  &
-                          + r * ( REAL( MAX( a, b ), kind = sp_ ) + 0.5_sp_ )
-
-!  use rounding to convert r to an integer between a and b
-
-          X( i ) = MIN( MAX( NINT( r, KIND = ip_ ), MIN( a, b ) ), MAX( a, b ) )
-        END DO
-
-        status = GALAHAD_ok
-        RETURN
-
-!  end of subroutine i4vec_uniform_ab
-
-        END SUBROUTINE i4vec_uniform_ab
-
-!-*-*-  G A L A H A D -  i 4 _ u n i f o r m _ a b  S U B R O U T I N E  -*-*-
-
-        SUBROUTINE i4_uniform_ab( a, b, seed, x, status )
-
-!*****************************************************************************
-!
-!! I4_UNIFORM_AB returns a scaled pseudo-random i4 between a and b
-!
-!  Discussion:
-!
-!    An i4 is an integer value
-!
-!    The pseudorandom number will be scaled to be uniformly distributed
-!    between a and b
-!
-!  Licensing:
-!
-!    This code is distributed under the GNU LGPL license
-!
-!  Modified:
-!
-!    02 October 2012
-!
-!  Author:
-!
-!    John Burkardt
-!
-!  Reference:
-!
-!    Paul Bratley, Bennett Fox, Linus Schrage,
-!    A Guide to Simulation,
-!    Second Edition,
-!    Springer, 1987,
-!    ISBN: 0387964673,
-!    LC: QA76.9.C65.B73.
-!
-!    Bennett Fox,
-!    Algorithm 647:
-!    Implementation and Relative Efficiency of Quasirandom
-!    Sequence Generators,
-!    ACM Transactions on Mathematical Software,
-!    Volume 12, Number 4, December 1986, pages 362-376.
-!
-!    Pierre L'Ecuyer,
-!    Random Number Generation,
-!    in Handbook of Simulation,
-!    edited by Jerry Banks,
-!    Wiley, 1998,
-!    ISBN: 0471134031,
-!    LC: T57.62.H37.
-!
-!    Peter Lewis, Allen Goodman, James Miller,
-!    A Pseudo-Random Number Generator for the System/360,
-!    IBM Systems Journal,
-!    Volume 8, Number 2, 1969, pages 136-143.
-!
-!  Parameters:
-!
-!    Input, integer a, b, the limits of the interval
-!
-!    Input/output, integer seed, the "seed" value, which
-!    should NOT be 0.  On output, seed has been updated
-!
-!    Output, integer x, a number between A and B.
-!
-!    Output, integer status, successful = 0, error /=0
-
-!*****************************************************************************
-
-!-----------------------------------------------
-!   D u m m y   A r g u m e n t s
-!-----------------------------------------------
-
-        INTEGER ( KIND = ip_ ), INTENT( IN ) :: a, b
-        INTEGER ( KIND = ip_ ), INTENT( INOUT ) :: seed
-        INTEGER ( KIND = ip_ ), INTENT( OUT ) :: x, status
-
-!-----------------------------------------------
-!   L o c a l   V a r i a b l e s
-!-----------------------------------------------
-
-        INTEGER ( KIND = ip_ ) :: k
-        REAL ( KIND = sp_ ) r
-
-        IF ( seed == 0 ) THEN
-!         write ( *, '(a)' ) ' '
-!         write ( *, '(a)' ) 'I4_UNIFORM_AB - Fatal error!'
-!         write ( *, '(a)' ) '  Input value of SEED = 0.'
-          status = GALAHAD_error_restrictions ; RETURN
-        END IF
-
-        k = seed / 127773
-        seed = 16807 * ( seed - k * 127773 ) - k * 2836
-        IF ( seed < 0 ) seed = seed + i4_huge
-        r = REAL( SEED, KIND = sp_ ) * 4.656612875E-10
-!
-!  scale R to lie between a-0.5 and b+0.5
-!
-        r = ( 1.0_sp_ - r ) * ( REAL( MIN( a, b ), KIND = sp_ ) - 0.5_sp_ )    &
-                        + r * ( REAL( MAX( a, b ), KIND = sp_ ) + 0.5_sp_ )
-!
-!  use rounding to convert r to an integer between a and b
-!
-        x = MIN( MAX( NINT( r ), MIN( a, b ) ), MAX( a, b ) )
-
-        status = GALAHAD_ok
-        RETURN
-
-!   end of SUBROUTINE i4_uniform_ab
-
-        END SUBROUTINE i4_uniform_ab
-
-!  end of subroutine LHS_ihs
-
-      END SUBROUTINE LHS_ihs
-
-!-*-*-*-*-*-  G A L A H A D -  g e t _ s e e d  S U B R O U T I N E  -*-*-*-*-*-
-
-      SUBROUTINE LHS_get_seed( seed )
-
-!*****************************************************************************
-!
-!! GET_SEED returns a seed for the random number generator.
-!
-!  Discussion:
-!
-!    The seed depends on the current time, and ought to be (slightly)
-!    different every millisecond.  Once the seed is obtained, a random
-!    number generator should be called a few times to further process
-!    the seed.
-!
-!  Licensing:
-!
-!    This code is distributed under the GNU LGPL license.
-!
-!  Modified:
-!
-!    02 August 2004
-!
-!  Author:
-!
-!    John Burkardt
-!
-!  Parameters:
-!
-!    Output, integer SEED, a pseudorandom seed value.
-
-!*****************************************************************************
-
-!-----------------------------------------------
-!   D u m m y   A r g u m e n t s
-!-----------------------------------------------
-
-      INTEGER ( KIND = ip_ ), INTENT( OUT ) :: seed
-
-!-----------------------------------------------
-!   L o c a l   V a r i a b l e s
-!-----------------------------------------------
-
-      REAL ( KIND = rp_ ) :: temp
-      CHARACTER ( LEN = 5 ) zone
-      CHARACTER ( LEN = 8 ) :: today
-      CHARACTER ( LEN = 10 ) :: time
-      INTEGER ( KIND = i4_ ), DIMENSION( 8 ) :: values
-
-      CALL DATE_AND_TIME( today, time, zone, values )
-
-      temp = 0.0_rp_
-      temp = temp + REAL( values( 2 ) - 1, kind = rp_ ) /  11.0_rp_
-      temp = temp + REAL( values( 3 ) - 1, kind = rp_ ) /  30.0_rp_
-      temp = temp + REAL( values( 5 ),     kind = rp_ ) /  23.0_rp_
-      temp = temp + REAL( values( 6 ),     kind = rp_ ) /  59.0_rp_
-      temp = temp + REAL( values( 7 ),     kind = rp_ ) /  59.0_rp_
-      temp = temp + REAL( values( 8 ),     kind = rp_ ) / 999.0_rp_
-      temp = temp                                      /   6.0_rp_
-
-      DO while ( temp <= 0.0_rp_ )
-        temp = temp + 1.0_rp_
-      END DO
-
-      DO while ( 1.0_rp_ < temp )
-        temp = temp - 1.0_rp_
-      END DO
-
-      seed = INT( REAL( i4_huge, KIND = rp_ ) * temp )
-
-!  never use a seed of 0 or maximum integer
-
-      IF ( seed == 0 ) seed = 1
-      IF ( seed == i4_huge ) seed = seed - 1
-
-      RETURN
-
-!  end of subroutine LHS_get_seed
-
-      END SUBROUTINE LHS_get_seed
+     spacing = REAL( n_points, KIND = rp_ ) /                                  &
+           REAL( n_points, KIND = rp_ ) ** ( one / REAL( n_dimen, KIND = rp_ ) )
+
+!  initially every value is available for every coordinate
+
+     DO placed = 1, n_points
+       data%FREE( : n_dimen, placed ) = placed
+     END DO
+     n_free = n_points
+
+!  the last point is chosen at random
+
+     DO coord = 1, n_dimen
+       CALL RAND_random_integer( generator, n_free, pos )
+       X( coord, n_points ) = data%FREE( coord, pos )
+       data%FREE( coord, pos ) = data%FREE( coord, n_free )
+     END DO
+     n_free = n_free - 1
+
+!  choose the points next = n_points - 1, ..., 2 in turn
+
+     DO next = n_points - 1, 2, - 1
+
+!  form the candidates. For each coordinate, every available value appears
+!  copies times among the candidates, in a random order
+
+       n_trial = copies * n_free
+       DO coord = 1, n_dimen
+         DO cand = 1, n_trial
+           data%POOL( cand ) = data%FREE( coord, MOD( cand - 1, n_free ) + 1 )
+         END DO
+         DO cand = 1, n_trial
+           CALL RAND_random_integer( generator, n_trial - cand + 1, pos )
+           pos = pos + cand - 1
+           held = data%POOL( pos )
+           data%POOL( pos ) = data%POOL( cand )
+           data%TRIAL( coord, cand ) = held
+         END DO
+       END DO
+
+!  pick the candidate whose distance to its nearest chosen point is closest
+!  to the optimal spacing
+
+       chosen = 1 ; least_misfit = infinity
+       DO cand = 1, n_trial
+         nearest = infinity
+         DO placed = next + 1, n_points
+           data%DIFF( : n_dimen ) = REAL( data%TRIAL( : n_dimen, cand )        &
+                                         - X( : n_dimen, placed ), KIND = rp_ )
+           separation = TWO_NORM( data%DIFF( : n_dimen ) )
+           nearest = MIN( nearest, separation )
+         END DO
+         misfit = ABS( nearest - spacing )
+         IF ( misfit < least_misfit ) THEN
+           chosen = cand ; least_misfit = misfit
+         END IF
+       END DO
+       X( : n_dimen, next ) = data%TRIAL( : n_dimen, chosen )
+
+!  the coordinates of the chosen point are no longer available
+
+       DO coord = 1, n_dimen
+         DO pos = 1, n_free
+           IF ( data%FREE( coord, pos ) == X( coord, next ) ) THEN
+             data%FREE( coord, pos ) = data%FREE( coord, n_free )
+             EXIT
+           END IF
+         END DO
+       END DO
+       n_free = n_free - 1
+     END DO
+
+!  the first point takes the values that remain
+
+     IF ( n_points > 1 ) X( : n_dimen, 1 ) = data%FREE( : n_dimen, 1 )
+
+!  return the updated seed
+
+     CALL RAND_get_seed( generator, seed )
+     inform%status = GALAHAD_ok
+     RETURN
+
+!  End of subroutine LHS_ihs
+
+     END SUBROUTINE LHS_ihs
+
+!-*-*-*-  G A L A H A D -  L H S _ g e t _ s e e d  S U B R O U T I N E  -*-*-*-
+
+     SUBROUTINE LHS_get_seed( seed )
+
+!  return a seed for LHS_ihs that depends on the current date and time, to
+!  the nearest millisecond
+
+!  Arguments:
+
+!   seed (OUT) the seed, in the range [1, 2**31 - 2]
+
+!  Dummy arguments
+
+     INTEGER ( KIND = ip_ ), INTENT( OUT ) :: seed
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ) :: turn, discard
+     INTEGER ( KIND = long_ ) :: ticks, tick_rate, tick_max, stamp
+     INTEGER, DIMENSION( 8 ) :: now
+     TYPE ( RAND_seed ) :: generator
+
+!  now = (year, month, day, time zone, hour, minute, second, millisecond);
+!  any discard that is unavailable is returned as - HUGE( 0 ), and taken as 0
+
+     CALL DATE_AND_TIME( VALUES = now )
+     now = MAX( now, 0 ) ; now( 2 : 3 ) = MAX( now( 2 : 3 ), 1 )
+
+!  ticks the milliseconds since the start of the year (approximately)
+
+     stamp = INT( now( 8 ), KIND = long_ ) + 1000_long_ *                      &
+             ( INT( now( 7 ), KIND = long_ ) + 60_long_ *                      &
+             ( INT( now( 6 ), KIND = long_ ) + 60_long_ *                      &
+             ( INT( now( 5 ), KIND = long_ ) + 24_long_ *                      &
+             ( INT( now( 3 ) - 1, KIND = long_ ) + 31_long_ *                  &
+               INT( now( 2 ) - 1, KIND = long_ ) ) ) ) )
+
+!  add the processor clock ticks, if there is one
+
+     CALL SYSTEM_CLOCK( ticks, tick_rate, tick_max )
+     IF ( tick_max > 0 ) stamp = stamp + ticks
+     stamp = MOD( stamp, INT( rand_modulus, KIND = long_ ) )
+     IF ( stamp <= 0 ) stamp = 1
+
+!  scramble it by advancing the random-number generator a few times
+
+     CALL RAND_set_seed( generator, INT( stamp, KIND = ip_ ) )
+     DO turn = 1, 3
+       CALL RAND_random_integer( generator, 2_ip_, discard )
+     END DO
+     CALL RAND_get_seed( generator, seed )
+     RETURN
+
+!  End of subroutine LHS_get_seed
+
+     END SUBROUTINE LHS_get_seed
 
 !-*-*-  G A L A H A D -  L H S _ t e r m i n a t e  S U B R O U T I N E -*-*-
 
@@ -826,29 +601,29 @@
 
 !  Deallocate all remaining allocated arrays
 
-      array_name = 'lhs: data%LIST'
-      CALL SPACE_dealloc_array( data%LIST, inform%status,                      &
+      array_name = 'lhs: data%POOL'
+      CALL SPACE_dealloc_array( data%POOL, inform%status,                      &
              inform%alloc_status, array_name = array_name,                     &
              bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'lhs: data%POINT'
-      CALL SPACE_dealloc_array( data%POINT, inform%status,                     &
+      array_name = 'lhs: data%TRIAL'
+      CALL SPACE_dealloc_array( data%TRIAL, inform%status,                     &
              inform%alloc_status, array_name = array_name,                     &
              bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'lhs: data%AVAIL'
-      CALL SPACE_dealloc_array( data%AVAIL, inform%status,                     &
+      array_name = 'lhs: data%FREE'
+      CALL SPACE_dealloc_array( data%FREE, inform%status,                      &
              inform%alloc_status, array_name = array_name,                     &
              bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
-      array_name = 'lhs: data%VEC'
-      CALL SPACE_dealloc_array( data%VEC, inform%status,                       &
+      array_name = 'lhs: data%DIFF'
+      CALL SPACE_dealloc_array( data%DIFF, inform%status,                      &
              inform%alloc_status, array_name = array_name,                     &
              bad_alloc = inform%bad_alloc, out = control%error )
       IF ( control%deallocate_error_fatal .AND.                                &

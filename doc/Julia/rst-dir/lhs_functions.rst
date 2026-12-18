@@ -73,19 +73,15 @@ keywords relate to the components of the control structure.
 
 The improved distributed hyper-cube sampling algorithm.
 
-Discussion:
-
-n_points points in an n_dimen dimensional Latin hyper-cube are to be
-selected. Each of the coordinate dimensions is discretized to the values
-1 through n. The points are to be chosen in such a way that no two
-points have any coordinate value in common. This is a standard Latin
-hypercube requirement, and there are many solutions.
-
-This algorithm differs in that it tries to pick a solution which has the
-property that the points are "spread out" as evenly as possible. It does
-this by determining an optimal even spacing, and using the DUPLICATION
-factor to allow it to choose the best of the various options available
-to it.
+Compute n_points points in an n_dimen-dimensional Latin hypercube by
+the improved distributed hypercube sampling (IHS) algorithm. Each
+coordinate takes the values 1, ..., n_points, and no two points share a
+value in any coordinate. Among the many such designs, IHS aims for one
+whose points are spread out evenly. The points are chosen one at a
+time, each from control.duplication times as many random candidates as
+there are points still to be chosen, as the candidate whose distance to
+its nearest previously-chosen point is closest to the ideal spacing
+n_points / n_points^(1/n_dimen).
 
 Reference:
 
