@@ -34,6 +34,11 @@ on:
         type: string
         default: ''
 
+# The GITHUB_TOKEN may only read the repository contents; jobs that need
+# more (publishing a release, Trusted Publishing to PyPI) widen it themselves
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ${{ inputs.os }}
@@ -164,7 +169,7 @@ jobs:
 
       - name: Install compilers
         if: inputs.os != 'self-hosted' && !(inputs.os == 'windows-latest' && inputs.compiler == 'gcc')
-        uses: fortran-lang/setup-fortran@main
+        uses: fortran-lang/setup-fortran@58ce1d6468104b254e86ec3bbf9c7107f39b73a5 # v1.11.3
         with:
           compiler: ${{ inputs.compiler }}
           version: ${{ inputs.version }}

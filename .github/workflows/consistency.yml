@@ -12,6 +12,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The GITHUB_TOKEN may only read the repository contents; jobs that need
+# more (publishing a release, Trusted Publishing to PyPI) widen it themselves
+permissions:
+  contents: read
+
 jobs:
   # Static checks of the sources (Julia scripts in .github/julia), then a check
   # that the C headers included by galahad_c.h and the Julia wrappers in
@@ -111,7 +116,7 @@ jobs:
         run: pip install meson ninja
 
       - name: Install compilers
-        uses: fortran-lang/setup-fortran@main
+        uses: fortran-lang/setup-fortran@58ce1d6468104b254e86ec3bbf9c7107f39b73a5 # v1.11.3
         with:
           compiler: "gcc"
           version: "15"
