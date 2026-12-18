@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_TRB_test
    USE GALAHAD_USERDATA_precision
@@ -97,6 +97,9 @@
      ELSE IF ( i == - GALAHAD_error_unbounded ) THEN
        nlp%X_l = - ( 10.0_rp_ ) ** 30 ; nlp%X_u = ( 10.0_rp_ ) ** 30
        control%maximum_radius = ( 10.0_rp_ ) ** 20
+!  the default obj_unbounded, - epsmch ** ( - 2 ), lies below the smallest
+!  objective - 10 ** 60 that the bounds allow in quadruple precision
+       control%obj_unbounded = - ( 10.0_rp_ ) ** 20
      ELSE IF ( i == - GALAHAD_error_max_iterations ) THEN
        control%maxit = 0
      ELSE IF ( i == - GALAHAD_error_preconditioner ) THEN
@@ -501,6 +504,16 @@ CONTAINS
    CHARACTER ( LEN = 80 ) :: name
    name = label
    IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
    IF ( status /= 0 ) THEN
      IF ( PRESENT( allowed ) ) THEN
        IF ( ANY( allowed == status ) ) RETURN

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ARC_test_deck
    USE GALAHAD_USERDATA_precision
@@ -435,6 +435,16 @@
    CHARACTER ( LEN = 80 ) :: name
    name = label
    IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
    IF ( status /= 0 ) THEN
      IF ( PRESENT( allowed ) ) THEN
        IF ( ANY( allowed == status ) ) RETURN

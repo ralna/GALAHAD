@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_NLS_test_deck
    USE GALAHAD_USERDATA_precision
@@ -9,15 +9,13 @@
    REAL ( KIND = rp_ ) :: c_ref
    CHARACTER ( LEN = 40 ) :: case_name
 
-!  the solves that may stop short of the stopping tolerance in single
-!  precision, as it cannot always reach the accuracy asked for
+!  the test problem has a nonzero residual (||c|| = 1 at the solution), on
+!  which Gauss-Newton-like models converge slowly; in single precision they
+!  may then stall just above the default gradient tolerance of 10^-3, so
+!  the tests use a slightly larger one
 
 #ifdef REAL_32
-   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 2 ) =                &
-     (/ GALAHAD_error_tiny_step, GALAHAD_error_max_iterations /)
-#else
-   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 0 ) =                &
-     [ INTEGER ( KIND = ip_ ) :: ]
+   REAL ( KIND = rp_ ), PARAMETER :: stop_g_single = 0.002_rp_
 #endif
 
 !  a name for the alive file that differs between the tests and the
@@ -80,6 +78,9 @@
 
    DO i = 1, 18
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
      CALL WHICH_sls( control )
 !    control%print_level = 4
@@ -279,6 +280,9 @@
 
    DO i = 1, 17
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
@@ -566,7 +570,7 @@
      END IF
      IF ( i == 1 ) c_ref = inform%norm_c
      CALL CHECK_SOLVE( 'option', inform%status, inform%norm_c, c_ref,          &
-                       pass = i, allowed = stalls_in_single )
+                       pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -625,6 +629,9 @@
 !        DO usew = 0, 0
 !if(usew /=0) cycle
          CALL NLS_initialize( data, control, inform )! Initialize controls
+#ifdef REAL_32
+         control%stop_g_absolute = stop_g_single
+#endif
          control%alive_file = alive_file
 !        control%print_level = 1
 !        control%subproblem_control%print_level = 1
@@ -701,14 +708,13 @@
 !  without HSL they report an unknown solver or an MI28 failure
          IF ( scaling == 4 ) THEN
            CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
-                  c_ref, allowed = (/ stalls_in_single,                        &
-                                      GALAHAD_error_unknown_solver /) )
+                  c_ref, allowed = (/ GALAHAD_error_unknown_solver /) )
          ELSE IF ( scaling == 8 ) THEN
            CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
-                  c_ref, allowed = (/ stalls_in_single, GALAHAD_error_mi28 /) )
+                  c_ref, allowed = (/ GALAHAD_error_mi28 /) )
          ELSE
            CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
-                  c_ref, allowed = stalls_in_single )
+                  c_ref )
          END IF
          CALL NLS_terminate( data, control, inform ) ! delete workspace
        END DO
@@ -752,6 +758,9 @@
    DO i = 1, 6
 !  DO i = 3, 3
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
@@ -823,7 +832,7 @@
        WRITE( 6, "( I2, ': NLS_solve exit status = ', I0 )" ) i, inform%status
      END IF
      CALL CHECK_SOLVE( 'generic', inform%status, inform%norm_c, c_ref,         &
-                       pass = i, allowed = stalls_in_single )
+                       pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -907,6 +916,9 @@
      DO i = 1, 2
 !    DO i = 2, 2
        CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+       control%stop_g_absolute = stop_g_single
+#endif
        control%alive_file = alive_file
 !      control%print_level = 1
 !      control%subproblem_control%print_level = 1
@@ -986,7 +998,7 @@
        END IF
        WRITE( case_name, "( 'storage ', A, I0 )" ) storage, i
        CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,      &
-                         c_ref, allowed = stalls_in_single )
+                         c_ref )
        CALL NLS_terminate( data, control, inform )  ! delete internal workspace
      END DO
      IF ( store == 1 ) THEN ! coordinate
@@ -1047,6 +1059,16 @@
    CHARACTER ( LEN = 80 ) :: name
    name = label
    IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
    IF ( status /= 0 ) THEN
      IF ( PRESENT( allowed ) ) THEN
        IF ( ANY( allowed == status ) ) RETURN
