@@ -3,11 +3,18 @@
    PROGRAM GALAHAD_LSTR_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_LSTR_precision
+   USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_
    INTEGER ( KIND = ip_ ), PARAMETER :: n = 50, m = 2 * n  ! problem dimensions
    INTEGER ( KIND = ip_ ), PARAMETER :: m2 = 50, n2 = 2 * m2 ! 2nd problem dims
-   INTEGER ( KIND = ip_ ) :: i, pass, problem, nn
+   INTEGER ( KIND = ip_ ) :: i, pass, problem, nn, failures
+!  the exit status that each error-exit pass provokes: Steihaug-Toint stops
+!  on the boundary, itmax = 0, an invalid input status, n = 0 and radius < 0
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 5 ) :: error_status = (/      &
+     GALAHAD_warning_on_boundary, GALAHAD_error_max_iterations,                &
+     GALAHAD_error_input_status, GALAHAD_error_restrictions,                   &
+     GALAHAD_error_restrictions /)
    REAL ( KIND = rp_ ), DIMENSION( n ) :: X, V
    REAL ( KIND = rp_ ), DIMENSION( m ) :: U
    REAL ( KIND = rp_ ), DIMENSION( n2 ) :: X2, V2
@@ -23,6 +30,7 @@
 !  Normal entries
 !  ==============
 
+   failures = 0
    WRITE( 6, "( /, ' ==== normal exits ====== ', / )" )
 
 ! Initialize control parameters
@@ -125,6 +133,9 @@
       &     ' LSTR_solve exit status = ', I6 )" ) problem, pass, inform%status
 !      WRITE( 6, "( ' its, solution and Lagrange multiplier = ', I6, 2ES12.4)")&
 !                inform%iter + inform%iter_pass2, f, inform%multiplier
+      CALL CHECK_STATUS( MERGE( 'problem 1 normal exit',                       &
+                                'problem 2 normal exit', problem == 1 ),       &
+                         pass, inform%status, 0_ip_ )
       IF ( pass /= 8 )                                                         &
         CALL LSTR_terminate( data, control, inform ) ! delete internal workspace
      END DO
@@ -180,9 +191,27 @@
       END DO
       WRITE( 6, "( ' pass ', I3, ' LSTR_solve exit status = ', I6 )" )         &
              pass, inform%status
+      CALL CHECK_STATUS( 'error exit', pass, inform%status,                    &
+                         error_status( pass ) )
       CALL LSTR_terminate( data, control, inform ) !  delete internal workspace
    END DO
    CLOSE( unit = 23 )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
+
+   CONTAINS
+
+     SUBROUTINE CHECK_STATUS( exit_type, pass, status, expected )
+     CHARACTER ( LEN = * ), INTENT( IN ) :: exit_type
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: pass, status, expected
+     IF ( status /= expected ) THEN
+       WRITE( 6, "( ' FAILED: ', A, ' pass ', I0, ' exit status ', I0,        &
+      &  ', expected ', I0 )" ) exit_type, pass, status, expected
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_STATUS
 
    END PROGRAM GALAHAD_LSTR_test_deck

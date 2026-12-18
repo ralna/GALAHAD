@@ -3,10 +3,17 @@
    PROGRAM GALAHAD_GLTR_test_deck
    USE GALAHAD_KINDS_precision
    USE GALAHAD_GLTR_precision
+   USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_, two = 2.0_rp_
    INTEGER ( KIND = ip_ ), PARAMETER :: n = 100   ! problem dimension
-   INTEGER ( KIND = ip_ ) :: i, nn, pass
+   INTEGER ( KIND = ip_ ) :: i, nn, pass, failures
+!  the exit status that each error-exit pass provokes: Steihaug-Toint stops
+!  on the boundary, itmax = 0, an indefinite M, n = 0 and radius < 0
+   INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 5 ) :: error_status = (/      &
+     GALAHAD_warning_on_boundary, GALAHAD_error_max_iterations,                &
+     GALAHAD_error_preconditioner, GALAHAD_error_restrictions,                 &
+     GALAHAD_error_restrictions /)
    REAL ( KIND = rp_ ) :: f, radius
    REAL ( KIND = rp_ ), DIMENSION( n ) :: X, R, VECTOR, H_vector
    REAL ( KIND = rp_ ), DIMENSION( 0 ) :: X0, R0, VECTOR0
@@ -18,6 +25,7 @@
 !  Normal entries
 !  ==============
 
+   failures = 0
    WRITE( 6, "( /, ' ==== normal exits ====== ', / )" )
 
 ! Initialize control parameters
@@ -124,6 +132,7 @@
              pass, info%status
 !     WRITE( 6, "( ' its, solution and Lagrange multiplier = ', I6, 2ES12.4 )")&
 !               info%iter + info%iter_pass2, f, info%multiplier
+      CALL CHECK_STATUS( 'normal exit', pass, info%status, 0_ip_ )
       IF ( pass /= 3 .AND. pass /= 6 .AND. pass /= 7 )                         &
         CALL GLTR_terminate( data, control, info ) !  delete internal workspace
    END DO
@@ -204,10 +213,26 @@
 
       WRITE( 6, "( ' pass ', I3, ' GLTR_solve exit status = ', I6 )" )         &
              pass, info%status
+      CALL CHECK_STATUS( 'error exit', pass, info%status, error_status( pass ) )
       CALL GLTR_terminate( data, control, info ) !  delete internal workspace
    END DO
    CLOSE( unit = 23 )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
-!  STOP
+   CONTAINS
+
+     SUBROUTINE CHECK_STATUS( exit_type, pass, status, expected )
+     CHARACTER ( LEN = * ), INTENT( IN ) :: exit_type
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: pass, status, expected
+     IF ( status /= expected ) THEN
+       WRITE( 6, "( ' FAILED: ', A, ' pass ', I0, ' exit status ', I0,        &
+      &  ', expected ', I0 )" ) exit_type, pass, status, expected
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_STATUS
+
    END PROGRAM GALAHAD_GLTR_test_deck

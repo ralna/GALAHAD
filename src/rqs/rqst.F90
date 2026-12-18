@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_RQS_test_deck
    USE GALAHAD_KINDS_precision
@@ -8,6 +8,7 @@
    REAL ( KIND = rp_ ), PARAMETER :: one = 1.0_rp_, two = 2.0_rp_
    REAL ( KIND = rp_ ), PARAMETER :: epsmch = EPSILON( one )
    INTEGER ( KIND = ip_ ) :: i, smt_stat, n, nn, pass, h_ne, m_ne, a_ne
+   INTEGER ( KIND = ip_ ) :: failures
    INTEGER ( KIND = ip_ ) :: ia, im, ifa, data_storage_type
    REAL ( KIND = rp_ ) :: f, sigma, p
    REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X, C
@@ -29,6 +30,7 @@
 
 ! Initialize output unit
 
+   failures = 0
    OPEN( UNIT = 23, STATUS = 'SCRATCH' )
 !  OPEN( UNIT = 23 )
 
@@ -94,6 +96,19 @@
 
      WRITE( 6, "( ' pass  ', I3, ': RQS_solve exit status = ', I6 )" )         &
             pass, inform%status
+!  each pass should provoke the error it is named after, except that the
+!  badly-scaled problem may give -16 (ill-conditioned), -18 (too many
+!  factorizations, as in single precision) or 0 (as double precision solves it)
+     IF ( pass == GALAHAD_error_ill_conditioned ) THEN
+       IF ( inform%status /= pass .AND. inform%status /= 0 .AND.             &
+          inform%status /= GALAHAD_error_max_iterations ) THEN
+         WRITE( 6, "( ' FAILED: error exit pass ', I0, ' exit status ', I0 )" )&
+           pass, inform%status
+         failures = failures + 1
+       END IF
+     ELSE
+       CALL CHECK_STATUS( 'error exit', pass, inform%status, pass )
+     END IF
      CALL RQS_terminate( data, control, inform ) !  delete internal workspace
      DEALLOCATE( X, C )
      CALL RQS_terminate( data, control, inform ) !  delete internal workspace
@@ -265,6 +280,12 @@
              END IF
              WRITE( 6, "( ' format ', A1, A1, I1, A2, ':',                     &
         &     ' RQS_solve exit status = ', I4 )" ) st, afa, i, ma, inform%status
+             IF ( inform%status /= 0 ) THEN
+               WRITE( 6, "( ' FAILED: format ', A1, A1, I1, A2,                &
+              &  ' exit status ', I0, ', expected 0' )" )                      &
+                 st, afa, i, ma, inform%status
+               failures = failures + 1
+             END IF
 !            WRITE( 6, "( ' format ', A1, A1, I1, A2, ':',                     &
 !       &     ' RQS_solve exit status = ', I4, ES12.4 )" )                     &
 !                         st, afa, i, ma, inform%status, inform%obj
@@ -326,12 +347,25 @@
 !write( 6, * ) ' solver used is ', inform%sls_inform%solver
      WRITE( 6, "( ' pass  ', I3, ': RQS_solve exit status = ', I6 )" )         &
             pass, inform%status
+!  pass 7 (c = 0, H indefinite) is the hard case, which may be reported as
+!  ill-conditioned when the linear solver cannot provide the inertia (PaStiX)
+     IF ( pass == 7 .AND.                                                      &
+          inform%status == GALAHAD_error_ill_conditioned .AND.                 &
+          TRIM( control%symmetric_linear_solver ) == 'pastix' ) THEN
+       WRITE( 6, "( ' pass  ', I3, ': no inertia available, skipped' )" ) pass
+     ELSE
+       CALL CHECK_STATUS( 'normal exit', pass, inform%status, 0_ip_ )
+     END IF
 !    WRITE( 6, "( ' its, solution and Lagrange multiplier = ', I6, 2ES12.4 )")&
 !              inform%iter + info%iter_pass2, f, info%multiplier
      CALL RQS_terminate( data, control, inform ) !  delete internal workspace
    END DO
    DEALLOCATE( X, C, H%row, H%col, H%val, H%type, M%val, M%type )
    CLOSE( unit = 23 )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
    STOP
 
@@ -342,5 +376,15 @@
      control%symmetric_linear_solver = symmetric_linear_solver
      control%definite_linear_solver = definite_linear_solver
      END SUBROUTINE WHICH_sls
+
+     SUBROUTINE CHECK_STATUS( exit_type, pass, status, expected )
+     CHARACTER ( LEN = * ), INTENT( IN ) :: exit_type
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: pass, status, expected
+     IF ( status /= expected ) THEN
+       WRITE( 6, "( ' FAILED: ', A, ' pass ', I0, ' exit status ', I0,        &
+      &  ', expected ', I0 )" ) exit_type, pass, status, expected
+       failures = failures + 1
+     END IF
+     END SUBROUTINE CHECK_STATUS
 
    END PROGRAM GALAHAD_RQS_test_deck
