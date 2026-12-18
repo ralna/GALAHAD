@@ -1497,13 +1497,13 @@
       REAL ( KIND = rp_ ) :: beta, z_norm2, h_max, root1, root2, root3, curv
       REAL ( KIND = rp_ ) :: hp, hm, mp, mm, lambda_min, lambda_max, diag_min
       REAL ( KIND = rp_ ) :: width, width_rel, lambda_s_l, lambda_plus
-      REAL ( KIND = rp_ ) :: h_scale
+      REAL ( KIND = rp_ ) :: h_scale, lambda_x
       REAL ( KIND = rp_ ) :: a_0, a_1, a_2, a_3, a_max, w_norm2
       REAL ( KIND = rp_ ), DIMENSION( 3 ) :: lambda_new
       REAL ( KIND = rp_ ), DIMENSION( 0 : max_degree ) :: x_norm2, pi_beta
       LOGICAL :: printi, printt, printd, psdef, try_zero, dummy, unit_m
       LOGICAL :: h_identity
-      LOGICAL :: problem_file_exists, phase_1, constrained, set_y
+      LOGICAL :: problem_file_exists, phase_1, constrained, set_y, final_solve
       CHARACTER ( LEN = 1 ) :: region, bad_eval
       CHARACTER ( LEN = 80 ) :: array_name
       LOGICAL :: u_set = .FALSE.
@@ -2406,6 +2406,11 @@
 
       it = 0 ; in_n = 0 ; delta_lambda = zero
 
+!  lambda_x records the lambda for which X was last computed, and final_solve
+!  is set when one last solve at the final lambda is needed before exiting
+
+      lambda_x = - HUGE( one ) ; final_solve = .FALSE.
+
       DO
         it = it + 1
 
@@ -2538,6 +2543,11 @@
               END IF
               inform%x_norm = SQRT( x_norm2( 0 ) )
             END IF
+            lambda_x = lambda
+
+!  X is now the solution for the final lambda (see "Almost hard case" below)
+
+            IF ( final_solve ) EXIT
           END IF
 
 !  debug printing
@@ -3434,6 +3444,15 @@
            &    ' Interval width =', ES11.4 )" ) prefix, lambda_u - lambda_l
           END IF
           inform%status = GALAHAD_ok
+
+!  X and ||x||_M were computed for an earlier lambda; compute them for the
+!  final lambda before exiting, as otherwise X is not the solution, and
+!  the objective, which uses lambda, X and ||x||_M, is wrong
+
+          IF ( lambda /= lambda_x .AND. .NOT. final_solve ) THEN
+            final_solve = .TRUE.
+            CYCLE
+          END IF
           EXIT
         END IF
 
