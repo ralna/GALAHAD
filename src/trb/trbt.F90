@@ -5,6 +5,8 @@
    USE GALAHAD_TRB_precision                       ! double precision version
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+   INTEGER ( KIND = ip_ ) :: failures
+   REAL ( KIND = rp_ ) :: obj_ref
 
 !  a name for the alive file that differs between the tests and the
 !  precisions, as tests that run at the same time must not share it
@@ -46,6 +48,7 @@
 !  error exit tests
 !  ================
 
+   failures = 0
    WRITE( 6, "( /, ' error exit tests', / )" )
 
 !  tests for i = - 1 ... - 40
@@ -147,6 +150,14 @@
      &     F6.1, ' status = ', I6 )" ) i, inform%iter, inform%obj, inform%status
      ELSE
        WRITE( 6, "( I2, ': TRB_solve exit status = ', I6 ) " ) i, inform%status
+     END IF
+!  an unbounded objective may instead be reported as having fallen below the
+!  smallest value allowed, as happens in single precision
+     IF ( i == - GALAHAD_error_unbounded ) THEN
+       CALL CHECK_STATUS( 'error exit', inform%status, - i, pass = i,          &
+                          also = (/ GALAHAD_error_f_min /) )
+     ELSE
+       CALL CHECK_STATUS( 'error exit', inform%status, - i, pass = i )
      END IF
 
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
@@ -266,6 +277,7 @@
      ELSE
        WRITE( 6, "( I2, ': TRB_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     CALL CHECK_STATUS( 'option', inform%status, 0_ip_, pass = i )
 
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -333,6 +345,13 @@
      &    F6.1, ' status = ', I6 )" ) st, inform%iter, inform%obj, inform%status
      ELSE
        WRITE( 6, "( A, ': TRB_solve exit status = ', I6 ) " ) st, inform%status
+     END IF
+!  the first three formats hold the same problem, the diagonal one another
+     IF ( data_storage_type == 1 ) obj_ref = inform%obj
+     IF ( data_storage_type <= 3 ) THEN
+       CALL CHECK_SOLVE( 'storage ' // st, inform%status, inform%obj, obj_ref )
+     ELSE
+       CALL CHECK_STATUS( 'storage diagonal', inform%status, 0_ip_ )
      END IF
       
      IF ( data_storage_type == 1 ) THEN
@@ -433,14 +452,70 @@
      ELSE
        WRITE( 6, "( I2, ': TRB_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     IF ( i == 1 ) obj_ref = inform%obj
+     CALL CHECK_SOLVE( 'generic', inform%status, inform%obj, obj_ref, pass = i )
 
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
    END DO
    DEALLOCATE( nlp%X, nlp%X_l, nlp%x_u, nlp%G )
    DEALLOCATE( nlp%H%row, nlp%H%col, nlp%H%val, nlp%H%type, userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
 CONTAINS
+
+!  record a failure unless status is the one expected, or one of the
+!  alternatives that the caller documents as acceptable
+
+   SUBROUTINE CHECK_STATUS( label, status, expected, pass, also )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status, expected
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: also( : )
+   CHARACTER ( LEN = 80 ) :: name
+   IF ( status == expected ) RETURN
+   IF ( PRESENT( also ) ) THEN
+     IF ( ANY( also == status ) ) RETURN
+   END IF
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected ', I0 )" )    &
+     TRIM( name ), status, expected
+   failures = failures + 1
+   END SUBROUTINE CHECK_STATUS
+
+!  record a failure unless the solve succeeded and val agrees with reference,
+!  or the solve stopped with one of the alternatives that the caller
+!  documents as acceptable
+
+   SUBROUTINE CHECK_SOLVE( label, status, val, reference, pass, allowed )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+   REAL ( KIND = rp_ ), INTENT( IN ) :: val, reference
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
+   REAL ( KIND = rp_ ), PARAMETER :: tol = 0.001_rp_
+   CHARACTER ( LEN = 80 ) :: name
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   IF ( status /= 0 ) THEN
+     IF ( PRESENT( allowed ) ) THEN
+       IF ( ANY( allowed == status ) ) RETURN
+     END IF
+     WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
+       TRIM( name ), status
+     failures = failures + 1
+   ELSE IF ( ABS( val - reference ) >                                          &
+             tol * MAX( 1.0_rp_, ABS( reference ) ) ) THEN
+     WRITE( 6, "( ' FAILED: ', A, ' value ', ES12.4, ', expected ', ES12.4 )" )&
+       TRIM( name ), val, reference
+     failures = failures + 1
+   END IF
+   END SUBROUTINE CHECK_SOLVE
+
 
    SUBROUTINE WHICH_sls( control )
    TYPE ( TRB_control_type ) :: control

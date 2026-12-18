@@ -5,6 +5,20 @@
    USE GALAHAD_NLS_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+   INTEGER ( KIND = ip_ ) :: failures
+   REAL ( KIND = rp_ ) :: c_ref
+   CHARACTER ( LEN = 40 ) :: case_name
+
+!  the solves that may stop short of the stopping tolerance in single
+!  precision, as it cannot always reach the accuracy asked for
+
+#ifdef REAL_32
+   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 2 ) =                &
+     (/ GALAHAD_error_tiny_step, GALAHAD_error_max_iterations /)
+#else
+   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 0 ) =                &
+     [ INTEGER ( KIND = ip_ ) :: ]
+#endif
 
 !  a name for the alive file that differs between the tests and the
 !  precisions, as tests that run at the same time must not share it
@@ -59,6 +73,7 @@
 !  error exit tests
 !  ================
 
+   failures = 0
    WRITE( 6, "( /, ' error exit tests ', / )" )
 
 !  tests for s = - 1 ... - 40
@@ -215,6 +230,7 @@
      ELSE
        WRITE( 6, "( I3, ': NLS_solve exit status = ', I6 )" ) s, inform%status
      END IF
+     CALL CHECK_STATUS( 'error exit', inform%status, s, pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
      CLOSE( UNIT = scratch_out )
@@ -548,6 +564,9 @@
      ELSE
        WRITE( 6, "( I2, ': NLS_solve exit status = ', I6 )" ) i, inform%status
      END IF
+     IF ( i == 1 ) c_ref = inform%norm_c
+     CALL CHECK_SOLVE( 'option', inform%status, inform%norm_c, c_ref,          &
+                       pass = i, allowed = stalls_in_single )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -676,6 +695,21 @@
            WRITE( 6, "( I1, ',', I2, 2( ',', I1 ), ': NLS_solve exit status',  &
           & ' = ', I6 )" ) rev, scaling, model, usew, inform%status
          END IF
+         WRITE( case_name, "( 'model ', I0, ' norm ', I0, ' reverse ', I0,    &
+         &  ' weights ', I0 )" ) model, scaling, rev, usew
+!  norm 4 (re-ordered band) needs HSL's MC61, and norm 8 needs HSL's MI28;
+!  without HSL they report an unknown solver or an MI28 failure
+         IF ( scaling == 4 ) THEN
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
+                  c_ref, allowed = (/ stalls_in_single,                        &
+                                      GALAHAD_error_unknown_solver /) )
+         ELSE IF ( scaling == 8 ) THEN
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
+                  c_ref, allowed = (/ stalls_in_single, GALAHAD_error_mi28 /) )
+         ELSE
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,  &
+                  c_ref, allowed = stalls_in_single )
+         END IF
          CALL NLS_terminate( data, control, inform ) ! delete workspace
        END DO
        END DO
@@ -788,6 +822,8 @@
      ELSE
        WRITE( 6, "( I2, ': NLS_solve exit status = ', I0 )" ) i, inform%status
      END IF
+     CALL CHECK_SOLVE( 'generic', inform%status, inform%norm_c, c_ref,         &
+                       pass = i, allowed = stalls_in_single )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -948,6 +984,9 @@
          WRITE( 6, "( A1, I1, ': NLS_solve exit status = ', I0 )" )            &
            storage, i, inform%status
        END IF
+       WRITE( case_name, "( 'storage ', A, I0 )" ) storage, i
+       CALL CHECK_SOLVE( TRIM( case_name ), inform%status, inform%norm_c,      &
+                         c_ref, allowed = stalls_in_single )
        CALL NLS_terminate( data, control, inform )  ! delete internal workspace
      END DO
      IF ( store == 1 ) THEN ! coordinate
@@ -966,9 +1005,63 @@
    END DO
 
    DEALLOCATE( nlp%X, nlp%C, nlp%G, userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!  record a failure unless status is the one expected, or one of the
+!  alternatives that the caller documents as acceptable
+
+   SUBROUTINE CHECK_STATUS( label, status, expected, pass, also )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status, expected
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: also( : )
+   CHARACTER ( LEN = 80 ) :: name
+   IF ( status == expected ) RETURN
+   IF ( PRESENT( also ) ) THEN
+     IF ( ANY( also == status ) ) RETURN
+   END IF
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected ', I0 )" )    &
+     TRIM( name ), status, expected
+   failures = failures + 1
+   END SUBROUTINE CHECK_STATUS
+
+!  record a failure unless the solve succeeded and val agrees with reference,
+!  or the solve stopped with one of the alternatives that the caller
+!  documents as acceptable
+
+   SUBROUTINE CHECK_SOLVE( label, status, val, reference, pass, allowed )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+   REAL ( KIND = rp_ ), INTENT( IN ) :: val, reference
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
+   REAL ( KIND = rp_ ), PARAMETER :: tol = 0.001_rp_
+   CHARACTER ( LEN = 80 ) :: name
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   IF ( status /= 0 ) THEN
+     IF ( PRESENT( allowed ) ) THEN
+       IF ( ANY( allowed == status ) ) RETURN
+     END IF
+     WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
+       TRIM( name ), status
+     failures = failures + 1
+   ELSE IF ( ABS( val - reference ) >                                          &
+             tol * MAX( 1.0_rp_, ABS( reference ) ) ) THEN
+     WRITE( 6, "( ' FAILED: ', A, ' value ', ES12.4, ', expected ', ES12.4 )" )&
+       TRIM( name ), val, reference
+     failures = failures + 1
+   END IF
+   END SUBROUTINE CHECK_SOLVE
+
 
      SUBROUTINE WHICH_sls( control )
      TYPE ( NLS_control_type ) :: control
