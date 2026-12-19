@@ -1,10 +1,11 @@
-! THIS VERSION: GALAHAD 5.0 - 2024-06-06 AT 13:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_TRB_interface_test
    USE GALAHAD_USERDATA_precision
    USE GALAHAD_TRB_precision                       ! double precision version
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+   INTEGER ( KIND = ip_ ) :: failures
    TYPE ( TRB_control_type ) :: control
    TYPE ( TRB_inform_type ) :: inform
    TYPE ( TRB_full_data_type ) :: data
@@ -40,6 +41,7 @@
    ALLOCATE( userdata%real( 1 ) )             ! Allocate space to hold parameter
    userdata%real( 1 ) = p                     ! Record parameter, p
 
+   failures = 0
    WRITE( 6, "( /, ' basic tests of storage formats ', / )" )
 
    DO data_storage_type = 1, 5
@@ -90,6 +92,7 @@
      ELSE
        WRITE( 6, "( A1, ': TRB_solve exit status = ', I0 ) " ) st, inform%status
      END IF
+     CALL CHECK_SOLVE( 'storage ' // st, inform%status )
 !    WRITE( 6, "( ' X ', 3ES12.5 )" ) X
 !    WRITE( 6, "( ' G ', 3ES12.5 )" ) G
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
@@ -249,6 +252,7 @@
      ELSE
        WRITE( 6, "( A1, ': TRB_solve exit status = ', I0 ) " ) st, inform%status
      END IF
+     CALL CHECK_SOLVE( 'reverse ' // st, inform%status )
 !    WRITE( 6, "( ' X ', 3ES12.5 )" ) X
 !    WRITE( 6, "( ' G ', 3ES12.5 )" ) G
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
@@ -257,7 +261,45 @@
    DEALLOCATE( X, G, X_l, x_u, U, V, INDEX_nz_v, INDEX_nz_u )
    DEALLOCATE( H_val, H_row, H_col, H_ptr, H_dense, H_diag, userdata%real )
 
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
 CONTAINS
+
+!  record a failure unless the solve succeeded, or stopped with one of the
+!  alternatives that the caller documents as acceptable. Only the status is
+!  checked: for a nonconvex problem, different options, storage schemes or
+!  precisions may legitimately end at different local minimizers
+
+   SUBROUTINE CHECK_SOLVE( label, status, pass, allowed )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
+   CHARACTER ( LEN = 80 ) :: name
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
+   IF ( status /= 0 ) THEN
+     IF ( PRESENT( allowed ) ) THEN
+       IF ( ANY( allowed == status ) ) RETURN
+     END IF
+     WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
+       TRIM( name ), status
+     failures = failures + 1
+   END IF
+   END SUBROUTINE CHECK_SOLVE
+
 
    SUBROUTINE WHICH_sls( control )
    TYPE ( TRB_control_type ) :: control

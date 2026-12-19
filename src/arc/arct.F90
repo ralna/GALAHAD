@@ -1,10 +1,22 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 13:27 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_ARC_test_deck
    USE GALAHAD_USERDATA_precision
    USE GALAHAD_ARC_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+   INTEGER ( KIND = ip_ ) :: failures
+
+!  the solves that may stop short of the stopping tolerance in single
+!  precision (see passes 6 and 7 below)
+
+#ifdef REAL_32
+   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 1 ) =                &
+     (/ GALAHAD_error_max_iterations /)
+#else
+   INTEGER ( KIND = ip_ ), PARAMETER :: stalls_in_single( 0 ) =                &
+     [ INTEGER ( KIND = ip_ ) :: ]
+#endif
 
 !  a name for the alive file that differs between the tests and the
 !  precisions, as tests that run at the same time must not share it
@@ -42,6 +54,7 @@
 !  error exit tests
 !  ================
 
+   failures = 0
    WRITE( 6, "( /, ' error exit tests', / )" )
 
 !  tests for s = - 1 ... - 40
@@ -140,6 +153,7 @@
      ELSE
        WRITE( 6, "( I2, ': ARC_solve exit status = ', I6 ) " ) s, inform%status
      END IF
+     CALL CHECK_STATUS( 'error exit', inform%status, - s, pass = s )
 
      CALL ARC_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -264,6 +278,17 @@
      ELSE
        WRITE( 6, "( I2, ': ARC_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+!  the first-order and identity-Hessian models (passes 6 and 7) stall in
+!  single precision at a non-stationary point: the actual decrease is then
+!  at the noise level of f, so the ratio cannot fall below eta_successful
+!  (10^-8) and the steps are never rejected, until the iteration limit.
+!  This is a known weakness of ARC's ratio test, to be revisited
+     IF ( i >= 6 ) THEN
+       CALL CHECK_SOLVE( 'option', inform%status, pass = i,                    &
+                         allowed = stalls_in_single )
+     ELSE
+       CALL CHECK_SOLVE( 'option', inform%status, pass = i )
+     END IF
 
      CALL ARC_terminate( data, control, inform )  ! delete internal workspace
 !    IF ( i == 4 ) stop
@@ -363,14 +388,73 @@
      ELSE
        WRITE( 6, "( I2, ': ARC_solve exit status = ', I6 ) " ) i, inform%status
      END IF
+     CALL CHECK_SOLVE( 'generic', inform%status, pass = i )
 
      CALL ARC_terminate( data, control, inform )  ! delete internal workspace
    END DO
    DEALLOCATE( nlp%X, nlp%G, nlp%H%val, nlp%H%row, nlp%H%col, nlp%H%type,      &
                userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!  record a failure unless status is the one expected, or one of the
+!  alternatives that the caller documents as acceptable
+
+   SUBROUTINE CHECK_STATUS( label, status, expected, pass, also )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status, expected
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: also( : )
+   CHARACTER ( LEN = 80 ) :: name
+   IF ( status == expected ) RETURN
+   IF ( PRESENT( also ) ) THEN
+     IF ( ANY( also == status ) ) RETURN
+   END IF
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected ', I0 )" )    &
+     TRIM( name ), status, expected
+   failures = failures + 1
+   END SUBROUTINE CHECK_STATUS
+
+!  record a failure unless the solve succeeded, or stopped with one of the
+!  alternatives that the caller documents as acceptable. Only the status is
+!  checked: for a nonconvex problem, different options, storage schemes or
+!  precisions may legitimately end at different local minimizers
+
+   SUBROUTINE CHECK_SOLVE( label, status, pass, allowed )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
+   CHARACTER ( LEN = 80 ) :: name
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
+   IF ( status /= 0 ) THEN
+     IF ( PRESENT( allowed ) ) THEN
+       IF ( ANY( allowed == status ) ) RETURN
+     END IF
+     WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
+       TRIM( name ), status
+     failures = failures + 1
+   END IF
+   END SUBROUTINE CHECK_SOLVE
+
      SUBROUTINE WHICH_sls( control )
      TYPE ( ARC_control_type ) :: control
 #include "galahad_sls_defaults_ls.h"

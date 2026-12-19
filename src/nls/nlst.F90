@@ -1,10 +1,21 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:20 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 10:08 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_NLS_test_deck
    USE GALAHAD_USERDATA_precision
    USE GALAHAD_NLS_precision
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
+   INTEGER ( KIND = ip_ ) :: failures
+   CHARACTER ( LEN = 40 ) :: case_name
+
+!  the test problem has a nonzero residual (||c|| = 1 at the solution), on
+!  which Gauss-Newton-like models converge slowly; in single precision they
+!  may then stall just above the default gradient tolerance of 10^-3, so
+!  the tests use a slightly larger one
+
+#ifdef REAL_32
+   REAL ( KIND = rp_ ), PARAMETER :: stop_g_single = 0.002_rp_
+#endif
 
 !  a name for the alive file that differs between the tests and the
 !  precisions, as tests that run at the same time must not share it
@@ -59,12 +70,16 @@
 !  error exit tests
 !  ================
 
+   failures = 0
    WRITE( 6, "( /, ' error exit tests ', / )" )
 
 !  tests for s = - 1 ... - 40
 
    DO i = 1, 18
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
      CALL WHICH_sls( control )
 !    control%print_level = 4
@@ -215,6 +230,7 @@
      ELSE
        WRITE( 6, "( I3, ': NLS_solve exit status = ', I6 )" ) s, inform%status
      END IF
+     CALL CHECK_STATUS( 'error exit', inform%status, s, pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
      CLOSE( UNIT = scratch_out )
@@ -263,6 +279,9 @@
 
    DO i = 1, 17
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
@@ -548,6 +567,7 @@
      ELSE
        WRITE( 6, "( I2, ': NLS_solve exit status = ', I6 )" ) i, inform%status
      END IF
+     CALL CHECK_SOLVE( 'option', inform%status, pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -606,6 +626,9 @@
 !        DO usew = 0, 0
 !if(usew /=0) cycle
          CALL NLS_initialize( data, control, inform )! Initialize controls
+#ifdef REAL_32
+         control%stop_g_absolute = stop_g_single
+#endif
          control%alive_file = alive_file
 !        control%print_level = 1
 !        control%subproblem_control%print_level = 1
@@ -676,6 +699,19 @@
            WRITE( 6, "( I1, ',', I2, 2( ',', I1 ), ': NLS_solve exit status',  &
           & ' = ', I6 )" ) rev, scaling, model, usew, inform%status
          END IF
+         WRITE( case_name, "( 'model ', I0, ' norm ', I0, ' reverse ', I0,    &
+         &  ' weights ', I0 )" ) model, scaling, rev, usew
+!  norm 4 (re-ordered band) needs HSL's MC61, and norm 8 needs HSL's MI28;
+!  without HSL they report an unknown solver or an MI28 failure
+         IF ( scaling == 4 ) THEN
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status,                 &
+                             allowed = (/ GALAHAD_error_unknown_solver /) )
+         ELSE IF ( scaling == 8 ) THEN
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status,                 &
+                             allowed = (/ GALAHAD_error_mi28 /) )
+         ELSE
+           CALL CHECK_SOLVE( TRIM( case_name ), inform%status )
+         END IF
          CALL NLS_terminate( data, control, inform ) ! delete workspace
        END DO
        END DO
@@ -718,6 +754,9 @@
    DO i = 1, 6
 !  DO i = 3, 3
      CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+     control%stop_g_absolute = stop_g_single
+#endif
      control%alive_file = alive_file
 !    control%print_level = 1
 !    control%subproblem_control%print_level = 1
@@ -788,6 +827,7 @@
      ELSE
        WRITE( 6, "( I2, ': NLS_solve exit status = ', I0 )" ) i, inform%status
      END IF
+     CALL CHECK_SOLVE( 'generic', inform%status, pass = i )
 
      CALL NLS_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -871,6 +911,9 @@
      DO i = 1, 2
 !    DO i = 2, 2
        CALL NLS_initialize( data, control, inform ) ! Initialize control params
+#ifdef REAL_32
+       control%stop_g_absolute = stop_g_single
+#endif
        control%alive_file = alive_file
 !      control%print_level = 1
 !      control%subproblem_control%print_level = 1
@@ -948,6 +991,8 @@
          WRITE( 6, "( A1, I1, ': NLS_solve exit status = ', I0 )" )            &
            storage, i, inform%status
        END IF
+       WRITE( case_name, "( 'storage ', A, I0 )" ) storage, i
+       CALL CHECK_SOLVE( TRIM( case_name ), inform%status )
        CALL NLS_terminate( data, control, inform )  ! delete internal workspace
      END DO
      IF ( store == 1 ) THEN ! coordinate
@@ -966,9 +1011,67 @@
    END DO
 
    DEALLOCATE( nlp%X, nlp%C, nlp%G, userdata%real )
+   IF ( failures > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' tests FAILED' )" ) failures
+     STOP 1
+   END IF
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
+
+!  record a failure unless status is the one expected, or one of the
+!  alternatives that the caller documents as acceptable
+
+   SUBROUTINE CHECK_STATUS( label, status, expected, pass, also )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status, expected
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: also( : )
+   CHARACTER ( LEN = 80 ) :: name
+   IF ( status == expected ) RETURN
+   IF ( PRESENT( also ) ) THEN
+     IF ( ANY( also == status ) ) RETURN
+   END IF
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+   WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected ', I0 )" )    &
+     TRIM( name ), status, expected
+   failures = failures + 1
+   END SUBROUTINE CHECK_STATUS
+
+!  record a failure unless the solve succeeded, or stopped with one of the
+!  alternatives that the caller documents as acceptable. Only the status is
+!  checked: for a nonconvex problem, different options, storage schemes or
+!  precisions may legitimately end at different local minimizers
+
+   SUBROUTINE CHECK_SOLVE( label, status, pass, allowed )
+   CHARACTER ( LEN = * ), INTENT( IN ) :: label
+   INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
+   INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
+   CHARACTER ( LEN = 80 ) :: name
+   name = label
+   IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
+!  the linear solver chosen may be unavailable, or unable to provide what the
+!  option needs (PaStiX and MUMPS cannot alter or access the pivots)
+   IF ( status == GALAHAD_error_unknown_solver .OR.                            &
+        status == GALAHAD_unavailable_option .OR.                              &
+        status == GALAHAD_error_alter_diagonal .OR.                            &
+        status == GALAHAD_error_access_pivots ) THEN
+     WRITE( 6, "( 1X, A, ' exit status ', I0, ', skipped' )" )                 &
+       TRIM( name ), status
+     RETURN
+   END IF
+   IF ( status /= 0 ) THEN
+     IF ( PRESENT( allowed ) ) THEN
+       IF ( ANY( allowed == status ) ) RETURN
+     END IF
+     WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
+       TRIM( name ), status
+     failures = failures + 1
+   END IF
+   END SUBROUTINE CHECK_SOLVE
+
 
      SUBROUTINE WHICH_sls( control )
      TYPE ( NLS_control_type ) :: control
