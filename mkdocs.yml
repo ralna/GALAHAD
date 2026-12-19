@@ -1,0 +1,107 @@
+site_name: GALAHAD
+site_description: >-
+  A library of modern Fortran packages for nonlinear optimization,
+  with C, Python, Julia and MATLAB interfaces.
+site_url: https://ralna.github.io/GALAHAD/
+repo_url: https://github.com/ralna/GALAHAD
+repo_name: ralna/GALAHAD
+edit_uri: edit/master/docs-site/
+copyright: >-
+  GALAHAD is distributed under the BSD-3-Clause licence.
+
+docs_dir: docs-site
+exclude_docs: |
+  hooks/
+
+hooks:
+  - docs-site/hooks/packages.py
+
+theme:
+  name: material
+  logo: assets/galahad.small.png
+  favicon: assets/galahad.small.png
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/ralna/GALAHAD
+    - icon: fontawesome/brands/python
+      link: https://pypi.org/project/galahad-optrove/
+
+nav:
+  - Home: index.md
+  - Install:
+      - Getting GALAHAD: install/index.md
+      - Building with Meson: install/meson.md
+  - Interfaces:
+      - Fortran: interfaces/fortran.md
+      - C: interfaces/c.md
+      - Python: interfaces/python.md
+      - Julia: interfaces/julia.md
+      - MATLAB: interfaces/matlab.md
+  - Packages: packages.md
+  - Reference:
+      - Fortran (PDF): reference/Fortran/index.md
+      - C: reference/C/index.html
+      - Python: reference/Python/index.html
+      - Julia: reference/Julia/index.html
+  - Contributing: contributing.md
+  - Citing: citing.md
+
+# The C, Python and Julia references are built by Sphinx and copied into the
+# site after MkDocs runs, so MkDocs cannot see them: report the nav entries
+# that point at them as information, not as warnings.
+validation:
+  nav:
+    not_found: info
