@@ -1,0 +1,96 @@
+name: Matlab
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Cancel the runs for a pull request that are superseded by a newer push to
+# it (runs for pushes to master are never cancelled: each has its own group)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Build the Matlab interfaces in src/matlab as mex files against a real
+  # Matlab (free on GitHub-hosted runners for public repositories), then run
+  # the package tests that src/matlab/test_galahad_all.m lists, one at a time
+  # (see .github/matlab/run_tests.m). The Linux variants job "Matlab stub
+  # compile" only compiles the interfaces against a stub of fintrf.h.
+  #
+  # The library is built with gfortran 13, the oldest that GALAHAD supports,
+  # rather than the newer compiler of the other jobs: mex files are loaded
+  # into Matlab, which ships its own, older, Fortran run-time library (see
+  # doc/README.matlab).
+  matlab:
+    name: Matlab interfaces
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Matlab
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c # v3.2.1
+        with:
+          release: latest
+
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y gfortran-13 gcc-13 ninja-build
+          pip install meson
+
+      - name: Set the environment variables
+        shell: bash
+        run: |
+          {
+            echo "GALAHAD=$GITHUB_WORKSPACE"
+            echo "OMP_CANCELLATION=TRUE"
+            echo "OMP_PROC_BIND=TRUE"
+            echo "FC=gfortran-13"
+            echo "CC=gcc-13"
+          } >> "$GITHUB_ENV"
+
+      - name: Build the double-precision library
+        run: |
+          meson setup builddir --buildtype=release \
+            -Dlibblas= -Dliblapack= \
+            -Dsingle=false -Dquadruple=false -Dtests=false -Dciface=false
+          meson compile -C builddir
+
+      # As the make build does, link the mex files into src/matlab: there they
+      # take precedence over the help-only scripts of the same name
+      - name: Build the mex files
+        run: |
+          .github/matlab/build_mex.sh builddir mex
+          ln -sf "$PWD"/mex/*.mex* src/matlab/
+
+      # Matlab loads Intel's OpenMP run-time library, which also provides the
+      # GOMP_* entry points that gfortran's OpenMP code calls; with it,
+      # GALAHAD's OpenMP tasks go wrong (SLBLT asks for exabytes of memory).
+      # So the libgomp of the compiler that built GALAHAD is preloaded, with
+      # its libgfortran in place of Matlab's older one
+      - name: Preload the Fortran and OpenMP run-time libraries
+        run: |
+          libs="$("$FC" -print-file-name=libgfortran.so.5)"
+          libs="$libs $("$FC" -print-file-name=libgomp.so.1)"
+          echo "LD_PRELOAD=$libs" >> "$GITHUB_ENV"
+
+      - name: Run the Matlab tests
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde # v3.4.1
+        with:
+          command: >-
+            root = getenv('GITHUB_WORKSPACE');
+            addpath(fullfile(root, 'src', 'matlab'),
+            fullfile(root, '.github', 'matlab'));
+            cd(fullfile(root, 'src', 'matlab'));
+            run_tests()
