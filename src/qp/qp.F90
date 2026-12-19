@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 12:06 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 14:40 GMT.
 
 #include "galahad_modules.h"
 
@@ -702,6 +702,12 @@
       CASE ( 'scs', 'SCS' )
         CALL SCS_initialize( data%SCS_data, control%SCS_control,               &
                              inform%SCS_inform )
+
+!  = unknown solver =
+
+      CASE DEFAULT
+        inform%status = GALAHAD_error_unknown_solver
+        RETURN
       END SELECT
 
       inform%status = GALAHAD_ok
@@ -2396,10 +2402,10 @@
           inform%bad_alloc = inform%SCS_inform%bad_alloc
         END IF
 
-!  = unavailable solver =
+!  = unknown solver (rejected by QP_initialize): nothing solver-specific to
+!    deallocate =
 
       CASE DEFAULT
-        inform%status = GALAHAD_error_unknown_solver ; RETURN
       END SELECT
 
 !  Deallocate all remaing allocated arrays

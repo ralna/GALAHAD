@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 06:47 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 14:40 GMT.
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -871,6 +871,16 @@
 !  check the choice made by the default solver
 
    CALL DEFAULT_TESTS( )
+
+!  check that an unknown solver is rejected when QP is initialized
+
+   CALL QP_initialize( 'unknown', data, control, info )
+   IF ( info%status /= GALAHAD_error_unknown_solver ) THEN
+     WRITE( 6, "( ' FAILED: QP_initialize with an unknown solver gives',      &
+    &  ' status ', I0 )" ) info%status
+     STOP 1
+   END IF
+   CALL QP_terminate( data, control, info )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS

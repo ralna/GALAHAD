@@ -154,24 +154,14 @@ for solver in solvers:
       print(" %s %s: the two solves disagree FAILED" % (solver, name))
       failures += 1
 
-# an unknown solver is reported, with status -26, when the problem is solved
+# an unknown solver is rejected when the package is initialized
 
-import warnings
-options = qp.initialize('unknown')
-options['print_level'] = 0
-qp.load(n, m, 'coordinate', H_ne, H_row, H_col, None,
-        'coordinate', A_ne, A_row, A_col, None, options)
-with warnings.catch_warnings():
-  warnings.simplefilter('ignore', RuntimeWarning)
-  qp.solve_qp(n, m, f, g, H_ne, H_val, A_ne, A_val, c_l, c_u, x_l, x_u,
-              np.zeros(n), np.zeros(m), np.zeros(n))
-inform = qp.information()
-qp.terminate()
-if inform['status'] == -26:
-  print(" unknown solver: status -26")
-else:
-  print(" unknown solver: status = %d FAILED" % inform['status'])
+try:
+  qp.initialize('unknown')
+  print(" unknown solver: not rejected FAILED")
   failures += 1
+except ValueError:
+  print(" unknown solver: rejected")
 
 print('** qp failures:', failures)
 if failures > 0:
