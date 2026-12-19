@@ -11,6 +11,31 @@
 #include <quadmath.h>
 #endif
 
+// Compare each solve's exit status and value with the expected ones, so
+// that the test fails on a wrong result and not only on a crash
+static const double reference[] = {
+    -4.310102822, -4.310102822, -4.310102822, -1.868427125,
+    -4.145225673, -4.145225673, -4.145225673, -0.7217928305,
+    -4.387521095, -4.387521095, -4.387521095, -0.5188421298,
+    -4.11026092, -4.11026092, -4.11026092, -0.1606135407
+};
+static int checks = 0;
+static int failures = 0;
+static void check(ipc_ status, double value){
+    double ref = reference[checks];
+    if (status != 0) {
+        printf(" check %d: exit status %" d_ipc_ ", expected 0\n",
+               checks + 1, status);
+        failures++;
+    } else if (!isnan(ref) &&
+               fabs(value - ref) > 1.0e-3 * fmax(1.0, fabs(ref))) {
+        printf(" check %d: value %.6e, expected %.6e\n",
+               checks + 1, value, ref);
+        failures++;
+    }
+    checks++;
+}
+
 int main(void) {
 
     // Derived types
@@ -226,6 +251,7 @@ int main(void) {
               }
 
           rqs_information( &data, &inform, &status );
+          check(inform.status, (double) inform.obj);
 #ifdef REAL_128
 // interim replacement for quad output: $GALAHAD/include/galahad_pquad_rqs.h
 #include "galahad_pquad_rqs.h"
@@ -241,5 +267,10 @@ int main(void) {
        }
      }
    }
+    if (failures > 0) {
+        printf(" %d of %d checks failed\n", failures, checks);
+        return 1;
+    }
+    return 0;
 }
 
