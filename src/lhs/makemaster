@@ -18,7 +18,7 @@ PACKAGE = LHS
 
 #  auxiliary packages that current package depends on (prepend with make_)
 
-DEPENDENCIES = make_dummy make_specfile make_zd11 make_smt \
+DEPENDENCIES = make_dummy make_specfile make_zd11 make_smt make_rand \
                make_space make_norms
 
 #  other packages that depend on package

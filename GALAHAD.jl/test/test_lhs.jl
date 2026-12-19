@@ -22,8 +22,11 @@ function test_lhs(::Type{T}, ::Type{INT}) where {T,INT}
   X = zeros(INT, n_dimen, n_points)  # points
   seed = Ref{INT}()
 
-  # Set a random seed
+  # Get a time-dependent seed, but use a fixed one so that the test is
+  # repeatable
   lhs_get_seed(T, INT, seed)
+  @test seed[] >= 1
+  seed[] = 1
 
   # Generate points
   lhs_ihs(T, INT, n_dimen, n_points, seed, X, control, inform, data)
