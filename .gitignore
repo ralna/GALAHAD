@@ -19,3 +19,4 @@ GALAHAD.jl/gen/Manifest.toml
 
 # Documentation site built by mkdocs (.github/workflows/docs.yml)
 /site/
+docs-site/hooks/__pycache__/
