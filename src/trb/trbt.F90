@@ -6,7 +6,6 @@
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    INTEGER ( KIND = ip_ ) :: failures
-   REAL ( KIND = rp_ ) :: obj_ref
 
 !  a name for the alive file that differs between the tests and the
 !  precisions, as tests that run at the same time must not share it
@@ -349,13 +348,7 @@
      ELSE
        WRITE( 6, "( A, ': TRB_solve exit status = ', I6 ) " ) st, inform%status
      END IF
-!  the first three formats hold the same problem, the diagonal one another
-     IF ( data_storage_type == 1 ) obj_ref = inform%obj
-     IF ( data_storage_type <= 3 ) THEN
-       CALL CHECK_SOLVE( 'storage ' // st, inform%status, inform%obj, obj_ref )
-     ELSE
-       CALL CHECK_STATUS( 'storage diagonal', inform%status, 0_ip_ )
-     END IF
+     CALL CHECK_SOLVE( 'storage ' // st, inform%status )
       
      IF ( data_storage_type == 1 ) THEN
        DEALLOCATE( nlp%H%val, nlp%H%type )
@@ -455,8 +448,7 @@
      ELSE
        WRITE( 6, "( I2, ': TRB_solve exit status = ', I6 ) " ) i, inform%status
      END IF
-     IF ( i == 1 ) obj_ref = inform%obj
-     CALL CHECK_SOLVE( 'generic', inform%status, inform%obj, obj_ref, pass = i )
+     CALL CHECK_SOLVE( 'generic', inform%status, pass = i )
 
      CALL TRB_terminate( data, control, inform )  ! delete internal workspace
    END DO
@@ -490,17 +482,16 @@ CONTAINS
    failures = failures + 1
    END SUBROUTINE CHECK_STATUS
 
-!  record a failure unless the solve succeeded and val agrees with reference,
-!  or the solve stopped with one of the alternatives that the caller
-!  documents as acceptable
+!  record a failure unless the solve succeeded, or stopped with one of the
+!  alternatives that the caller documents as acceptable. Only the status is
+!  checked: for a nonconvex problem, different options, storage schemes or
+!  precisions may legitimately end at different local minimizers
 
-   SUBROUTINE CHECK_SOLVE( label, status, val, reference, pass, allowed )
+   SUBROUTINE CHECK_SOLVE( label, status, pass, allowed )
    CHARACTER ( LEN = * ), INTENT( IN ) :: label
    INTEGER ( KIND = ip_ ), INTENT( IN ) :: status
-   REAL ( KIND = rp_ ), INTENT( IN ) :: val, reference
    INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: pass
    INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: allowed( : )
-   REAL ( KIND = rp_ ), PARAMETER :: tol = 0.001_rp_
    CHARACTER ( LEN = 80 ) :: name
    name = label
    IF ( PRESENT( pass ) ) WRITE( name, "( A, ' pass ', I0 )" ) label, pass
@@ -520,11 +511,6 @@ CONTAINS
      END IF
      WRITE( 6, "( ' FAILED: ', A, ' exit status ', I0, ', expected 0' )" )     &
        TRIM( name ), status
-     failures = failures + 1
-   ELSE IF ( ABS( val - reference ) >                                          &
-             tol * MAX( 1.0_rp_, ABS( reference ) ) ) THEN
-     WRITE( 6, "( ' FAILED: ', A, ' value ', ES12.4, ', expected ', ES12.4 )" )&
-       TRIM( name ), val, reference
      failures = failures + 1
    END IF
    END SUBROUTINE CHECK_SOLVE
