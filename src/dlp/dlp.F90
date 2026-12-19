@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 11:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 14:34 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -2548,7 +2549,9 @@
 !-*-*-*-   D L P _ P O U N C E _ A L L O C A T E   S U B R O U T I N E   -*-*-*-
 
       SUBROUTINE DLP_pounce_allocate( pounce_data, alloc_status )
+#if !defined( __GNUC__ ) || __GNUC__ >= 12
 !GCC$ ATTRIBUTES NOINLINE :: DLP_pounce_allocate
+#endif
 
 !  Allocate pounce_data as a DLP_pounce_data_type. gfortran builds a default-
 !  initialized copy of the type on the stack to do so, and this is kept in a

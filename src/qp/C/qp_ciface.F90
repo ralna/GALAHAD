@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 08:47 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 14:34 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -358,7 +359,9 @@
 !  allocate a Fortran full-data type
 
     SUBROUTINE allocate_full_data( fdata, alloc_stat )
+#if !defined( __GNUC__ ) || __GNUC__ >= 12
 !GCC$ ATTRIBUTES NOINLINE :: allocate_full_data
+#endif
     TYPE ( f_qp_full_data_type ), POINTER :: fdata
     INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
     ALLOCATE( fdata, STAT = alloc_stat )
@@ -368,7 +371,9 @@
 !  allocate a Fortran control type
 
     SUBROUTINE allocate_control( fcontrol, alloc_stat )
+#if !defined( __GNUC__ ) || __GNUC__ >= 12
 !GCC$ ATTRIBUTES NOINLINE :: allocate_control
+#endif
     TYPE ( f_qp_control_type ), ALLOCATABLE :: fcontrol
     INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
     ALLOCATE( fcontrol, STAT = alloc_stat )
@@ -378,7 +383,9 @@
 !  allocate a Fortran inform type
 
     SUBROUTINE allocate_inform( finform, alloc_stat )
+#if !defined( __GNUC__ ) || __GNUC__ >= 12
 !GCC$ ATTRIBUTES NOINLINE :: allocate_inform
+#endif
     TYPE ( f_qp_inform_type ), ALLOCATABLE :: finform
     INTEGER ( KIND = ipc_ ), INTENT( OUT ) :: alloc_stat
     ALLOCATE( finform, STAT = alloc_stat )
