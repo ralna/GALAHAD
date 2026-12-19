@@ -64,6 +64,8 @@ jobs:
           echo "GALAHAD=$GITHUB_WORKSPACE" >> $GITHUB_ENV
           # the runner image, part of the key of the third-party library cache
           echo "RUNNER_IMAGE=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> $GITHUB_ENV
+          # the same folder as $DEPS, without "..", which actions/cache refuses
+          echo "DEPS_ROOT=$(cd "$GITHUB_WORKSPACE/.." && pwd)" >> $GITHUB_ENV
           echo "DEPS=$GITHUB_WORKSPACE/.." >> $GITHUB_ENV
           echo "CUTEST=$GITHUB_WORKSPACE/../CUTEst" >> $GITHUB_ENV
           if [[ "${{ inputs.os }}" == "ubuntu-24.04-arm" ]]; then
@@ -202,8 +204,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: |
-            ${{ github.workspace }}/../deps
-            ${{ github.workspace }}/../CUTEst
+            ${{ env.DEPS_ROOT }}/deps
+            ${{ env.DEPS_ROOT }}/CUTEst
           key: deps-${{ inputs.os }}-${{ runner.arch }}-${{ inputs.compiler }}-v${{ inputs.version }}-int${{ inputs.int }}-${{ env.RUNNER_IMAGE }}-${{ hashFiles('.github/workflows/meson_build.yml') }}
 
       # SIFDecode installs sifdecoder into $CUTEST/bin, which the meson tests of
@@ -546,8 +548,8 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: |
-            ${{ github.workspace }}/../deps
-            ${{ github.workspace }}/../CUTEst
+            ${{ env.DEPS_ROOT }}/deps
+            ${{ env.DEPS_ROOT }}/CUTEst
           key: ${{ steps.deps-cache.outputs.cache-primary-key }}
 
       - name: Setup GALAHAD
