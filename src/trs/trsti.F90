@@ -50,6 +50,7 @@
    REAL ( KIND = rp_ ), DIMENSION( n ) :: G, H_s, X_ref
    REAL ( KIND = rp_ ), DIMENSION( m ) :: Y, Y_ref
    INTEGER ( KIND = ip_ ) :: interior_status, interior_failures
+   INTEGER ( KIND = ip_ ) :: diagonal_failures
    REAL ( KIND = rp_ ) :: interior_tol
    REAL ( KIND = rp_ ), DIMENSION( n ) :: X_interior
 
@@ -112,6 +113,8 @@
 !  =====================================
 
    WRITE( 6, "( /, ' ==== basic tests of storage formats ===== ', / )" )
+
+   diagonal_failures = 0
 
     DO a_is = 0, 1
      use_a = a_is == 1  ! add a linear constraint?
@@ -219,10 +222,26 @@
          WRITE( 6, "( ' format ', A1, A2, ':',                                 &
         &  ' TRS_solve_problem exit status = ', I4, ', f = ', f0.2 )" )        &
           st, ma, status, inform%obj
+
+!  with H = diag(1,0,2) and M = diag(1,2,1) the solution is known: it is
+!  x = (0,-1/sqrt(2),0) on the trust-region boundary, with objective
+!  f - sqrt(2). This used to fail (wrong x and f, but status 0; issue #826)
+
+         IF ( storage_type == 4 .AND. use_m .AND. .NOT. use_a ) THEN
+           IF ( status /= 0 .OR.                                               &
+                ABS( inform%obj - ( f - SQRT( two ) ) ) >                      &
+                  EPSILON( one ) ** 0.33_rp_ .OR.                              &
+                ABS( X( 2 ) + one / SQRT( two ) ) >                            &
+                  EPSILON( one ) ** 0.33_rp_ ) THEN
+             WRITE( 6, "( ' diagonal H and M: wrong solution' )" )
+             diagonal_failures = diagonal_failures + 1
+           END IF
+         END IF
        END DO
      END DO
      CALL TRS_terminate( data, control, inform ) !  delete internal workspace
    END DO
+   IF ( diagonal_failures > 0 ) STOP 1
 
 !  =============================================================
 !  tests of scaled-identity, identity and zero H and identity M
