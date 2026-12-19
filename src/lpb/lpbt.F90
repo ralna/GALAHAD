@@ -1,9 +1,15 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-06 AT 17:50 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 13:01 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPB_EXAMPLE
    USE GALAHAD_KINDS_precision
    USE GALAHAD_LPB_precision
    USE GALAHAD_QPT_precision, ONLY: QPT_put_A
+   USE GALAHAD_PRESOLVE_precision, ONLY: PRESOLVE_control_type,                &
+                                         PRESOLVE_inform_type,                 &
+                                         PRESOLVE_data_type,                   &
+                                         PRESOLVE_initialize, PRESOLVE_apply,  &
+                                         PRESOLVE_restore, PRESOLVE_terminate
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
@@ -698,6 +704,7 @@
 !  crossover after an exchange of a basic variable and a constraint
 
    CALL CROSSOVER_EXCHANGE_TEST( )
+   CALL CROSSOVER_PRESOLVE_TEST( )
 
 !  storage formats in the import routine
 
@@ -945,6 +952,119 @@
 !  End of subroutine CROSSOVER_EXCHANGE_TEST
 
      END SUBROUTINE CROSSOVER_EXCHANGE_TEST
+
+!-*-   C R O S S O V E R _ P R E S O L V E _ T E S T   S U B R O U T I N E   -*-
+
+     SUBROUTINE CROSSOVER_PRESOLVE_TEST( )
+
+!  Solve a small LP, after it has been presolved, with crossover and with
+!  the status arrays present. The crossover then tries to remove a
+!  constraint that entered the basis in an earlier exchange, and so is a
+!  row of the Schur complement rather than of K. CRO once built the column
+!  for this with a row index beyond the end of K, and read and wrote
+!  beyond the end of an array (detected by AddressSanitizer, and corrupting
+!  the heap enough to abort in single precision); the crossover now stops
+!  safely, and LPB returns its interior-point solution. The problem is
+
+!    minimize x_1 - x_2 + x_3
+!    subject to 1 <= 2 x_1 + x_2 <= 4, x_2 + x_3 >= 2,
+!               -1 <= x_1 <= 1, -10 <= x_2 <= 10, -10 <= x_3 <= 2,
+
+!  whose solution has objective value -11
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     REAL ( KIND = rp_ ), PARAMETER :: infty_p = 10.0_rp_ ** 20
+     INTEGER ( KIND = ip_ ) :: stat
+     INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_p
+     INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_p
+     TYPE ( QPT_problem_type ) :: pp
+     TYPE ( LPB_data_type ), SAVE :: datap
+     TYPE ( LPB_control_type ) :: controlp
+     TYPE ( LPB_inform_type ) :: informp
+     TYPE ( PRESOLVE_control_type ) :: pcontrol
+     TYPE ( PRESOLVE_inform_type ) :: pinform
+     TYPE ( PRESOLVE_data_type ) :: pdata
+
+     WRITE( 6, "( /, ' crossover after presolve test', / )" )
+     pp%n = n ; pp%m = m ; pp%f = 0.0_rp_
+     pp%gradient_kind = 2 ; pp%Hessian_kind = 0
+     ALLOCATE( pp%G( n ), pp%X_l( n ), pp%X_u( n ), pp%C( m ), pp%C_l( m ),    &
+               pp%C_u( m ), pp%X( n ), pp%Y( m ), pp%Z( n ),                   &
+               pp%X_status( n ), pp%C_status( m ), pp%Z_l( n ), pp%Z_u( n ),   &
+               pp%Y_l( m ), pp%Y_u( m ) )
+     pp%G = (/ 1.0_rp_, - 1.0_rp_, 1.0_rp_ /)
+     pp%X_l = (/ - 1.0_rp_, - 10.0_rp_, - 10.0_rp_ /)
+     pp%X_u = (/ 1.0_rp_, 10.0_rp_, 2.0_rp_ /)
+     pp%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pp%C_u = (/ 4.0_rp_, infty_p /)
+     CALL SMT_put( pp%A%type, 'COORDINATE', stat ) ; pp%A%ne = 4
+     ALLOCATE( pp%A%row( 4 ), pp%A%col( 4 ), pp%A%val( 4 ) )
+     pp%A%row = (/ 1, 1, 2, 2 /) ; pp%A%col = (/ 1, 2, 2, 3 /)
+     pp%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+     CALL SMT_put( pp%H%type, 'ZERO', stat ) ; pp%H%ne = 0
+     pp%X = 0.0_rp_ ; pp%Y = 0.0_rp_ ; pp%Z = 0.0_rp_
+     pp%X_status = 1 ; pp%C_status = 1
+     pp%Z_l = - infty_p ; pp%Z_u = infty_p
+     pp%Y_l = - infty_p ; pp%Y_u = infty_p
+
+!  presolve the problem
+
+     CALL PRESOLVE_initialize( pcontrol, pinform, pdata )
+     pcontrol%infinity = infty_p
+     pcontrol%get_q = .TRUE. ; pcontrol%get_f = .TRUE.
+     pcontrol%get_g = .TRUE. ; pcontrol%get_H = .TRUE.
+     pcontrol%get_A = .TRUE. ; pcontrol%get_x = .TRUE.
+     pcontrol%get_x_bounds = .TRUE. ; pcontrol%get_z = .TRUE.
+     pcontrol%get_z_bounds = .TRUE. ; pcontrol%get_c = .TRUE.
+     pcontrol%get_c_bounds = .TRUE. ; pcontrol%get_y = .TRUE.
+     pcontrol%get_y_bounds = .TRUE.
+     CALL PRESOLVE_apply( pp, pcontrol, pinform, pdata )
+     IF ( pinform%status /= 0 ) THEN
+       WRITE( 6, "( ' PRESOLVE_apply status ', I0, ' FAILED' )" )              &
+         pinform%status
+       STOP 1
+     END IF
+
+!  solve the presolved problem with crossover, and the status arrays
+
+     CALL LPB_initialize( datap, controlp, informp )
+     CALL WHICH_sls( controlp )
+     controlp%infinity = infty_p
+     controlp%crossover = .TRUE.
+     pp%new_problem_structure = .TRUE.
+     CALL LPB_solve( pp, datap, controlp, informp, C_stat_p( : pp%m ),         &
+                     X_stat_p( : pp%n ) )
+     IF ( informp%status == GALAHAD_error_unknown_solver .OR.                  &
+          informp%status == GALAHAD_unavailable_option ) THEN
+       WRITE( 6, "( ' LPB status ', I0, ' skipped' )" ) informp%status
+     ELSE IF ( informp%status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( ' LPB status ', I0, ' FAILED' )" ) informp%status
+       STOP 1
+     ELSE IF ( ABS( informp%obj + 11.0_rp_ ) >                                 &
+               11.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.25_rp_ ) THEN
+       WRITE( 6, "( ' objective ', ES12.4, ' FAILED' )" ) informp%obj
+       STOP 1
+     ELSE
+       WRITE( 6, "( ' objective ', F6.1, ' correct' )" ) informp%obj
+     END IF
+     CALL LPB_terminate( datap, controlp, informp )
+
+!  restore the problem, and tidy up
+
+     CALL PRESOLVE_restore( pp, pcontrol, pinform, pdata )
+     CALL PRESOLVE_terminate( pcontrol, pinform, pdata )
+     DEALLOCATE( pp%G, pp%X_l, pp%X_u, pp%C, pp%C_l, pp%C_u, pp%X, pp%Y,       &
+                 pp%Z, pp%X_status, pp%C_status, pp%Z_l, pp%Z_u, pp%Y_l,       &
+                 pp%Y_u, STAT = stat )
+     DEALLOCATE( pp%A%type, pp%A%row, pp%A%col, pp%A%val, pp%H%type,           &
+                 STAT = stat )
+     IF ( ALLOCATED( pp%A%ptr ) ) DEALLOCATE( pp%A%ptr, STAT = stat )
+     RETURN
+
+!  End of subroutine CROSSOVER_PRESOLVE_TEST
+
+     END SUBROUTINE CROSSOVER_PRESOLVE_TEST
 
 !-*-*-*-   I M P O R T _ F O R M A T _ T E S T S   S U B R O U T I N E   -*-*-*-
 

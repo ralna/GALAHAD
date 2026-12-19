@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 13:01 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -455,7 +456,7 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: error = 1
       INTEGER ( KIND = ip_ ), PARAMETER :: out = error + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: print_level = out + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: max_schur_complement &
+      INTEGER ( KIND = ip_ ), PARAMETER :: max_schur_complement                &
                                              = print_level + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: infinity = max_schur_complement + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: feasibility_tolerance = infinity + 1
@@ -2398,6 +2399,7 @@
 !       write(6,*) ' C_inorder ',  data%C_inorder
         all_basic = all_basic + 1
         data%BASIS( all_basic ) = 0
+        row_out = 0
         IF ( outgoing < 0 ) THEN
           IF ( data%C_inorder( - outgoing ) > 0 ) THEN
             data%BASIS( data%C_inorder( - outgoing ) )  = 0
@@ -2542,6 +2544,17 @@
 !  corresponding to the outgoing basic in row row_out. Set up the column ( 0 )
 !                                                                        ( 1 )
 
+!  the outgoing basic must be a row of K. A constraint that entered the
+!  basis in an earlier exchange is instead a row of the Schur complement,
+!  and cannot be removed in this way; the crossover then stops, as it
+!  would otherwise do after a failure in the update of the factorization
+
+        IF ( row_out < 1 .OR. row_out > data%SCU_matrix%n ) THEN
+          IF ( printi ) WRITE( out, "( A, ' Error: outgoing basic ', I0,       &
+         &  ' is not a row of K' )" ) prefix, outgoing
+          inform%status = GALAHAD_error_factorization ; GO TO 900
+        END IF
+
         j = data%SCU_matrix%BD_col_start( data%SCU_matrix%m + 1 )
         data%SCU_matrix%BD_row( j ) = row_out
 !write(6,*) ' row_out ', row_out, data%SCU_matrix%n + data%SCU_matrix%m
@@ -2679,6 +2692,17 @@
 !  corresponding to the outgoing basic in row row_out. Set up the
 !  outgoing column ( 0 )
 !                  ( 1 )
+
+!  the outgoing basic must be a row of K. A constraint that entered the
+!  basis in an earlier exchange is instead a row of the Schur complement,
+!  and cannot be removed in this way; the crossover then stops, as it
+!  would otherwise do after a failure in the update of the factorization
+
+        IF ( row_out < 1 .OR. row_out > data%SCU_matrix%n ) THEN
+          IF ( printi ) WRITE( out, "( A, ' Error: outgoing basic ', I0,       &
+         &  ' is not a row of K' )" ) prefix, outgoing
+          inform%status = GALAHAD_error_factorization ; GO TO 900
+        END IF
 
         j = data%SCU_matrix%BD_col_start( data%SCU_matrix%m + 1 )
         data%SCU_matrix%BD_row( j ) = row_out
