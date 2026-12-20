@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 13:01 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 07:29 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPB_EXAMPLE
@@ -963,8 +963,9 @@
 !  row of the Schur complement rather than of K. CRO once built the column
 !  for this with a row index beyond the end of K, and read and wrote
 !  beyond the end of an array (detected by AddressSanitizer, and corrupting
-!  the heap enough to abort in single precision); the crossover now stops
-!  safely, and LPB returns its interior-point solution. The problem is
+!  the heap enough to abort in single precision); it then stopped the
+!  crossover safely instead, and now refactorizes K for the current basis
+!  and completes the crossover, which must succeed. The problem is
 
 !    minimize x_1 - x_2 + x_3
 !    subject to 1 <= 2 x_1 + x_2 <= 4, x_2 + x_3 >= 2,
@@ -1044,6 +1045,10 @@
      ELSE IF ( ABS( informp%obj + 11.0_rp_ ) >                                 &
                11.0_rp_ * EPSILON( 1.0_rp_ ) ** 0.25_rp_ ) THEN
        WRITE( 6, "( ' objective ', ES12.4, ' FAILED' )" ) informp%obj
+       STOP 1
+     ELSE IF ( informp%CRO_inform%status /= GALAHAD_ok ) THEN
+       WRITE( 6, "( ' crossover status ', I0, ' FAILED' )" )                   &
+         informp%CRO_inform%status
        STOP 1
      ELSE
        WRITE( 6, "( ' objective ', F6.1, ' correct' )" ) informp%obj
