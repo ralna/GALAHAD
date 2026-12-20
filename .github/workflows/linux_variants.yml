@@ -8,9 +8,11 @@ on:
 
 # Cancel the runs for a pull request that are superseded by a newer push to
 # it (runs for pushes to master are never cancelled: each has its own group)
+# One run per pull request or branch: a newer push cancels the run of an older
+# one, on master too. Tag builds (releases) are never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 # gcc 15 builds on Linux, without third-party solvers, that differ only in
 # their Meson options and in what is run around the build:
