@@ -502,6 +502,7 @@ subdir('src/llsr')
 subdir('src/llst')
 subdir('src/lms')
 subdir('src/lmt')
+subdir('src/lp')
 subdir('src/lpa')
 subdir('src/lpb')
 subdir('src/lpqp')
@@ -794,6 +795,7 @@ if build_binaries
                          ['dqp', 'QPBAND', 'RUNDQP', '0'],
                          ['l1qp', 'QPBAND', 'RUNL1QP', '0'],
                          ['lpa', 'LPBAND', 'RUNLPA', '0,-29'],
+                         ['lp', 'LPBAND', 'RUNLP', '0'],
                          ['lpb', 'LPBAND', 'RUNLPB', '0'],
                          ['qp', 'QPBAND', 'RUNQP', '0'],
                          ['qpa', 'QPBAND', 'RUNQPA', '0'],
@@ -828,6 +830,7 @@ if build_binaries
                        ['lancelot_steering', 'L_ALLINITC', 'RUNLANCELOT', ''],
                        ['lls', 'AQP', 'RUNLLS', '0'],
                        ['lpa', 'LPBAND', 'RUNLPA', '0,-29'],
+                       ['lp', 'LPBAND', 'RUNLP', '0'],
                        ['lpb', 'LPBAND', 'RUNLPB', '0'],
                        ['lpqp', 'AQP', '', ''],
                        ['lsrt', 'ALLINITU', 'RUNLSRT', ''],

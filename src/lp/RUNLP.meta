@@ -1,0 +1,39 @@
+MAIN
+! write-problem-data                                no
+! problem-data-file-name                            LP.data
+! problem-data-file-device                          26
+! print-full-solution                               no
+! write-solution                                    no
+! solution-file-name                                LPSOL.d
+! solution-file-device                              62
+! write-result-summary                              no
+! result-summary-file-name                          LPRES.d
+! result-summary-file-device                        47
+! linear-programming-solver                         default
+! perturb-bounds-by                                 0.0
+
+INCLUDE LP
+
+INCLUDE LPA
+
+INCLUDE LPB
+
+INCLUDE DLP
+
+INCLUDE SBLS
+
+INCLUDE SLS
+
+INCLUDE ULS
+
+INCLUDE GLTR
+
+INCLUDE FDC
+
+INCLUDE ROOTS
+
+INCLUDE CRO
+
+INCLUDE SCALE
+
+INCLUDE PRESOLVE
