@@ -36,9 +36,13 @@ concurrency:
 #              the Fortran packages.
 #
 # warnings:    all three precisions, the tests and the C interfaces, built
-#              with warnings on (warning_level=2, i.e. -Wall -Wextra) and with
-#              optimisation (which the uninitialised-variable analysis
-#              needs). Only the warnings listed below are errors: each of them
+#              with warnings on (warning_level=2, i.e. -Wall -Wextra). The C
+#              code is optimised (-O2), which its uninitialised-variable and
+#              array-bounds analyses need; the Fortran code is not, as all the
+#              Fortran warnings that are errors are found without
+#              optimisation, and optimising the large modules made the build
+#              about ten times slower. The Int64 build only runs for pushes
+#              to master. Only the warnings listed below are errors: each of them
 #              has no occurrence in the code today, so a pull request that
 #              adds one fails. The other warnings are reported but do not
 #              fail the build; once a kind of warning has been cleared from
@@ -52,6 +56,10 @@ jobs:
   variant:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    # a variant marked push_only is only built for pushes to master; for pull
+    # requests its job does nothing beyond the set-up steps
+    env:
+      RUN_VARIANT: ${{ !matrix.push_only || github.event_name == 'push' }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,19 +92,20 @@ jobs:
             artifact: warnings-int32
             test: false
             meson_args: >-
-              -Dlibblas= -Dliblapack= -Doptimization=2
+              -Dlibblas= -Dliblapack=
               -Dint64=false -Dquadruple=true -Dtests=true -Dciface=true
               -Dwarning_level=2
-              -Dc_args="$WERROR_C"
+              -Dc_args="-O2 $WERROR_C"
               -Dfortran_args="$WERROR_FORTRAN"
           - name: Warnings/Int64
             artifact: warnings-int64
             test: false
+            push_only: true
             meson_args: >-
-              -Dlibblas= -Dliblapack= -Doptimization=2
+              -Dlibblas= -Dliblapack=
               -Dint64=true -Dquadruple=true -Dtests=true -Dciface=true
               -Dwarning_level=2
-              -Dc_args="$WERROR_C"
+              -Dc_args="-O2 $WERROR_C"
               -Dfortran_args="$WERROR_FORTRAN"
           - name: Coverage
             artifact: coverage
@@ -189,10 +198,12 @@ jobs:
         echo "$CUTEST/bin" >> "$GITHUB_PATH"
 
     - name: Setup
+      if: env.RUN_VARIANT == 'true'
       run: |
         meson setup builddir --buildtype=debug ${{ matrix.meson_args }}
 
     - name: Compilation
+      if: env.RUN_VARIANT == 'true'
       shell: bash
       run: |
         set -o pipefail
@@ -201,7 +212,7 @@ jobs:
     # list the warnings that remain, by kind, so that it is easy to see which
     # one to clear (and add to the error list) next
     - name: Summarise the warnings
-      if: ${{ !cancelled() && startsWith(matrix.artifact, 'warnings') }}
+      if: ${{ !cancelled() && env.RUN_VARIANT == 'true' && startsWith(matrix.artifact, 'warnings') }}
       shell: bash
       run: |
         {
