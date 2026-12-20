@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 10:16 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -35,6 +36,7 @@
    EXTERNAL :: RUNDLP_QPLIB_precision
    EXTERNAL :: RUNDQP_QPLIB_precision
    EXTERNAL :: RUNL1QP_QPLIB_precision
+   EXTERNAL :: RUNLP_QPLIB_precision
    EXTERNAL :: RUNLPA_QPLIB_precision
    EXTERNAL :: RUNLPB_QPLIB_precision
    EXTERNAL :: RUNQP_QPLIB_precision
@@ -49,14 +51,14 @@
 
 !  the packages that the driver knows, which must match the CASEs below
 
-   CHARACTER ( LEN = 4 ), PARAMETER, DIMENSION( 13 ) :: packages = [          &
-     CHARACTER ( LEN = 4 ) :: 'bqp', 'bqpb', 'cdqp', 'cqp', 'dlp', 'dqp',     &
-     'l1qp', 'lpa', 'lpb', 'qp', 'qpa', 'qpb', 'qpc' ]
+   CHARACTER ( LEN = 4 ), PARAMETER, DIMENSION( 14 ) :: packages = [           &
+     CHARACTER ( LEN = 4 ) :: 'bqp', 'bqpb', 'cdqp', 'cqp', 'dlp', 'dqp',      &
+     'l1qp', 'lp', 'lpa', 'lpb', 'qp', 'qpa', 'qpb', 'qpc' ]
 
 !  read the command-line arguments
 
    IF ( COMMAND_ARGUMENT_COUNT( ) < 1 ) THEN
-     WRITE( errout, "( ' usage: run_qplib_<precision> package',               &
+     WRITE( errout, "( ' usage: run_qplib_<precision> package',                &
     &                  ' [problem.qplib]' )" )
      CALL WRITE_PACKAGES( )
      STOP 1
@@ -70,7 +72,7 @@
 !  check the package name before anything else is done
 
    IF ( .NOT. ANY( packages == package ) ) THEN
-     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )             &
+     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )              &
        TRIM( package )
      CALL WRITE_PACKAGES( )
      STOP 1
@@ -84,7 +86,7 @@
        WRITE( errout, "( ' ERROR: invalid path to the QPLIB file' )" )
        STOP 1
      END IF
-     OPEN( input, FILE = qplib, FORM = 'FORMATTED', STATUS = 'OLD',           &
+     OPEN( input, FILE = qplib, FORM = 'FORMATTED', STATUS = 'OLD',            &
            IOSTAT = iostat )
      IF ( iostat /= 0 ) THEN
        WRITE( errout, "( ' ERROR: could not open file ', A )" ) TRIM( qplib )
@@ -109,6 +111,8 @@
      CALL RUNDQP_QPLIB_precision( )
    CASE ( 'l1qp' )
      CALL RUNL1QP_QPLIB_precision( )
+   CASE ( 'lp' )
+     CALL RUNLP_QPLIB_precision( )
    CASE ( 'lpa' )
      CALL RUNLPA_QPLIB_precision( )
    CASE ( 'lpb' )
@@ -122,7 +126,7 @@
    CASE ( 'qpc' )
      CALL RUNQPC_QPLIB_precision( )
    CASE DEFAULT
-     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )             &
+     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )              &
        TRIM( package )
      STOP 1
    END SELECT

@@ -61,6 +61,7 @@ llst             | ok     | trust-region regularized linear least-squares via sb
 lms              | ok     | limited-memory Hessian approximation
 lmsc             | alpha  | limited-memory Hessian approximation with constraints
 lmt              | ok     | derived type for limited-memory Hessian approximation
+lp               | beta   | LP, generic interface
 lpqp             | beta   | convert QP to l_1 QP
 lsqp             | old    | LP/separable QP, interior-point
 lsrt             | ok     | regularized linear least-squares via Lanczos

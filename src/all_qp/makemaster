@@ -22,7 +22,7 @@ DEPENDENCIES = make_qpd_deps make_qpd make_lls make_lsp make_mi28 \
                make_osqp make_qpalm make_qpoases make_clarabel make_scs \
                make_qp make_clls make_bllsb \
                make_slls make_sllsb make_bqp make_bqpb \
-               make_la04 make_lpa make_lpb make_icfs \
+               make_la04 make_lpa make_lpb make_lp make_icfs \
                make_lancelot_psls make_psls make_pdqp
 
 #  auxiliary packages that the C interface to the current package depends
@@ -74,7 +74,8 @@ CUTESTDEPS = $(CUTEST_TESTS) $(TESTDEPS) \
              make_qpc_cutest make_blls_cutest make_bqp_cutest \
              make_bqpb_cutest make_cqp_cutest make_dqp_cutest \
              make_cdqp_cutest make_qp_cutest make_dlp_cutest \
-             make_lpa_cutest make_lpb_cutest make_lls_cutest \
+             make_lpa_cutest make_lpb_cutest make_lp_cutest \
+             make_lls_cutest \
              make_clls_cutest make_bllsb_cutest \
              make_slls_cutest make_sllsb_cutest \
              make_l1qp_cutest make_presolve_cutest
@@ -96,7 +97,7 @@ QPLIBDEPS = $(QPLIB_TESTS) $(TESTDEPS) \
             make_qpc_qplib make_bqp_qplib \
             make_bqpb_qplib make_cqp_qplib make_dqp_qplib \
             make_cdqp_qplib make_qp_qplib make_dlp_qplib \
-            make_lpa_qplib make_lpb_qplib make_l1qp_qplib
+            make_lpa_qplib make_lpb_qplib make_lp_qplib make_l1qp_qplib
 
 #  comprehensive tests to be performed (prepend with make_)
 
@@ -104,7 +105,7 @@ TEST = make_eqp_test make_qpa_test make_qpb_test \
        make_qpc_test make_blls_test make_bqp_test \
        make_bqpb_test make_cqp_test make_dqp_test \
        make_cdqp_test make_qp_test make_dlp_test \
-       make_lpa_test make_lpb_test make_clls_test \
+       make_lpa_test make_lpb_test make_lp_test make_clls_test \
        make_l1qp_test make_lsp_test make_rpd_test \
        make_slls_test make_sllsb_test
 
@@ -116,7 +117,7 @@ TESTS = make_eqp_tests make_qpa_tests make_qpb_tests \
         make_qpc_tests make_blls_tests make_bqp_tests \
         make_bqpb_tests make_cqp_tests make_dqp_tests \
         make_cdqp_tests make_qp_tests make_dlp_tests \
-        make_lpa_tests make_lpb_tests make_lls_tests \
+        make_lpa_tests make_lpb_tests make_lp_tests make_lls_tests \
         make_l1qp_tests make_slls_tests make_sllsb_tests
 
 #  test everything except CUTEst and QPLIB to be performed (prepend with make_)
@@ -125,7 +126,8 @@ TEST_FULL = make_eqp_test_full make_qpa_test_full make_qpb_test_full \
             make_qpc_test_full make_blls_test_full make_bqp_test_full \
             make_bqpb_test_full make_cqp_test_full make_dqp_test_full \
             make_cdqp_test_full make_qp_test_full make_dlp_test_full \
-            make_lpa_test_full make_lpb_test_full make_l1qp_test_full \
+            make_lpa_test_full make_lpb_test_full make_lp_test_full \
+            make_l1qp_test_full \
             make_clls_test_full make_slls_test_full make_sllsb_test_full
 #           make_lls_test_full
 
@@ -135,7 +137,8 @@ TEST_SPEC = make_eqp_test_spec make_qpa_test_spec make_qpb_test_spec \
        make_qpc_test_spec make_blls_test_spec make_bqp_test_spec \
        make_bqpb_test_spec make_cqp_test_spec make_dqp_test_spec \
        make_cdqp_test_spec make_qp_test_spec make_dlp_test_spec \
-       make_lpa_test_spec make_lpb_test_spec make_clls_test_spec \
+       make_lpa_test_spec make_lpb_test_spec make_lp_test_spec \
+       make_clls_test_spec \
        make_l1qp_test_spec  make_lsp_test_spec make_rpd_test_spec \
        make_slls_test_spec make_sllsb_test_spec
 #      make_lls_test_spec
@@ -444,6 +447,11 @@ make_lpb_cutest:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lpb_cutest_addon \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
 
+make_lp_cutest:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lp_cutest_addon \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
+
 make_presolve_cutest:
 	( cd $(GALAHAD)/src/presolve ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) presolve_cutest_addon \
@@ -678,6 +686,11 @@ make_lpb_qplib:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lpb_qplib_addon \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
 
+make_lp_qplib:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lp_qplib_addon \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
+
 make_qp_qplib:
 	( cd $(GALAHAD)/src/qp ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) qp_qplib_addon \
@@ -779,6 +792,11 @@ make_lpb_test:
 	( cd $(GALAHAD)/src/lpb ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
+
+make_lp_test:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
 
 make_lsp_test:
 	( cd $(GALAHAD)/src/lsp ; \
@@ -902,6 +920,11 @@ make_lpb_tests:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) tests \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
 
+make_lp_tests:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) tests \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
+
 make_pdqp_tests:
 	( cd $(GALAHAD)/src/pdqp ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) tests \
@@ -1019,6 +1042,11 @@ make_lpb_test_full:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_full \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
 
+make_lp_test_full:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_full \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
+
 make_qp_test_full:
 	( cd $(GALAHAD)/src/qp ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_full \
@@ -1130,6 +1158,11 @@ make_lpb_test_spec:
 	( cd $(GALAHAD)/src/lpb ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_spec \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lpb )
+
+make_lp_test_spec:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_spec \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
 
 make_lsp_test_spec:
 	( cd $(GALAHAD)/src/lsp ; \

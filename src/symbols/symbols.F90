@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 10:16 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -191,6 +192,12 @@
                               GALAHAD_error_cqp = - 66
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_dqp = - 67
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_lpa = - 100
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_lpb = - 101
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_dlp = - 102
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_mc61 = - 69
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
@@ -841,6 +848,18 @@
      CASE( GALAHAD_error_dqp )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   an error occured when calling DQP' )" )                      &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_lpa )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   an error occured when calling LPA' )" )                      &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_lpb )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   an error occured when calling LPB' )" )                      &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_dlp )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   an error occured when calling DLP' )" )                      &
          prefix, routine, prefix
      CASE( GALAHAD_error_mc61 )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &

@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 10:16 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -27,7 +28,7 @@
 
    PROGRAM RUN_SIF_precision
    USE GALAHAD_KINDS_precision
-   USE GALAHAD_CUTEST_precision, ONLY : GALAHAD_load_routines,                &
+   USE GALAHAD_CUTEST_precision, ONLY : GALAHAD_load_routines,                 &
                                         GALAHAD_unload_routines
    USE GALAHAD_USEARC_precision, ONLY : USE_ARC
    USE GALAHAD_USEBGO_precision, ONLY : USE_BGO
@@ -55,6 +56,7 @@
    USE GALAHAD_USELANCELOT_precision, ONLY : USE_LANCELOT
    USE GALAHAD_USELANCELOTST_precision, ONLY : USE_LANCELOTST
    USE GALAHAD_USELLS_precision, ONLY : USE_LLS
+   USE GALAHAD_USELP_precision, ONLY : USE_LP
    USE GALAHAD_USELPA_precision, ONLY : USE_LPA
    USE GALAHAD_USELPB_precision, ONLY : USE_LPB
    USE GALAHAD_USELPQP_precision, ONLY : USE_LPQP
@@ -97,19 +99,20 @@
 
 !  the packages that the driver knows, which must match the CASEs below
 
-   CHARACTER ( LEN = 17 ), PARAMETER, DIMENSION( 55 ) :: packages = [         &
-     CHARACTER ( LEN = 17 ) :: 'arc', 'bgo', 'blls', 'bllsb', 'bnls', 'bqp',  &
-     'bqpb', 'cdqp', 'clls', 'cqp', 'demo', 'dgo', 'dlp', 'dps', 'dqp',       &
-     'eqp', 'expo', 'fdh', 'filtrane', 'glrt', 'gltr', 'l1qp', 'l2rt',        &
-     'lancelot', 'lancelot_steering', 'lls', 'lpa', 'lpb', 'lpqp', 'lsrt',    &
-     'lstr', 'miqr', 'nls', 'nodend', 'nrek', 'presolve', 'qp', 'qpa',        &
-     'qpb', 'qpc', 'rqs', 'sbls', 'sha', 'sils', 'slls', 'sllsb', 'sls',      &
+   CHARACTER ( LEN = 17 ), PARAMETER, DIMENSION( 56 ) :: packages = [          &
+     CHARACTER ( LEN = 17 ) :: 'arc', 'bgo', 'blls', 'bllsb', 'bnls', 'bqp',   &
+     'bqpb', 'cdqp', 'clls', 'cqp', 'demo', 'dgo', 'dlp', 'dps', 'dqp',        &
+     'eqp', 'expo', 'fdh', 'filtrane', 'glrt', 'gltr', 'l1qp', 'l2rt',         &
+     'lancelot', 'lancelot_steering', 'lls', 'lp', 'lpa', 'lpb', 'lpqp',       &
+     'lsrt',                                                                   &
+     'lstr', 'miqr', 'nls', 'nodend', 'nrek', 'presolve', 'qp', 'qpa',         &
+     'qpb', 'qpc', 'rqs', 'sbls', 'sha', 'sils', 'slls', 'sllsb', 'sls',       &
      'snls', 'ssls', 'trb', 'trek', 'trs', 'tru', 'ugo', 'wcp' ]
 
 !  read the command-line arguments
 
    IF ( COMMAND_ARGUMENT_COUNT( ) < 2 ) THEN
-     WRITE( errout, "( ' usage: run_sif_<precision> package libsif',          &
+     WRITE( errout, "( ' usage: run_sif_<precision> package libsif',           &
     &                  ' [OUTSDIF.d]' )" )
      CALL WRITE_PACKAGES( )
      STOP 1
@@ -123,7 +126,7 @@
 !  check the package name before anything else is done
 
    IF ( .NOT. ANY( packages == package ) ) THEN
-     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )             &
+     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )              &
        TRIM( package )
      CALL WRITE_PACKAGES( )
      STOP 1
@@ -145,10 +148,10 @@
 !  load the CUTEst routines of the decoded problem and open its data file
 
    CALL GALAHAD_load_routines( TRIM( libsif ) // C_NULL_CHAR )
-   OPEN( input, FILE = prbdat, FORM = 'FORMATTED', STATUS = 'OLD',            &
+   OPEN( input, FILE = prbdat, FORM = 'FORMATTED', STATUS = 'OLD',             &
          IOSTAT = iostat )
    IF ( iostat /= 0 ) THEN
-     WRITE( errout, "( ' ERROR: could not open file ', A, ' on unit ', I0 )" )&
+     WRITE( errout, "( ' ERROR: could not open file ', A, ' on unit ', I0 )" ) &
        TRIM( prbdat ), input
      CALL GALAHAD_unload_routines( )
      STOP 1
@@ -210,6 +213,8 @@
      CALL USE_LANCELOTST( input )
    CASE ( 'lls' )
      CALL USE_LLS( input )
+   CASE ( 'lp' )
+     CALL USE_LP( input )
    CASE ( 'lpa' )
      CALL USE_LPA( input, close_input = .TRUE. )
    CASE ( 'lpb' )
@@ -269,7 +274,7 @@
    CASE ( 'wcp' )
      CALL USE_WCP( input )
    CASE DEFAULT
-     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )             &
+     WRITE( errout, "( ' ERROR: unknown GALAHAD package ', A )" )              &
        TRIM( package )
      CLOSE( input )
      CALL GALAHAD_unload_routines( )
