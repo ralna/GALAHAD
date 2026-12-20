@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
    USE GALAHAD_KINDS_precision
@@ -872,11 +873,16 @@
 
    CALL DEFAULT_TESTS( )
 
+!  check the treatment of the gradient, and that the problem is returned
+!  unchanged when an external solver fails after scaling
+
+   CALL GRADIENT_TESTS( )
+
 !  check that an unknown solver is rejected when QP is initialized
 
    CALL QP_initialize( 'unknown', data, control, info )
    IF ( info%status /= GALAHAD_error_unknown_solver ) THEN
-     WRITE( 6, "( ' FAILED: QP_initialize with an unknown solver gives',      &
+     WRITE( 6, "( ' FAILED: QP_initialize with an unknown solver gives',       &
     &  ' status ', I0 )" ) info%status
      STOP 1
    END IF
@@ -987,6 +993,146 @@
 !  End of subroutine NAME_TESTS
 
      END SUBROUTINE NAME_TESTS
+
+!-*-*-*-*-*-*-   G R A D I E N T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-
+
+     SUBROUTINE GRADIENT_TESTS( )
+
+!  Solve a small QP with CQP, with the linear term g given explicitly
+!  (%gradient_kind = 2), as zero (0) or as ones (1), with and without
+!  scaling. When %gradient_kind is 0 or 1, %G is not allocated, and must
+!  remain so, with %gradient_kind unchanged, on exit. Each solve must give
+!  the objective value and a dual infeasibility, ||H x + g - A^T y - z||,
+!  consistent with the solution of the same problem with %G given
+!  explicitly. Finally, solve the problem with the external solver OSQP
+!  after scaling. Whether or not OSQP is available, the problem data must
+!  be returned unscaled
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2
+     INTEGER ( KIND = ip_ ) :: gk, sc, s, failures
+     REAL ( KIND = rp_ ) :: tol
+     REAL ( KIND = rp_ ), DIMENSION( 0 : 2 ) :: obj_ref
+     REAL ( KIND = rp_ ), DIMENSION( n ) :: X_l_ref, X_u_ref
+     REAL ( KIND = rp_ ), DIMENSION( m ) :: C_l_ref, C_u_ref
+     TYPE ( QPT_problem_type ) :: pg
+     TYPE ( QP_data_type ), SAVE :: data_g
+     TYPE ( QP_control_type ), SAVE :: control_g
+     TYPE ( QP_inform_type ), SAVE :: inform_g
+
+     WRITE( 6, "( /, ' gradient tests', / )" )
+     failures = 0 ; tol = EPSILON( 1.0_rp_ ) ** 0.25
+     pg%n = n ; pg%m = m ; pg%f = 1.0_rp_
+     ALLOCATE( pg%X_l( n ), pg%X_u( n ), pg%C( m ), pg%C_l( m ), pg%C_u( m ),  &
+               pg%X( n ), pg%Y( m ), pg%Z( n ) )
+     pg%C_l = (/ 1.0_rp_, 2.0_rp_ /) ; pg%C_u = (/ 2.0_rp_, 2.0_rp_ /)
+     pg%X_l = (/ - 1.0_rp_, - infty, - infty /)
+     pg%X_u = (/ 1.0_rp_, infty, 2.0_rp_ /)
+     X_l_ref = pg%X_l ; X_u_ref = pg%X_u ; C_l_ref = pg%C_l ; C_u_ref = pg%C_u
+     CALL SMT_put( pg%H%type, 'COORDINATE', s )
+     ALLOCATE( pg%H%val( 4 ), pg%H%row( 4 ), pg%H%col( 4 ) )
+     pg%H%ne = 4 ; pg%H%row = (/ 1, 2, 3, 3 /) ; pg%H%col = (/ 1, 2, 2, 3 /)
+     pg%H%val = (/ 1.0_rp_, 2.0_rp_, 1.0_rp_, 3.0_rp_ /)
+     CALL SMT_put( pg%A%type, 'COORDINATE', s )
+     ALLOCATE( pg%A%val( 4 ), pg%A%row( 4 ), pg%A%col( 4 ) )
+     pg%A%ne = 4 ; pg%A%row = (/ 1, 1, 2, 2 /) ; pg%A%col = (/ 1, 2, 2, 3 /)
+     pg%A%val = (/ 2.0_rp_, 1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+
+!  reference objective values with g = 0, g = e and g = (0,2,0), given
+!  explicitly and without scaling, followed by the same problems with
+!  g = 0 and e given implicitly, with and without scaling
+
+     DO sc = 0, 7, 7
+       DO gk = 0, 2
+         IF ( sc == 7 .AND. gk == 2 ) CYCLE
+         IF ( sc == 0 .OR. gk == 2 ) THEN
+           pg%gradient_kind = 2 ; ALLOCATE( pg%G( n ) )
+           SELECT CASE ( gk )
+           CASE ( 0 )
+             pg%G = 0.0_rp_
+           CASE ( 1 )
+             pg%G = 1.0_rp_
+           CASE DEFAULT
+             pg%G = (/ 0.0_rp_, 2.0_rp_, 0.0_rp_ /)
+           END SELECT
+         ELSE
+           pg%gradient_kind = gk
+         END IF
+         pg%new_problem_structure = .TRUE.
+         pg%X = 0.0_rp_ ; pg%Y = 0.0_rp_ ; pg%Z = 0.0_rp_
+         CALL QP_initialize( 'cqp', data_g, control_g, inform_g )
+         CALL WHICH_sls( control_g )
+         control_g%infinity = infty ; control_g%scale = sc
+         CALL QP_solve( pg, data_g, control_g, inform_g )
+         IF ( inform_g%status /= 0 .AND.                                       &
+              ( inform_g%CQP_inform%status == GALAHAD_error_unknown_solver     &
+                .OR. inform_g%CQP_inform%status ==                             &
+                  GALAHAD_unavailable_option ) ) THEN
+           WRITE( 6, "( ' gradient tests skipped, status = ', I0 )" )          &
+             inform_g%CQP_inform%status
+           CALL QP_terminate( data_g, control_g, inform_g )
+           IF ( ALLOCATED( pg%G ) ) DEALLOCATE( pg%G )
+           GO TO 10
+         END IF
+         IF ( pg%gradient_kind == 2 ) THEN
+           DEALLOCATE( pg%G )
+           IF ( sc == 0 ) obj_ref( gk ) = inform_g%obj
+         ELSE IF ( pg%gradient_kind /= gk .OR. ALLOCATED( pg%G ) ) THEN
+           WRITE( 6, "( ' gradient_kind ', I0, ' scale ', I0, ': on exit',     &
+          &  ' gradient_kind = ', I0, ', G allocated = ', L1, ' FAILED' )" )   &
+             gk, sc, pg%gradient_kind, ALLOCATED( pg%G )
+           failures = failures + 1
+         END IF
+         IF ( inform_g%status /= 0 .OR. inform_g%dual_infeasibility > tol .OR. &
+              ABS( inform_g%obj - obj_ref( gk ) ) >                            &
+                tol * MAX( 1.0_rp_, ABS( obj_ref( gk ) ) ) ) THEN
+           WRITE( 6, "( ' gradient_kind ', I0, ' scale ', I0, ': status = ',   &
+          &  I0, ', obj = ', ES12.4, ', dual infeasibility = ', ES12.4,        &
+          &  ' FAILED' )" ) gk, sc, inform_g%status, inform_g%obj,             &
+             inform_g%dual_infeasibility
+           failures = failures + 1
+         ELSE
+           WRITE( 6, "( ' gradient_kind ', I0, ' scale ', I0, ': OK' )" ) gk, sc
+         END IF
+         CALL QP_terminate( data_g, control_g, inform_g )
+       END DO
+     END DO
+
+!  a failure of (or the absence of) an external solver after scaling must
+!  leave the problem data unscaled
+
+  10 CONTINUE
+     pg%gradient_kind = 0
+     pg%new_problem_structure = .TRUE.
+     pg%X = 0.0_rp_ ; pg%Y = 0.0_rp_ ; pg%Z = 0.0_rp_
+     CALL QP_initialize( 'osqp', data_g, control_g, inform_g )
+     control_g%infinity = infty ; control_g%scale = 7
+     CALL QP_solve( pg, data_g, control_g, inform_g )
+!  (the finite bounds are all of order one, and are restored to within
+!  rounding)
+
+     IF ( ABS( pg%X_l( 1 ) - X_l_ref( 1 ) ) > tol .OR.                         &
+          ABS( pg%X_u( 3 ) - X_u_ref( 3 ) ) > tol .OR.                         &
+          MAXVAL( ABS( pg%C_l - C_l_ref ) ) > tol .OR.                         &
+          MAXVAL( ABS( pg%C_u - C_u_ref ) ) > tol .OR.                         &
+          pg%gradient_kind /= 0 .OR. ALLOCATED( pg%G ) ) THEN
+       WRITE( 6, "( ' OSQP after scaling: status = ', I0, ', problem data',    &
+      &  ' altered FAILED' )" ) inform_g%status
+       failures = failures + 1
+     ELSE
+       WRITE( 6, "( ' OSQP after scaling: status = ', I0, ', problem data',    &
+      &  ' unaltered' )" ) inform_g%status
+     END IF
+     CALL QP_terminate( data_g, control_g, inform_g )
+     DEALLOCATE( pg%X_l, pg%X_u, pg%C, pg%C_l, pg%C_u, pg%X, pg%Y, pg%Z )
+     DEALLOCATE( pg%H%val, pg%H%row, pg%H%col, pg%H%type )
+     DEALLOCATE( pg%A%val, pg%A%row, pg%A%col, pg%A%type )
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine GRADIENT_TESTS
+
+     END SUBROUTINE GRADIENT_TESTS
 
 !-*-*-*-*-*-*-   D E F A U L T _ T E S T S   S U B R O U T I N E   -*-*-*-*-*-
 
@@ -1162,11 +1308,11 @@
      control%QPC_control%QPB_control%SBLS_control%definite_linear_solver       &
        = definite_linear_solver
      control%QPC_control%QPB_control%LSQP_control%FDC_control%use_sls = use_sls
-     control%QPC_control%QPB_control%LSQP_control&
+     control%QPC_control%QPB_control%LSQP_control                              &
        &%FDC_control%symmetric_linear_solver = symmetric_linear_solver
-     control%QPC_control%QPB_control%LSQP_control&
+     control%QPC_control%QPB_control%LSQP_control                              &
        &%SBLS_control%symmetric_linear_solver = symmetric_linear_solver
-     control%QPC_control%QPB_control%LSQP_control&
+     control%QPC_control%QPB_control%LSQP_control                              &
        &%SBLS_control%definite_linear_solver = definite_linear_solver
      control%QPC_control%CQP_control%FDC_control%use_sls = use_sls
      control%QPC_control%CQP_control%FDC_control%symmetric_linear_solver       &

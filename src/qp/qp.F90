@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-18 AT 14:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -533,6 +534,7 @@
         TYPE ( QPOASES_data_type ) :: QPOASES_data
         TYPE ( CLARABEL_data_type ) :: CLARABEL_data
         TYPE ( SCS_data_type ) :: SCS_data
+        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: G_user
       END TYPE QP_data_type
 
 !  - - - - - - - - - - - -
@@ -1142,7 +1144,7 @@
 !    to estimaes of the solution, x. On successful exit, it will contain
 !    the required solution, x.
 !
-!   %C_l, %C_u are REAL arrays of length %n, which must be set by the user
+!   %C_l, %C_u are REAL arrays of length %m, which must be set by the user
 !    to the values of the arrays c_l and c_u of lower and upper bounds on A x.
 !    Any bound c_l_i or c_u_i larger than or equal to control%infinity in
 !    absolute value will be regarded as being infinite (see the entry
@@ -1263,11 +1265,11 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: i, scale
+      INTEGER ( KIND = ip_ ) :: i, scale, gradient_kind
       REAL :: time_start, time_now, time_end
       REAL ( KIND = rp_ ) :: clock_start, clock_now, clock_end
       REAL ( KIND = rp_ ) :: val
-      LOGICAL :: printi, stat_required, presolve, lbfgs, inaccurate
+      LOGICAL :: printi, stat_required, presolve, lbfgs, inaccurate, swap_g
       CHARACTER ( LEN = 80 ) :: array_name
       CHARACTER ( LEN = len_solver ) :: solver
 !     CHARACTER ( LEN = 30 ) :: a_format, h_format
@@ -1299,7 +1301,7 @@
 
 !  initialize counts
 
-      inform%status = GALAHAD_ok ; inaccurate = .FALSE.
+      inform%status = GALAHAD_ok ; inaccurate = .FALSE. ; swap_g = .FALSE.
       stat_required = PRESENT( C_stat ) .AND. PRESENT( B_stat )
 
 !  basic single line of output per iteration
@@ -1386,6 +1388,36 @@
         scale = 0
       ELSE
         scale = control%scale
+      END IF
+
+!  the scaling routines and the external solvers require the gradient to be
+!  given explicitly. If it is zero or one, %G is replaced by an appropriate
+!  vector for the solve, and the user's %G (and %gradient_kind) are restored
+!  on exit
+
+      gradient_kind = prob%gradient_kind
+      IF ( gradient_kind == 0 .OR. gradient_kind == 1 ) THEN
+        SELECT CASE( TRIM( solver ) )
+        CASE ( 'qpa', 'QPA', 'qpb', 'QPB', 'qpc', 'QPC', 'cqp', 'CQP',         &
+               'dqp', 'DQP', 'cdqp', 'CDQP' )
+          swap_g = scale /= 0
+        CASE DEFAULT
+          swap_g = .TRUE.
+        END SELECT
+      END IF
+      IF ( swap_g ) THEN
+        CALL MOVE_ALLOC( prob%G, data%G_user )
+        ALLOCATE( prob%G( prob%n ), STAT = inform%alloc_status )
+        IF ( inform%alloc_status /= 0 ) THEN
+          CALL MOVE_ALLOC( data%G_user, prob%G ) ; swap_g = .FALSE.
+          inform%bad_alloc = 'qp: prob%G' ; GO TO 900
+        END IF
+        IF ( gradient_kind == 0 ) THEN
+          prob%G( : prob%n ) = zero
+        ELSE
+          prob%G( : prob%n ) = one
+        END IF
+        prob%gradient_kind = 2
       END IF
       IF ( scale < 0 ) THEN
         CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
@@ -1764,7 +1796,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' BPMPD solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == BQPD ==
@@ -1780,7 +1812,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' BQPD solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == Clarabel ==
@@ -1803,7 +1835,7 @@
           ELSE IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' CLARABEL solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == E04NQF ==
@@ -1818,7 +1850,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' E04NQF solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == HiGHS ==
@@ -1838,7 +1870,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' HIGHS solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == OSQP ==
@@ -1857,7 +1889,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' OSQP solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == QPALM ==
@@ -1876,7 +1908,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' QPALM solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == qpOASES ==
@@ -1893,7 +1925,7 @@
           IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' QPOASES solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  == SCS ==
@@ -1915,13 +1947,13 @@
           ELSE IF ( inform%status /= GALAHAD_ok ) THEN
             IF ( printi ) WRITE( control%out, "( A,                            &
            &  ' SCS solve error status = ', I0 )" ) prefix, inform%status
-            GO TO 800
+            GO TO 700
           END IF
 
 !  = unavailable solver =
 
         CASE DEFAULT
-          inform%status = GALAHAD_error_unknown_solver ; GO TO 800
+          inform%status = GALAHAD_error_unknown_solver ; GO TO 700
         END SELECT
 
         inform%status = GALAHAD_ok
@@ -2069,16 +2101,25 @@
 !                    transpose = .FALSE. , print_level = 3 )
       END IF
 
-!  compute the objective function
+!  compute the objective function g^T x + 1/2 x^T H x + f and the dual
+!  residual H x + g - A^T y - z, where g is zero, one or given by prob%G
 
-      inform%obj = DOT_PRODUCT( prob%X( : prob%n ), prob%G( : prob%n ) )       &
-        + half * DOT_PRODUCT( prob%X( : prob%n ),                              &
-                              data%QPD_data%SH( : prob%n ) ) + prob%f
-
-!  compute the dual residual
-
-      data%QPD_data%SH( : prob%n )                                             &
-        = data%QPD_data%SH( : prob%n ) - prob%Z( : prob%n )
+      inform%obj = half * DOT_PRODUCT( prob%X( : prob%n ),                     &
+                                       data%QPD_data%SH( : prob%n ) ) + prob%f
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        data%QPD_data%SH( : prob%n )                                           &
+          = data%QPD_data%SH( : prob%n ) - prob%Z( : prob%n )
+      CASE ( 1 )
+        inform%obj = inform%obj + SUM( prob%X( : prob%n ) )
+        data%QPD_data%SH( : prob%n )                                           &
+          = data%QPD_data%SH( : prob%n ) + one - prob%Z( : prob%n )
+      CASE DEFAULT
+        inform%obj = inform%obj                                                &
+          + DOT_PRODUCT( prob%X( : prob%n ), prob%G( : prob%n ) )
+        data%QPD_data%SH( : prob%n ) = data%QPD_data%SH( : prob%n )            &
+          + prob%G( : prob%n ) - prob%Z( : prob%n )
+      END SELECT
       CALL mop_AX( - one, prob%A, prob%Y( : prob%m ), one,                     &
                    data%QPD_data%SH( : prob%n ), symmetric = .FALSE.,          &
                    transpose = .TRUE. )
@@ -2092,6 +2133,14 @@
 !  return
 
   800 CONTINUE
+
+!  restore the user's gradient
+
+      IF ( swap_g ) THEN
+        DEALLOCATE( prob%G, STAT = i )
+        CALL MOVE_ALLOC( data%G_user, prob%G )
+        prob%gradient_kind = gradient_kind
+      END IF
       CALL CPU_TIME( time_end ) ; CALL CLOCK_time( clock_end )
       inform%time%total = inform%time%total + time_end - time_start
       inform%time%clock_total                                                  &
@@ -2417,6 +2466,13 @@
       IF ( control%deallocate_error_fatal .AND.                                &
            inform%status /= GALAHAD_ok ) RETURN
 
+      array_name = 'qp: data%G_user'
+      CALL SPACE_dealloc_array( data%G_user,                                   &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
       array_name = 'qp: data%QPD_data%C_stat'
       CALL SPACE_dealloc_array( data%QPD_data%C_stat,                          &
          inform%status, inform%alloc_status, array_name = array_name,          &
@@ -2693,7 +2749,7 @@
 
 !-*-*-*-*-  G A L A H A D -  Q P _ i m p o r t _ S U B R O U T I N E -*-*-*-*-
 
-     SUBROUTINE QP_import( control, data, status, n, m,                       &
+     SUBROUTINE QP_import( control, data, status, n, m,                        &
                             H_type, H_ne, H_row, H_col, H_ptr,                 &
                             A_type, A_ne, A_row, A_col, A_ptr )
 
@@ -2816,7 +2872,7 @@
 
      array_name = 'qp: data%prob%X'
      CALL SPACE_resize_array( n, data%prob%X,                                  &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2825,7 +2881,7 @@
 
      array_name = 'qp: data%prob%X_l'
      CALL SPACE_resize_array( n, data%prob%X_l,                                &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2834,7 +2890,7 @@
 
      array_name = 'qp: data%prob%X_u'
      CALL SPACE_resize_array( n, data%prob%X_u,                                &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2843,7 +2899,7 @@
 
      array_name = 'qp: data%prob%Z'
      CALL SPACE_resize_array( n, data%prob%Z,                                  &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2852,7 +2908,7 @@
 
      array_name = 'qp: data%prob%C'
      CALL SPACE_resize_array( m, data%prob%C,                                  &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2861,7 +2917,7 @@
 
      array_name = 'qp: data%prob%C_l'
      CALL SPACE_resize_array( m, data%prob%C_l,                                &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2870,7 +2926,7 @@
 
      array_name = 'qp: data%prob%C_u'
      CALL SPACE_resize_array( m, data%prob%C_u,                                &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2879,7 +2935,7 @@
 
      array_name = 'qp: data%prob%Y'
      CALL SPACE_resize_array( m, data%prob%Y,                                  &
-            data%qp_inform%status, data%qp_inform%alloc_status,              &
+            data%qp_inform%status, data%qp_inform%alloc_status,                &
             array_name = array_name,                                           &
             deallocate_error_fatal = deallocate_error_fatal,                   &
             exact_size = space_critical,                                       &
@@ -2906,7 +2962,7 @@
 
        array_name = 'qp: data%prob%H%row'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%row,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -2915,7 +2971,7 @@
 
        array_name = 'qp: data%prob%H%col'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%col,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -2924,7 +2980,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -2956,7 +3012,7 @@
 
        array_name = 'qp: data%prob%H%ptr'
        CALL SPACE_resize_array( n + 1, data%prob%H%ptr,                        &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -2965,7 +3021,7 @@
 
        array_name = 'qp: data%prob%H%col'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%col,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -2974,7 +3030,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3006,7 +3062,7 @@
 
        array_name = 'qp: data%prob%H%ptr'
        CALL SPACE_resize_array( n + 1, data%prob%H%ptr,                        &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3015,7 +3071,7 @@
 
        array_name = 'qp: data%prob%H%row'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%row,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3024,7 +3080,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3048,7 +3104,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3064,7 +3120,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3080,7 +3136,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3096,7 +3152,7 @@
 
        array_name = 'qp: data%prob%H%val'
        CALL SPACE_resize_array( data%prob%H%ne, data%prob%H%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3136,7 +3192,7 @@
 
        array_name = 'qp: data%prob%A%row'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3145,7 +3201,7 @@
 
        array_name = 'qp: data%prob%A%col'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%col,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3154,7 +3210,7 @@
 
        array_name = 'qp: data%prob%A%val'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3184,7 +3240,7 @@
        END IF
        array_name = 'qp: data%prob%A%ptr'
        CALL SPACE_resize_array( m + 1, data%prob%A%ptr,                        &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3193,7 +3249,7 @@
 
        array_name = 'qp: data%prob%A%col'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%col,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3202,7 +3258,7 @@
 
        array_name = 'qp: data%prob%A%val'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3232,7 +3288,7 @@
        END IF
        array_name = 'qp: data%prob%A%ptr'
        CALL SPACE_resize_array( n + 1, data%prob%A%ptr,                        &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3241,7 +3297,7 @@
 
        array_name = 'qp: data%prob%A%row'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%row,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3250,7 +3306,7 @@
 
        array_name = 'qp: data%prob%A%val'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3273,7 +3329,7 @@
 
        array_name = 'qp: data%prob%A%val'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3288,7 +3344,7 @@
 
        array_name = 'qp: data%prob%A%val'
        CALL SPACE_resize_array( data%prob%A%ne, data%prob%A%val,               &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal = deallocate_error_fatal,                 &
               exact_size = space_critical,                                     &
@@ -3343,7 +3399,7 @@
 
 !-*-*-*-  G A L A H A D -  Q P _ s o l v e _ q p  S U B R O U T I N E  -*-*-*-
 
-     SUBROUTINE QP_solve_qp( data, status, H_val, G, f, A_val, C_l, C_u,      &
+     SUBROUTINE QP_solve_qp( data, status, H_val, G, f, A_val, C_l, C_u,       &
                               X_l, X_u, X, C, Y, Z, X_stat, C_stat )
 
 !  solve the quadratic programming problem whose structure was previously
@@ -3460,12 +3516,12 @@
        data%prob%gradient_kind = 2
        array_name = 'qp: data%prob%G'
        CALL SPACE_resize_array( n, data%prob%G,                                &
-              data%qp_inform%status, data%qp_inform%alloc_status,            &
+              data%qp_inform%status, data%qp_inform%alloc_status,              &
               array_name = array_name,                                         &
               deallocate_error_fatal =                                         &
-                data%qp_control%deallocate_error_fatal,                       &
-              exact_size = data%qp_control%space_critical,                    &
-              bad_alloc = data%qp_inform%bad_alloc,                           &
+                data%qp_control%deallocate_error_fatal,                        &
+              exact_size = data%qp_control%space_critical,                     &
+              bad_alloc = data%qp_inform%bad_alloc,                            &
               out = data%qp_control%error )
        IF ( data%qp_inform%status /= 0 ) GO TO 900
        data%prob%G( : n ) = G( : n )
@@ -3499,7 +3555,7 @@
 
 !  call the solver
 
-     CALL QP_solve( data%prob, data%qp_data, data%qp_control,               &
+     CALL QP_solve( data%prob, data%qp_data, data%qp_control,                  &
                      data%qp_inform, C_stat = C_stat, B_stat = X_stat )
 
 !  recover the optimal primal and dual variables, Lagrange multipliers and

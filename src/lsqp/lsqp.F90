@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -1179,7 +1180,7 @@
 !    to estimaes of the solution, x. On successful exit, it will contain
 !    the required solution, x.
 !
-!   %C_l, %C_u are REAL arrays of length %n, which must be set by the user
+!   %C_l, %C_u are REAL arrays of length %m, which must be set by the user
 !    to the values of the arrays c_l and c_u of lower and upper bounds on A x.
 !    Any bound c_l_i or c_u_i larger than or equal to control%infinity in
 !    absolute value will be regarded as being infinite (see the entry
