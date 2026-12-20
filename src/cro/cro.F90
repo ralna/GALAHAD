@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-19 AT 13:01 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 07:29 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -917,7 +917,7 @@
 !     REAL ( KIND = rp_ ) :: viol8_p, viol8_d, viol8_x, viol8_y
 !     REAL ( KIND = rp_ ) :: viol8_z, viol8_c
       LOGICAL :: b_fr, c_fr, c_fx, b_fr_in, c_fr_in, c_fx_in
-      LOGICAL :: b_fr_neq_0, tryboth, lbfgs, is_h
+      LOGICAL :: b_fr_neq_0, tryboth, lbfgs, is_h, schur_full
       LOGICAL :: printi, printt, printm, printd, printa
       CHARACTER ( LEN = 80 ) :: array_name
 
@@ -2421,10 +2421,13 @@
 
  !      write(6,*) ' BASIS ',  data%BASIS( : all_basic )
 
-!  if there is not enough space to expand the Schur complement, prepare
-!  for a refactorization by re-defining the basis
+!  if there is not enough space to expand the Schur complement, or if the
+!  outgoing basic is a constraint that entered the basis in an earlier
+!  exchange (and so is a row of the Schur complement rather than of K,
+!  row_out > n), prepare for a refactorization by re-defining the basis
 
-        IF ( data%SCU_matrix%m + 2 > data%control%max_schur_complement ) THEN
+        schur_full = data%SCU_matrix%m + 2 > data%control%max_schur_complement
+        IF ( schur_full .OR. row_out > data%SCU_matrix%n ) THEN
 
 ! write(6,*) ' length of old basis list ', all_basic
 ! write(6,*) ' BASIS ',  data%BASIS( : all_basic )
@@ -2502,9 +2505,15 @@
           data%SCU_matrix%n = n + basic + n_fixed
           data%SCU_matrix%m = 0
           CALL SCU_restart_m_eq_0( data%SCU_data, inform%SCU_inform )
-          IF ( printi ) WRITE ( out,                                           &
-            "( A, ' not enough space for Schur complement ... restarting' )" ) &
-            prefix
+          IF ( printi ) THEN
+            IF ( schur_full ) THEN
+              WRITE ( out, "( A, ' not enough space for Schur complement',     &
+             &  ' ... restarting' )" ) prefix
+            ELSE
+              WRITE ( out, "( A, ' outgoing constraint ', I0, ' is in the',    &
+             &  ' Schur complement ... restarting' )" ) prefix, - outgoing
+            END IF
+          END IF
           GO TO 100
         END IF
 
