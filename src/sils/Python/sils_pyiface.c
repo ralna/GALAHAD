@@ -1,7 +1,7 @@
 //* \file sils_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 4.1 - 2023-06-02 AT 13:00 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 09:42 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SILS PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -33,6 +33,9 @@ static int status = 0;              // exit status
 // NB not static as it is used for nested control within SBLS Python interface
 bool sils_update_control(struct sils_control_type *control,
                                PyObject *py_options){
+    // for NumPy arrays (needed when called from other Python interfaces,
+    // as the NumPy C API is initialized separately for each source file)
+    import_array1(false);
 
     // Use C defaults if Python options not passed
     if(!py_options) return true;
