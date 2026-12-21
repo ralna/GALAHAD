@@ -9,6 +9,7 @@
 %    help galahad_eqp
 %    help galahad_glrt
 %    help galahad_gltr
+%    help galahad_lp
 %    help galahad_lsqp
 %    help galahad_lsrt
 %    help galahad_lstr
