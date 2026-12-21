@@ -130,7 +130,7 @@ function shared_symbol(symbol, int1, int2)
   flag11 = mapreduce(x -> symbol == x, |, unknown_symbols)
   flag12 = mapreduce(x -> symbol == x || symbol == x * "_64", |, metis_adapters)
   flag13 = mapreduce(x -> symbol == x * "_51" || symbol == x * "_51_64" || symbol == x * "_52" || symbol == x * "_52_64", |, metis_symbols)
-  flag14 = mapreduce(x -> symbol == x, |, external_symbols) || startswith(symbol, "Highs_") || startswith(symbol, "Clp_")
+  flag14 = mapreduce(x -> symbol == x, |, external_symbols) || startswith(symbol, "Highs_") || startswith(symbol, "Clp_") || startswith(symbol, "galahad_soplex_")
   flag15 = mapreduce(x -> startswith(symbol, x), |, external_module_prefixes)
   return flag1 || flag2 || flag3 || flag4 || flag5 || flag6 || flag7 || flag8 ||
          flag9 || flag10 || flag11 || flag12 || flag13 || flag14 || flag15

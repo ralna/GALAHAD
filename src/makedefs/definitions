@@ -188,6 +188,16 @@ CPLGS64 = $(OBJS64)/libgalahad_clp.a
 CPLGD64 = $(OBJD64)/libgalahad_clp.a
 CPLGQ64 = $(OBJQ64)/libgalahad_clp.a
 
+SPLG  = $(OBJ)/libgalahad_soplex.a
+SPLGS = $(OBJS)/libgalahad_soplex.a
+SPLGD = $(OBJD)/libgalahad_soplex.a
+SPLGQ = $(OBJQ)/libgalahad_soplex.a
+SPLGS64 = $(OBJS64)/libgalahad_soplex.a
+SPLGD64 = $(OBJD64)/libgalahad_soplex.a
+SPLGQ64 = $(OBJQ64)/libgalahad_soplex.a
+
+SXLG  = $(OBJ)/libgalahad_soplex_cpp.a
+
 CULG  = $(OBJ)/libgalahad_cutest.a
 CULGS = $(OBJS)/libgalahad_cutest.a
 CULGD = $(OBJD)/libgalahad_cutest.a
@@ -503,6 +513,9 @@ CLRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CLLG)
 
 CPARR = $(AR) $(ARREPFLAGS) $(CPLG)
 CPRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(CPLG)
+
+SPARR = $(AR) $(ARREPFLAGS) $(SPLG)
+SXARR = $(AR) $(ARREPFLAGS) $(SXLG)
 
 DARR = $(AR) $(ARREPFLAGS) $(DLG)
 DRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(DLG)

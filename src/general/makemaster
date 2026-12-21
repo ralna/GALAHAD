@@ -17,6 +17,7 @@ DUMMYS = kinds_silent clock_silent extend_silent symbols_silent \
          pastix_silent mpi_silent mumps_silent umfpack_silent \
          bpmpd_silent bqpd_silent highs_silent naglib_silent \
          osqp_silent qpalm_silent qpoases_silent scs_silent clp_silent \
+         soplex_silent \
          string_silent version_silent buildspec_silent
 
 CORE = $(DUMMYS) space_silent specfile_silent sort_silent norms_silent
@@ -590,6 +591,13 @@ clp_silent:
 	( cd ../external/clp ; $(MAKE) -f \
            $(GALAHAD)/makefiles/$(VERSION) clp_dum_silent \
            PRECIS=$(PRECIS) PWD=$(PWD)/../external/clp )
+
+#  soplex package
+
+soplex_silent:
+	( cd ../external/soplex ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) soplex_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/soplex )
 
 #  highs package
 

@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 13:54 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -108,6 +108,11 @@
       USE GALAHAD_CLP_precision, ONLY: CLP_data_type, CLP_control_type,        &
                                        CLP_inform_type, CLP_initialize,        &
                                        CLP_solve, CLP_terminate
+      USE GALAHAD_SOPLEX_precision, ONLY: SOPLEX_data_type,                    &
+                                          SOPLEX_control_type,                 &
+                                          SOPLEX_inform_type,                  &
+                                          SOPLEX_initialize, SOPLEX_solve,     &
+                                          SOPLEX_terminate
 
       IMPLICIT NONE ( TYPE, EXTERNAL )
 
@@ -250,6 +255,10 @@
 
         TYPE ( CLP_control_type ) :: CLP_control
 
+!  control parameters for SoPlex
+
+        TYPE ( SOPLEX_control_type ) :: SOPLEX_control
+
       END TYPE LP_control_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -381,6 +390,10 @@
 !  inform parameters for CLP
 
         TYPE ( CLP_inform_type ) :: CLP_inform
+
+!  inform parameters for SoPlex
+
+        TYPE ( SOPLEX_inform_type ) :: SOPLEX_inform
       END TYPE LP_inform_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -417,6 +430,7 @@
         TYPE ( CLARABEL_data_type ) :: CLARABEL_data
         TYPE ( SCS_data_type ) :: SCS_data
         TYPE ( CLP_data_type ) :: CLP_data
+        TYPE ( SOPLEX_data_type ) :: SOPLEX_data
       END TYPE LP_data_type
 
 !  - - - - - - - - - - - -
@@ -447,10 +461,11 @@
 !
 !  solver   the name of the solver to be used. Possible values are
 !           'default' (or ''), which selects 'lpb', and 'lpa', 'lpb', 'dlp',
-!           'bpmpd', 'bqpd', 'clarabel', 'clp', 'e04nqf', 'highs' and 'scs'
-!           (in either case). The external solvers bpmpd, bqpd, clarabel,
-!           clp, e04nqf, highs and scs are only available if they have been
-!           installed. Any other name gives an error (see inform%status)
+!           'bpmpd', 'bqpd', 'clarabel', 'clp', 'e04nqf', 'highs', 'scs' and
+!           'soplex' (in either case). The external solvers bpmpd, bqpd,
+!           clarabel, clp, e04nqf, highs, scs and soplex are only available
+!           if they have been installed. Any other name gives an error (see
+!           inform%status)
 !  data     private internal data
 !  control  a structure containing control information. See preamble
 !  inform   a structure containing output information. See preamble.
@@ -550,6 +565,12 @@
       CASE ( 'clp' )
         CALL CLP_initialize( data%CLP_data, control%CLP_control,               &
                              inform%CLP_inform )
+
+!  == SoPlex ==
+
+      CASE ( 'soplex' )
+        CALL SOPLEX_initialize( data%SOPLEX_data, control%SOPLEX_control,      &
+                                inform%SOPLEX_inform )
 
 !  = unknown solver =
 
@@ -1527,6 +1548,21 @@
             GO TO 700
           END IF
 
+!  == SoPlex ==
+
+        CASE ( 'soplex' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** SoPlex solver used **' )" ) prefix
+          CALL SOPLEX_solve( prob, data%SOPLEX_data, control%SOPLEX_control,   &
+                             inform%SOPLEX_inform )
+          inform%iter = inform%SOPLEX_inform%iter
+          inform%status = inform%SOPLEX_inform%status
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' SoPlex solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 700
+          END IF
+
 !  = unknown solver (LP_initialize will already have reported this) =
 
         CASE DEFAULT
@@ -1887,6 +1923,17 @@
           inform%status = GALAHAD_error_deallocate
           inform%alloc_status = inform%CLP_inform%alloc_status
           inform%bad_alloc = inform%CLP_inform%bad_alloc
+        END IF
+
+!  == SoPlex ==
+
+      CASE ( 'soplex' )
+        CALL SOPLEX_terminate( data%SOPLEX_data, control%SOPLEX_control,       &
+                               inform%SOPLEX_inform )
+        IF ( inform%SOPLEX_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%SOPLEX_inform%alloc_status
+          inform%bad_alloc = inform%SOPLEX_inform%bad_alloc
         END IF
       END SELECT
 

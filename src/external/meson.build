@@ -29,11 +29,31 @@ libgalahad_src += files('bpmpd/bpmpd.F90',
                         'scs/scs_fortran.F90',
                         'scs/scs.F90',
                         'clarabel/clarabel.F90',
-                        'clp/clp.F90')
+                        'clp/clp.F90',
+                        'soplex/soplex.F90')
 
 # Clarabel is called through a C interface (a dummy if Clarabel is not found)
 
 libgalahad_cc_src += files('clarabel/galahad_clarabel.c')
+
+# SoPlex is C++, and is called through a C interface that is only compiled
+# if the library is found (a dummy is used otherwise). It is compiled
+# separately, without the implicit include directories, as the file
+# 'version' at the top of the source tree would otherwise hide the C++
+# standard header <version>, and is then linked into each library. Its
+# symbols (including the SoPlex code inlined from its headers) are hidden,
+# so that the libraries do not export them
+
+if libsoplex_found
+  libgalahad_soplex_cpp = static_library('galahad_soplex_cpp',
+                                         'soplex/galahad_soplex.cpp',
+                                         dependencies : libsoplex_deps,
+                                         include_directories : libsoplex_include,
+                                         implicit_include_directories : false,
+                                         gnu_symbol_visibility : 'hidden',
+                                         pic : true)
+  libgalahad_link_whole += libgalahad_soplex_cpp
+endif
 
 # qpOASES is C++, and is called through a C interface that is only compiled
 # if the library is found
@@ -56,5 +76,6 @@ galahad_tests += [['bpmpd', 'bpmpdt', files('bpmpd/bpmpdt.F90')],
                   ['qpoases', 'qpoasest', files('qpoases/qpoasest.F90')],
                   ['scs', 'scst', files('scs/scst.F90')],
                   ['clarabel', 'clarabelt', files('clarabel/clarabelt.F90')],
-                  ['clp', 'clpt', files('clp/clpt.F90')]]
+                  ['clp', 'clpt', files('clp/clpt.F90')],
+                  ['soplex', 'soplext', files('soplex/soplext.F90')]]
 

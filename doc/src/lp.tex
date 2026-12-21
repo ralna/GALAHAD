@@ -39,6 +39,7 @@ from {GALAHAD},
 {\tt E04NQF} from NAG,
 {\tt HiGHS} from the University of Edinburgh,
 {\tt CLP} from the COIN-OR Foundation,
+{\tt SoPlex} from the Zuse Institute Berlin,
 {\tt Clarabel} from the University of Oxford,
 and
 {\tt SCS} from Stanford University
@@ -75,6 +76,7 @@ and the \galahad\ interfaces
 {\tt GALAHAD\_\-NAGLIB},
 {\tt GALAHAD\_\-HIGHS},
 {\tt GALAHAD\_\-CLP},
+{\tt GALAHAD\_\-SOPLEX},
 {\tt GALAHAD\_\-QPT\_CLARABEL} and
 {\tt GALAHAD\_\-QPT\_SCS}
 to the external solvers.
@@ -130,6 +132,7 @@ are provided in the references cited in \S\ref{galmethod}.
 {\tt E04NQF} & NAG & active set (reduced gradient) & commercial \\
 {\tt HiGHS} & U. Edinburgh & simplex or interior point & MIT \\
 {\tt CLP} & COIN-OR & simplex or interior point & EPL 2.0 \\
+{\tt SoPlex} & ZIB & simplex (optionally exact) & Apache 2.0 \\
 {\tt Clarabel} & U. Oxford & homogeneous interior point & Apache 2.0 \\
 {\tt SCS} & Stanford U. & ADMM (homogeneous embedding) & MIT \\
 \hline
@@ -571,7 +574,7 @@ and any length, that specifies the solver to be used.
 Possible values are
 {\tt 'default'}, {\tt 'lpa'}, {\tt 'lpb'}, {\tt 'dlp'},
 {\tt 'bpmpd'}, {\tt 'bqpd'}, {\tt 'clarabel'}, {\tt 'clp'},
-{\tt 'e04nqf'}, {\tt 'highs'} and {\tt 'scs'};
+{\tt 'e04nqf'}, {\tt 'highs'}, {\tt 'scs'} and {\tt 'soplex'};
 upper- and lower-case letters may be used interchangeably,
 and only the first 20 characters are significant
 (see Table~\ref{solvers}). An empty string is equivalent to
@@ -940,8 +943,8 @@ may be set from sections of the specfile beginning
 the specification sheets for the relevant packages.
 The components
 {\tt BPMPD\_control}, {\tt BQPD\_control}, {\tt CLARABEL\_control},
-{\tt CLP\_control}, {\tt E04NQF\_control}, {\tt HIGHS\_control}
-and {\tt SCS\_control}
+{\tt CLP\_control}, {\tt E04NQF\_control}, {\tt HIGHS\_control},
+{\tt SCS\_control} and {\tt SOPLEX\_control}
 controlling the external solvers may not be set in this way.
 
 \bctable{|l|l|l|}
@@ -1113,6 +1116,11 @@ and {\tt https://highs.dev} (HiGHS),
 \noindent
 J.\ Forrest et al.\ (2024). CLP, the COIN-OR linear programming
 solver, {\tt https://github.com/coin-or/Clp} (CLP),
+\vspace*{1mm}
+
+\noindent
+A.\ Hoen et al.\ (2024). The SCIP Optimization Suite 9.0.
+arXiv:2402.17702, and {\tt https://soplex.zib.de} (SoPlex),
 \vspace*{1mm}
 
 \noindent

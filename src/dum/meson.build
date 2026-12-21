@@ -78,6 +78,12 @@ else
   libgalahad_cc_src += files('C/clp_c_api.c')
 endif
 
+# the SoPlex interface dummy is plain C and independent of the precision
+
+if not libsoplex_found
+  libgalahad_cc_src += files('C/galahad_soplex_dummy.c')
+endif
+
 if not libqpoases.found()
   libgalahad_single_src += files('qpoases_f.F90')
   libgalahad_double_src += files('qpoases_f.F90')

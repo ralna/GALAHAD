@@ -270,6 +270,11 @@ make_clp:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) clp_silent \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/clp )
 
+make_soplex:
+	( cd $(GALAHAD)/src/external/soplex ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) soplex_silent \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/soplex )
+
 make_topology:
 	( cd $(GALAHAD)/src/topology ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) topology.o \
