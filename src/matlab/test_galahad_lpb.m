@@ -43,4 +43,4 @@ SA = sparse(A) ;
 disp( sprintf( '%s %13.6e %s %2.0f', ...
   ' - lpb: optimal f =', inform.obj, '- status =', inform.status ) )
 
-galahad_lpa( 'final' )
+galahad_lpb( 'final' )
