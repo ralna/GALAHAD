@@ -1,7 +1,7 @@
 //* \file scu_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 4.1 - 2023-05-12 AT 08:40 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 09:42 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SCU PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -73,6 +73,10 @@ PyObject* scu_make_options_dict(const struct scu_control_type *control){
 /* Take the inform struct from C and turn it into a python dictionary */
 // NB not static as it is used for nested control within CRO Python interface
 PyObject* scu_make_inform_dict(const struct scu_inform_type *inform){
+    // for NumPy arrays (needed when called from other Python interfaces,
+    // as the NumPy C API is initialized separately for each source file)
+    import_array();
+
     PyObject *py_inform = PyDict_New();
 
     GALAHAD_DICT_SET_NEW(py_inform, "status",
