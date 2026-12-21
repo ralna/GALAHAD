@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 08:41 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -105,6 +105,9 @@
       USE GALAHAD_QPT_SCS_precision, ONLY: SCS_data_type, SCS_control_type,    &
                                            SCS_inform_type, SCS_initialize,    &
                                            SCS_solve, SCS_terminate
+      USE GALAHAD_CLP_precision, ONLY: CLP_data_type, CLP_control_type,        &
+                                       CLP_inform_type, CLP_initialize,        &
+                                       CLP_solve, CLP_terminate
 
       IMPLICIT NONE ( TYPE, EXTERNAL )
 
@@ -243,6 +246,10 @@
 
         TYPE ( SCS_control_type ) :: SCS_control
 
+!  control parameters for CLP
+
+        TYPE ( CLP_control_type ) :: CLP_control
+
       END TYPE LP_control_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -370,6 +377,10 @@
 !  inform parameters for SCS
 
         TYPE ( SCS_inform_type ) :: SCS_inform
+
+!  inform parameters for CLP
+
+        TYPE ( CLP_inform_type ) :: CLP_inform
       END TYPE LP_inform_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -405,6 +416,7 @@
         TYPE ( HIGHS_data_type ) :: HIGHS_data
         TYPE ( CLARABEL_data_type ) :: CLARABEL_data
         TYPE ( SCS_data_type ) :: SCS_data
+        TYPE ( CLP_data_type ) :: CLP_data
       END TYPE LP_data_type
 
 !  - - - - - - - - - - - -
@@ -435,9 +447,9 @@
 !
 !  solver   the name of the solver to be used. Possible values are
 !           'default' (or ''), which selects 'lpb', and 'lpa', 'lpb', 'dlp',
-!           'bpmpd', 'bqpd', 'clarabel', 'e04nqf', 'highs' and 'scs'
+!           'bpmpd', 'bqpd', 'clarabel', 'clp', 'e04nqf', 'highs' and 'scs'
 !           (in either case). The external solvers bpmpd, bqpd, clarabel,
-!           e04nqf, highs and scs are only available if they have been
+!           clp, e04nqf, highs and scs are only available if they have been
 !           installed. Any other name gives an error (see inform%status)
 !  data     private internal data
 !  control  a structure containing control information. See preamble
@@ -532,6 +544,12 @@
       CASE ( 'scs' )
         CALL SCS_initialize( data%SCS_data, control%SCS_control,               &
                              inform%SCS_inform )
+
+!  == CLP ==
+
+      CASE ( 'clp' )
+        CALL CLP_initialize( data%CLP_data, control%CLP_control,               &
+                             inform%CLP_inform )
 
 !  = unknown solver =
 
@@ -1494,6 +1512,21 @@
             GO TO 700
           END IF
 
+!  == CLP ==
+
+        CASE ( 'clp' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** CLP solver used **' )" ) prefix
+          CALL CLP_solve( prob, data%CLP_data, control%CLP_control,            &
+                          inform%CLP_inform )
+          inform%iter = inform%CLP_inform%iter
+          inform%status = inform%CLP_inform%status
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' CLP solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 700
+          END IF
+
 !  = unknown solver (LP_initialize will already have reported this) =
 
         CASE DEFAULT
@@ -1843,6 +1876,17 @@
           inform%status = GALAHAD_error_deallocate
           inform%alloc_status = inform%SCS_inform%alloc_status
           inform%bad_alloc = inform%SCS_inform%bad_alloc
+        END IF
+
+!  == CLP ==
+
+      CASE ( 'clp' )
+        CALL CLP_terminate( data%CLP_data, control%CLP_control,                &
+                            inform%CLP_inform )
+        IF ( inform%CLP_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CLP_inform%alloc_status
+          inform%bad_alloc = inform%CLP_inform%bad_alloc
         END IF
       END SELECT
 

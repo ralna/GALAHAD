@@ -70,6 +70,14 @@ else
   libgalahad_cc_src += files('C/highs_c_api.c')
 endif
 
+# the CLP C API dummy is plain C and independent of the precision
+
+if libclp.found()
+  libgalahad_quadruple_deps += libclp
+else
+  libgalahad_cc_src += files('C/clp_c_api.c')
+endif
+
 if not libqpoases.found()
   libgalahad_single_src += files('qpoases_f.F90')
   libgalahad_double_src += files('qpoases_f.F90')

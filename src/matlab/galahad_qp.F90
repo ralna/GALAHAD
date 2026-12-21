@@ -1,6 +1,7 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-13 AT 15:29 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 ! *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
 !
@@ -49,7 +50,7 @@
 !    solver, the name of the desired quadratic programming solver,
 !      one of 'default', 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp',
 !      'bpmpd', 'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
-!      'clarabel' or 'scs'; the default is 'default', which uses 'cqp'
+!      'clarabel', 'clp' or 'scs'; the default is 'default', which uses 'cqp'
 !      if the problem is known to be convex (see control.convex) and
 !      'qpb' otherwise. When using
 !      existing data structures, the solver is that given in the

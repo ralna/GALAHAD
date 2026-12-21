@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -21,7 +21,7 @@
    USE GALAHAD_SYMBOLS
    IMPLICIT NONE
 
-   INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6, ns = 10
+   INTEGER ( KIND = ip_ ), PARAMETER :: n = 3, m = 2, nf = 6, ns = 11
    REAL ( KIND = rp_ ), PARAMETER :: infty = 10.0_rp_ ** 20
    REAL ( KIND = rp_ ), PARAMETER :: obj_sol = - 11.0_rp_
    REAL ( KIND = rp_ ), PARAMETER, DIMENSION( n ) ::                           &
@@ -48,7 +48,7 @@
    CHARACTER ( LEN = 8 ), DIMENSION( ns ), PARAMETER ::                        &
      solvers = (/ 'default ', 'lpa     ', 'lpb     ', 'dlp     ',              &
                   'bpmpd   ', 'bqpd    ', 'highs   ', 'e04nqf  ',              &
-                  'clarabel', 'scs     ' /)
+                  'clarabel', 'scs     ', 'clp     ' /)
 
    failures = 0
 

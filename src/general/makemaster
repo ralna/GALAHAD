@@ -16,7 +16,7 @@ DUMMYS = kinds_silent clock_silent extend_silent symbols_silent \
          pardiso_silent mkl_pardiso_silent wsmp_silent \
          pastix_silent mpi_silent mumps_silent umfpack_silent \
          bpmpd_silent bqpd_silent highs_silent naglib_silent \
-         osqp_silent qpalm_silent qpoases_silent scs_silent \
+         osqp_silent qpalm_silent qpoases_silent scs_silent clp_silent \
          string_silent version_silent buildspec_silent
 
 CORE = $(DUMMYS) space_silent specfile_silent sort_silent norms_silent
@@ -583,6 +583,13 @@ clarabel_silent:
 	( cd ../external/clarabel ; $(MAKE) -f \
            $(GALAHAD)/makefiles/$(VERSION) clarabel_dum_silent \
            PRECIS=$(PRECIS) PWD=$(PWD)/../external/clarabel )
+
+#  clp package
+
+clp_silent:
+	( cd ../external/clp ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) clp_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/clp )
 
 #  highs package
 

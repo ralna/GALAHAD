@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -159,6 +159,9 @@
       USE GALAHAD_QPT_SCS_precision, ONLY: SCS_data_type, SCS_control_type,    &
                                            SCS_inform_type, SCS_initialize,    &
                                            SCS_solve, SCS_terminate
+      USE GALAHAD_CLP_precision, ONLY: CLP_data_type, CLP_control_type,        &
+                                       CLP_inform_type, CLP_initialize,        &
+                                       CLP_solve, CLP_terminate
 
       IMPLICIT NONE ( TYPE, EXTERNAL )
 
@@ -334,6 +337,10 @@
 
         TYPE ( SCS_control_type ) :: SCS_control
 
+!  control parameters for CLP
+
+        TYPE ( CLP_control_type ) :: CLP_control
+
       END TYPE QP_control_type
 
 !  - - - - - - - - - - - - - - - - - - - - - -
@@ -489,6 +496,10 @@
 
         TYPE ( SCS_inform_type ) :: SCS_inform
 
+!  inform parameters for CLP
+
+        TYPE ( CLP_inform_type ) :: CLP_inform
+
       END TYPE QP_inform_type
 
 !  - - - - - - - - - - - - - - - - - - - - --
@@ -534,6 +545,7 @@
         TYPE ( QPOASES_data_type ) :: QPOASES_data
         TYPE ( CLARABEL_data_type ) :: CLARABEL_data
         TYPE ( SCS_data_type ) :: SCS_data
+        TYPE ( CLP_data_type ) :: CLP_data
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: G_user
       END TYPE QP_data_type
 
@@ -704,6 +716,12 @@
       CASE ( 'scs', 'SCS' )
         CALL SCS_initialize( data%SCS_data, control%SCS_control,               &
                              inform%SCS_inform )
+
+!  == CLP ==
+
+      CASE ( 'clp', 'CLP' )
+        CALL CLP_initialize( data%CLP_data, control%CLP_control,               &
+                             inform%CLP_inform )
 
 !  = unknown solver =
 
@@ -1950,6 +1968,22 @@
             GO TO 700
           END IF
 
+!  == CLP ==
+
+        CASE ( 'clp', 'CLP' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** CLP solver used **' )" ) prefix
+          CALL CLP_solve( prob, data%CLP_data, control%CLP_control,            &
+                          inform%CLP_inform )
+          inform%status = inform%CLP_inform%status
+          inform%iter = inform%CLP_inform%iter
+          inform%obj = inform%CLP_inform%obj
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' CLP solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 700
+          END IF
+
 !  = unavailable solver =
 
         CASE DEFAULT
@@ -2449,6 +2483,17 @@
           inform%status = GALAHAD_error_deallocate
           inform%alloc_status = inform%SCS_inform%alloc_status
           inform%bad_alloc = inform%SCS_inform%bad_alloc
+        END IF
+
+!  == CLP ==
+
+      CASE ( 'clp', 'CLP' )
+        CALL CLP_terminate( data%CLP_data, control%CLP_control,                &
+                            inform%CLP_inform )
+        IF ( inform%CLP_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%CLP_inform%alloc_status
+          inform%bad_alloc = inform%CLP_inform%bad_alloc
         END IF
 
 !  = unknown solver (rejected by QP_initialize): nothing solver-specific to

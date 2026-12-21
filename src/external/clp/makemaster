@@ -1,0 +1,178 @@
+#  Main body of the installation makefile for the optional COIN-OR CLP
+#  procedures
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2026-12-21
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  Libraries used
+
+LIBS = -lgalahad $(HSL) $(CLP) $(LAPACK) $(BLAS)
+NLIBS = $(LIBS) -lgalahad_problem
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+CLP_DUMS = $(BASICSZ) $(CPLGS)(clp_c_api.o)
+CLP_DUMD = $(BASICSZ) $(CPLGD)(clp_c_api.o)
+CLP_DUMQ = $(BASICSZ) $(CPLGQ)(clp_c_api.o)
+CLP_DUMS64 = $(BASICSZ) $(CPLGS64)(clp_c_api.o)
+CLP_DUMD64 = $(BASICSZ) $(CPLGD64)(clp_c_api.o)
+CLP_DUMQ64 = $(BASICSZ) $(CPLGQ64)(clp_c_api.o)
+
+CLPS = $(CLP_DUMS) $(LGS)(clp.o)
+CLPD = $(CLP_DUMD) $(LGD)(clp.o)
+CLPQ = $(CLP_DUMQ) $(LGQ)(clp.o)
+CLPS64 = $(CLP_DUMS64) $(LGS64)(clp.o)
+CLPD64 = $(CLP_DUMD64) $(LGD64)(clp.o)
+CLPQ64 = $(CLP_DUMQ64) $(LGQ64)(clp.o)
+
+CLPST = $(CLPS) $(OBJ)/clpt.o
+CLPDT = $(CLPD) $(OBJ)/clpt.o
+CLPQT = $(CLPQ) $(OBJ)/clpt.o
+CLPS64T = $(CLPS64) $(OBJ)/clpt.o
+CLPD64T = $(CLPD64) $(OBJ)/clpt.o
+CLPQ64T = $(CLPQ64) $(OBJ)/clpt.o
+
+RCLPST = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+RCLPDT = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+RCLPQT = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+RCLPS64T = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+RCLPD64T = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+RCLPQ64T = $(OBJ)/clpt.o -L$(OBJ) $(LIBS)
+
+#  compilation agenda
+
+clp_silent: clp_$(PRECIS)
+clp: clp_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: clp ($(PRECIS) $(SUCC)"
+clp_single: $(CLPS)
+	$(RANLIB) $(CPLGS)
+clp_double: $(CLPD)
+	$(RANLIB) $(CPLGD)
+clp_quadruple: $(CLPQ)
+	$(RANLIB) $(CPLGQ)
+clp_single_64: $(CLPS64)
+	$(RANLIB) $(CPLGS64)
+clp_double_64: $(CLPD64)
+	$(RANLIB) $(CPLGD64)
+clp_quadruple_64: $(CLPQ64)
+	$(RANLIB) $(CPLGQ64)
+
+clp_dum_silent: clp_dum_$(PRECIS)
+clp_dum: clp_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: clp_dum ($(PRECIS) $(SUCC)"
+clp_dum_single: $(CLP_DUMS)
+	$(RANLIB) $(CPLGS)
+clp_dum_double: $(CLP_DUMD)
+	$(RANLIB) $(CPLGD)
+clp_dum_quadruple: $(CLP_DUMQ)
+	$(RANLIB) $(CPLGQ)
+clp_dum_single_64: $(CLP_DUMS64)
+	$(RANLIB) $(CPLGS64)
+clp_dum_double_64: $(CLP_DUMD64)
+	$(RANLIB) $(CPLGD64)
+clp_dum_quadruple_64: $(CLP_DUMQ64)
+	$(RANLIB) $(CPLGQ64)
+
+#  tests
+
+clpdt: $(CLPDT)
+	echo " Test of subroutine interface to clp"
+	cd ../clp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_clp \
+                         $(RCLPDT)
+	- ../clp/run_clp
+	rm ../clp/run_clp
+
+clpst: $(CLPST)
+	echo " Test of subroutine interface to clp"
+	cd ../clp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_clp \
+                         $(RCLPST)
+	- ../clp/run_clp > ../clp/clpst.output 2>&1
+	cat ../clp/clpst.output
+	rm ../clp/run_clp
+
+clpqt: $(CLPQT)
+	echo " Test of subroutine interface to clp"
+	cd ../clp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_clp \
+                         $(RCLPQT)
+	- ../clp/run_clp > ../clp/clpqt.output 2>&1
+	cat ../clp/clpqt.output
+	rm ../clp/run_clp
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+clp_c_api.o: $(CPLG)(clp_c_api.o)
+
+$(CPLG)(clp_c_api.o): ../../dum/C/clp_c_api.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy clp"
+	$(CP) ../../dum/C/clp_c_api.c $(OBJ)/clp_c_api.c
+	cd $(OBJ); $(CC) -o clp_c_api.o $(CFLAGS) clp_c_api.c
+	cd $(OBJ); $(CPARR) clp_c_api.o ; $(RM) clp_c_api.c clp_c_api.o
+	$(RANLIB) $(CPLG)
+	@printf '[ OK ]\n'
+
+clp.o: $(LG)(clp.o)
+
+$(LG)(clp.o): ../clp/clp.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "clp  "
+	$(CP) ../clp/clp.F90 $(OBJ)/clp.F90
+	cd $(OBJ); $(FORTRAN) -o clp.o $(FFLAGS) clp.F90
+	cd $(OBJ); $(ARR) clp.o ; $(RM) clp.F90 clp.o
+	$(RMOBFILE) qp_$(PRECIS).o
+	$(RMOBFILE) qpt_$(PRECIS).o
+	$(RMOBFILE) lp_$(PRECIS).o
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+#  test programs
+
+clpt.o: $(OBJ)/clpt.o
+
+$(OBJ)/clpt.o: ../clp/clpt.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "clpt  "
+	$(SED) -f $(SEDS) ../clp/clpt.F90 > $(OBJ)/clpt.F90
+	cd $(OBJ) ; $(FORTRAN) -o clpt.o $(FFLAGSS) clpt.F90
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(CPLG) $(OBJ)/clpt.o
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'
