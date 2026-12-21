@@ -1,4 +1,4 @@
-// This version 2026-12-12 at 14:50 GMT
+// This version 2026-12-21 at 09:43 GMT
 
 #define NPY_NO_DEPRECATED_API NPY_1_20_API_VERSION
 
@@ -497,23 +497,29 @@ static inline bool parse_char_option(PyObject *value, char *option_name,
     return true;
 }
 
-/* Parse int array from Python value to C out */
+/* Parse int array from Python value to C out. The NumPy array, whose
+   integers are usually 64-bit, is converted to an array of ipc_, which
+   also allows for arrays that are not contiguous */
 static inline bool parse_int_array_option(PyArrayObject *value,
-                                          char *option_name, int *out,
+                                          char *option_name, ipc_ *out,
                                           int outsize){
     if(!(PyArray_Check(value) && PyArray_ISINTEGER(value) &&
-         (PyArray_TYPE(value)==NPY_LONG || PyArray_TYPE(value)==NPY_INTP) &&
          PyArray_NDIM(value)==1 && PyArray_DIM(value,0)==outsize)){
            PyErr_Format(PyExc_TypeError,
               "%s must be a 1D int array of length %i", option_name, outsize);
         return false;
     }
-    const int *data = (int *) PyArray_DATA(value);
+    PyArrayObject *tmp = (PyArrayObject *) PyArray_FROM_OTF(
+      (PyObject *) value, NPY_IPC, NPY_ARRAY_IN_ARRAY | NPY_ARRAY_FORCECAST);
+    if(tmp == NULL) return false;
+    const ipc_ *data = (const ipc_ *) PyArray_DATA(tmp);
     for(int i=0; i<outsize; i++) out[i] = data[i];
+    Py_DECREF(tmp);
     return true;
 }
 
-/* Parse double array from Python value to C out */
+/* Parse double array from Python value to C out (allowing for arrays that
+   are not contiguous) */
 static inline bool parse_double_array_option(PyArrayObject *value,
                                              char *option_name, double *out,
                                              int outsize){
@@ -524,8 +530,12 @@ static inline bool parse_double_array_option(PyArrayObject *value,
              "%s must be a 1D double array of length %i", option_name, outsize);
         return false;
     }
-    const double *data = (double *) PyArray_DATA(value);
+    PyArrayObject *tmp = (PyArrayObject *) PyArray_FROM_OTF(
+      (PyObject *) value, NPY_DOUBLE, NPY_ARRAY_IN_ARRAY);
+    if(tmp == NULL) return false;
+    const double *data = (const double *) PyArray_DATA(tmp);
     for(int i=0; i<outsize; i++) out[i] = data[i];
+    Py_DECREF(tmp);
     return true;
 }
 
