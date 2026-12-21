@@ -16,7 +16,8 @@ The problem is passed, unchanged, to a solver selected by the user,
 optionally after it has been scaled and/or presolved. Currently supported
 solvers include LPA, LPB and DLP from GALAHAD,
 BPMPD from Csaba Mészáros, BQPD from Roger Fletcher, E04NQF from NAG,
-HiGHS from the University of Edinburgh, Clarabel from the University of
+HiGHS from the University of Edinburgh, CLP from the COIN-OR
+Foundation, Clarabel from the University of
 Oxford, and SCS from Stanford University. Note that, with the exception
 of the solvers from GALAHAD, **the solvers themselves do not form part of
 this package and must be obtained separately**. Dummy instances are
@@ -99,6 +100,11 @@ are provided in the documentation of the individual packages.
 		- U. Edinburgh
 		- simplex or interior point
 		- MIT
+	*
+		- CLP
+		- COIN-OR
+		- simplex or interior point
+		- EPL 2.0
 	*
 		- Clarabel
 		- U. Oxford

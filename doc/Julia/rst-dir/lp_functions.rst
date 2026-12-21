@@ -19,7 +19,7 @@ Select the solver, set default control values and initialize private data
 	*
 		- solver
 
-		- is a one-dimensional array of type Vararg{Cchar} that specifies the name of the solver to be used. Possible values are "default" (or an empty string), which uses LPB; the GALAHAD packages "lpa", "lpb" and "dlp"; and the external packages "bpmpd", "bqpd", "clarabel", "e04nqf", "highs" and "scs", if they are available. Lower or upper case variants are allowed.
+		- is a one-dimensional array of type Vararg{Cchar} that specifies the name of the solver to be used. Possible values are "default" (or an empty string), which uses LPB; the GALAHAD packages "lpa", "lpb" and "dlp"; and the external packages "bpmpd", "bqpd", "clarabel", "clp", "e04nqf", "highs" and "scs", if they are available. Lower or upper case variants are allowed.
 
 	*
 		- data

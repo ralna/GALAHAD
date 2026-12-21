@@ -16,7 +16,8 @@ The problem is passed, unchanged, to a solver selected by the user,
 optionally after it has been scaled and/or presolved. Currently supported
 solvers include QPA, QPB, QPC, CQP, DQP and CDQP from GALAHAD,
 BPMPD from Csaba Mészáros, BQPD from Roger Fletcher, E04NQF from NAG,
-HiGHS from the University of Edinburgh, OSQP from the University of Oxford,
+HiGHS from the University of Edinburgh, CLP from the COIN-OR
+Foundation, OSQP from the University of Oxford,
 QPALM from KU Leuven, qpOASES from KU Leuven/the University of Heidelberg,
 Clarabel from the University of Oxford, and SCS from Stanford University.
 Some of these solvers require that $H$ be positive semi-definite or
@@ -115,6 +116,12 @@ will be sought.
 		- active set
 		- convex
 		- MIT
+	*
+		- CLP
+		- COIN-OR
+		- simplex or interior point
+		- convex
+		- EPL 2.0
 	*
 		- OSQP
 		- U. Oxford
