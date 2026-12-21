@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 10:16 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -278,6 +278,8 @@
                               GALAHAD_error_qpoases = - 118
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_scs = - 119
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_clp = - 120
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_unavailable_solver = - 199
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
@@ -988,6 +990,10 @@
      CASE( GALAHAD_error_scs )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   SCS failure: check its return status' )" )                   &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_clp )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   CLP failure: check its return status' )" )                   &
          prefix, routine, prefix
      CASE( GALAHAD_unavailable_solver )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &

@@ -146,6 +146,8 @@ libqpoases_name = get_option('libqpoases')
 libqpoases_path = get_option('libqpoases_path')
 libscs_name = get_option('libscs')
 libscs_path = get_option('libscs_path')
+libclp_name = get_option('libclp')
+libclp_path = get_option('libclp_path')
 libclarabel_name = get_option('libclarabel')
 libclarabel_path = get_option('libclarabel_path')
 libbpmpd = fc.find_library(libbpmpd_name, dirs : libbpmpd_path, required : false)
@@ -156,6 +158,7 @@ libosqp = fc.find_library(libosqp_name, dirs : libosqp_path, required : false)
 libqpalm = fc.find_library(libqpalm_name, dirs : libqpalm_path, required : false)
 libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required : false)
 libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
+libclp = fc.find_library(libclp_name, dirs : libclp_path, required : false)
 
 # The BPMPD and BQPD libraries are only available for double-precision reals
 # and 32-bit integers, and the NAG library only for double-precision reals
@@ -239,12 +242,12 @@ endif
 libgalahad_single_deps = [libsmumps, libcutest_single, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
                           libasl, libhighs, libosqp, libqpalm, libqpoases,
-                          libscs, libclarabel]
+                          libscs, libclarabel, libclp]
 
 libgalahad_double_deps = [libdmumps, libcutest_double, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
                           libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm, libqpoases,
-                          libscs, libclarabel]
+                          libscs, libclarabel, libclp]
 
 libgalahad_quadruple_deps = [libcutest_quadruple, libhsl, libquadmath]
 

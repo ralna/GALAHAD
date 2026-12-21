@@ -265,6 +265,11 @@ make_highs:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) highs_silent \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/highs )
 
+make_clp:
+	( cd $(GALAHAD)/src/external/clp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) clp_silent \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/clp )
+
 make_topology:
 	( cd $(GALAHAD)/src/topology ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) topology.o \

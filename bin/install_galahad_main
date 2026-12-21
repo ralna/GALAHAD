@@ -571,6 +571,9 @@ fi
 if [[ "$HIGHS" == "" ]]; then
   HIGHS="-lgalahad_highs"
 fi
+if [[ "$CLP" == "" ]]; then
+  CLP="-lgalahad_clp"
+fi
 if [[ "$NAGLIB" == "" ]]; then
   NAGLIB="-lgalahad_naglib"
 fi
@@ -645,6 +648,7 @@ echo 'BQPD="'$BQPD'"'                                              >> $SYSFILE
 echo 'CLARABELINCLUDE="'$CLARABELINCLUDE'"'                        >> $SYSFILE
 echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'HIGHS="'$HIGHS'"'                                            >> $SYSFILE
+echo 'CLP="'$CLP'"'                                                >> $SYSFILE
 echo 'NAGLIB="'$NAGLIB'"'                                          >> $SYSFILE
 echo 'OSQP="'$OSQP'"'                                              >> $SYSFILE
 echo 'QPALMINCLUDE=""'                                             >> $SYSFILE
@@ -866,6 +870,10 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  --  HIGHS --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'HIGHS = '$HIGHS                                              >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo '#  -- CLP -- (see src/external/clp/README.clp)'                >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'CLP = '$CLP                                                  >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- NAGLIB --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE

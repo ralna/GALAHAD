@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QP_TESTS
@@ -28,7 +28,8 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: qpoases_solver = 13
    INTEGER ( KIND = ip_ ), PARAMETER :: clarabel_solver = 14
    INTEGER ( KIND = ip_ ), PARAMETER :: scs_solver = 15
-   INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = scs_solver
+   INTEGER ( KIND = ip_ ), PARAMETER :: clp_solver = 16
+   INTEGER ( KIND = ip_ ), PARAMETER :: all_solvers = clp_solver
    TYPE ( QPT_problem_type ) :: p
 
 !  the QP structures are large, and are given the SAVE attribute so that
@@ -60,7 +61,8 @@
                              "qpalm" // REPEAT( ' ', 15 ),                     &
                              "qpoases" // REPEAT( ' ', 13 ),                   &
                              "clarabel" // REPEAT( ' ', 12 ),                  &
-                             "scs" // REPEAT( ' ', 17 ) ]
+                             "scs" // REPEAT( ' ', 17 ),                       &
+                             "clp" // REPEAT( ' ', 17 ) ]
    n = 3 ; m = 2 ; h_ne = 4 ; a_ne = 4
    ALLOCATE( p%G( n ), p%X_l( n ), p%X_u( n ) )
    ALLOCATE( p%C( m ), p%C_l( m ), p%C_u( m ) )

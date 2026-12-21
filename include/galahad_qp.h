@@ -1,7 +1,7 @@
 //* \file galahad_qp.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 12:06 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_QP C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -287,8 +287,8 @@ void qp_initialize( const char solver[],
     Hessian is known to be positive semi-definite from the way that it is
     stored, and QPB otherwise; the GALAHAD packages "qpa", "qpb", "qpc",
     "cqp", "dqp" and "cdqp"; and the external packages "bpmpd", "bqpd",
-    "clarabel", "e04nqf", "highs", "osqp", "qpalm", "qpoases" and "scs",
-    if they are available. Lower or upper case variants are allowed.
+    "clarabel", "clp", "e04nqf", "highs", "osqp", "qpalm", "qpoases" and
+    "scs", if they are available. Lower or upper case variants are allowed.
 
   @param[in,out] data holds private internal data
 

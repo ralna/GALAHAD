@@ -255,6 +255,16 @@ option('libscs_path',
        value : [],
        description : 'Additional directories to search for the SCS conic solver library')
 
+option('libclp',
+       type : 'string',
+       value : 'Clp',
+       description : 'COIN-OR CLP linear programming solver library against which to link')
+
+option('libclp_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the COIN-OR CLP library')
+
 option('libclarabel',
        type : 'string',
        value : 'clarabel_c',

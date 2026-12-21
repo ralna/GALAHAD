@@ -1,0 +1,14 @@
+! error-printout-device                             6
+! printout-device                                   6
+! print-level                                       0
+! clp-log-level                                     0
+! maximum-number-of-iterations                      2147483647
+! scaling                                           3
+! infinity-value                                    1.0D+19
+! primal-tolerance                                  1.0D-7
+! dual-tolerance                                    1.0D-7
+! maximum-cpu-time-limit                            -1.0
+! algorithm                                         choose
+! space-critical                                    no
+! deallocate-error-fatal                            no
+! output-line-prefix                                ""

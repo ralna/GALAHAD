@@ -58,10 +58,10 @@ excluded_packages = ("icfs",)
 # Fields that are only in the Fortran structures
 excluded_fortran_fields = Dict(
   "lpa_inform_type" => ["threads"],
-  "lp_control_type" => ["scale_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "clarabel_control", "scs_control"],
-  "lp_inform_type" => ["scale_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "clarabel_inform", "scs_inform"],
-  "qp_control_type" => ["scale_control", "qpc_control", "cdqp_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "osqp_control", "qpalm_control", "qpoases_control", "clarabel_control", "scs_control"],
-  "qp_inform_type" => ["scale_inform", "qpc_inform", "cdqp_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "osqp_inform", "qpalm_inform", "qpoases_inform", "clarabel_inform", "scs_inform"],
+  "lp_control_type" => ["scale_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "clarabel_control", "scs_control", "clp_control"],
+  "lp_inform_type" => ["scale_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "clarabel_inform", "scs_inform", "clp_inform"],
+  "qp_control_type" => ["scale_control", "qpc_control", "cdqp_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "osqp_control", "qpalm_control", "qpoases_control", "clarabel_control", "scs_control", "clp_control"],
+  "qp_inform_type" => ["scale_inform", "qpc_inform", "cdqp_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "osqp_inform", "qpalm_inform", "qpoases_inform", "clarabel_inform", "scs_inform", "clp_inform"],
   "presolve_control_type" => ["get_q", "get_f", "get_g", "get_h", "get_a", "get_x", "get_x_bounds", "get_z", "get_z_bounds", "get_c", "get_c_bounds", "get_y", "get_y_bounds"],
   "wcp_inform_type" => ["x_status", "c_status"],
   "sbls_inform_type" => ["sils_analyse_status", "sils_factorize_status", "sils_solve_status", "sls_analyse_status", "sls_factorize_status", "sls_solve_status", "uls_analyse_status", "uls_factorize_status", "uls_solve_status"],

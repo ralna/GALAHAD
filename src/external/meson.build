@@ -28,7 +28,8 @@ libgalahad_src += files('bpmpd/bpmpd.F90',
                         'scs/scs_types.F90',
                         'scs/scs_fortran.F90',
                         'scs/scs.F90',
-                        'clarabel/clarabel.F90')
+                        'clarabel/clarabel.F90',
+                        'clp/clp.F90')
 
 # Clarabel is called through a C interface (a dummy if Clarabel is not found)
 
@@ -54,5 +55,6 @@ galahad_tests += [['bpmpd', 'bpmpdt', files('bpmpd/bpmpdt.F90')],
                   ['qpalm', 'qpalmt', files('qpalm/qpalmt.F90')],
                   ['qpoases', 'qpoasest', files('qpoases/qpoasest.F90')],
                   ['scs', 'scst', files('scs/scst.F90')],
-                  ['clarabel', 'clarabelt', files('clarabel/clarabelt.F90')]]
+                  ['clarabel', 'clarabelt', files('clarabel/clarabelt.F90')],
+                  ['clp', 'clpt', files('clp/clpt.F90')]]
 

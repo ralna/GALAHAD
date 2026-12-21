@@ -1,7 +1,7 @@
 //* \file qp_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-17 AT 08:34 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
  *
  *-*-*-*-*-*-*-*-*-*-  GALAHAD_QP PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-*-
  *
@@ -624,7 +624,8 @@ PyDoc_STRVAR(qp_module_doc,
 "chosen when qp.initialize is called: \"default\" uses CQP if the problem\n"
 "is known to be convex, and QPB otherwise; the GALAHAD packages \"qpa\",\n"
 "\"qpb\", \"qpc\", \"cqp\", \"dqp\" and \"cdqp\", and external packages such\n"
-"as \"highs\" or \"clarabel\" if they are available, may also be chosen.\n"
+"as \"highs\", \"clp\" or \"clarabel\" if they are available, may also be\n"
+"chosen.\n"
 "\n"
 "See $GALAHAD/html/Python/qp.html for argument lists, call order\n"
 "and other details.\n"
