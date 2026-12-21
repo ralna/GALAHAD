@@ -117,6 +117,8 @@ MAT_QPC = $(MAT_QPA) $(MAT_QPB) $(MAT_EQP) $(MAT_CQP) \
           $(MLG)(galahad_qpc_matlab_types.o)
 MAT_QP = $(MAT_SCALE) $(MAT_PRESOLVE) $(MAT_QPC) \
          $(MLG)(galahad_qp_matlab_types.o)
+MAT_LP = $(MAT_SCALE) $(MAT_PRESOLVE) $(MAT_LPA) $(MAT_LPB) $(MAT_DQP) \
+         $(MLG)(galahad_lp_matlab_types.o)
 MAT_UGO = $(MAT_BASIC) $(MLG)(galahad_ugo_matlab_types.o)
 MAT_WCP = $(MAT_SBLS) $(MAT_FDC) $(MLG)(galahad_wcp_matlab_types.o)
 
@@ -135,7 +137,7 @@ USES_CQP = galahad_cqp.$(MEXEXT) galahad_bqpb.$(MEXEXT) galahad_qpc.$(MEXEXT)
 USES_DEBUG = galahad_debug.$(MEXEXT)
 USES_DEMO = galahad_demo.$(MEXEXT)
 USES_DGO = galahad_dgo.$(MEXEXT)
-USES_DQP = galahad_dqp.$(MEXEXT)
+USES_DQP = galahad_dqp.$(MEXEXT) galahad_lp.$(MEXEXT)
 USES_EQP = galahad_eqp.$(MEXEXT) galahad_qpc.$(MEXEXT)
 USES_FDC = galahad_fdc.$(MEXEXT) galahad_clls.$(MEXEXT) galahad_cqp.$(MEXEXT) \
            galahad_dqp.$(MEXEXT) galahad_lpb.$(MEXEXT) \
@@ -152,15 +154,17 @@ USES_LHS = galahad_lhs.$(MEXEXT) galahad_bgo.$(MEXEXT)
 USES_LLST = galahad_llst.$(MEXEXT)
 USES_LMS = galahad_lms.$(MEXEXT) galahad_arc.$(MEXEXT) galahad_trb.$(MEXEXT) \
            galahad_tru.$(MEXEXT)
-USES_LPA = galahad_lpa.$(MEXEXT)
-USES_LPB = galahad_lpb.$(MEXEXT)
+USES_LP = galahad_lp.$(MEXEXT)
+USES_LPA = galahad_lpa.$(MEXEXT) galahad_lp.$(MEXEXT)
+USES_LPB = galahad_lpb.$(MEXEXT) galahad_lp.$(MEXEXT)
 USES_LSQP = galahad_lsqp.$(MEXEXT) galahad_qpb.$(MEXEXT)
 USES_LSRT = galahad_lsrt.$(MEXEXT)
 USES_LSTR = galahad_lstr.$(MEXEXT)
 USES_NLS = galahad_nls.$(MEXEXT)
 USES_NODEND = galahad_nodend.$(MEXEXT) galahad_sls.$(MEXEXT) \
               galahad_slblt.$(MEXEXT)
-USES_PRESOLVE = galahad_presolve.$(MEXEXT) galahad_qp.$(MEXEXT)
+USES_PRESOLVE = galahad_presolve.$(MEXEXT) galahad_qp.$(MEXEXT) \
+                galahad_lp.$(MEXEXT)
 USES_PSLS = galahad_psls.$(MEXEXT) galahad_arc.$(MEXEXT) galahad_nls.$(MEXEXT) \
             galahad_trb.$(MEXEXT) galahad_tru.$(MEXEXT)
 USES_QP = galahad_qp.$(MEXEXT)
@@ -174,7 +178,8 @@ USES_SBLS = galahad_sbls.$(MEXEXT) galahad_blls.$(MEXEXT) \
             galahad_dqp.$(MEXEXT) galahad_eqp.$(MEXEXT) \
             galahad_llst.$(MEXEXT) galahad_lpb.$(MEXEXT) \
             galahad_lsqp.$(MEXEXT) galahad_wcp.$(MEXEXT)
-USES_SCALE = galahad_scale.$(MEXEXT) galahad_qp.$(MEXEXT)
+USES_SCALE = galahad_scale.$(MEXEXT) galahad_qp.$(MEXEXT) \
+             galahad_lp.$(MEXEXT)
 USES_SHA = galahad_sha.$(MEXEXT) galahad_arc.$(MEXEXT) galahad_trb.$(MEXEXT) \
            galahad_tru.$(MEXEXT)
 USES_SILS = galahad_sils.$(MEXEXT)
@@ -210,7 +215,7 @@ all: all_$(PRECIS)
 all_single:
 	@printf ' %-21s\n' "$(PRECIS) $(NO_MATLAB)"
 all_double: basic_double sils sls slblt sbls ssls bqp bqpb \
-            blls slls clls bllsb sllsb lpa lpb cqp dqp eqp \
+            blls slls clls bllsb sllsb lpa lpb lp cqp dqp eqp \
             glrt gltr llst lsqp lsrt lstr l2rt nrek trek \
             qpa qpb qpc qp rqs trs wcp tru arc trb nls bnls snls \
             ugo bgo dgo
@@ -242,7 +247,7 @@ allqp: allqp_$(PRECIS)
 allqp_single:
 	@printf ' %-21s\n' "$(PRECIS) $(NO_MATLAB)"
 allqp_double: basic_double  bqp bqpb blls slls clls bllsb sllsb \
-              lpa lpb cqp dqp eqp lsqp qpa qpb qpc qp wcp
+              lpa lpb lp cqp dqp eqp lsqp qpa qpb qpc qp wcp
 allqp_single_64:
 	@printf ' %-21s\n' "$(PRECIS) $(NO_MATLAB)"
 allqp_double_64:
@@ -454,6 +459,18 @@ galahad_lpb.$(MEXEXT): galahad_lpb.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_lpb"
 	$(MEX) galahad_lpb.F90 -output galahad_lpb $(MEXFLAGS)
 	$(LN) -fs $(MEXOUTDIR)/galahad_lpb.$(MEXEXT) .
+	@printf '[ OK ]\n'
+
+#  lp
+
+lp: $(MAT_LP) galahad_lp.$(MEXEXT)
+
+galahad_lp.$(MEXEXT): galahad_lp.F90
+	( cd ../lp ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+                     lp_silent PRECIS=double PWD=$(PWD)/../lp )
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_lp"
+	$(MEX) galahad_lp.F90 -output galahad_lp $(MEXFLAGS)
+	$(LN) -fs $(MEXOUTDIR)/galahad_lp.$(MEXEXT) .
 	@printf '[ OK ]\n'
 
 #  cqp
@@ -1122,6 +1139,7 @@ $(MLG)(galahad_lpa_matlab_types.o): galahad_lpa_matlab_types.F90
 	$(RM) $(OBJ)/galahad_lpa_matlab_types.o \
               $(OBJ)/galahad_lpa_matlab_types.F90
 	$(MRMARFILE) galahad_qpc_matlab_types.o
+	$(MRMARFILE) galahad_lp_matlab_types.o
 	$(MVMODS)
 	$(RM) $(USES_LPA)
 	@printf '[ OK ]\n'
@@ -1140,8 +1158,26 @@ $(MLG)(galahad_lpb_matlab_types.o): galahad_lpb_matlab_types.F90
 	$(RM) $(OBJ)/galahad_lpb_matlab_types.o \
               $(OBJ)/galahad_lpb_matlab_types.F90
 	$(MRMARFILE) galahad_qpc_matlab_types.o
+	$(MRMARFILE) galahad_lp_matlab_types.o
 	$(MVMODS)
 	$(RM) $(USES_LPB)
+	@printf '[ OK ]\n'
+
+#  lp
+
+galahad_lp_matlab_types.o: $(MLG)(galahad_lp_matlab_types.o)
+
+$(MLG)(galahad_lp_matlab_types.o): galahad_lp_matlab_types.F90
+	( cd ../lp ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+                     lp_silent PRECIS=double PWD=$(PWD)/../lp )
+	@printf ' %-9s %-15s\t' "Compiling" "galahad_lp_matlab_types"
+	$(CP) galahad_lp_matlab_types.F90 $(OBJ)/galahad_lp_matlab_types.F90
+	cd $(OBJ) ; $(MEX) $(MFLAGS) -c galahad_lp_matlab_types.F90
+	cd $(OBJ) ; $(MARR) galahad_lp_matlab_types.o
+	$(RM) $(OBJ)/galahad_lp_matlab_types.o \
+              $(OBJ)/galahad_lp_matlab_types.F90
+	$(MVMODS)
+	$(RM) $(USES_LP)
 	@printf '[ OK ]\n'
 
 #  cqp
@@ -1195,6 +1231,7 @@ $(MLG)(galahad_dqp_matlab_types.o): galahad_dqp_matlab_types.F90
 	$(RM) $(OBJ)/galahad_dqp_matlab_types.o \
               $(OBJ)/galahad_dqp_matlab_types.F90
 	$(MRMARFILE) galahad_qpc_matlab_types.o
+	$(MRMARFILE) galahad_lp_matlab_types.o
 	$(MVMODS)
 	$(RM) $(USES_DQP)
 	@printf '[ OK ]\n'
@@ -1509,6 +1546,7 @@ $(MLG)(galahad_presolve_matlab_types.o): galahad_presolve_matlab_types.F90
 	$(RM) $(OBJ)/galahad_presolve_matlab_types.o \
               $(OBJ)/galahad_presolve_matlab_types.F90
 	$(MRMARFILE) galahad_qp_matlab_types.o
+	$(MRMARFILE) galahad_lp_matlab_types.o
 	$(MVMODS)
 	$(RM) $(USES_PRESOLVE)
 	@printf '[ OK ]\n'
@@ -1683,6 +1721,7 @@ $(MLG)(galahad_scale_matlab_types.o): galahad_scale_matlab_types.F90
 	$(RM) $(OBJ)/galahad_scale_matlab_types.o \
               $(OBJ)/galahad_scale_matlab_types.F90
 	$(MRMARFILE) galahad_qp_matlab_types.o
+	$(MRMARFILE) galahad_lp_matlab_types.o
 	$(MVMODS)
 	$(RM) $(USES_SCALE)
 	@printf '[ OK ]\n'
