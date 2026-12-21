@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 10:51 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 15:54 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 ! *-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-*-
@@ -48,7 +48,7 @@
 !  Optional Input -
 !    solver, the name of the desired linear programming solver,
 !      one of 'default', 'lpa', 'lpb', 'dlp', 'bpmpd', 'bqpd',
-!      'clarabel', 'e04nqf', 'highs' or 'scs'; the default is
+!      'clarabel', 'clp', 'e04nqf', 'highs' or 'scs'; the default is
 !      'default', which uses 'lpb'. The external solvers are only
 !      available if they have been installed. When using
 !      existing data structures, the solver is that given in the

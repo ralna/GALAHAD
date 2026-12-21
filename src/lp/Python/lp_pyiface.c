@@ -1,7 +1,7 @@
 //* \file lp_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 09:26 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 15:54 GMT.
  *
  *-*-*-*-*-*-*-*-*-*-  GALAHAD_LP PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-*-
  *
@@ -554,8 +554,8 @@ PyDoc_STRVAR(lp_module_doc,
 "given. Any of the constraint bounds c_i^l, c_i^u, x_j^l and x_j^u may\n"
 "be infinite. The solver is chosen when lp.initialize is called:\n"
 "\"default\" uses LPB; the GALAHAD packages \"lpa\", \"lpb\" and \"dlp\",\n"
-"and external packages such as \"highs\" or \"clarabel\" if they are\n"
-"available, may also be chosen.\n"
+"and external packages such as \"highs\", \"clp\" or \"clarabel\" if they\n"
+"are available, may also be chosen.\n"
 "\n"
 "See $GALAHAD/html/Python/lp.html for argument lists, call order\n"
 "and other details.\n"
