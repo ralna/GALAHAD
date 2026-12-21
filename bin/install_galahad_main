@@ -574,6 +574,9 @@ fi
 if [[ "$CLP" == "" ]]; then
   CLP="-lgalahad_clp"
 fi
+if [[ "$SOPLEX" == "" ]]; then
+  SOPLEX="-lgalahad_soplex"
+fi
 if [[ "$NAGLIB" == "" ]]; then
   NAGLIB="-lgalahad_naglib"
 fi
@@ -649,6 +652,7 @@ echo 'CLARABELINCLUDE="'$CLARABELINCLUDE'"'                        >> $SYSFILE
 echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'HIGHS="'$HIGHS'"'                                            >> $SYSFILE
 echo 'CLP="'$CLP'"'                                                >> $SYSFILE
+echo 'SOPLEX="'$SOPLEX'"'                                          >> $SYSFILE
 echo 'NAGLIB="'$NAGLIB'"'                                          >> $SYSFILE
 echo 'OSQP="'$OSQP'"'                                              >> $SYSFILE
 echo 'QPALMINCLUDE=""'                                             >> $SYSFILE
@@ -874,6 +878,10 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  -- CLP -- (see src/external/clp/README.clp)'                >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'CLP = '$CLP                                                  >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo '#  -- SOPLEX -- (see src/external/soplex/README.soplex)'       >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'SOPLEX = '$SOPLEX                                            >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- NAGLIB --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE

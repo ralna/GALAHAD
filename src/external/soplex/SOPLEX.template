@@ -1,0 +1,16 @@
+! error-printout-device                             6
+! printout-device                                   6
+! print-level                                       0
+! soplex-verbosity                                  0
+! maximum-number-of-iterations                      -1
+! scaling                                           2
+! presolve                                          3
+! infinity-value                                    1.0D+19
+! feasibility-tolerance                             1.0D-6
+! optimality-tolerance                              1.0D-6
+! maximum-cpu-time-limit                            -1.0
+! algorithm                                         dual
+! exact-solve                                       no
+! space-critical                                    no
+! deallocate-error-fatal                            no
+! output-line-prefix                                ""

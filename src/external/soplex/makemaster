@@ -1,0 +1,195 @@
+#  Main body of the installation makefile for the optional SoPlex
+#  procedures
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2026-12-21
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  Libraries used
+
+LIBS = -lgalahad $(HSL) $(SOPLEX) $(LAPACK) $(BLAS)
+NLIBS = $(LIBS) -lgalahad_problem
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+SOPLEX_DUMS = $(BASICSZ) $(SPLGS)(galahad_soplex_dummy.o)
+SOPLEX_DUMD = $(BASICSZ) $(SPLGD)(galahad_soplex_dummy.o)
+SOPLEX_DUMQ = $(BASICSZ) $(SPLGQ)(galahad_soplex_dummy.o)
+SOPLEX_DUMS64 = $(BASICSZ) $(SPLGS64)(galahad_soplex_dummy.o)
+SOPLEX_DUMD64 = $(BASICSZ) $(SPLGD64)(galahad_soplex_dummy.o)
+SOPLEX_DUMQ64 = $(BASICSZ) $(SPLGQ64)(galahad_soplex_dummy.o)
+
+SOPLEXS = $(SOPLEX_DUMS) $(LGS)(soplex.o)
+SOPLEXD = $(SOPLEX_DUMD) $(LGD)(soplex.o)
+SOPLEXQ = $(SOPLEX_DUMQ) $(LGQ)(soplex.o)
+SOPLEXS64 = $(SOPLEX_DUMS64) $(LGS64)(soplex.o)
+SOPLEXD64 = $(SOPLEX_DUMD64) $(LGD64)(soplex.o)
+SOPLEXQ64 = $(SOPLEX_DUMQ64) $(LGQ64)(soplex.o)
+
+SOPLEXST = $(SOPLEXS) $(OBJ)/soplext.o
+SOPLEXDT = $(SOPLEXD) $(OBJ)/soplext.o
+SOPLEXQT = $(SOPLEXQ) $(OBJ)/soplext.o
+SOPLEXS64T = $(SOPLEXS64) $(OBJ)/soplext.o
+SOPLEXD64T = $(SOPLEXD64) $(OBJ)/soplext.o
+SOPLEXQ64T = $(SOPLEXQ64) $(OBJ)/soplext.o
+
+RSOPLEXST = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+RSOPLEXDT = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+RSOPLEXQT = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+RSOPLEXS64T = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+RSOPLEXD64T = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+RSOPLEXQ64T = $(OBJ)/soplext.o -L$(OBJ) $(LIBS)
+
+#  compilation agenda
+
+soplex_silent: soplex_$(PRECIS)
+soplex: soplex_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: soplex ($(PRECIS) $(SUCC)"
+soplex_single: $(SOPLEXS)
+	$(RANLIB) $(SPLGS)
+soplex_double: $(SOPLEXD)
+	$(RANLIB) $(SPLGD)
+soplex_quadruple: $(SOPLEXQ)
+	$(RANLIB) $(SPLGQ)
+soplex_single_64: $(SOPLEXS64)
+	$(RANLIB) $(SPLGS64)
+soplex_double_64: $(SOPLEXD64)
+	$(RANLIB) $(SPLGD64)
+soplex_quadruple_64: $(SOPLEXQ64)
+	$(RANLIB) $(SPLGQ64)
+
+soplex_dum_silent: soplex_dum_$(PRECIS)
+soplex_dum: soplex_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: soplex_dum ($(PRECIS) $(SUCC)"
+soplex_dum_single: $(SOPLEX_DUMS)
+	$(RANLIB) $(SPLGS)
+soplex_dum_double: $(SOPLEX_DUMD)
+	$(RANLIB) $(SPLGD)
+soplex_dum_quadruple: $(SOPLEX_DUMQ)
+	$(RANLIB) $(SPLGQ)
+soplex_dum_single_64: $(SOPLEX_DUMS64)
+	$(RANLIB) $(SPLGS64)
+soplex_dum_double_64: $(SOPLEX_DUMD64)
+	$(RANLIB) $(SPLGD64)
+soplex_dum_quadruple_64: $(SOPLEX_DUMQ64)
+	$(RANLIB) $(SPLGQ64)
+
+#  the C interface to SoPlex, which needs a C++ compiler and SoPlex's header
+#  soplex.h (pass SOPLEXINCLUDE=-I<dir> if it is not on the standard path).
+#  SoPlex's headers need (at least) C++14, so the standard set in CXXFLAGS
+#  is overridden
+
+soplex_interface: $(SXLG)(galahad_soplex.o)
+	$(RANLIB) $(SXLG)
+	@printf ' %-21s\n' "GALAHAD: soplex_interface ($(PRECIS) $(SUCC)"
+
+$(SXLG)(galahad_soplex.o): ../soplex/galahad_soplex.cpp
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_soplex"
+	$(CP) ../soplex/galahad_soplex.cpp $(OBJ)/galahad_soplex.cpp
+	cd $(OBJ); $(CXX) -o galahad_soplex.o $(CXXFLAGS) -std=gnu++17 \
+                 $(SOPLEXINCLUDE) galahad_soplex.cpp
+	cd $(OBJ); $(SXARR) galahad_soplex.o ; \
+          $(RM) galahad_soplex.cpp galahad_soplex.o
+	$(RANLIB) $(SXLG)
+	@printf '[ OK ]\n'
+
+#  tests
+
+soplexdt: $(SOPLEXDT)
+	echo " Test of subroutine interface to soplex"
+	cd ../soplex ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_soplex \
+                         $(RSOPLEXDT)
+	- ../soplex/run_soplex
+	rm ../soplex/run_soplex
+
+soplexst: $(SOPLEXST)
+	echo " Test of subroutine interface to soplex"
+	cd ../soplex ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_soplex \
+                         $(RSOPLEXST)
+	- ../soplex/run_soplex > ../soplex/soplexst.output 2>&1
+	cat ../soplex/soplexst.output
+	rm ../soplex/run_soplex
+
+soplexqt: $(SOPLEXQT)
+	echo " Test of subroutine interface to soplex"
+	cd ../soplex ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_soplex \
+                         $(RSOPLEXQT)
+	- ../soplex/run_soplex > ../soplex/soplexqt.output 2>&1
+	cat ../soplex/soplexqt.output
+	rm ../soplex/run_soplex
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+galahad_soplex_dummy.o: $(SPLG)(galahad_soplex_dummy.o)
+
+$(SPLG)(galahad_soplex_dummy.o): ../../dum/C/galahad_soplex_dummy.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy soplex"
+	$(CP) ../../dum/C/galahad_soplex_dummy.c $(OBJ)/galahad_soplex_dummy.c
+	cd $(OBJ); $(CC) -o galahad_soplex_dummy.o $(CFLAGS) galahad_soplex_dummy.c
+	cd $(OBJ); $(SPARR) galahad_soplex_dummy.o ; $(RM) galahad_soplex_dummy.c galahad_soplex_dummy.o
+	$(RANLIB) $(SPLG)
+	@printf '[ OK ]\n'
+
+soplex.o: $(LG)(soplex.o)
+
+$(LG)(soplex.o): ../soplex/soplex.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "soplex  "
+	$(CP) ../soplex/soplex.F90 $(OBJ)/soplex.F90
+	cd $(OBJ); $(FORTRAN) -o soplex.o $(FFLAGS) soplex.F90
+	cd $(OBJ); $(ARR) soplex.o ; $(RM) soplex.F90 soplex.o
+	$(RMOBFILE) lp_$(PRECIS).o
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+#  test programs
+
+soplext.o: $(OBJ)/soplext.o
+
+$(OBJ)/soplext.o: ../soplex/soplext.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "soplext  "
+	$(SED) -f $(SEDS) ../soplex/soplext.F90 > $(OBJ)/soplext.F90
+	cd $(OBJ) ; $(FORTRAN) -o soplext.o $(FFLAGSS) soplext.F90
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(SPLG) $(SXLG) $(OBJ)/soplext.o
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'

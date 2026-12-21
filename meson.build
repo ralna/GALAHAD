@@ -148,6 +148,8 @@ libscs_name = get_option('libscs')
 libscs_path = get_option('libscs_path')
 libclp_name = get_option('libclp')
 libclp_path = get_option('libclp_path')
+libsoplex_name = get_option('libsoplex')
+libsoplex_path = get_option('libsoplex_path')
 libclarabel_name = get_option('libclarabel')
 libclarabel_path = get_option('libclarabel_path')
 libbpmpd = fc.find_library(libbpmpd_name, dirs : libbpmpd_path, required : false)
@@ -159,6 +161,7 @@ libqpalm = fc.find_library(libqpalm_name, dirs : libqpalm_path, required : false
 libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required : false)
 libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
 libclp = fc.find_library(libclp_name, dirs : libclp_path, required : false)
+libsoplex = fc.find_library(libsoplex_name, dirs : libsoplex_path, required : false)
 
 # The BPMPD and BQPD libraries are only available for double-precision reals
 # and 32-bit integers, and the NAG library only for double-precision reals
@@ -174,6 +177,7 @@ libclarabel = fc.find_library(libclarabel_name, dirs : libclarabel_path, require
 libosqp_modules = include_directories(get_option('libosqp_modules'))
 libqpalm_modules = include_directories(get_option('libqpalm_modules'))
 libclarabel_include = include_directories(get_option('libclarabel_include'))
+libsoplex_include = include_directories(get_option('libsoplex_include'))
 lm = cc.find_library('m', required : false)
 
 # Quadmath
@@ -300,6 +304,7 @@ galahad_qplib_packages = []
 
 # C files required by GALAHAD
 libgalahad_cc_src = []
+libgalahad_link_whole = []
 
 # Fortran examples and tests
 galahad_examples = []
@@ -430,6 +435,39 @@ if libclarabel.found() and cc.has_header('clarabel.h', include_directories : lib
 else
   extra_args_single += '-DDUMMY_CLARABEL'
   extra_args_double += '-DDUMMY_CLARABEL'
+endif
+
+# SoPlex is C++, and is called through the C interface in src/external/soplex,
+# which is only compiled if the library and its header soplex.h are found (a
+# dummy is used otherwise). Code inlined from SoPlex's headers also needs
+# zlib and GMP. The interface passes C ints and doubles, so the library
+# is used by every precision
+libsoplex_found = false
+if libsoplex.found()
+  add_languages('cpp', required : true, native : false)
+  cpp = meson.get_compiler('cpp')
+  if cpp.has_header('soplex.h', include_directories : libsoplex_include)
+    libsoplex_found = true
+    libsoplex_deps = [libsoplex,
+                      dependency('zlib', required : false),
+                      cpp.find_library('gmp', required : false)]
+    libgalahad_include += libsoplex_include
+    # the libraries are then linked by the C++ compiler, which also needs
+    # the OpenMP runtime library
+    if build_openmp
+      add_global_link_arguments(lomp, language : 'cpp')
+    endif
+    # the C++ code inlined from the headers of SoPlex and of the C++
+    # standard library is not exported from the libraries, where the linker
+    # allows this
+    if cpp.has_link_argument('-Wl,--exclude-libs,libgalahad_soplex_cpp.a')
+      add_global_link_arguments('-Wl,--exclude-libs,libgalahad_soplex_cpp.a',
+                                language : 'cpp')
+    endif
+    libgalahad_single_deps += libsoplex_deps
+    libgalahad_double_deps += libsoplex_deps
+    libgalahad_quadruple_deps += libsoplex_deps
+  endif
 endif
 
 # Compile GALAHAD with 64-bit integer
@@ -622,6 +660,7 @@ if build_single
   libgalahad_single = library(libgalahad_single_name,
                               sources : sources_single,
                               dependencies : libgalahad_single_deps,
+                              link_whole : libgalahad_link_whole,
                               fortran_args : extra_args_single,
                               c_args : extra_args_single,
                               include_directories: libgalahad_include,
@@ -679,6 +718,7 @@ if build_double
   libgalahad_double = library(libgalahad_double_name,
                               sources : sources_double,
                               dependencies : libgalahad_double_deps,
+                              link_whole : libgalahad_link_whole,
                               fortran_args : extra_args_double,
                               c_args : extra_args_double,
                               include_directories: libgalahad_include,
@@ -729,6 +769,7 @@ if build_quadruple
   libgalahad_quadruple = library(libgalahad_quadruple_name,
                                  sources : sources_quadruple,
                                  dependencies : libgalahad_quadruple_deps,
+                                 link_whole : libgalahad_link_whole,
                                  fortran_args : extra_args_quadruple,
                                  c_args : extra_args_quadruple,
                                  include_directories: libgalahad_include,

@@ -265,6 +265,21 @@ option('libclp_path',
        value : [],
        description : 'Additional directories to search for the COIN-OR CLP library')
 
+option('libsoplex',
+       type : 'string',
+       value : 'soplexshared',
+       description : 'SoPlex linear programming solver library against which to link')
+
+option('libsoplex_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the SoPlex library')
+
+option('libsoplex_include',
+       type : 'array',
+       value : [],
+       description : 'Directories to search for the SoPlex C++ header soplex.h')
+
 option('libclarabel',
        type : 'string',
        value : 'clarabel_c',
