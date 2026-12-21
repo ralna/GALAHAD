@@ -55,7 +55,7 @@ The problems solved by `:lancelot` and `:lancelot_steering` must be decoded for 
 The supported solvers are: `:arc`, `:bgo`, `:blls`, `:bllsb`, `:bnls`,
 `:bqp`, `:bqpb`, `:cdqp`, `:clls`, `:cqp`, `:demo`, `:dgo`, `:dlp`,
 `:dps`, `:dqp`, `:eqp`, `:expo`, `:fdh`, `:filtrane`, `:glrt`, `:gltr`, `:l1qp`,
-`:l2rt`, `:lancelot`, `:lancelot_steering`, `:lls`, `:lpa`, `:lpb`, `:lpqp`,
+`:l2rt`, `:lancelot`, `:lancelot_steering`, `:lls`, `:lp`, `:lpa`, `:lpb`, `:lpqp`,
 `:lsrt`, `:lstr`, `:miqr`, `:nls`, `:nodend`, `:nrek`, `:presolve`,
 `:qp`, `:qpa`, `:qpb`, `:qpc`, `:rqs`, `:sbls`, `:sha`, `:sils`, `:slls`, `:sllsb`,
 `:sls`, `:snls`, `:ssls`, `:trb`, `:trek`, `:trs`, `:tru`, `:ugo`, and `:wcp`.
@@ -83,7 +83,7 @@ of the current directory, if it exists (for example `RUNCQP.SPC` for `:cqp`); it
 such as the solution file, are written in the current directory.
 
 The supported solvers are: `:bqp`, `:bqpb`, `:cdqp`, `:cqp`, `:dlp`, `:dqp`, `:l1qp`,
-`:lpa`, `:lpb`, `:qp`, `:qpa`, `:qpb`, and `:qpc`.
+`:lp`, `:lpa`, `:lpb`, `:qp`, `:qpa`, `:qpb`, and `:qpc`.
 
 The supported precisions are: `:single`, `:double` and `:quadruple`.
 """

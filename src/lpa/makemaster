@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for the GALAHAD LPA package
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2023-05-11
+#  This version: 2026-12-21
 
 #  include standard GALAHAD makefile defaults before package-specifics
 
@@ -32,7 +32,7 @@ CDEPENDENCIES = make_ciface_common make_ciface_sbls_deps make_ciface_sbls \
 
 #  other C interface packages that depend on current interface package
 
-CDEPENDS =
+CDEPENDS = lp_ciface
 
 #  auxiliary packages that the python interface to the current package depends
 #  on (prepend with make_pyiface_)

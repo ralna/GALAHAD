@@ -192,6 +192,7 @@ function main(name::String)
   (name == "llsr")     && examples("llsr"    , "tf")
   (name == "llst")     && examples("llst"    , "tf")
   (name == "lms")      && examples("lms"     , ""  )
+  (name == "lp")       && examples("lp"      , "tf")
   (name == "lpa")      && examples("lpa"     , "tf")
   (name == "lpb")      && examples("lpb"     , "tf")
   # "lpqp" provides only the structures lpqp_control_type and lpqp_inform_type

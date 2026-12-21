@@ -43,6 +43,7 @@ mapping_types_c2f = Dict(
   "char[501]" => "char[500]",
   "char[3][81]" => "char[80[3]]",
   "dqp_control_type" => "dlp_control_type",  # L1QP: DLP_control_type is an alias
+  "dqp_inform_type" => "dlp_inform_type",  # LP: DLP_inform_type is an alias
 ) ∪ lazy_definitions
 
 mapping_field_c2f = Dict(
@@ -57,6 +58,8 @@ excluded_packages = ("icfs",)
 # Fields that are only in the Fortran structures
 excluded_fortran_fields = Dict(
   "lpa_inform_type" => ["threads"],
+  "lp_control_type" => ["scale_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "clarabel_control", "scs_control"],
+  "lp_inform_type" => ["scale_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "clarabel_inform", "scs_inform"],
   "qp_control_type" => ["scale_control", "qpc_control", "cdqp_control", "bpmpd_control", "bqpd_control", "e04nqf_control", "highs_control", "osqp_control", "qpalm_control", "qpoases_control", "clarabel_control", "scs_control"],
   "qp_inform_type" => ["scale_inform", "qpc_inform", "cdqp_inform", "bpmpd_inform", "bqpd_inform", "e04nqf_inform", "highs_inform", "osqp_inform", "qpalm_inform", "qpoases_inform", "clarabel_inform", "scs_inform"],
   "presolve_control_type" => ["get_q", "get_f", "get_g", "get_h", "get_a", "get_x", "get_x_bounds", "get_z", "get_z_bounds", "get_c", "get_c_bounds", "get_y", "get_y_bounds"],

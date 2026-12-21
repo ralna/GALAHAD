@@ -594,6 +594,23 @@ Ref{lms_inform_type{Float64,Int64}}()[]
 Ref{lms_inform_type{Float128,Int32}}()[]
 Ref{lms_inform_type{Float128,Int64}}()[]
 
+# Structures for lp
+Ref{lp_control_type{Float32,Int32}}()[]
+Ref{lp_control_type{Float32,Int64}}()[]
+Ref{lp_control_type{Float64,Int32}}()[]
+Ref{lp_control_type{Float64,Int64}}()[]
+Ref{lp_control_type{Float128,Int32}}()[]
+Ref{lp_control_type{Float128,Int64}}()[]
+Ref{lp_time_type{Float32}}()[]
+Ref{lp_time_type{Float64}}()[]
+Ref{lp_time_type{Float128}}()[]
+Ref{lp_inform_type{Float32,Int32}}()[]
+Ref{lp_inform_type{Float32,Int64}}()[]
+Ref{lp_inform_type{Float64,Int32}}()[]
+Ref{lp_inform_type{Float64,Int64}}()[]
+Ref{lp_inform_type{Float128,Int32}}()[]
+Ref{lp_inform_type{Float128,Int64}}()[]
+
 # Structures for lpa
 Ref{lpa_control_type{Float32,Int32}}()[]
 Ref{lpa_control_type{Float32,Int64}}()[]

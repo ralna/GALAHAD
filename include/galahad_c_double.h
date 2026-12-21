@@ -6175,6 +6175,105 @@ void lpb_information_64(void **data, struct lpb_inform_type_64 *inform, int64_t 
 void lpb_terminate(void **data, struct lpb_control_type *control, struct lpb_inform_type *inform);
 void lpb_terminate_64(void **data, struct lpb_control_type_64 *control, struct lpb_inform_type_64 *inform);
 
+// C interface for LP
+struct lp_control_type {
+    bool f_indexing;
+    int32_t error;
+    int32_t out;
+    int32_t print_level;
+    int32_t scale;
+    int32_t sif_file_device;
+    double infinity;
+    bool presolve;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    bool generate_sif_file;
+    char sif_file_name[31];
+    char prefix[31];
+    struct presolve_control_type presolve_control;
+    struct lpa_control_type lpa_control;
+    struct lpb_control_type lpb_control;
+    struct dqp_control_type dlp_control;
+};
+
+struct lp_control_type_64 {
+    bool f_indexing;
+    int64_t error;
+    int64_t out;
+    int64_t print_level;
+    int64_t scale;
+    int64_t sif_file_device;
+    double infinity;
+    bool presolve;
+    bool space_critical;
+    bool deallocate_error_fatal;
+    bool generate_sif_file;
+    char sif_file_name[31];
+    char prefix[31];
+    struct presolve_control_type_64 presolve_control;
+    struct lpa_control_type_64 lpa_control;
+    struct lpb_control_type_64 lpb_control;
+    struct dqp_control_type_64 dlp_control;
+};
+
+struct lp_time_type {
+    double total;
+    double presolve;
+    double scale;
+    double solve;
+    double clock_total;
+    double clock_presolve;
+    double clock_scale;
+    double clock_solve;
+};
+
+struct lp_inform_type {
+    int32_t status;
+    int32_t alloc_status;
+    char bad_alloc[81];
+    double obj;
+    double primal_infeasibility;
+    double dual_infeasibility;
+    double complementary_slackness;
+    int32_t iter;
+    struct lp_time_type time;
+    struct presolve_inform_type presolve_inform;
+    struct lpa_inform_type lpa_inform;
+    struct lpb_inform_type lpb_inform;
+    struct dqp_inform_type dlp_inform;
+};
+
+struct lp_inform_type_64 {
+    int64_t status;
+    int64_t alloc_status;
+    char bad_alloc[81];
+    double obj;
+    double primal_infeasibility;
+    double dual_infeasibility;
+    double complementary_slackness;
+    int64_t iter;
+    struct lp_time_type time;
+    struct presolve_inform_type_64 presolve_inform;
+    struct lpa_inform_type_64 lpa_inform;
+    struct lpb_inform_type_64 lpb_inform;
+    struct dqp_inform_type_64 dlp_inform;
+};
+
+void lp_initialize(char *solver, void **data, struct lp_control_type *control, int32_t *status);
+void lp_initialize_64(char *solver, void **data, struct lp_control_type_64 *control, int64_t *status);
+void lp_read_specfile(struct lp_control_type *control, char *specfile);
+void lp_read_specfile_64(struct lp_control_type_64 *control, char *specfile);
+void lp_import(struct lp_control_type *control, void **data, int32_t *status, int32_t n, int32_t m, char *A_type, int32_t A_ne, int32_t *A_row, int32_t *A_col, int32_t *A_ptr);
+void lp_import_64(struct lp_control_type_64 *control, void **data, int64_t *status, int64_t n, int64_t m, char *A_type, int64_t A_ne, int64_t *A_row, int64_t *A_col, int64_t *A_ptr);
+void lp_reset_control(struct lp_control_type *control, void **data, int32_t *status);
+void lp_reset_control_64(struct lp_control_type_64 *control, void **data, int64_t *status);
+void lp_solve_lp(void **data, int32_t *status, int32_t n, int32_t m, double *g, double f, int32_t a_ne, double *A_val, double *c_l, double *c_u, double *x_l, double *x_u, double *x, double *c, double *y, double *z, int32_t *x_stat, int32_t *c_stat);
+void lp_solve_lp_64(void **data, int64_t *status, int64_t n, int64_t m, double *g, double f, int64_t a_ne, double *A_val, double *c_l, double *c_u, double *x_l, double *x_u, double *x, double *c, double *y, double *z, int64_t *x_stat, int64_t *c_stat);
+void lp_information(void **data, struct lp_inform_type *inform, int32_t *status);
+void lp_information_64(void **data, struct lp_inform_type_64 *inform, int64_t *status);
+void lp_terminate(void **data, struct lp_control_type *control, struct lp_inform_type *inform);
+void lp_terminate_64(void **data, struct lp_control_type_64 *control, struct lp_inform_type_64 *inform);
+
 // C interface for LSQP
 struct lsqp_control_type {
     bool f_indexing;

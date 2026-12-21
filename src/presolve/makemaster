@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for the GALAHAD PRESOLVE package
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-12-17
+#  This version: 2026-12-21
 
 #  include standard GALAHAD makefile defaults before package-specifics
 
@@ -32,7 +32,7 @@ CDEPENDENCIES = make_ciface_common
 
 #  other C interface packages that depend on current interface package
 
-CDEPENDS = qp_ciface
+CDEPENDS = qp_ciface lp_ciface
 
 #  auxiliary packages that the python interface to the current package depends
 #  on (prepend with make_pyiface_)

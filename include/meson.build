@@ -46,6 +46,7 @@ if build_ciface
                            'galahad_lms.h',
                            'galahad_lpa.h',
                            'galahad_lpb.h',
+                           'galahad_lp.h',
                            'galahad_lpqp.h',
                            'galahad_lsqp.h',
                            'galahad_lsrt.h',
