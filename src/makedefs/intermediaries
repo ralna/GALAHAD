@@ -2511,6 +2511,11 @@ make_pyiface_lmt:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lmt_pyiface.o \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lmt )
 
+make_pyiface_lp:
+	( cd $(GALAHAD)/src/lp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lp_pyiface.o \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/lp )
+
 make_pyiface_lpa:
 	( cd $(GALAHAD)/src/lpa ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) lpa_pyiface.o \

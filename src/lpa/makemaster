@@ -41,7 +41,7 @@ PYDEPENDENCIES =
 
 #  other python interface packages that depend on current interface package
 
-PYDEPENDS =
+PYDEPENDS = lp_pyiface
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
