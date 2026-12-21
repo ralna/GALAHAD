@@ -45,7 +45,12 @@ CDEPENDS =
 #  auxiliary packages that the python interface to the current package depends
 #  on (prepend with make_pyiface_)
 
-PYDEPENDENCIES =
+PYDEPENDENCIES = make_pyiface_sils make_pyiface_sls make_pyiface_sbls_deps \
+                 make_pyiface_sbls make_pyiface_gltr make_pyiface_fdc \
+                 make_pyiface_scu make_pyiface_fit make_pyiface_ir \
+                 make_pyiface_roots make_pyiface_cro make_pyiface_rpd \
+                 make_pyiface_presolve make_pyiface_lpa make_pyiface_lpb \
+                 make_pyiface_dqp
 
 #  other python interface packages that depend on current interface package
 

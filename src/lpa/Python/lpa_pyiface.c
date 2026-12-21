@@ -1,7 +1,7 @@
 //* \file lpa_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.5 - 2026-03-06 AT 12:50 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 09:26 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_LPA PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -363,6 +363,10 @@ static PyObject* lpa_make_time_dict(const struct lpa_time_type *time){
 /* Take the inform struct from C and turn it into a python dictionary */
 // NB not static as it is used for nested informs within other Python interfaces
 PyObject* lpa_make_inform_dict(const struct lpa_inform_type *inform){
+    // for NumPy arrays (needed when called from other Python interfaces,
+    // as the NumPy C API is initialized separately for each source file)
+    import_array();
+
     PyObject *py_inform = PyDict_New();
 
     GALAHAD_DICT_SET_NEW(py_inform, "status",
