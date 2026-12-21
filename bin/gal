@@ -1154,6 +1154,7 @@ EXECUTABLE="$CUDACOMP $CUDAFLAGS -o $galmin $RUNMAIN $NSUB -L$GALOBJ \
  ${CLARABELLIB-${CLARABEL--lgalahad_clarabel}} \
  ${CLPLIB-${CLP--lgalahad_clp}} \
  ${SOPLEXLIB-${SOPLEX--lgalahad_soplex}} \
+ ${PIQPLIB-${PIQP--lgalahad_piqp}} \
  ${HIGHSLIB-${HIGHS--lgalahad_highs}} \
  ${NAGLIBLIB-${NAGLIB--lgalahad_naglib}} \
  ${OSQPLIB-${OSQP--lgalahad_osqp}} \

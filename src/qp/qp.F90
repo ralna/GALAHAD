@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 11:37 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 16:08 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -162,6 +162,9 @@
       USE GALAHAD_CLP_precision, ONLY: CLP_data_type, CLP_control_type,        &
                                        CLP_inform_type, CLP_initialize,        &
                                        CLP_solve, CLP_terminate
+      USE GALAHAD_PIQP_precision, ONLY: PIQP_data_type, PIQP_control_type,     &
+                                        PIQP_inform_type, PIQP_initialize,     &
+                                        PIQP_solve, PIQP_terminate
 
       IMPLICIT NONE ( TYPE, EXTERNAL )
 
@@ -340,6 +343,9 @@
 !  control parameters for CLP
 
         TYPE ( CLP_control_type ) :: CLP_control
+!  control parameters for PIQP
+
+        TYPE ( PIQP_control_type ) :: PIQP_control
 
       END TYPE QP_control_type
 
@@ -499,6 +505,9 @@
 !  inform parameters for CLP
 
         TYPE ( CLP_inform_type ) :: CLP_inform
+!  inform parameters for PIQP
+
+        TYPE ( PIQP_inform_type ) :: PIQP_inform
 
       END TYPE QP_inform_type
 
@@ -546,6 +555,7 @@
         TYPE ( CLARABEL_data_type ) :: CLARABEL_data
         TYPE ( SCS_data_type ) :: SCS_data
         TYPE ( CLP_data_type ) :: CLP_data
+        TYPE ( PIQP_data_type ) :: PIQP_data
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: G_user
       END TYPE QP_data_type
 
@@ -722,6 +732,11 @@
       CASE ( 'clp', 'CLP' )
         CALL CLP_initialize( data%CLP_data, control%CLP_control,               &
                              inform%CLP_inform )
+!  == PIQP ==
+
+      CASE ( 'piqp', 'PIQP' )
+        CALL PIQP_initialize( data%PIQP_data, control%PIQP_control,            &
+                              inform%PIQP_inform )
 
 !  = unknown solver =
 
@@ -1983,6 +1998,21 @@
            &  ' CLP solve error status = ', I0 )" ) prefix, inform%status
             GO TO 700
           END IF
+!  == PIQP ==
+
+        CASE ( 'piqp', 'PIQP' )
+          IF ( printi ) WRITE( control%out,                                    &
+              "( A, ' ** PIQP solver used **' )" ) prefix
+          CALL PIQP_solve( prob, data%PIQP_data, control%PIQP_control,         &
+                           inform%PIQP_inform )
+          inform%status = inform%PIQP_inform%status
+          inform%iter = inform%PIQP_inform%iter
+          inform%obj = inform%PIQP_inform%obj
+          IF ( inform%status /= GALAHAD_ok ) THEN
+            IF ( printi ) WRITE( control%out, "( A,                            &
+           &  ' PIQP solve error status = ', I0 )" ) prefix, inform%status
+            GO TO 700
+          END IF
 
 !  = unavailable solver =
 
@@ -2494,6 +2524,16 @@
           inform%status = GALAHAD_error_deallocate
           inform%alloc_status = inform%CLP_inform%alloc_status
           inform%bad_alloc = inform%CLP_inform%bad_alloc
+        END IF
+!  == PIQP ==
+
+      CASE ( 'piqp', 'PIQP' )
+        CALL PIQP_terminate( data%PIQP_data, control%PIQP_control,             &
+                             inform%PIQP_inform )
+        IF ( inform%PIQP_inform%status == GALAHAD_error_deallocate ) THEN
+          inform%status = GALAHAD_error_deallocate
+          inform%alloc_status = inform%PIQP_inform%alloc_status
+          inform%bad_alloc = inform%PIQP_inform%bad_alloc
         END IF
 
 !  = unknown solver (rejected by QP_initialize): nothing solver-specific to

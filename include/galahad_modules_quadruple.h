@@ -66,6 +66,7 @@
 #define GALAHAD_HIGHS_precision GALAHAD_HIGHS_quadruple_64
 #define GALAHAD_CLP_precision GALAHAD_CLP_quadruple_64
 #define GALAHAD_SOPLEX_precision GALAHAD_SOPLEX_quadruple_64
+#define GALAHAD_PIQP_precision GALAHAD_PIQP_quadruple_64
 #define GALAHAD_ICFS_precision GALAHAD_ICFS_quadruple_64
 #define GALAHAD_IR_precision GALAHAD_IR_quadruple_64
 #define GALAHAD_ISM_precision GALAHAD_ISM_quadruple_64
@@ -553,6 +554,7 @@
 #define GALAHAD_HIGHS_precision GALAHAD_HIGHS_quadruple
 #define GALAHAD_CLP_precision GALAHAD_CLP_quadruple
 #define GALAHAD_SOPLEX_precision GALAHAD_SOPLEX_quadruple
+#define GALAHAD_PIQP_precision GALAHAD_PIQP_quadruple
 #define GALAHAD_ICFS_precision GALAHAD_ICFS_quadruple
 #define GALAHAD_IR_precision GALAHAD_IR_quadruple
 #define GALAHAD_ISM_precision GALAHAD_ISM_quadruple

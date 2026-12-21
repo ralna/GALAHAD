@@ -21,7 +21,7 @@ PACKAGE = LP
 DEPENDENCIES = make_qpd_deps make_qpd make_checkpoint make_convert \
                make_userdata make_reverse make_blls make_rpd make_la04 \
                make_lpa make_lpb make_lsqp make_cqp make_dqp make_dlp \
-               make_bpmpd make_bqpd make_highs make_clp make_soplex \
+               make_bpmpd make_bqpd make_highs make_clp make_soplex make_piqp \
                make_naglib \
                make_clarabel make_scs
 

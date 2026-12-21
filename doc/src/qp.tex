@@ -44,6 +44,7 @@ from {GALAHAD},
 {\tt E04NQF} from NAG,
 {\tt HiGHS} from the University of Edinburgh,
 {\tt CLP} from the COIN-OR Foundation,
+{\tt PIQP} from EPFL,
 {\tt OSQP} from the University of Oxford,
 {\tt QPALM} from KU Leuven,
 {\tt qpOASES} from KU Leuven/the University of Heidelberg,
@@ -89,6 +90,7 @@ and the \galahad\ interfaces
 {\tt GALAHAD\_\-NAGLIB},
 {\tt GALAHAD\_\-HIGHS},
 {\tt GALAHAD\_\-CLP},
+{\tt GALAHAD\_\-PIQP},
 {\tt GALAHAD\_\-OSQP},
 {\tt GALAHAD\_\-QPALM},
 {\tt GALAHAD\_\-QPOASES},
@@ -156,6 +158,7 @@ that $\bmH$ be positive definite (``definite''), positive semi-definite
 {\tt E04NQF} & NAG & active set (reduced gradient) & convex & commercial \\
 {\tt HiGHS} & U. Edinburgh & active set & convex & MIT \\
 {\tt CLP} & COIN-OR & simplex or interior point & convex & EPL 2.0 \\
+{\tt PIQP} & EPFL & proximal interior point & convex & BSD 2-clause \\
 {\tt OSQP} & U. Oxford & ADMM (operator splitting) & convex & Apache 2.0 \\
 {\tt QPALM} & KU Leuven & proximal augmented Lagrangian & general
  & LGPL 3.0 \\
@@ -752,7 +755,7 @@ Possible values are
 {\tt 'default'}, {\tt 'qpa'}, {\tt 'qpb'}, {\tt 'qpc'}, {\tt 'cqp'},
 {\tt 'dqp'}, {\tt 'cdqp'}, {\tt 'bpmpd'}, {\tt 'bqpd'}, {\tt 'e04nqf'},
 {\tt 'highs'}, {\tt 'osqp'}, {\tt 'qpalm'}, {\tt 'qpoases'},
-{\tt 'clarabel'}, {\tt 'clp'} and {\tt 'scs'};
+{\tt 'clarabel'}, {\tt 'clp'}, {\tt 'piqp'} and {\tt 'scs'};
 upper- and lower-case letters may be used interchangeably,
 and only the first 20 characters are significant
 (see Table~\ref{solvers}). An empty string is equivalent to
@@ -1308,6 +1311,13 @@ qpOASES: a parametric active-set algorithm for quadratic programming.
 \noindent
 J.\ Forrest et al.\ (2024). CLP, the COIN-OR linear programming
 solver, {\tt https://github.com/coin-or/Clp} (CLP),
+\vspace*{1mm}
+
+\noindent
+R.\ Schwan, Y.\ Jiang, D.\ Kuhn and C.\ N.\ Jones (2023).
+PIQP: a proximal interior-point quadratic programming solver.
+{\em 62nd IEEE Conference on Decision and Control}, 1088--1093,
+and {\tt https://predict-epfl.github.io/piqp} (PIQP),
 \vspace*{1mm}
 
 \noindent

@@ -30,11 +30,19 @@ libgalahad_src += files('bpmpd/bpmpd.F90',
                         'scs/scs.F90',
                         'clarabel/clarabel.F90',
                         'clp/clp.F90',
-                        'soplex/soplex.F90')
+                        'soplex/soplex.F90',
+                        'piqp/piqp.F90')
 
 # Clarabel is called through a C interface (a dummy if Clarabel is not found)
 
 libgalahad_cc_src += files('clarabel/galahad_clarabel.c')
+
+# PIQP is called through a C interface that is only compiled if the library
+# is found (a dummy is used otherwise)
+
+if libpiqp_found
+  libgalahad_cc_src += files('piqp/galahad_piqp.c')
+endif
 
 # SoPlex is C++, and is called through a C interface that is only compiled
 # if the library is found (a dummy is used otherwise). It is compiled
@@ -77,5 +85,6 @@ galahad_tests += [['bpmpd', 'bpmpdt', files('bpmpd/bpmpdt.F90')],
                   ['scs', 'scst', files('scs/scst.F90')],
                   ['clarabel', 'clarabelt', files('clarabel/clarabelt.F90')],
                   ['clp', 'clpt', files('clp/clpt.F90')],
-                  ['soplex', 'soplext', files('soplex/soplext.F90')]]
+                  ['soplex', 'soplext', files('soplex/soplext.F90')],
+                  ['piqp', 'piqpt', files('piqp/piqpt.F90')]]
 

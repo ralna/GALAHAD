@@ -1,0 +1,65 @@
+The package PIQP (a Proximal Interior-point Quadratic Programming solver)
+
+  https://predict-epfl.github.io/piqp
+  https://github.com/PREDICT-EPFL/piqp
+
+is not included as part of GALAHAD, but may be called
+optionally from GALAHAD's ubersolver LP and QP packages
+(set control%solver = 'piqp'). GALAHAD calls PIQP's C interface
+through the small C file galahad_piqp.c in this directory.
+PIQP uses double-precision reals and 32-bit integers, so data
+is converted when it is called from the single- or
+quadruple-precision or 64-bit integer versions of GALAHAD.
+PIQP requires that the problem be convex.
+
+GALAHAD relies on an environment variable, and if PIQP
+has not been installed, this is set by default as
+
+  PIQP = -lgalahad_piqp
+
+This allows GALAHAD to function, but any attempt
+to use PIQP will result in an error return code.
+
+If you wish to use PIQP ...
+
+1. Build and install PIQP and its C interface from source with
+   CMake. PIQP needs Eigen 3.3.4 or later (on Debian/Ubuntu
+   systems, sudo apt install libeigen3-dev). For example
+
+    git clone https://github.com/PREDICT-EPFL/piqp
+    cd piqp
+    cmake -B build -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_C_INTERFACE=ON -DBUILD_TESTS=OFF \
+      -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF \
+      -DCMAKE_INSTALL_PREFIX=$PIQP_INSTALL
+    cmake --build build -j
+    cmake --install build
+
+   This installs the library libpiqpc and the header
+   piqp_c/piqp.h.
+
+2. For meson builds, PIQP is found automatically if it lies on
+   the system paths. Otherwise use
+
+    meson setup builddir \
+      -Dlibpiqp_path=$PIQP_INSTALL/lib \
+      -Dlibpiqp_include=$PIQP_INSTALL/include
+
+   (and, if necessary, -Dlibpiqp=<name> if the library is not
+   called libpiqpc).
+
+3. For the legacy makefiles, first compile the C interface into
+   the library libgalahad_piqp_c.a by moving to this directory
+   and issuing
+
+    make -f $GALAHAD/makefiles/<arch> piqp_interface \
+      PRECIS=double PIQPINCLUDE=-I$PIQP_INSTALL/include
+
+   and then call GALAHAD with the environment variable
+
+      PIQP = -lgalahad_piqp_c -L$(PIQP_INSTALL)/lib \
+             -Wl,-R$(PIQP_INSTALL)/lib -lpiqpc
+
+Nick Gould
+For GALAHAD productions
+December 21st 2026

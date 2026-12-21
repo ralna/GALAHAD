@@ -577,6 +577,9 @@ fi
 if [[ "$SOPLEX" == "" ]]; then
   SOPLEX="-lgalahad_soplex"
 fi
+if [[ "$PIQP" == "" ]]; then
+  PIQP="-lgalahad_piqp"
+fi
 if [[ "$NAGLIB" == "" ]]; then
   NAGLIB="-lgalahad_naglib"
 fi
@@ -653,6 +656,7 @@ echo 'CLARABEL="'$CLARABEL'"'                                      >> $SYSFILE
 echo 'HIGHS="'$HIGHS'"'                                            >> $SYSFILE
 echo 'CLP="'$CLP'"'                                                >> $SYSFILE
 echo 'SOPLEX="'$SOPLEX'"'                                          >> $SYSFILE
+echo 'PIQP="'$PIQP'"'                                              >> $SYSFILE
 echo 'NAGLIB="'$NAGLIB'"'                                          >> $SYSFILE
 echo 'OSQP="'$OSQP'"'                                              >> $SYSFILE
 echo 'QPALMINCLUDE=""'                                             >> $SYSFILE
@@ -882,6 +886,10 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  -- SOPLEX -- (see src/external/soplex/README.soplex)'       >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'SOPLEX = '$SOPLEX                                            >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo '#  -- PIQP -- (see src/external/piqp/README.piqp)'             >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'PIQP = '$PIQP                                                >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- NAGLIB --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE

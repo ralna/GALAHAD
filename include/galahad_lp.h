@@ -1,7 +1,7 @@
 //* \file galahad_lp.h */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 13:54 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 16:08 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_LP C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -264,8 +264,8 @@ void lp_initialize( const char solver[],
     the name of the solver to be used. Possible values are "default"
     (or an empty string), which uses LPB; the GALAHAD packages "lpa",
     "lpb" and "dlp"; and the external packages "bpmpd", "bqpd",
-    "clarabel", "clp", "e04nqf", "highs", "scs" and "soplex", if they
-    are available.
+    "clarabel", "clp", "e04nqf", "highs", "piqp", "scs" and "soplex", if
+    they are available.
     Lower or upper case variants are allowed.
 
   @param[in,out] data holds private internal data

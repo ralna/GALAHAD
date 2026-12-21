@@ -188,7 +188,7 @@ Select the solver, set default control values and initialize private data
 	*
 		- solver
 
-		- is a one-dimensional array of type char that specifies the name of the solver to be used. Possible values are "default" (or an empty string), which uses CQP if control.convex is true, or the Hessian is known to be positive semi-definite from the way that it is stored, and QPB otherwise; the GALAHAD packages "qpa", "qpb", "qpc", "cqp", "dqp" and "cdqp"; and the external packages "bpmpd", "bqpd", "clarabel", "clp", "e04nqf", "highs", "osqp", "qpalm", "qpoases" and "scs", if they are available. Lower or upper case variants are allowed.
+		- is a one-dimensional array of type char that specifies the name of the solver to be used. Possible values are "default" (or an empty string), which uses CQP if control.convex is true, or the Hessian is known to be positive semi-definite from the way that it is stored, and QPB otherwise; the GALAHAD packages "qpa", "qpb", "qpc", "cqp", "dqp" and "cdqp"; and the external packages "bpmpd", "bqpd", "clarabel", "clp", "e04nqf", "highs", "osqp", "piqp", "qpalm", "qpoases" and "scs", if they are available. Lower or upper case variants are allowed.
 
 	*
 		- data

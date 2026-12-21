@@ -24,8 +24,8 @@ functions
           positive semi-definite from the way that it is stored, and QPB
           otherwise; the GALAHAD packages 'qpa', 'qpb', 'qpc', 'cqp', 'dqp'
           and 'cdqp'; and the external packages 'bpmpd', 'bqpd', 'clarabel',
-          'clp', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases' and 'scs', if
-          they are available. Lower or upper case variants are allowed. An
+          'clp', 'e04nqf', 'highs', 'osqp', 'piqp', 'qpalm', 'qpoases' and
+          'scs', if they are available. Lower or upper case variants are allowed. An
           unknown solver raises a ValueError, while a known solver that
           is unavailable is reported, with inform['status'] = -26, when
           ``qp.solve_qp`` is called.
