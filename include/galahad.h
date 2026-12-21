@@ -366,6 +366,7 @@
 #include "galahad_lms.h"
 #include "galahad_lpa.h"
 #include "galahad_lpb.h"
+#include "galahad_lp.h"
 #include "galahad_lpqp.h"
 #include "galahad_lsqp.h"
 #include "galahad_lsrt.h"

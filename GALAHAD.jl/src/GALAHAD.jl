@@ -143,6 +143,9 @@ include("wrappers/lpa.jl")
 # lpb requires fdc, sls, sils, uls, gls, sbls, fit, roots, cro, ir, scu, rpd, nodend.
 include("wrappers/lpb.jl")
 
+# lp requires presolve, lpa, lpb, dqp, fdc, sls, sils, uls, gls, sbls, gltr, fit, roots, cro, ir, scu, rpd, nodend.
+include("wrappers/lp.jl")
+
 # lsqp requires fdc, sls, sils, uls, gls, sbls, nodend.
 include("wrappers/lsqp.jl")
 

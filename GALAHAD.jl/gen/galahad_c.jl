@@ -226,7 +226,7 @@ function generate_galahad_c()
                       "lhs", "lms", "lsrt", "lstr", "nodend", "presolve", "roots", "rpd", "scu",
                       "sec", "sha", "sils", "ugo", "slblt", "sls", "rqs", "dps", "psls", "arc", "trs",
                       "trb", "bgo", "uls", "sbls", "blls", "bqp", "fdc", "cro", "lpqp", "bqpb", "cqp",
-                      "clls", "dgo", "dqp", "dlp", "eqp", "l1qp", "lpa", "lpb", "lsqp", "nls", "qpa", "qpb", "qp",
+                      "clls", "dgo", "dqp", "dlp", "eqp", "l1qp", "lpa", "lpb", "lp", "lsqp", "nls", "qpa", "qpb", "qp",
                       "slls", "nrek", "trek", "tru", "wcp", "llsr", "llst", "bllsb", "ssls", "sllsb",
                       "bnls", "snls", "expo", "version")
 
