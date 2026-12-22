@@ -17,7 +17,8 @@ optionally after it has been scaled and/or presolved. Currently supported
 solvers include LPA, LPB and DLP from GALAHAD,
 BPMPD from Csaba Mészáros, BQPD from Roger Fletcher, E04NQF from NAG,
 HiGHS from the University of Edinburgh, CLP from the COIN-OR
-Foundation, Clarabel from the University of
+Foundation, SoPlex from the Zuse Institute Berlin, PIQP from EPFL,
+Clarabel from the University of
 Oxford, and SCS from Stanford University. Note that, with the exception
 of the solvers from GALAHAD, **the solvers themselves do not form part of
 this package and must be obtained separately**. Dummy instances are
@@ -105,6 +106,16 @@ are provided in the documentation of the individual packages.
 		- COIN-OR
 		- simplex or interior point
 		- EPL 2.0
+	*
+		- SoPlex
+		- ZIB
+		- simplex (optionally exact)
+		- Apache 2.0
+	*
+		- PIQP
+		- EPFL
+		- proximal interior point
+		- BSD 2-clause
 	*
 		- Clarabel
 		- U. Oxford
