@@ -26,29 +26,77 @@ If you wish to use qpOASES ...
 
    we shall refer to this through the shell variable $qpOASES
 
-2. Install the package into a suitable subdirectory using make
+2. Build the package. qpOASES must use double-precision reals (do not
+   define __USE_SINGLE_PRECISION__). GALAHAD converts its data to and
+   from the types of qpOASES, so the same qpOASES library serves both
+   the single- and double-precision versions of GALAHAD, with either
+   32- or 64-bit integers. The quadruple-precision version does not use
+   qpOASES.
 
-   This is appropriate for default GALAHAD interactions, but
-   -D__USE_SINGLE_PRECISION__ and -D__USE_LONG_INTEGERS__ change
-   from double- to single-precision reals and 64- rather than 32-bit
-   integers
-   
+   qpOASES may be built in two ways, which give different integer types:
+
+   (a) with its makefile,
+
+         mkdir -p bin
+         make src
+
+       which, under Linux, uses long integers (int_t = long), and puts
+       the static library libqpOASES.a and the shared library
+       libqpOASES.so in $qpOASES/bin. The shared library contains simple
+       replacements for the BLAS and LAPACK procedures dgemm, dpotrf,
+       dtrcon and dtrtrs, which might then be used instead of those that
+       GALAHAD uses, so remove it,
+
+         rm bin/libqpOASES.so
+
+       and use the static library, which does not contain them. qpOASES
+       then needs the double-precision BLAS and LAPACK procedures dgemm,
+       dpotrf, dtrcon and dtrtrs from an external library such as
+       OpenBLAS, even for the single-precision version of GALAHAD
+       (GALAHAD's own BLAS and LAPACK do not provide them under these
+       names)
+
+   (b) with cmake,
+
+         cmake -S . -B build -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+         cmake --build build
+
+       (adding -DCMAKE_POLICY_VERSION_MINIMUM=3.5 if cmake asks for it),
+       which uses int integers (int_t = int), and puts the static library
+       libqpOASES.a, which contains the BLAS and LAPACK replacements,
+       in $qpOASES/build/libs
+
    You can use other compilers by, e.g., resetting them prior to
    the first call, e.g. (in the bash shell)
 
       CC=icx CXX=icpx FC=ifx make ....
-   
-   On Windows systems, you may need to change the
-     typedef long definitions to typedef int64_t
-   in $qpOASES/interfaces/c/qpOASES_wrapper.h to make sure
-   that 64-bit integers really are 64 bits long!
 
-3. Now call GALAHAD with the envirnment variables
+3. If you build GALAHAD with meson, add
+
+      -Dlibqpoases_path=<directory containing libqpOASES>
+
+   to meson setup. Meson finds out which integer type qpOASES uses,
+   and links qpOASES (and any BLAS and LAPACK replacements that it
+   contains) only into the GALAHAD libraries, without exporting it.
+   If qpOASES needs BLAS and LAPACK procedures that are not available,
+   meson warns, and uses the dummy instead.
+
+4. If you build GALAHAD with its makefiles, set the variables
 
       QPOASES_DIR = $(qpOASES)
       QPOASES = -lqpoases_fortran -lgalahad \
-          $(QPOASES_DIR)/bin/libqpOASES.a -lstdc++
+          $(QPOASES_DIR)/bin/libqpOASES.a -lopenblas -lstdc++
+
+   for (a) (replacing -lopenblas by the external BLAS and LAPACK
+   libraries if necessary), and also
+
+      QPOASESDEFS = -DQPOASES_LONG_INTEGERS
+
+   (which must be set when the GALAHAD qpOASES interfaces are compiled)
+   if qpOASES uses long integers. A library built with cmake, as in (b),
+   should not be used with the makefiles, as its BLAS and LAPACK
+   replacements may conflict with those that GALAHAD uses.
 
 Nick Gould
 For GALAHAD productions
-July 22ndh 2026
+July 22nd 2026, revised December 22nd 2026
