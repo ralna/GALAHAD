@@ -84,6 +84,12 @@ if not libsoplex_found
   libgalahad_cc_src += files('C/galahad_soplex_dummy.c')
 endif
 
+# the PIQP interface dummy is plain C and independent of the precision
+
+if not libpiqp_found
+  libgalahad_cc_src += files('C/galahad_piqp_dummy.c')
+endif
+
 if not libqpoases.found()
   libgalahad_single_src += files('qpoases_f.F90')
   libgalahad_double_src += files('qpoases_f.F90')

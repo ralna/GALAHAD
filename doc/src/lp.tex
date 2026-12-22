@@ -40,6 +40,7 @@ from {GALAHAD},
 {\tt HiGHS} from the University of Edinburgh,
 {\tt CLP} from the COIN-OR Foundation,
 {\tt SoPlex} from the Zuse Institute Berlin,
+{\tt PIQP} from EPFL,
 {\tt Clarabel} from the University of Oxford,
 and
 {\tt SCS} from Stanford University
@@ -77,6 +78,7 @@ and the \galahad\ interfaces
 {\tt GALAHAD\_\-HIGHS},
 {\tt GALAHAD\_\-CLP},
 {\tt GALAHAD\_\-SOPLEX},
+{\tt GALAHAD\_\-PIQP},
 {\tt GALAHAD\_\-QPT\_CLARABEL} and
 {\tt GALAHAD\_\-QPT\_SCS}
 to the external solvers.
@@ -133,6 +135,7 @@ are provided in the references cited in \S\ref{galmethod}.
 {\tt HiGHS} & U. Edinburgh & simplex or interior point & MIT \\
 {\tt CLP} & COIN-OR & simplex or interior point & EPL 2.0 \\
 {\tt SoPlex} & ZIB & simplex (optionally exact) & Apache 2.0 \\
+{\tt PIQP} & EPFL & proximal interior point & BSD 2-clause \\
 {\tt Clarabel} & U. Oxford & homogeneous interior point & Apache 2.0 \\
 {\tt SCS} & Stanford U. & ADMM (homogeneous embedding) & MIT \\
 \hline
@@ -574,7 +577,8 @@ and any length, that specifies the solver to be used.
 Possible values are
 {\tt 'default'}, {\tt 'lpa'}, {\tt 'lpb'}, {\tt 'dlp'},
 {\tt 'bpmpd'}, {\tt 'bqpd'}, {\tt 'clarabel'}, {\tt 'clp'},
-{\tt 'e04nqf'}, {\tt 'highs'}, {\tt 'scs'} and {\tt 'soplex'};
+{\tt 'e04nqf'}, {\tt 'highs'}, {\tt 'piqp'}, {\tt 'scs'} and
+{\tt 'soplex'};
 upper- and lower-case letters may be used interchangeably,
 and only the first 20 characters are significant
 (see Table~\ref{solvers}). An empty string is equivalent to
@@ -944,7 +948,7 @@ the specification sheets for the relevant packages.
 The components
 {\tt BPMPD\_control}, {\tt BQPD\_control}, {\tt CLARABEL\_control},
 {\tt CLP\_control}, {\tt E04NQF\_control}, {\tt HIGHS\_control},
-{\tt SCS\_control} and {\tt SOPLEX\_control}
+{\tt PIQP\_control}, {\tt SCS\_control} and {\tt SOPLEX\_control}
 controlling the external solvers may not be set in this way.
 
 \bctable{|l|l|l|}
@@ -1121,6 +1125,13 @@ solver, {\tt https://github.com/coin-or/Clp} (CLP),
 \noindent
 A.\ Hoen et al.\ (2024). The SCIP Optimization Suite 9.0.
 arXiv:2402.17702, and {\tt https://soplex.zib.de} (SoPlex),
+\vspace*{1mm}
+
+\noindent
+R.\ Schwan, Y.\ Jiang, D.\ Kuhn and C.\ N.\ Jones (2023).
+PIQP: a proximal interior-point quadratic programming solver.
+{\em 62nd IEEE Conference on Decision and Control}, 1088--1093,
+and {\tt https://predict-epfl.github.io/piqp} (PIQP),
 \vspace*{1mm}
 
 \noindent

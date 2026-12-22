@@ -280,6 +280,21 @@ option('libsoplex_include',
        value : [],
        description : 'Directories to search for the SoPlex C++ header soplex.h')
 
+option('libpiqp',
+       type : 'string',
+       value : 'piqpc',
+       description : 'PIQP quadratic programming solver (C interface) library against which to link')
+
+option('libpiqp_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the PIQP library')
+
+option('libpiqp_include',
+       type : 'array',
+       value : [],
+       description : 'Directories to search for the PIQP C header piqp_c/piqp.h')
+
 option('libclarabel',
        type : 'string',
        value : 'clarabel_c',

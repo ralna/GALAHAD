@@ -1,0 +1,15 @@
+! error-printout-device                             6
+! printout-device                                   6
+! print-level                                       0
+! maximum-number-of-iterations                      250
+! preconditioner-iterations                         10
+! infinity-value                                    1.0D+19
+! absolute-tolerance                                1.0D-8
+! relative-tolerance                                1.0D-9
+! duality-gap-absolute-tolerance                    1.0D-8
+! duality-gap-relative-tolerance                    1.0D-9
+! check-duality-gap                                 yes
+! piqp-verbose                                      no
+! space-critical                                    no
+! deallocate-error-fatal                            no
+! output-line-prefix                                ""

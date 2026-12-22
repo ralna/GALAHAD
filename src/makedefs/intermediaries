@@ -275,6 +275,11 @@ make_soplex:
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) soplex_silent \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/soplex )
 
+make_piqp:
+	( cd $(GALAHAD)/src/external/piqp ; \
+          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) piqp_silent \
+          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/external/piqp )
+
 make_topology:
 	( cd $(GALAHAD)/src/topology ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) topology.o \

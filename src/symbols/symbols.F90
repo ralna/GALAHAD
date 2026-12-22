@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 13:54 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-21 AT 16:08 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -282,6 +282,8 @@
                               GALAHAD_error_clp = - 120
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_error_soplex = - 121
+      INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
+                              GALAHAD_error_piqp = - 122
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
                               GALAHAD_unavailable_solver = - 199
       INTEGER ( KIND = ip_ ), PUBLIC, PARAMETER ::                             &
@@ -1000,6 +1002,10 @@
      CASE( GALAHAD_error_soplex )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
       &       '   SoPlex failure: check its return status' )" )                &
+         prefix, routine, prefix
+     CASE( GALAHAD_error_piqp )
+       WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &
+      &       '   PIQP failure: check its return status' )" )                  &
          prefix, routine, prefix
      CASE( GALAHAD_unavailable_solver )
        WRITE( out, "( /, A,  ' Error return from ', A, ' -', /, A,             &

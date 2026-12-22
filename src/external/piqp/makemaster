@@ -1,0 +1,195 @@
+#  Main body of the installation makefile for the optional PIQP
+#  procedures
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2026-12-21
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  Libraries used
+
+LIBS = -lgalahad $(HSL) $(PIQP) $(LAPACK) $(BLAS)
+NLIBS = $(LIBS) -lgalahad_problem
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+PIQP_DUMS = $(BASICSZ) $(PQLGS)(galahad_piqp_dummy.o)
+PIQP_DUMD = $(BASICSZ) $(PQLGD)(galahad_piqp_dummy.o)
+PIQP_DUMQ = $(BASICSZ) $(PQLGQ)(galahad_piqp_dummy.o)
+PIQP_DUMS64 = $(BASICSZ) $(PQLGS64)(galahad_piqp_dummy.o)
+PIQP_DUMD64 = $(BASICSZ) $(PQLGD64)(galahad_piqp_dummy.o)
+PIQP_DUMQ64 = $(BASICSZ) $(PQLGQ64)(galahad_piqp_dummy.o)
+
+PIQPS = $(PIQP_DUMS) $(LGS)(piqp.o)
+PIQPD = $(PIQP_DUMD) $(LGD)(piqp.o)
+PIQPQ = $(PIQP_DUMQ) $(LGQ)(piqp.o)
+PIQPS64 = $(PIQP_DUMS64) $(LGS64)(piqp.o)
+PIQPD64 = $(PIQP_DUMD64) $(LGD64)(piqp.o)
+PIQPQ64 = $(PIQP_DUMQ64) $(LGQ64)(piqp.o)
+
+PIQPST = $(PIQPS) $(OBJ)/piqpt.o
+PIQPDT = $(PIQPD) $(OBJ)/piqpt.o
+PIQPQT = $(PIQPQ) $(OBJ)/piqpt.o
+PIQPS64T = $(PIQPS64) $(OBJ)/piqpt.o
+PIQPD64T = $(PIQPD64) $(OBJ)/piqpt.o
+PIQPQ64T = $(PIQPQ64) $(OBJ)/piqpt.o
+
+RPIQPST = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+RPIQPDT = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+RPIQPQT = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+RPIQPS64T = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+RPIQPD64T = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+RPIQPQ64T = $(OBJ)/piqpt.o -L$(OBJ) $(LIBS)
+
+#  compilation agenda
+
+piqp_silent: piqp_$(PRECIS)
+piqp: piqp_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: piqp ($(PRECIS) $(SUCC)"
+piqp_single: $(PIQPS)
+	$(RANLIB) $(PQLGS)
+piqp_double: $(PIQPD)
+	$(RANLIB) $(PQLGD)
+piqp_quadruple: $(PIQPQ)
+	$(RANLIB) $(PQLGQ)
+piqp_single_64: $(PIQPS64)
+	$(RANLIB) $(PQLGS64)
+piqp_double_64: $(PIQPD64)
+	$(RANLIB) $(PQLGD64)
+piqp_quadruple_64: $(PIQPQ64)
+	$(RANLIB) $(PQLGQ64)
+
+piqp_dum_silent: piqp_dum_$(PRECIS)
+piqp_dum: piqp_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: piqp_dum ($(PRECIS) $(SUCC)"
+piqp_dum_single: $(PIQP_DUMS)
+	$(RANLIB) $(PQLGS)
+piqp_dum_double: $(PIQP_DUMD)
+	$(RANLIB) $(PQLGD)
+piqp_dum_quadruple: $(PIQP_DUMQ)
+	$(RANLIB) $(PQLGQ)
+piqp_dum_single_64: $(PIQP_DUMS64)
+	$(RANLIB) $(PQLGS64)
+piqp_dum_double_64: $(PIQP_DUMD64)
+	$(RANLIB) $(PQLGD64)
+piqp_dum_quadruple_64: $(PIQP_DUMQ64)
+	$(RANLIB) $(PQLGQ64)
+
+#  the C interface to PIQP, which needs PIQP's header piqp_c/piqp.h (pass
+#  PIQPINCLUDE=-I<dir> if it is not on the standard path)
+
+piqp_interface: $(PCLG)(galahad_piqp.o)
+	$(RANLIB) $(PCLG)
+	@printf ' %-21s\n' "GALAHAD: piqp_interface ($(PRECIS) $(SUCC)"
+
+$(PCLG)(galahad_piqp.o): ../piqp/galahad_piqp.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_piqp"
+	$(CP) ../piqp/galahad_piqp.c $(OBJ)/galahad_piqp.c
+	cd $(OBJ); $(CC) -o galahad_piqp.o $(CFLAGS) $(PIQPINCLUDE) \
+                 galahad_piqp.c
+	cd $(OBJ); $(PCARR) galahad_piqp.o ; \
+          $(RM) galahad_piqp.c galahad_piqp.o
+	$(RANLIB) $(PCLG)
+	@printf '[ OK ]\n'
+
+#  tests
+
+piqpdt: $(PIQPDT)
+	echo " Test of subroutine interface to piqp"
+	cd ../piqp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_piqp \
+                         $(RPIQPDT)
+	- ../piqp/run_piqp
+	rm ../piqp/run_piqp
+
+piqpst: $(PIQPST)
+	echo " Test of subroutine interface to piqp"
+	cd ../piqp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_piqp \
+                         $(RPIQPST)
+	- ../piqp/run_piqp > ../piqp/piqpst.output 2>&1
+	cat ../piqp/piqpst.output
+	rm ../piqp/run_piqp
+
+piqpqt: $(PIQPQT)
+	echo " Test of subroutine interface to piqp"
+	cd ../piqp ; $(FORTRAN) $(RUNFFLAGSOMP) $(SPECIAL) -o run_piqp \
+                         $(RPIQPQT)
+	- ../piqp/run_piqp > ../piqp/piqpqt.output 2>&1
+	cat ../piqp/piqpqt.output
+	rm ../piqp/run_piqp
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+galahad_piqp_dummy.o: $(PQLG)(galahad_piqp_dummy.o)
+
+$(PQLG)(galahad_piqp_dummy.o): ../../dum/C/galahad_piqp_dummy.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy piqp"
+	$(CP) ../../dum/C/galahad_piqp_dummy.c $(OBJ)/galahad_piqp_dummy.c
+	cd $(OBJ); $(CC) -o galahad_piqp_dummy.o $(CFLAGS) galahad_piqp_dummy.c
+	cd $(OBJ); $(PQARR) galahad_piqp_dummy.o ; $(RM) galahad_piqp_dummy.c galahad_piqp_dummy.o
+	$(RANLIB) $(PQLG)
+	@printf '[ OK ]\n'
+
+piqp.o: $(LG)(piqp.o)
+
+$(LG)(piqp.o): ../piqp/piqp.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "piqp  "
+	$(CP) ../piqp/piqp.F90 $(OBJ)/piqp.F90
+	cd $(OBJ); $(FORTRAN) -o piqp.o $(FFLAGS) piqp.F90
+	cd $(OBJ); $(ARR) piqp.o ; $(RM) piqp.F90 piqp.o
+	$(RMOBFILE) qp_$(PRECIS).o
+	$(RMOBFILE) qpt_$(PRECIS).o
+	$(RMOBFILE) lp_$(PRECIS).o
+	$(MVMODS)
+	@printf '[ OK ]\n'
+
+#  test programs
+
+piqpt.o: $(OBJ)/piqpt.o
+
+$(OBJ)/piqpt.o: ../piqp/piqpt.F90
+	@printf ' %-9s %-15s\t\t' "Compiling" "piqpt  "
+	$(SED) -f $(SEDS) ../piqp/piqpt.F90 > $(OBJ)/piqpt.F90
+	cd $(OBJ) ; $(FORTRAN) -o piqpt.o $(FFLAGSS) piqpt.F90
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(PQLG) $(PCLG) $(OBJ)/piqpt.o
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'

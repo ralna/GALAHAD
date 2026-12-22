@@ -40,8 +40,8 @@
 %  Optional Input -
 %    solver, the name of the desired quadratic programming solver,
 %      one of 'default', 'qpa', 'qpb', 'qpc', 'cqp', 'dqp', 'cdqp',
-%      'bpmpd', 'bqpd', 'e04nqf', 'highs', 'osqp', 'qpalm', 'qpoases',
-%      'clarabel', 'clp' or 'scs'; the default is 'default', which uses 'cqp'
+%      'bpmpd', 'bqpd', 'e04nqf', 'highs', 'osqp', 'piqp', 'qpalm',
+%      'qpoases', 'clarabel', 'clp' or 'scs'; the default is 'default', which uses 'cqp'
 %      if the problem is known to be convex (see control.convex) and
 %      'qpb' otherwise. When using
 %      existing data structures, the solver is that given in the

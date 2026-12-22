@@ -150,6 +150,8 @@ libclp_name = get_option('libclp')
 libclp_path = get_option('libclp_path')
 libsoplex_name = get_option('libsoplex')
 libsoplex_path = get_option('libsoplex_path')
+libpiqp_name = get_option('libpiqp')
+libpiqp_path = get_option('libpiqp_path')
 libclarabel_name = get_option('libclarabel')
 libclarabel_path = get_option('libclarabel_path')
 libbpmpd = fc.find_library(libbpmpd_name, dirs : libbpmpd_path, required : false)
@@ -162,6 +164,7 @@ libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required :
 libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
 libclp = fc.find_library(libclp_name, dirs : libclp_path, required : false)
 libsoplex = fc.find_library(libsoplex_name, dirs : libsoplex_path, required : false)
+libpiqp = fc.find_library(libpiqp_name, dirs : libpiqp_path, required : false)
 
 # The BPMPD and BQPD libraries are only available for double-precision reals
 # and 32-bit integers, and the NAG library only for double-precision reals
@@ -178,6 +181,7 @@ libosqp_modules = include_directories(get_option('libosqp_modules'))
 libqpalm_modules = include_directories(get_option('libqpalm_modules'))
 libclarabel_include = include_directories(get_option('libclarabel_include'))
 libsoplex_include = include_directories(get_option('libsoplex_include'))
+libpiqp_include = include_directories(get_option('libpiqp_include'))
 lm = cc.find_library('m', required : false)
 
 # Quadmath
@@ -468,6 +472,19 @@ if libsoplex.found()
     libgalahad_double_deps += libsoplex_deps
     libgalahad_quadruple_deps += libsoplex_deps
   endif
+endif
+
+# PIQP is called through the C interface in src/external/piqp, which is only
+# compiled if the library and its header piqp_c/piqp.h are found (a dummy is
+# used otherwise). The interface passes C ints and doubles, so the library
+# is used by every precision
+libpiqp_found = false
+if libpiqp.found() and cc.has_header('piqp_c/piqp.h', include_directories : libpiqp_include)
+  libpiqp_found = true
+  libgalahad_include += libpiqp_include
+  libgalahad_single_deps += libpiqp
+  libgalahad_double_deps += libpiqp
+  libgalahad_quadruple_deps += libpiqp
 endif
 
 # Compile GALAHAD with 64-bit integer
