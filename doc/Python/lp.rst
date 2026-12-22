@@ -21,8 +21,8 @@ functions
           the name of the solver to be used. Possible values are
           'default' (or an empty string), which uses LPB; the GALAHAD
           packages 'lpa', 'lpb' and 'dlp'; and the external packages
-          'bpmpd', 'bqpd', 'clarabel', 'clp', 'e04nqf', 'highs' and 'scs',
-          if they are available. Lower or upper case variants are allowed. An
+          'bpmpd', 'bqpd', 'clarabel', 'clp', 'e04nqf', 'highs', 'piqp',
+          'scs' and 'soplex', if they are available. Lower or upper case variants are allowed. An
           unknown solver raises a ValueError, while a known solver that
           is unavailable is reported, with inform['status'] = -26, when
           ``lp.solve_lp`` is called.
