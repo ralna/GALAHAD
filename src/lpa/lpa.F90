@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 11:01 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -3019,7 +3020,7 @@
 
       f = prob%f
       DO j = 1, prob%n
-        IF ( x_map( j ) == 0 ) f = f + prob%G( j ) * prob%X_l( j )
+        IF ( x_map( j ) == 0 ) f = f + LPA_g( prob, j ) * prob%X_l( j )
       END DO
 
 !  allocate space to hold the lists of basic and non-basic variables
@@ -3216,12 +3217,26 @@
 
 !  compute the objective function value
 
-      inform%obj =                                                             &
-        DOT_PRODUCT( prob%G( : prob%n ), prob%X( : prob%n ) ) + prob%f
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        inform%obj = prob%f
+      CASE ( 1 )
+        inform%obj = SUM( prob%X( : prob%n ) ) + prob%f
+      CASE DEFAULT
+        inform%obj =                                                           &
+          DOT_PRODUCT( prob%G( : prob%n ), prob%X( : prob%n ) ) + prob%f
+      END SELECT
 
 !  compute the constraint values c and the dual variables, z
 
-      prob%Z( : prob%n ) = prob%G( : prob%n )
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        prob%Z( : prob%n ) = zero
+      CASE ( 1 )
+        prob%Z( : prob%n ) = one
+      CASE DEFAULT
+        prob%Z( : prob%n ) = prob%G( : prob%n )
+      END SELECT
       IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
         l = 0
         DO i = 1, prob%m
@@ -4086,12 +4101,12 @@
 !  in the objective function, f
 
         IF ( xu == xl ) THEN
-          f = f + prob%G( j ) * xl
+          f = f + LPA_g( prob, j ) * xl
           x_map( j ) = - n - 1
           CYCLE
         ELSE
           m = m + 1
-          B( m ) = prob%G( j )
+          B( m ) = LPA_g( prob, j )
         END IF
 
 !  upper bounded variable
@@ -4302,8 +4317,15 @@
 
 !  compute the objective function value
 
-      inform%obj =                                                             &
-        DOT_PRODUCT( prob%G( : prob%n ), prob%X( : prob%n ) ) + prob%f
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        inform%obj = prob%f
+      CASE ( 1 )
+        inform%obj = SUM( prob%X( : prob%n ) ) + prob%f
+      CASE DEFAULT
+        inform%obj =                                                           &
+          DOT_PRODUCT( prob%G( : prob%n ), prob%X( : prob%n ) ) + prob%f
+      END SELECT
 
 !  compute the constraint values
 
@@ -4361,7 +4383,14 @@
 
 !  compute the constraint values c and the dual variables, z
 
-      prob%Z( : prob%n ) = prob%G( : prob%n )
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        prob%Z( : prob%n ) = zero
+      CASE ( 1 )
+        prob%Z( : prob%n ) = one
+      CASE DEFAULT
+        prob%Z( : prob%n ) = prob%G( : prob%n )
+      END SELECT
       IF ( SMT_get( prob%A%type ) == 'DENSE' ) THEN
         l = 0
         DO i = 1, prob%m
@@ -4405,6 +4434,34 @@
 !  End of LPA_revert_dual
 
       END SUBROUTINE LPA_revert_dual
+
+!-*-*-*-*-*-*-*-*-*-*-*-*-   L P A _ g   F U N C T I O N   -*-*-*-*-*-*-*-*-*-*-
+
+      FUNCTION LPA_g( prob, j )
+      REAL ( KIND = rp_ ) :: LPA_g
+
+!  return the j-th component of the gradient g of the linear objective
+!  function, allowing for the special cases g = 0 (prob%gradient_kind = 0)
+!  and g = e (prob%gradient_kind = 1) for which prob%G need not be allocated
+
+!  Dummy arguments
+
+      TYPE ( QPT_problem_type ), INTENT( IN ) :: prob
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: j
+
+      SELECT CASE ( prob%gradient_kind )
+      CASE ( 0 )
+        LPA_g = zero
+      CASE ( 1 )
+        LPA_g = one
+      CASE DEFAULT
+        LPA_g = prob%G( j )
+      END SELECT
+      RETURN
+
+!  End of function LPA_g
+
+      END FUNCTION LPA_g
 
 ! -----------------------------------------------------------------------------
 ! =============================================================================
