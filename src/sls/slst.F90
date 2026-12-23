@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:40 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -49,6 +50,8 @@
      B4 = (/ 1.0_rp_, 2.0_rp_, 4.0_rp_, 3.0_rp_ /)
    REAL ( KIND = rp_ ) :: X4( 4 ), W4( 4 ), Y4( 4 ), Z4( 4 ), D4( 2, 4 ), temp
    INTEGER ( KIND = ip_ ) :: PIV5( n ), PIV5_ref( n )
+   CHARACTER ( LEN = 5 ), DIMENSION( 3 ) :: amd_solver =                      &
+     (/ 'sytr ', 'slblt', 'ma57 ' /)
    CHARACTER ( LEN = 5 ), DIMENSION( 2 ) :: initial_solver =                  &
      (/ 'pbtr ', 'slblt' /)
    CHARACTER ( LEN = 4 ), DIMENSION( 2 ) :: scale_first =                     &
@@ -1089,6 +1092,62 @@
    END DO
    IF ( errors > 0 ) THEN
      WRITE( 6, "( /, 1X, I0, ' partial solve tests failed' )" ) errors
+     STOP 1
+   END IF
+
+!  test that the AMD ordering (ordering = 7) is passed to the solvers as
+!  intended. For an arrow matrix whose dense row and column is the second,
+!  any fill-reducing ordering eliminates the second variable last (the
+!  pivot sequence computed by AMD is not its own inverse for this matrix)
+
+   WRITE( 6, "( /, ' AMD ordering tests ', / )" )
+   errors = 0
+   matrix%n = n ; matrix%ne = 2 * n - 1
+   CALL SMT_put( matrix%type, 'COORDINATE', s )
+   ALLOCATE( matrix%val( matrix%ne ), matrix%row( matrix%ne ),                &
+             matrix%col( matrix%ne ) )
+   DO i = 1, n
+     matrix%row( i ) = i ; matrix%col( i ) = i ; matrix%val( i ) = 4.0_rp_
+   END DO
+   matrix%row( n + 1 ) = 2 ; matrix%col( n + 1 ) = 1
+   DO i = 3, n
+     matrix%row( n + i - 1 ) = i ; matrix%col( n + i - 1 ) = 2
+   END DO
+   matrix%val( n + 1 : matrix%ne ) = 1.0_rp_
+   DO k = 1, 3
+     fcontrol = default_control
+     CALL SLS_initialize( amd_solver( k ), fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok ) THEN
+       fcontrol%ordering = 7
+       CALL SLS_analyse( matrix, fdata, fcontrol, finform )
+     END IF
+     IF ( finform%status == GALAHAD_error_unknown_solver .OR.                 &
+          finform%status == GALAHAD_unavailable_option .OR.                   &
+          finform%status == GALAHAD_error_omp_env ) THEN
+       WRITE( 6, "( 1X, A5, ': unavailable, skipped' )" ) amd_solver( k )
+       CALL SLS_terminate( fdata, fcontrol, finform )
+       CYCLE
+     END IF
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_factorize( matrix, fdata, fcontrol, finform )
+     IF ( finform%status == GALAHAD_ok )                                       &
+       CALL SLS_enquire( fdata, finform, PIVOTS = PIV5 )
+     IF ( finform%status /= GALAHAD_ok ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ': status = ', I0, ' FAILED' )" )                 &
+         amd_solver( k ), finform%status
+     ELSE IF ( ABS( PIV5( n ) ) /= 2 ) THEN
+       errors = errors + 1
+       WRITE( 6, "( 1X, A5, ': pivot order ', 5I3, ' FAILED' )" )             &
+         amd_solver( k ), PIV5
+     ELSE
+       WRITE( 6, "( 1X, A5, ': correct' )" ) amd_solver( k )
+     END IF
+     CALL SLS_terminate( fdata, fcontrol, finform )
+   END DO
+   DEALLOCATE( matrix%val, matrix%row, matrix%col, matrix%type )
+   IF ( errors > 0 ) THEN
+     WRITE( 6, "( /, 1X, I0, ' AMD ordering tests failed' )" ) errors
      STOP 1
    END IF
 
