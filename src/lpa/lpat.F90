@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-09 AT 07:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 11:02 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_LPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -357,6 +358,7 @@
 !  check that every storage scheme for A gives the same problem to LA04
 
    CALL FORMAT_TESTS( )
+   CALL GRADIENT_KIND_TESTS( )
    WRITE( 6, "( /, ' tests completed' )" )
 
    CONTAINS
@@ -571,5 +573,110 @@
 !  End of subroutine FORMAT_TESTS
 
      END SUBROUTINE FORMAT_TESTS
+
+!-*-*-*-*-*-   G R A D I E N T _ K I N D _ T E S T S   -*-*-*-*-*-*-*-*-*-*-
+
+     SUBROUTINE GRADIENT_KIND_TESTS( )
+
+!  solve a small LP with g = 0 (gradient_kind = 0) and g = e (gradient_kind
+!  = 1), for which G is not allocated, via both the primal and the dual, and
+!  check that the solution agrees with that when g is given explicitly
+!  (gradient_kind = 2)
+
+!  Local variables
+
+     INTEGER ( KIND = ip_ ), PARAMETER :: nf = 4, mf = 3, nef = 8
+     REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_, one = 1.0_rp_
+     REAL ( KIND = rp_ ), PARAMETER :: ten = 10.0_rp_
+     INTEGER ( KIND = ip_ ) :: kind, dual, stat, status_ref, failures, checks
+     REAL ( KIND = rp_ ) :: tol, obj_ref
+     LOGICAL :: ok
+     TYPE ( QPT_problem_type ) :: pf
+     TYPE ( LPA_data_type ) :: dataf
+     TYPE ( LPA_control_type ) :: controlf
+     TYPE ( LPA_inform_type ) :: informf
+     REAL ( KIND = rp_ ), DIMENSION( nf ) :: X_ref, Z_ref
+
+     WRITE( 6, "( /, ' gradient_kind tests ', / )" )
+     tol = SQRT( ten * EPSILON( one ) )
+     failures = 0 ; checks = 0
+     pf%n = nf ; pf%m = mf ; pf%f = 0.5_rp_ ; pf%Hessian_kind = 0
+     ALLOCATE( pf%X_l( nf ), pf%X_u( nf ), pf%X( nf ), pf%Z( nf ),           &
+               pf%C_l( mf ), pf%C_u( mf ), pf%C( mf ), pf%Y( mf ) )
+     pf%X_l = (/ 0.0_rp_, 0.0_rp_, 0.0_rp_, 0.0_rp_ /)
+     pf%X_u = (/ 3.0_rp_, 3.0_rp_, 3.0_rp_, infty /)
+     pf%C_l = (/ 1.0_rp_, - infty, 0.0_rp_ /)
+     pf%C_u = (/ 4.0_rp_, 2.0_rp_, infty /)
+     CALL SMT_put( pf%A%type, 'COORDINATE', stat )
+     ALLOCATE( pf%A%row( nef ), pf%A%col( nef ), pf%A%val( nef ) )
+     pf%A%ne = nef
+     pf%A%row = (/ 3, 1, 2, 1, 3, 2, 1, 3 /)
+     pf%A%col = (/ 4, 2, 3, 4, 1, 2, 1, 3 /)
+     pf%A%val = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_, 1.0_rp_, 2.0_rp_,              &
+                   1.0_rp_, 1.0_rp_, 1.0_rp_ /)
+
+     DO kind = 0, 1
+       DO dual = 0, 1
+
+!  solve with g given explicitly
+
+         ALLOCATE( pf%G( nf ) )
+         pf%G = REAL( kind, KIND = rp_ ) ; pf%gradient_kind = 2
+         CALL LPA_initialize( dataf, controlf, informf )
+         controlf%infinity = 0.1_rp_ * infty
+         controlf%dual = dual == 1
+         pf%new_problem_structure = .TRUE.
+         pf%X = zero ; pf%Y = zero ; pf%Z = zero
+         CALL LPA_solve( pf, dataf, controlf, informf )
+         CALL LPA_terminate( dataf, controlf, informf )
+         DEALLOCATE( pf%G )
+         status_ref = informf%status
+         IF ( status_ref == GALAHAD_unavailable_option ) THEN
+           WRITE( 6, "( ' gradient_kind ', I0, ', dual = ', L1,              &
+          &             ': LA04 unavailable, skipped' )" ) kind, dual == 1
+           CYCLE
+         END IF
+         obj_ref = informf%obj ; X_ref = pf%X ; Z_ref = pf%Z
+
+!  solve with g implied by gradient_kind
+
+         pf%gradient_kind = kind
+         CALL LPA_initialize( dataf, controlf, informf )
+         controlf%infinity = 0.1_rp_ * infty
+         controlf%dual = dual == 1
+         pf%new_problem_structure = .TRUE.
+         pf%X = zero ; pf%Y = zero ; pf%Z = zero
+         CALL LPA_solve( pf, dataf, controlf, informf )
+         CALL LPA_terminate( dataf, controlf, informf )
+         checks = checks + 1
+         ok = informf%status == status_ref
+         IF ( ok .AND. status_ref == GALAHAD_ok ) ok =                       &
+           ABS( informf%obj - obj_ref ) <= tol * ( one + ABS( obj_ref ) )    &
+           .AND. MAXVAL( ABS( pf%X - X_ref ) ) <=                            &
+                   tol * ( one + MAXVAL( ABS( X_ref ) ) )                    &
+           .AND. MAXVAL( ABS( pf%Z - Z_ref ) ) <=                            &
+                   tol * ( one + MAXVAL( ABS( Z_ref ) ) )
+         IF ( ok ) THEN
+           WRITE( 6, "( ' gradient_kind ', I0, ', dual = ', L1,              &
+          &             ': correct' )" ) kind, dual == 1
+         ELSE
+           WRITE( 6, "( ' gradient_kind ', I0, ', dual = ', L1,              &
+          &             ': status ', I0, ' (', I0, ') objective ', ES12.4,   &
+          &             ' (', ES12.4, ') FAILED' )" ) kind, dual == 1,       &
+             informf%status, status_ref, informf%obj, obj_ref
+           failures = failures + 1
+         END IF
+       END DO
+     END DO
+     DEALLOCATE( pf%X_l, pf%X_u, pf%X, pf%Z, pf%C_l, pf%C_u, pf%C, pf%Y,     &
+                 pf%A%type, pf%A%row, pf%A%col, pf%A%val )
+
+     WRITE( 6, "( /, 1X, I0, ' of ', I0, ' gradient_kind checks passed' )" ) &
+       checks - failures, checks
+     IF ( failures > 0 ) STOP 1
+
+!  End of subroutine GRADIENT_KIND_TESTS
+
+     END SUBROUTINE GRADIENT_KIND_TESTS
 
    END PROGRAM GALAHAD_LPA_EXAMPLE
