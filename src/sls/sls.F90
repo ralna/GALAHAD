@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-16 AT 11:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:39 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -3504,9 +3505,17 @@
          IF ( control%print_level <= 0 .OR. control%out <= 0 )                 &
            data%amd_control%out = - 1
 
+!  AMD_order returns the pivot sequence, i.e., INVP(j) is the j-th variable
+!  to be eliminated, in the workspace INVP
+
+         CALL SPACE_resize_array( matrix%n, data%INVP,                         &
+                                  inform%status, inform%alloc_status )
+         IF ( inform%status /= GALAHAD_ok ) THEN
+           inform%bad_alloc = 'sls: data%INVP' ; GO TO 900 ; END IF
+
          CALL CPU_time( time ) ; CALL CLOCK_time( clock )
          CALL AMD_order( data%matrix%n, data%matrix%PTR, data%matrix%COL,      &
-                         data%ORDER, data%amd_data, data%amd_control,          &
+                         data%INVP, data%amd_data, data%amd_control,           &
                          data%amd_inform )
          CALL CPU_time( time_now ) ; CALL CLOCK_time( clock_now )
          inform%time%order_external = time_now - time
@@ -3524,6 +3533,13 @@
              WRITE( control%out, "( A, ' amd restrictions error' )" ) prefix
            inform%status = GALAHAD_error_restrictions ; GO TO 900
          END IF
+
+!  the solvers require ORDER(i) to be the position of variable i in the
+!  pivot sequence, so invert the AMD permutation
+
+         DO i = 1, data%matrix%n
+           data%ORDER( data%INVP( i ) ) = i
+         END DO
 
 !  METIS node-nested-dissection ordering
 
