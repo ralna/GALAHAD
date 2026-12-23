@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 18:03 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 18:11 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -4519,9 +4519,9 @@
 
 !  check complementary slackness: a multiplier may only be nonzero if its
 !  bound or constraint is active, so the product of each multiplier with the
-!  distance from x or c to the corresponding bound must be small. This
-!  product is measured relative to the sizes of g and x, and a nonzero
-!  multiplier associated with an infinite bound is a violation
+!  distance from x or A x (= c - RES_p) to the corresponding bound must be
+!  small. This product is measured relative to the sizes of g and x, and a
+!  nonzero multiplier associated with an infinite bound is a violation
 
       tol_s = tol * ( one + MAXVAL( ABS( G ) ) ) * ( one + MAXVAL( ABS( X ) ) )
       DO i = 1, n
@@ -4550,13 +4550,13 @@
         comp = zero
         IF ( Y( i ) > zero ) THEN
           IF ( C_l( i ) >= - control%infinity ) THEN
-            comp = Y( i ) * ABS( C( i ) - C_l( i ) )
+            comp = Y( i ) * ABS( C( i ) - RES_p( i ) - C_l( i ) )
           ELSE IF ( Y( i ) > tol ) THEN
             comp = HUGE( one )
           END IF
         ELSE IF ( Y( i ) < zero ) THEN
           IF ( C_u( i ) <= control%infinity ) THEN
-            comp = - Y( i ) * ABS( C_u( i ) - C( i ) )
+            comp = - Y( i ) * ABS( C_u( i ) - C( i ) + RES_p( i ) )
           ELSE IF ( Y( i ) < - tol ) THEN
             comp = HUGE( one )
           END IF
