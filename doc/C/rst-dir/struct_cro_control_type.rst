@@ -173,7 +173,7 @@ the name of the symmetric-indefinite linear equation solver used. Possible choic
 
 	char unsymmetric_linear_solver[31]
 
-the name of the unsymmetric linear equation solver used. Possible choices are currently: 'gls', 'ma48' and 'getr', although only 'getr' is installed by default; others are easily installed (see README.external). More details of the capabilities of each solver are provided in the documentation for :ref:`galahad_uls<details-uls__solvers>`.
+the name of the unsymmetric linear equation solver used. Possible choices are currently: 'lusol', 'geqp', 'getr', 'gls', 'ma28' and 'ma48', although only 'lusol', 'geqp' and 'getr' are installed by default; others are easily installed (see README.external). The solver is used to identify dependent active constraints, so one whose factorization reveals the rank is required. The default is 'lusol'. More details of the capabilities of each solver are provided in the documentation for :ref:`galahad_uls<details-uls__solvers>`.
 
 .. index:: pair: variable; prefix
 .. _doxid-structcro__control__type_prefix:

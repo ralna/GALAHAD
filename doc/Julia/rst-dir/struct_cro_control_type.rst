@@ -168,7 +168,7 @@ indefinite linear equation solver
 
 	char unsymmetric_linear_solver[31]
 
-unsymmetric linear equation solver
+the name of the unsymmetric linear equation solver used. Possible choices are currently: 'lusol', 'geqp', 'getr', 'gls', 'ma28' and 'ma48', although only 'lusol', 'geqp' and 'getr' are installed by default. The solver is used to identify dependent active constraints, so one whose factorization reveals the rank is required. The default is 'lusol'.
 
 .. index:: pair: variable; prefix
 .. _doxid-structcro__control__type_prefix:

@@ -9,5 +9,5 @@
 ! space-critical                                    no
 ! deallocate-error-fatal                            no
 ! symmetric-linear-equation-solver                  slblt
-! unsymmetric-linear-equation-solver                gls
+! unsymmetric-linear-equation-solver                lusol
 ! output-line-prefix                                ""

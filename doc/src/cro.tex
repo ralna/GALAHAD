@@ -189,14 +189,19 @@ but we recommend {\tt 'ma97'} if it available.
 and length 30, that specifies the external package to be used to
 solve any unsymmetric linear systems that might arise. Possible
 choices are
+{\tt 'lusol'},
+{\tt 'geqp'},
+{\tt 'getr'},
 {\tt 'gls'},
 {\tt 'ma28'}
 and
 {\tt 'ma48'},
-although only {\tt 'gls'} is installed by default.
+although only {\tt 'lusol'}, {\tt 'geqp'} and {\tt 'getr'} are
+installed by default.
 See the documentation for the \galahad\ package {\tt ULS} for further details.
-The default is {\tt unsymmetric\_linear\_solver = 'gls'},
-but we recommend {\tt 'ma48'} if it available.
+The solver is used to identify dependent active constraints, so one whose
+factorization reveals the rank is required.
+The default is {\tt unsymmetric\_linear\_solver = 'lusol'}.
 
 \itt{prefix} is a scalar variable of type default \character\
 and length 30, that may be used to provide a user-selected
@@ -219,7 +224,9 @@ In particular, default values are as for {\tt SLS}.
 options to external packages used to solve any unsymmetric
 linear systems that might arise.
 See the documentation for the \galahad\ package {\tt ULS} for further details.
-In particular, default values are as for {\tt ULS}.
+In particular, default values are as for {\tt ULS}, except that
+{\tt ULS\_control\%pivot\_control = 2}, so that threshold rook
+pivoting, which is rank revealing for {\tt 'lusol'}, is used.
 
 \end{description}
 
@@ -309,7 +316,9 @@ In particular, default values are as for {\tt SLS}.
 options to external packages used to solve any unsymmetric
 linear systems that might arise.
 See the documentation for the \galahad\ package {\tt ULS} for further details.
-In particular, default values are as for {\tt ULS}.
+In particular, default values are as for {\tt ULS}, except that
+{\tt ULS\_control\%pivot\_control = 2}, so that threshold rook
+pivoting, which is rank revealing for {\tt 'lusol'}, is used.
 
 \itt{scu\_status} is a scalar variable of type \integer, that
 gives the return status from the Schur-complement updating package

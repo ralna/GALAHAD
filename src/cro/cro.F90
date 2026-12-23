@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 07:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 12:00 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -148,8 +148,8 @@
 
 !  unsymmetric linear equation solver
 
-        CHARACTER ( LEN = 30 ) :: unsymmetric_linear_solver = "gls" //         &
-                                                               REPEAT( ' ', 27 )
+        CHARACTER ( LEN = 30 ) :: unsymmetric_linear_solver = "lusol" //       &
+                                                               REPEAT( ' ', 25 )
 
 !  all output lines will be prefixed by %prefix(2:LEN(TRIM(%prefix))-1)
 !   where %prefix contains the required string enclosed in
@@ -374,6 +374,12 @@
                            control%ULS_control, inform%ULS_inform )
       control%ULS_control%prefix = '" - ULS:"                    '
 
+!  the factorization is used to identify dependent constraints, so request
+!  threshold rook pivoting, which is rank revealing for LUSOL (solvers for
+!  which it is unavailable substitute their default)
+
+      control%ULS_control%pivot_control = 2
+
 !  Set initial values for solve/refinement controls
 
       CALL IR_initialize( data%IR_data, control%IR_control, inform%IR_inform )
@@ -439,7 +445,7 @@
 !   space-critical                                  no
 !   deallocate-error-fatal                          no
 !   symmetric-linear-equation-solver                slblt
-!   unsymmetric-linear-equation-solver              gls
+!   unsymmetric-linear-equation-solver              lusol
 !   output-line-prefix                              ""
 !  END CRO SPECIFICATIONS
 
@@ -2083,11 +2089,12 @@
 
 !  record the largest step that still satisfies the primal bounds and
 !  Lagrange multipliers, and the variable/constraint that achieves this step
+!  (the multipliers of the equality constraints are unrestricted in sign)
 
 !       IF ( n_free > 0 ) THEN
           DO l = 1, m_fixed
             i = data%C_fixed( l )
-!           IF ( i > m_equal ) THEN
+            IF ( i > m_equal ) THEN
               IF ( C_stat( i ) < 0 ) THEN             ! active at lower bound
                 IF ( data%DY( i ) > zero ) THEN
                   IF ( Y( i ) / data%DY( i ) < step ) THEN
@@ -2103,7 +2110,7 @@
                   END IF
                 END IF
               END IF
-!           END IF
+            END IF
           END DO
 !       END IF
 ! write(6,*) 'outgoing y ', outgoing, step

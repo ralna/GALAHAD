@@ -63,7 +63,13 @@ functions
           symmetric_linear_solver : str
              indefinite linear equation solver.
           unsymmetric_linear_solver : str
-             unsymmetric linear equation solver.
+             the name of the unsymmetric linear equation solver used.
+             Possible choices are currently: 'lusol', 'geqp', 'getr',
+             'gls', 'ma28' and 'ma48', although only 'lusol', 'geqp' and
+             'getr' are installed by default. The solver is used to
+             identify dependent active constraints, so one whose
+             factorization reveals the rank is required. The default
+             is 'lusol'.
           prefix : str
             all output lines will be prefixed by the string contained
             in quotes within ``prefix``, e.g. 'word' (note the qutoes)
