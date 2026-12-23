@@ -249,15 +249,20 @@ endif
 
 libgalahad_single_deps = [libsmumps, libcutest_single, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
-                          libasl, libhighs, libosqp, libqpalm, libqpoases,
+                          libasl, libhighs, libosqp, libqpalm,
                           libscs, libclarabel, libclp]
 
 libgalahad_double_deps = [libdmumps, libcutest_double, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
-                          libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm, libqpoases,
+                          libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm,
                           libscs, libclarabel, libclp]
 
 libgalahad_quadruple_deps = [libcutest_quadruple, libhsl, libquadmath]
+
+# dependencies of the libraries that are linked into them, and so must not
+# be linked again into programs that use them
+libgalahad_single_private_deps = []
+libgalahad_double_private_deps = []
 
 # BLAS and LAPACK
 libblas_src = []
@@ -456,11 +461,6 @@ if libsoplex.found()
                       dependency('zlib', required : false),
                       cpp.find_library('gmp', required : false)]
     libgalahad_include += libsoplex_include
-    # the libraries are then linked by the C++ compiler, which also needs
-    # the OpenMP runtime library
-    if build_openmp
-      add_global_link_arguments(lomp, language : 'cpp')
-    endif
     # the C++ code inlined from the headers of SoPlex and of the C++
     # standard library is not exported from the libraries, where the linker
     # allows this
@@ -485,6 +485,98 @@ if libpiqp.found() and cc.has_header('piqp_c/piqp.h', include_directories : libp
   libgalahad_single_deps += libpiqp
   libgalahad_double_deps += libpiqp
   libgalahad_quadruple_deps += libpiqp
+endif
+
+# qpOASES is C++, and is called through the C++ interface in
+# src/external/qpoases, which is only compiled if the library is found (a
+# dummy is used otherwise). The data are converted to and from the types of
+# qpOASES, so the library is used by the single and double precision
+# libraries, but not by the quadruple one, which uses the dummy. qpOASES
+# uses int_t = int when built with CMake, but int_t = long when built with
+# its makefile under Linux. Which is used is found by linking a program that
+# calls a qpOASES procedure with int_t arguments, with weak substitutes for
+# the BLAS and LAPACK procedures that qpOASES might need. The program is
+# then linked without the substitutes, to check that these procedures are
+# available (GALAHAD's own BLAS and LAPACK do not provide them under their
+# usual names), as they are if qpOASES contains its own replacements for
+# them, as it does when built with CMake. These replacements must not be
+# used instead of the BLAS and LAPACK procedures that GALAHAD needs, so
+# qpOASES is linked only into the GALAHAD libraries, and its symbols are not
+# exported from them, where the linker allows this
+libqpoases_found = false
+libqpoases_args = []
+if libqpoases.found()
+  add_languages('cpp', required : true, native : false)
+  cpp = meson.get_compiler('cpp')
+  qpoases_check = '''
+#include <qpOASES/QProblem.hpp>
+int main( void ) {
+  qpOASES::QProblem qp( 1, 1 );
+  return 0;
+}
+'''
+  qpoases_stubs = '''
+extern "C" {
+  void __attribute__((weak)) dgemm_( void ) {}
+  void __attribute__((weak)) dpotrf_( void ) {}
+  void __attribute__((weak)) dtrcon_( void ) {}
+  void __attribute__((weak)) dtrtrs_( void ) {}
+}
+'''
+  qpoases_check_inc = include_directories('src/external/qpoases/include')
+  qpoases_long_args = ['-DQPOASES_LONG_INTEGERS', '-D__USE_LONG_INTEGERS__',
+                       '-D__USE_LONG_FINTS__']
+  qpoases_int_type = ''
+  if cpp.links(qpoases_stubs + qpoases_check,
+               name : 'qpOASES with int_t = int',
+               dependencies : [libqpoases, libhsl],
+               include_directories : qpoases_check_inc)
+    qpoases_int_type = 'int'
+    qpoases_check_args = []
+  elif cpp.links(qpoases_stubs + qpoases_check,
+                 name : 'qpOASES with int_t = long',
+                 args : qpoases_long_args,
+                 dependencies : [libqpoases, libhsl],
+                 include_directories : qpoases_check_inc)
+    qpoases_int_type = 'long'
+    qpoases_check_args = qpoases_long_args
+  endif
+  if qpoases_int_type == ''
+    warning('qpOASES was found, but a program calling it could not be ' +
+            'linked; the qpOASES dummy will be used')
+  elif not cpp.links(qpoases_check,
+                     name : 'qpOASES with BLAS and LAPACK',
+                     args : qpoases_check_args,
+                     dependencies : [libqpoases, libhsl, liblapack, libblas],
+                     include_directories : qpoases_check_inc)
+    warning('qpOASES needs the BLAS and LAPACK procedures dgemm, dpotrf, ' +
+            'dtrcon and dtrtrs, which were not found (see ' +
+            'src/external/qpoases/README.qpoases); the qpOASES dummy will ' +
+            'be used')
+  else
+    libqpoases_found = true
+    if qpoases_int_type == 'long'
+      libqpoases_args = ['-DQPOASES_LONG_INTEGERS']
+      extra_args_single += libqpoases_args
+      extra_args_double += libqpoases_args
+    endif
+  endif
+endif
+if libqpoases_found
+  libgalahad_single_private_deps += libqpoases
+  libgalahad_double_private_deps += libqpoases
+  foreach lib : ['libgalahad_qpoases_cpp.a', 'libqpOASES.a']
+    if cpp.has_link_argument('-Wl,--exclude-libs,' + lib)
+      add_global_link_arguments('-Wl,--exclude-libs,' + lib,
+                                language : 'cpp')
+    endif
+  endforeach
+endif
+
+# Libraries that contain C++ code are linked by the C++ compiler, which
+# then also needs the OpenMP runtime library
+if build_openmp and (libsoplex_found or libqpoases_found)
+  add_global_link_arguments(lomp, language : 'cpp')
 endif
 
 # Compile GALAHAD with 64-bit integer
@@ -676,7 +768,8 @@ if build_single
 
   libgalahad_single = library(libgalahad_single_name,
                               sources : sources_single,
-                              dependencies : libgalahad_single_deps,
+                              dependencies : libgalahad_single_deps +
+                                             libgalahad_single_private_deps,
                               link_whole : libgalahad_link_whole,
                               fortran_args : extra_args_single,
                               c_args : extra_args_single,
@@ -734,7 +827,8 @@ if build_double
 
   libgalahad_double = library(libgalahad_double_name,
                               sources : sources_double,
-                              dependencies : libgalahad_double_deps,
+                              dependencies : libgalahad_double_deps +
+                                             libgalahad_double_private_deps,
                               link_whole : libgalahad_link_whole,
                               fortran_args : extra_args_double,
                               c_args : extra_args_double,

@@ -63,16 +63,25 @@ if libsoplex_found
   libgalahad_link_whole += libgalahad_soplex_cpp
 endif
 
-# qpOASES is C++, and is called through a C interface that is only compiled
-# if the library is found
+# qpOASES is C++, and is called through a C++ interface with C linkage that
+# is only compiled if the library is found (a dummy is used otherwise). The
+# interface passes data with the types of qpOASES (see the top-level
+# meson.build), and is compiled separately, for the same reasons as that to
+# SoPlex, and then linked into the single and double precision libraries
 
-if libqpoases.found()
-  add_languages('cpp', required : true, native : false)
-  libgalahad_single_src += files('qpoases/qpoases_f_interface.F90',
-                                 'qpoases/qpoases_c_interface.cpp')
-  libgalahad_double_src += files('qpoases/qpoases_f_interface.F90',
-                                 'qpoases/qpoases_c_interface.cpp')
-  libgalahad_include += include_directories('qpoases/include')
+if libqpoases_found
+  libgalahad_qpoases_cpp = static_library('galahad_qpoases_cpp',
+                                          'qpoases/qpoases_c_interface.cpp',
+                                          include_directories : include_directories('qpoases/include'),
+                                          implicit_include_directories : false,
+                                          cpp_args : libqpoases_args,
+                                          gnu_symbol_visibility : 'hidden',
+                                          pic : true)
+  libgalahad_single_src += files('qpoases/qpoases_f_interface.F90')
+  libgalahad_double_src += files('qpoases/qpoases_f_interface.F90')
+  libgalahad_qpoases_dep = declare_dependency(link_whole : libgalahad_qpoases_cpp)
+  libgalahad_single_private_deps += libgalahad_qpoases_dep
+  libgalahad_double_private_deps += libgalahad_qpoases_dep
 endif
 
 galahad_tests += [['bpmpd', 'bpmpdt', files('bpmpd/bpmpdt.F90')],

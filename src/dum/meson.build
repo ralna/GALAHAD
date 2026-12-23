@@ -90,7 +90,7 @@ if not libpiqp_found
   libgalahad_cc_src += files('C/galahad_piqp_dummy.c')
 endif
 
-if not libqpoases.found()
+if not libqpoases_found
   libgalahad_single_src += files('qpoases_f.F90')
   libgalahad_double_src += files('qpoases_f.F90')
 endif

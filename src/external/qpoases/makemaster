@@ -1,7 +1,7 @@
 #  Main body of the installation makefile for any optional qpOASES procedures
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-12-03
+#  This version: 2026-12-22
 
 #  include standard GALAHAD makefile definitions
 
@@ -171,7 +171,9 @@ lapack_inter:
 #  individual compilations
 
 #  the C interface to qpOASES goes with the Fortran interface that calls it
-#  into libqpoases_fortran, so that libgalahad does not depend on qpOASES
+#  into libqpoases_fortran, so that libgalahad does not depend on qpOASES.
+#  Both are compiled with $(QPOASESDEFS), which should be set to
+#  -DQPOASES_LONG_INTEGERS if qpOASES uses int_t = long (see README.qpoases)
 
 qpoases_c_interface.o: $(QOFLG)(qpoases_c_interface.o)
 
@@ -181,7 +183,7 @@ $(QOFLG)(qpoases_c_interface.o): ../qpoases/qpoases_c_interface.cpp
 	$(CP) ../qpoases/qpoases_c_interface.hpp $(OBJ)/qpoases_c_interface.hpp
 	$(LN) -fs $(PWD)/include $(OBJ)/
 	cd $(OBJ); $(CXX) -o qpoases_c_interface.o $(CXXFLAGS) \
-             qpoases_c_interface.cpp
+             $(QPOASESDEFS) qpoases_c_interface.cpp
 	cd $(OBJ); $(QOFARR) qpoases_c_interface.o ; \
           $(RM) qpoases_c_interface.cpp qpoases_c_interface.hpp \
             qpoases_c_interface.o include
@@ -219,7 +221,7 @@ $(QOFLG)(qpoases_f_interface.o): ../qpoases/qpoases_f_interface.F90
 	@printf ' %-9s %-15s\t\t' "Compiling" "qpoases_f_interface"
 	$(CP) ../qpoases/qpoases_f_interface.F90 $(OBJ)/qpoases_f_interface.F90
 	cd $(OBJ); $(FORTRAN) -o qpoases_f_interface.o \
-                     $(FFLAGS) qpoases_f_interface.F90
+                     $(FFLAGS) $(QPOASESDEFS) qpoases_f_interface.F90
 	cd $(OBJ); $(QOFARR) qpoases_f_interface.o ; \
            $(RM) qpoases_f_interface.F90 qpoases_f_interface.o
 	$(RANLIB) $(QOFLG)

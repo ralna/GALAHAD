@@ -8,6 +8,19 @@
  * Interface that enables a fortran-specific call to qpOASES via plain C
  */
 
+// qpOASES uses int_t = int when built with CMake, but int_t = long when
+// built with its makefile under Linux; the latter is signalled by
+// QPOASES_LONG_INTEGERS, which must also be used for the Fortran interface
+
+#ifdef QPOASES_LONG_INTEGERS
+#ifndef __USE_LONG_INTEGERS__
+#define __USE_LONG_INTEGERS__
+#endif
+#ifndef __USE_LONG_FINTS__
+#define __USE_LONG_FINTS__
+#endif
+#endif
+
 #include <qpOASES/QProblem.hpp>
 
 USING_NAMESPACE_QPOASES
@@ -16,21 +29,21 @@ extern "C" {
 
 #include "qpoases_c_interface.hpp"
 
-    // All in one
+    // All in one. The Fortran interface (qpoases_f_interface.F90) passes
+    // doubles, and ints or longs, so qpOASES must have been built with
+    // real_t = double
 
-#ifdef __USE_SINGLE_PRECISION__
-#ifdef __USE_LONG_INTEGERS__
-    int_t qpOASES_c_solve_sgl_64 (
+#ifdef QPOASES_LONG_INTEGERS
+    static_assert(sizeof(real_t) == sizeof(double) &&
+                  sizeof(int_t) == sizeof(long),
+                  "qpOASES must use real_t = double and int_t = long");
 #else
-    int_t qpOASES_c_solve_sgl (
+    static_assert(sizeof(real_t) == sizeof(double) &&
+                  sizeof(int_t) == sizeof(int),
+                  "qpOASES must use real_t = double and int_t = int");
 #endif
-#else
-#ifdef __USE_LONG_INTEGERS__
-    int_t qpOASES_c_solve_dbl_64 (
-#else
+
     int_t qpOASES_c_solve_dbl (
-#endif
-#endif
         // Dimensions
         int_t nV, int_t nC,
         // Symmetric Hessian (H) Upper-Triangular CSC arrays
