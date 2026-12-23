@@ -13,9 +13,10 @@ import pytest
 # test problems:
 # 1) as in test_cro.py, n = 11, H tridiagonal with 1 on the diagonal and
 # 1/2 off it, and x = ( 0, 1, ..., 1 ) on all its lower bounds, so that
-# H x + g = ( 1, ..., 1 ), and all three constraints active. The active
-# bounds alone are independent, and cro makes them basic and the
-# constraints non-basic, so y = 0 and z = H x + g = 1
+# H x + g = ( 1, ..., 1 ), and all three constraints active. The first
+# constraint is an equality, whose multiplier is unrestricted in sign, so it
+# stays basic with y_0 = 1, the bound on x_0 becomes non-basic, as do the
+# remaining constraints, and y = ( 1, 0, 0 ) with z = 0
 # 2) minimize 1/2 ||x||^2 - 2 x_0 - 2 x_1 subject to x_0 + x_1 <= 2 and
 # x <= 1, at x = ( 1, 1 ), where x + g = ( -1, -1 ) = y_0 ( 1, 1 ) + z with
 # y_0 = t, z = ( - 1 - t, - 1 - t ), t in [ -1, 0 ]; starting from t = -1/2
@@ -59,8 +60,8 @@ PROBLEMS = {
                     x=np.r_[0.0, np.ones(10)], y=np.array([-1.0, 1.5, -2.0]),
                     z=np.r_[2.0, 4.0, np.full(9, 2.5)],
                     x_stat=[-1] * 11, c_stat=[-1, -1, 1],
-                    y_star=np.zeros(3), z_star=np.ones(11),
-                    x_stat_star=[-1] * 11, c_stat_star=[-2, -2, 2]),
+                    y_star=np.array([1.0, 0.0, 0.0]), z_star=np.zeros(11),
+                    x_stat_star=[-2] + [-1] * 10, c_stat_star=[-1, -2, 2]),
     'bounds': dict(H=np.eye(2), g=np.array([-2.0, -2.0]), A=A_2, m_equal=0,
                    c_l=np.array([-infinity]), c_u=np.array([2.0]),
                    x_l=np.array([-infinity, -infinity]),
