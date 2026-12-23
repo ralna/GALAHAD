@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-15 AT 10:31 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 17:47 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -9664,8 +9664,8 @@
 !-*-*-*-*-*-  f a c t o r _ o n e _ n o d e   S U B R O U T I N E  -*-*-*-*-*-*-
 
     SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
-                                posdef, node_ok, contribs, failed_tpp,         &
-                                node_aok )
+                                posdef, node_ok, fchild, nsib, contribs,       &
+                                failed_tpp, node_aok )
 
 !  Factor one node: assemble children (+ foreign contribs), factor, form the
 !  Schur contribution. Uses a per-thread scratch pmap so it is
@@ -9680,6 +9680,7 @@
       LOGICAL, INTENT( IN ) :: action, posdef
       REAL( rp_ ), INTENT( IN ) :: u, small
       LOGICAL, INTENT( OUT ) :: node_ok
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( : ) :: fchild, nsib
       TYPE( SLBLT_subtree_contrib_type ), INTENT( IN ), OPTIONAL,              &
           DIMENSION( : ) :: contribs
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
@@ -9705,9 +9706,10 @@
       END IF
       ASSOCIATE ( nd => node( p ) )
         nd%ndelay_in = 0
-        DO c = 1, nnodes
-          IF ( node( c )%parent == p )                                         &
-            nd%ndelay_in = nd%ndelay_in + node( c )%ndelay_out
+        c = fchild( p )
+        DO WHILE ( c > 0 )
+          nd%ndelay_in = nd%ndelay_in + node( c )%ndelay_out
+          c = nsib( c )
         END DO
         IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
           DO k = 1, SIZE( nd%contribs )
@@ -9763,8 +9765,8 @@
           END DO
         END IF
         dcol = nd%symb_ncol
-        DO c = 1, nnodes
-          IF ( node( c )%parent /= p ) CYCLE
+        c = fchild( p )
+        DO WHILE ( c > 0 )
           ASSOCIATE ( ch => node( c ) )
             DO i = 0, ch%ndelay_out - 1
               pcol = dcol + 1
@@ -9796,6 +9798,7 @@
                                             nd%lcol, nd%ldl, nd%ncol )
             END IF
           END ASSOCIATE
+          c = nsib( c )
         END DO
         IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
           DO ci = 1, SIZE( nd%contribs )
@@ -9869,8 +9872,8 @@
              .AND. nd%ndelay_out /= 0 )                                        &
           node_ok = .FALSE.
         IF ( ncc > 0 ) THEN
-          DO c = 1, nnodes
-            IF ( node( c )%parent /= p ) CYCLE
+          c = fchild( p )
+          DO WHILE ( c > 0 )
             ASSOCIATE ( ch => node( c ) )
               IF ( ch%symb_nrow - ch%symb_ncol > 0 ) THEN
                 CALL build_cache( ch, tls_pmap, cache )
@@ -9883,6 +9886,7 @@
                     nd%contrib, ncc )
               END IF
             END ASSOCIATE
+            c = nsib( c )
           END DO
           IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
             DO ci = 1, SIZE( nd%contribs )
@@ -9900,6 +9904,14 @@
             END DO
           END IF
         END IF
+
+!  the children's contributions have now been assembled, so free them
+
+        c = fchild( p )
+        DO WHILE ( c > 0 )
+          IF ( ALLOCATED( node( c )%contrib ) ) DEALLOCATE( node( c )%contrib )
+          c = nsib( c )
+        END DO
       END ASSOCIATE
 
 !  End of subroutine factor_one_node
@@ -9938,7 +9950,7 @@
 
       LOGICAL :: ftpp, aok
       INTEGER( ip_ ) :: p, pp, q, lop
-      INTEGER( ip_ ), ALLOCATABLE :: sync( : ), lo( : )
+      INTEGER( ip_ ), ALLOCATABLE :: sync( : ), lo( : ), fchild( : ), nsib( : )
       INTEGER( long_ ), ALLOCATABLE :: flops( : )
       LOGICAL, ALLOCATABLE :: is_root( : ), skip_node( : )
       INTEGER( long_ ) :: thresh, own
@@ -9961,6 +9973,17 @@
 !  before parents.
 
       ALLOCATE( is_root( nnodes ), skip_node( nnodes ) )
+
+!  children lists (in increasing order) for each node
+
+      ALLOCATE( fchild( nnodes ), nsib( nnodes ) )
+      fchild = 0 ; nsib = 0
+      DO q = nnodes, 1, - 1
+        pp = node( q )%parent
+        IF ( pp >= 1 ) THEN
+          nsib( q ) = fchild( pp ) ; fchild( pp ) = q
+        END IF
+      END DO
       is_root = .FALSE.
       skip_node = .FALSE.
       thresh = 0_long_
@@ -10020,7 +10043,8 @@
           !$omp   depend( in : sync( pp ) )
           DO q = lop, p ! factor the whole leaf subtree
             CALL factor_one_node( node, q, nnodes, n, action, u, small, nb,    &
-                                  posdef, nok, contribs, failed_tpp = ftpp,    &
+                                  posdef, nok, fchild, nsib, contribs,         &
+                                  failed_tpp = ftpp,                           &
                                   node_aok = naok )
             IF ( .NOT. nok ) THEN
               !$omp atomic write
@@ -10037,7 +10061,8 @@
           !$omp   default( shared ) depend( inout : sync( p ) )                &
           !$omp   depend( in : sync( pp ) )
           CALL factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
-                                posdef, nok, contribs, failed_tpp = ftpp,      &
+                                posdef, nok, fchild, nsib, contribs,           &
+                                failed_tpp = ftpp,                             &
                                 node_aok = naok )
           IF ( .NOT. nok ) THEN
             !$omp atomic write
@@ -10059,7 +10084,7 @@
       IF ( ALLOCATED( tls_pmap ) ) DEALLOCATE( tls_pmap )
       !$omp end parallel
       IF ( PRESENT( alloc_ok ) ) alloc_ok = aok
-      DEALLOCATE( sync, is_root, skip_node )
+      DEALLOCATE( sync, is_root, skip_node, fchild, nsib )
       IF ( ALLOCATED( lo ) ) DEALLOCATE( lo, flops )
 
 !  End of subroutine SLBLT_factor_subtree_delay
