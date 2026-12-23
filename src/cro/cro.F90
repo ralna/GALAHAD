@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 12:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 18:03 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -4136,11 +4136,11 @@
 
       INTEGER ( KIND = ip_ ) :: i, l, nviol8_xs, nviol8_cs, error, out
       INTEGER ( KIND = ip_ ) :: nviol8_p, nviol8_d, nviol8_x, nviol8_y
-      INTEGER ( KIND = ip_ ) :: nviol8_z, nviol8_c
+      INTEGER ( KIND = ip_ ) :: nviol8_z, nviol8_c, nviol8_s
       LOGICAL :: printd, printe
-      REAL ( KIND = rp_ ) :: tol
+      REAL ( KIND = rp_ ) :: tol, tol_s, comp
       REAL ( KIND = rp_ ) :: viol8_p, viol8_d, viol8_x, viol8_y
-      REAL ( KIND = rp_ ) :: viol8_z, viol8_c
+      REAL ( KIND = rp_ ) :: viol8_z, viol8_c, viol8_s
 
 !WRITE(6,"( ' X ', /, (5ES12.4 ) )" ) X
 !WRITE(6,"( ' Y ', /, (5ES12.4 ) )" ) Y
@@ -4224,9 +4224,9 @@
 
       nviol8_p = 0 ; nviol8_d = 0 ; nviol8_x = 0
       nviol8_y = 0 ; nviol8_z = 0 ; nviol8_c = 0
-      nviol8_xs = 0 ; nviol8_cs = 0
+      nviol8_xs = 0 ; nviol8_cs = 0 ; nviol8_s = 0
       viol8_p = zero ; viol8_d = zero ; viol8_x = zero
-      viol8_y = zero ; viol8_z = zero ; viol8_c = zero
+      viol8_y = zero ; viol8_z = zero ; viol8_c = zero ; viol8_s = zero
 
       tol = control%feasibility_tolerance
       IF ( printd ) WRITE( out, "( A, ' feasibility tolerance = ', ES8.2 )" )  &
@@ -4400,15 +4400,68 @@
         END IF
       END DO
 
+!  check complementary slackness: a multiplier may only be nonzero if its
+!  bound or constraint is active, so the product of each multiplier with the
+!  distance from x or c to the corresponding bound must be small. This
+!  product is measured relative to the sizes of g and x, and a nonzero
+!  multiplier associated with an infinite bound is a violation
+
+      tol_s = tol * ( one + MAXVAL( ABS( G ) ) ) * ( one + MAXVAL( ABS( X ) ) )
+      DO i = 1, n
+        comp = zero
+        IF ( Z( i ) > zero ) THEN
+          IF ( X_l( i ) >= - control%infinity ) THEN
+            comp = Z( i ) * ABS( X( i ) - X_l( i ) )
+          ELSE IF ( Z( i ) > tol ) THEN
+            comp = HUGE( one )
+          END IF
+        ELSE IF ( Z( i ) < zero ) THEN
+          IF ( X_u( i ) <= control%infinity ) THEN
+            comp = - Z( i ) * ABS( X_u( i ) - X( i ) )
+          ELSE IF ( Z( i ) < - tol ) THEN
+            comp = HUGE( one )
+          END IF
+        END IF
+        IF ( comp > tol_s ) THEN
+          nviol8_s = nviol8_s + 1
+          viol8_s = MAX( viol8_s, comp )
+          IF ( printd ) WRITE( out, "( A, ' dual variable(', I0, ') = ',       &
+         &  ES12.4, ' violates complementary slackness' )" ) prefix, i, Z( i )
+        END IF
+      END DO
+      DO i = m_equal + 1, m
+        comp = zero
+        IF ( Y( i ) > zero ) THEN
+          IF ( C_l( i ) >= - control%infinity ) THEN
+            comp = Y( i ) * ABS( C( i ) - C_l( i ) )
+          ELSE IF ( Y( i ) > tol ) THEN
+            comp = HUGE( one )
+          END IF
+        ELSE IF ( Y( i ) < zero ) THEN
+          IF ( C_u( i ) <= control%infinity ) THEN
+            comp = - Y( i ) * ABS( C_u( i ) - C( i ) )
+          ELSE IF ( Y( i ) < - tol ) THEN
+            comp = HUGE( one )
+          END IF
+        END IF
+        IF ( comp > tol_s ) THEN
+          nviol8_s = nviol8_s + 1
+          viol8_s = MAX( viol8_s, comp )
+          IF ( printd ) WRITE( out, "( A, ' Lagrange multiplier(', I0,         &
+         &  ') = ', ES12.4, ' violates complementary slackness' )" )           &
+            prefix, i, Y( i )
+        END IF
+      END DO
+
 !  record any anomolies
 
       IF ( nviol8_p + nviol8_d + nviol8_x + nviol8_y + nviol8_z + nviol8_c +   &
-           nviol8_xs + nviol8_cs > 0 ) THEN
+           nviol8_s + nviol8_xs + nviol8_cs > 0 ) THEN
         IF ( nviol8_x + nviol8_c > 0 ) THEN
           inform%status = GALAHAD_error_bad_bounds
         ELSE IF ( nviol8_p > 0 ) THEN
           inform%status = GALAHAD_error_primal_infeasible
-        ELSE IF ( nviol8_d + nviol8_y + nviol8_z > 0 ) THEN
+        ELSE IF ( nviol8_d + nviol8_y + nviol8_z + nviol8_s > 0 ) THEN
           inform%status = GALAHAD_error_dual_infeasible
         ELSE
           inform%status = GALAHAD_error_restrictions
@@ -4427,6 +4480,9 @@
          &    ' = ', I0, ', ', ES8.2 )" ) prefix, nviol8_z, viol8_z
           IF ( nviol8_c > 0 ) WRITE( error, "( A, '  #, max c KKT violations', &
          &    ' = ', I0, ', ', ES8.2 )" ) prefix, nviol8_c, viol8_c
+          IF ( nviol8_s > 0 ) WRITE( error, "( A, '  #, max complementary',    &
+         &    ' slackness violations = ', I0, ', ', ES8.2 )" )                 &
+            prefix, nviol8_s, viol8_s
           IF ( nviol8_xs > 0 ) WRITE( error, "( A, '  # x_stat violations',    &
          &    ' = ', I0 )" ) prefix, nviol8_xs
           IF ( nviol8_cs > 0 ) WRITE( error, "( A, '  # c_stat violations',    &
