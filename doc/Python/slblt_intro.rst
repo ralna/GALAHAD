@@ -61,6 +61,17 @@ subtrees are factored, the second phase begins where all CPU resources
 cooperate to factorize the root subtree. At present the solve phase is
 performed in serial.
 
+Each OpenMP thread used by the package calls the BLAS, so the BLAS
+library should itself be single-threaded. A multithreaded BLAS starts
+further threads within each of those used by the package; this
+oversubscribes the processor cores, and can make the factorization
+several times slower than with a single thread. When a multithreaded
+BLAS is used, it should be restricted to one thread, for example by
+setting the environment variable ``OPENBLAS_NUM_THREADS=1`` for OpenBLAS
+(or ``MKL_NUM_THREADS=1`` for MKL, or ``BLIS_NUM_THREADS=1`` for BLIS),
+and the number of threads used by the package controlled by
+``OMP_NUM_THREADS``.
+
 For subtrees allocated to run on the CPU, the factorization of small
 nodes near the leaves of the tree can be amalgamated into a single
 parallel task (normally each would be treated as its own OpenMP task to

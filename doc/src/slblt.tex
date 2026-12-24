@@ -1901,6 +1901,16 @@ the root subtree.
 
 At present the solve phase is performed in serial.
 
+Each OpenMP thread used by the package calls the BLAS, so the BLAS library
+should itself be single-threaded. A multithreaded BLAS starts further
+threads within each of those used by the package; this oversubscribes the
+processor cores, and can make the factorization several times slower than
+with a single thread. When a multithreaded BLAS is used, it should be
+restricted to one thread, for example by setting the environment variable
+{\tt OPENBLAS\_NUM\_THREADS=1} for OpenBLAS (or {\tt MKL\_NUM\_THREADS=1}
+for MKL, or {\tt BLIS\_NUM\_THREADS=1} for BLIS), and the number of threads
+used by the package controlled by {\tt OMP\_NUM\_THREADS}.
+
 \subsection{Data checking}
 %\label{\detokenize{data-checking}
 If {\tt check} is set to \true\ on the call to {\tt \packagename\_analyse} or if
