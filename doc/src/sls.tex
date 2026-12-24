@@ -70,6 +70,9 @@ and {\tt METIS}.
 \galorigin N. I. M. Gould, Rutherford Appleton Laboratory.
 \gallanguage Fortran~95 + TR 15581 or Fortran~2003.
 \galparallelism Some solvers may use OpenMP and its runtime library.
+For {\tt SLBLT}, the BLAS library should be single-threaded (for example,
+set {\tt OPENBLAS\_NUM\_THREADS=1} for OpenBLAS); see the documentation
+for {\tt GALAHAD\_SLBLT}.
 
 %%%%%%%%%%%%%%%%%%%%%% HOW TO USE %%%%%%%%%%%%%%%%%%%%%%%%
 
