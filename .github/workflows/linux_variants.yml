@@ -52,6 +52,11 @@ concurrency:
 # coverage:    all three precisions, with the tests and the run_sif drivers
 #              (which need CUTEst and SIFDecode), measured with gcovr and
 #              uploaded to Codecov.
+# The GITHUB_TOKEN may only read the repository contents; jobs that need
+# more (publishing a release, Trusted Publishing to PyPI) widen it themselves
+permissions:
+  contents: read
+
 jobs:
   variant:
     name: ${{ matrix.name }}
@@ -124,7 +129,7 @@ jobs:
         python-version: '3.12'
 
     - name: Install compilers
-      uses: fortran-lang/setup-fortran@main
+      uses: fortran-lang/setup-fortran@58ce1d6468104b254e86ec3bbf9c7107f39b73a5 # v1.11.3
       with:
         compiler: gcc
         version: 15
