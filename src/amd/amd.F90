@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:47 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-24 AT 14:57 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -767,6 +767,7 @@
 
         INTEGER ( KIND = ip_ ) :: deg, degme, dext, dmax, e, elenme, eln
         INTEGER ( KIND = ip_ ) :: hash, hmod, i, ilast, inext, j, jlast
+        INTEGER ( KIND = long_ ) :: hash_sum
         INTEGER ( KIND = ip_ ) :: jnext, k, knt1, knt2, knt3, lenj, ln, maxmem
         INTEGER ( KIND = ip_ ) :: me, mem, mindeg, nel, newmem, nleft
         INTEGER ( KIND = ip_ ) :: nvi, nvj, nvpiv, slenme, we, wflg, wnvi, x
@@ -780,6 +781,7 @@
 ! elenme:       the length, elen (me), of element list of pivotal var.
 ! eln:          the length, elen (...), of an element list
 ! hash:         the computed value of the hash function
+! hash_sum:     the sum of the indices from which hash is computed
 ! hmod:         the hash function is computed modulo hmod = max (1,n-1)
 ! i:            a supervariable
 ! ilast:        the entry in a link list preceding i
@@ -1202,7 +1204,7 @@
              p1 = PE( i )
              p2 = p1 + ELEN( i ) - 1
              pn = p1
-             hash = 0
+             hash_sum = 0_long_
              deg = 0
 
 !  ----------------------------------------------------------
@@ -1222,7 +1224,7 @@
                    deg = deg + dext
                    IW( pn ) = e
                    pn = pn + 1
-                   hash = hash + e
+                   hash_sum = hash_sum + INT( e, KIND = long_ )
 
 !  aggressive absorption: e is not adjacent to me, but the |Le \ Lme| is 0,
 !  so absorb it into me
@@ -1251,7 +1253,7 @@
                    deg = deg + we - wflg
                    IW( pn ) = e
                    pn = pn + 1
-                   hash = hash + e
+                   hash_sum = hash_sum + INT( e, KIND = long_ )
                  END IF
                END DO
              END IF
@@ -1273,7 +1275,7 @@
                  deg = deg + nvj
                  IW( pn ) = j
                  pn = pn + 1
-                 hash = hash + j
+                 hash_sum = hash_sum + INT( j, KIND = long_ )
                END IF
              END DO
 
@@ -1325,7 +1327,11 @@
 
 !  place in hash bucket.  Save hash key of i in last( i ).
 
-               hash = MOD( hash, hmod ) + 1
+!  the hash key is the sum of the indices modulo hmod; the sum is formed in
+!  long integers, as it may overflow the default kind when lists are long
+
+               hash = INT( MOD( hash_sum, INT( hmod, KIND = long_ ) ),         &
+                           KIND = ip_ ) + 1
                j = HEAD( hash )
 
 !  the degree list is empty, hash head is -j
