@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 11:51 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -2778,6 +2778,12 @@
         ELSE
           data%CRO_control%feasibility_tolerance = infinity
         END IF
+
+!  check that the solution from the crossover satisfies the optimality
+!  conditions to this tolerance, so that a failure is reported rather than
+!  an inaccurate solution returned
+
+        data%CRO_control%check_io = .TRUE.
         time_analyse = inform%CRO_inform%time%analyse
         clock_analyse = inform%CRO_inform%time%clock_analyse
         time_factorize = inform%CRO_inform%time%factorize
