@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 12:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:47 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -311,7 +312,8 @@
 !           The entries withinin each column may appear in any order
 !  PERM     integer array of length n that on output holds the symmetric
 !           permutation, that is, if i = PERM(j), i is the j-th row
-!           in the permuted matrix, PAP^T.
+!           in the permuted matrix, PAP^T. PERM is the pivot sequence; its
+!           inverse gives the position of each row in the permuted matrix
 !  data     private internal data
 !  control  a structure containing control information. See preamble
 !  inform   a structure containing output information. See preamble
@@ -351,7 +353,7 @@
                                      nnz, len_whole, inform%alloc_status )
         IF ( inform%alloc_status /= 0 ) GO TO 900
 
-!  allocate space required fto find the AMD permutation
+!  allocate space required to find the AMD permutation
 
         ALLOCATE( LEN( n ), NV( n ), ELEN( n ), DEGREE( n ), NEXT( n ),        &
                   HEAD( n ), W( n ), STAT = inform%alloc_status )
