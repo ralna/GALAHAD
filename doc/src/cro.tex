@@ -665,7 +665,10 @@ A negative value of {\tt inform\%status} on exit from
 or
 {\tt \packagename\_terminate}
 indicates that an error has occurred. No further calls should be made
-until the error has been corrected. Possible values are:
+until the error has been corrected. If
+{\tt \packagename\_crossover} fails, the arrays
+{\tt X}, {\tt Y}, {\tt Z}, {\tt C}, {\tt X\_stat} and {\tt C\_stat}
+are returned with the values they had on entry. Possible values are:
 
 \begin{description}
 

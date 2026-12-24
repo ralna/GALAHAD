@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 07:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 11:06 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -273,6 +273,12 @@
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_basic
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_basic
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: BASIS
+        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: X_stat_save
+        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: C_stat_save
+        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: X_save
+        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: Y_save
+        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: Z_save
+        REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: C_save
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: VECTOR
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: RHS
         REAL ( KIND = rp_ ), ALLOCATABLE, DIMENSION( : ) :: SOL
@@ -917,7 +923,7 @@
 !     REAL ( KIND = rp_ ) :: viol8_p, viol8_d, viol8_x, viol8_y
 !     REAL ( KIND = rp_ ) :: viol8_z, viol8_c
       LOGICAL :: b_fr, c_fr, c_fx, b_fr_in, c_fr_in, c_fx_in
-      LOGICAL :: b_fr_neq_0, tryboth, lbfgs, is_h, schur_full
+      LOGICAL :: b_fr_neq_0, tryboth, lbfgs, is_h, schur_full, saved
       LOGICAL :: printi, printt, printm, printd, printa
       CHARACTER ( LEN = 80 ) :: array_name
 
@@ -944,6 +950,7 @@
 
       CALL CPU_TIME( time_start ); CALL CLOCK_time( clock_start )
       inform%status = GALAHAD_ok
+      saved = .FALSE.
 
 !  basic single line of output per iteration
 
@@ -1028,6 +1035,63 @@
                                H_lm = H_lm )
         IF ( inform%status /= GALAHAD_ok ) GO TO 900
       END IF
+
+!  record the input x, y, z, c and their status, so that they may be
+!  restored if crossover fails
+
+      array_name = 'cro: data%X_save'
+      CALL SPACE_resize_array( n, data%X_save,                                 &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'cro: data%Y_save'
+      CALL SPACE_resize_array( m, data%Y_save,                                 &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'cro: data%Z_save'
+      CALL SPACE_resize_array( n, data%Z_save,                                 &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'cro: data%C_save'
+      CALL SPACE_resize_array( m, data%C_save,                                 &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'cro: data%X_stat_save'
+      CALL SPACE_resize_array( n, data%X_stat_save,                            &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      array_name = 'cro: data%C_stat_save'
+      CALL SPACE_resize_array( m, data%C_stat_save,                            &
+          inform%status, inform%alloc_status, array_name = array_name,         &
+          deallocate_error_fatal = control%deallocate_error_fatal,             &
+          exact_size = control%space_critical,                                 &
+          bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( inform%status /= GALAHAD_ok ) GO TO 900
+
+      data%X_save( : n ) = X( : n ) ; data%Z_save( : n ) = Z( : n )
+      data%Y_save( : m ) = Y( : m ) ; data%C_save( : m ) = C( : m )
+      data%X_stat_save( : n ) = X_stat( : n )
+      data%C_stat_save( : m ) = C_stat( : m )
+      saved = .TRUE.
 
 !  if there are no fixed constraints, the current active set suffices
 
@@ -3424,6 +3488,17 @@
 !  prepare to exit
 
  900  CONTINUE
+
+!  if crossover failed, restore the input x, y, z, c and their status
+
+      IF ( saved .AND. inform%status /= GALAHAD_ok ) THEN
+        X( : n ) = data%X_save( : n ) ; Z( : n ) = data%Z_save( : n )
+        Y( : m ) = data%Y_save( : m ) ; C( : m ) = data%C_save( : m )
+        X_stat( : n ) = data%X_stat_save( : n )
+        C_stat( : m ) = data%C_stat_save( : m )
+        IF ( printi ) WRITE( out, "( A, ' crossover failed, status ', I0,      &
+       &  ', input solution restored' )" ) prefix, inform%status
+      END IF
       CALL CPU_TIME( time_now ) ; CALL CLOCK_time( clock_now )
       inform%time%total = inform%time%total + time_now - time_start
       inform%time%clock_total =                                                &
@@ -3485,6 +3560,48 @@
       END IF
 
 !  Deallocate all remaining allocated arrays
+
+      array_name = 'cro: data%X_save'
+      CALL SPACE_dealloc_array( data%X_save,                                   &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'cro: data%Y_save'
+      CALL SPACE_dealloc_array( data%Y_save,                                   &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'cro: data%Z_save'
+      CALL SPACE_dealloc_array( data%Z_save,                                   &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'cro: data%C_save'
+      CALL SPACE_dealloc_array( data%C_save,                                   &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'cro: data%X_stat_save'
+      CALL SPACE_dealloc_array( data%X_stat_save,                              &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
+
+      array_name = 'cro: data%C_stat_save'
+      CALL SPACE_dealloc_array( data%C_stat_save,                              &
+         inform%status, inform%alloc_status, array_name = array_name,          &
+         bad_alloc = inform%bad_alloc, out = control%error )
+      IF ( control%deallocate_error_fatal .AND.                                &
+           inform%status /= GALAHAD_ok ) RETURN
 
       array_name = 'cro: data%X_basic'
       CALL SPACE_dealloc_array( data%X_basic,                                  &

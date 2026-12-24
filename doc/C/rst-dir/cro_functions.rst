@@ -272,7 +272,7 @@ Crosover the solution from a primal-dual to a basic one.
 		- inform
 
 		- 
-		  is a struct containing output information (see :ref:`cro_inform_type <doxid-structcro__inform__type>`). The component .status gives the exit status from the package. Possible values are:
+		  is a struct containing output information (see :ref:`cro_inform_type <doxid-structcro__inform__type>`). The component .status gives the exit status from the package. If the crossover fails, x, c, y, z, x_stat and c_stat are returned with the values they had on entry. Possible values are:
 		  
 		  * **0**
                     The crossover was successful.

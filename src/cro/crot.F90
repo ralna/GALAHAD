@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 4.1 - 2023-01-24 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 11:11 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_CRO_TEST   ! ** to be improved!
    USE GALAHAD_KINDS_precision
@@ -21,6 +22,10 @@
    REAL ( KIND = rp_ ), DIMENSION( m ) :: C_l, C_u, C, Y
    INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat
    INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat
+   REAL ( KIND = rp_ ), DIMENSION( n ) :: X_in, Z_in
+   REAL ( KIND = rp_ ), DIMENSION( m ) :: C_in, Y_in
+   INTEGER ( KIND = ip_ ), DIMENSION( m ) :: C_stat_in
+   INTEGER ( KIND = ip_ ), DIMENSION( n ) :: X_stat_in
 ! start problem data
    H_val = (/ 1.0_rp_, 0.5_rp_, 1.0_rp_, 0.5_rp_, 1.0_rp_, 0.5_rp_, 1.0_rp_,   &
               0.5_rp_, 1.0_rp_, 0.5_rp_, 1.0_rp_, 0.5_rp_, 1.0_rp_, 0.5_rp_,   &
@@ -54,6 +59,40 @@
    C_stat = (/ -1, -1, 1 /)                         ! constraint status
    X_stat = (/ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 /) ! variable status
 ! problem data complete
+
+!  check that the input solution is returned unchanged if crossover fails.
+!  Any nonzero status on entry is allowed, and crossover normalises those
+!  that are not +/-1 before it starts, so give some of them other values.
+!  Free variables 2 to n, so that the matrix K to be factorized is
+!  indefinite, and request the positive-definite solver potr to provoke a
+!  failure
+
+   X_stat( 1 ) = - 2 ; X_stat( 2 : n ) = 0 ; C_stat( 1 ) = - 2
+   X_in = X ; Z_in = Z ; C_in = C ; Y_in = Y
+   X_stat_in = X_stat ; C_stat_in = C_stat
+   CALL CRO_initialize( data, control, inform )
+   control%symmetric_linear_solver = 'potr'
+   CALL CRO_crossover( n, m, m_equal, H_val, H_col, H_ptr, A_val, A_col,       &
+                       A_ptr, G, C_l, C_u, X_l, X_u, C, X, Y, Z, C_stat,       &
+                       X_stat , data, control, inform )
+   IF ( inform%status == 0 ) THEN
+     WRITE( 6, "( ' crossover unexpectedly succeeded' )" )
+     STOP 1
+   ELSE IF ( ANY( X /= X_in ) .OR. ANY( Z /= Z_in ) .OR. ANY( C /= C_in )     &
+             .OR. ANY( Y /= Y_in ) .OR. ANY( X_stat /= X_stat_in ) .OR.       &
+             ANY( C_stat /= C_stat_in ) ) THEN
+     WRITE( 6, "( ' crossover failed with status ', I0,                       &
+    &             ' but did not restore the input solution' )" ) inform%status
+     STOP 1
+   ELSE
+     WRITE( 6, "( ' crossover failed with status ', I0,                       &
+    &             ' and restored the input solution' )" ) inform%status
+   END IF
+   CALL CRO_terminate( data, control, inform )
+   X_stat = - 1 ; C_stat( 1 ) = - 1
+
+!  now perform crossover as intended
+
    CALL CRO_initialize( data, control, inform ) ! Initialize control parameters
    control%print_level = 3
    CALL CRO_crossover( n, m, m_equal, H_val, H_col, H_ptr, A_val, A_col,       &
