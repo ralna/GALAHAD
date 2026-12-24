@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 17:47 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-24 AT 14:13 GMT.
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -110,6 +110,7 @@
 !  extracted from SLBLT_TYPES module
 
     INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
+    INTEGER( ip_ ), PARAMETER :: block_size_default = 256 ! APP block size
     REAL( rp_ ), PARAMETER, PUBLIC :: one = 1.0_rp_
     REAL( rp_ ), PARAMETER, PUBLIC :: zero = 0.0_rp_
 
@@ -244,7 +245,7 @@
 !  small tasks and can make the factorization very much slower; the default
 !  is a good choice, and values much below it are not recommended
 
-      INTEGER( ip_ ) :: block_size = 256
+      INTEGER( ip_ ) :: block_size = block_size_default
 
 !  options used by slblt_factor() with posdef=.false.
 
@@ -9302,7 +9303,7 @@
 
 !  Cholesky path (no pivoting, no delays); ndelay_in is always 0 here
 
-        CALL chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, flag )
+        CALL chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, nb, flag )
         IF ( flag == -2 ) THEN ! out of memory in the Cholesky contrib
           IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
           nelim = -1
@@ -9414,8 +9415,8 @@
         END IF
         CALL SLBLT_calc_ld( .FALSE., m - n, nelim, a( n + 1, 1 ), lda, d,      &
                             ldblk, m - n )
-        CALL DGEMM( 'N', 'T', m - n, m - n, nelim, -one, a( n + 1, 1 ), lda,   &
-                    ldblk, m - n, zero, contrib, ldcontrib )
+        CALL SLBLT_form_contrib( m - n, nelim, a( n + 1, 1 ), lda, ldblk,      &
+                                 m - n, contrib, ldcontrib, nb )
         DEALLOCATE( ldblk )
       END IF
       ndelay_out = n - nelim
@@ -9426,7 +9427,8 @@
 
 !-*-*-*-*-  c h o l _ f a c t o r _ n o d e   S U B R O U T I N E  -*-*-*-*-*-
 
-    SUBROUTINE chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, flag )
+    SUBROUTINE chol_factor_node( m, n, a, lda, d, contrib, ldcontrib, nb,    &
+                                 flag )
 
 !  Cholesky (LL^T) node factor for positive-definite fronts, stored in the
 !  same unit-L + D^-1 layout as the indef path (L_chol column j divided by
@@ -9435,7 +9437,7 @@
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldcontrib
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldcontrib, nb
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
@@ -9449,7 +9451,7 @@
 
 !  external procedures
 
-      EXTERNAL :: DGEMM, DTRSM, DPOTRF
+      EXTERNAL :: DTRSM, DPOTRF
 
       flag = 0
       CALL DPOTRF( 'L', n, a, lda, info )
@@ -9475,14 +9477,59 @@
           RETURN
         END IF ! out of memory
         CALL SLBLT_calc_ld( .FALSE., m2, n, a( n + 1, 1 ), lda, d, ldblk, m2 )
-        CALL DGEMM( 'N', 'T', m2, m2, n, -one, a( n + 1, 1 ), lda, ldblk, m2,  &
-                    zero, contrib, ldcontrib )
+        CALL SLBLT_form_contrib( m2, n, a( n + 1, 1 ), lda, ldblk, m2,         &
+                                 contrib, ldcontrib, nb )
         DEALLOCATE( ldblk )
       END IF
 
 !  End of subroutine chol_factor_node
 
     END SUBROUTINE chol_factor_node
+
+!-*-*-*-*-  S L B L T _ f o r m _ c o n t r i b   S U B R O U T I N E  -*-*-*-
+
+    SUBROUTINE SLBLT_form_contrib( mc, k, l, ldl, ld, ldld, contrib, ldc, nb )
+
+!  Form the contribution block contrib = - L ( L D )^T of a front, where L
+!  is mc x k and LD = L D is held in ld. Only the lower triangle of contrib
+!  is used by the assembly, so only the block columns on and below the
+!  diagonal are computed, each block column of width the block size as an
+!  OpenMP task (these bind to the enclosing team, and run serially if there
+!  is none). The block size is |nb| if nb is nonzero (nb = 0 selects TPP,
+!  for which the default block size is used)
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: mc, k, ldl, ldld, ldc, nb
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldld, * ) :: ld
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldc, * ) :: contrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: mb, jb, je
+
+!  external procedures
+
+      EXTERNAL :: DGEMM
+
+      IF ( nb == 0 ) THEN
+        mb = block_size_default
+      ELSE
+        mb = ABS( nb )
+      END IF
+      DO jb = 1, mc, mb
+        je = MIN( jb + mb - 1, mc )
+        !$omp task default( shared ) firstprivate( jb, je ) if ( mc > mb )
+        CALL DGEMM( 'N', 'T', mc - jb + 1, je - jb + 1, k, - one, l( jb, 1 ),  &
+                    ldl, ld( jb, 1 ), ldld, zero, contrib( jb, jb ), ldc )
+        !$omp end task
+      END DO
+      !$omp taskwait
+
+!  End of subroutine SLBLT_form_contrib
+
+    END SUBROUTINE SLBLT_form_contrib
 
 ! ============================ assemble ================================
 
