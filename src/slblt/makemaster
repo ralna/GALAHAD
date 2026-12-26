@@ -3,7 +3,7 @@
 #  and is available under a BSD licence as part of GALAHAD
 
 #  Nick Gould, for GALAHAD production
-#  This version: 2026-12-12
+#  This version: 2026-12-25
 
 SHELL = /bin/$(BINSHELL)
 
@@ -226,21 +226,24 @@ SPRALRBD64 = mu rb
 SPRALRBQ64 = mu rb
 
 SLBLTS = basics $(SPRALRBS) ms mo topology \
-         $(RLGS)(slblt_single.o)
+         $(RLGS)(slblt_hugepage_single.o) $(RLGS)(slblt_single.o)
 
 SLBLTD = basics $(SPRALRBD) ms mo topology \
-         $(RLGD)(slblt_double.o)
+         $(RLGD)(slblt_hugepage_double.o) $(RLGD)(slblt_double.o)
 
 SLBLTQ = basics $(SPRALRBQ) ms mo topology \
-         $(RLGQ)(slblt_quadruple.o)
+         $(RLGQ)(slblt_hugepage_quadruple.o) $(RLGQ)(slblt_quadruple.o)
 
 SLBLTS64 = basics $(SPRALRBS64) ms mo topology \
+         $(RLGS64)(slblt_hugepage_single_64.o) \
          $(RLGS64)(slblt_single_64.o)
 
 SLBLTD64 = basics $(SPRALRBD64) ms mo topology \
+         $(RLGD64)(slblt_hugepage_double_64.o) \
          $(RLGD64)(slblt_double_64.o)
 
 SLBLTQ64 = basics $(SPRALRBQ64) ms mo topology \
+         $(RLGQ64)(slblt_hugepage_quadruple_64.o) \
          $(RLGQ64)(slblt_quadruple_64.o)
 
 SLBLTCS = $(SLBLTS) nodend_c $(CLGS)(slblt_ciface_single.o)
@@ -793,6 +796,17 @@ nodend_c:
             nodend_ciface_silent PRECIS=$(PRECIS) PWD=$(PWD)/../nodend )
 
 #  individual compilations
+
+slblt_hugepage.o: $(RLG)(slblt_hugepage_$(PRECIS).o)
+
+$(RLG)(slblt_hugepage_$(PRECIS).o): ../slblt/slblt_hugepage.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "slblt_hugepage"
+	$(CP) ../slblt/slblt_hugepage.c $(OBJ)/slblt_hugepage.c
+	cd $(OBJ); $(CC) -o slblt_hugepage_$(PRECIS).o \
+           $(CFLAGS) slblt_hugepage.c
+	cd $(OBJ); $(RARR) slblt_hugepage_$(PRECIS).o ; \
+           $(RM) slblt_hugepage.c slblt_hugepage_$(PRECIS).o
+	@printf '[ OK ]\n'
 
 slblt.o: $(RLG)(slblt_$(PRECIS).o)
 

@@ -112,6 +112,12 @@
 
     INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
     INTEGER( ip_ ), PARAMETER :: block_size_default = 256 ! APP block size
+
+!  on Linux, arrays of at least hugepage_bytes bytes (the usual size of a
+!  transparent huge page) are marked for backing by huge pages (see
+!  SLBLT_request_hugepages)
+
+    INTEGER( long_ ), PARAMETER :: hugepage_bytes = 2_long_ ** 21
     REAL( rp_ ), PARAMETER, PUBLIC :: one = 1.0_rp_
     REAL( rp_ ), PARAMETER, PUBLIC :: zero = 0.0_rp_
 
@@ -1042,6 +1048,38 @@
       IMPLICIT none
       CLASS( numeric_subtree_base ), INTENT( INOUT ) :: this
       END SUBROUTINE numeric_cleanup_iface
+    END INTERFACE
+
+!  the C procedure (slblt_hugepage.c) used to request transparent huge pages
+
+    INTERFACE
+#ifdef INTEGER_64
+#ifdef REAL_32
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage_s_64' )
+#elif REAL_128
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage_q_64' )
+#else
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage_64' )
+#endif
+#else
+#ifdef REAL_32
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage_s' )
+#elif REAL_128
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage_q' )
+#else
+      SUBROUTINE SLBLT_hugepage( addr, nbytes )                                &
+                   BIND( C, NAME = 'galahad_slblt_hugepage' )
+#endif
+#endif
+      IMPORT :: C_PTR, C_INT64_T
+      TYPE( C_PTR ), VALUE :: addr
+      INTEGER( C_INT64_T ), VALUE :: nbytes
+      END SUBROUTINE SLBLT_hugepage
     END INTERFACE
 
   CONTAINS
@@ -9709,6 +9747,34 @@
 
 ! ===================== multifrontal driver (delays) ===================
 
+!-*-  S L B L T _ r e q u e s t _ h u g e p a g e s   S U B R O U T I N E  -*-
+
+    SUBROUTINE SLBLT_request_hugepages( addr, nbytes )
+
+!  On Linux, advise the kernel that the memory occupied by an array of
+!  nbytes bytes starting at addr should be backed by transparent huge pages
+!  (where these are enabled in "madvise" mode, the kernel otherwise uses
+!  ordinary pages, and the many page faults incurred when threads allocate
+!  large fronts concurrently can dominate the factorization). Nothing is
+!  done for arrays of fewer than hugepage_bytes bytes, or on other
+!  operating systems (see slblt_hugepage.c)
+
+!  Dummy arguments
+
+!   addr: the address of the first byte of the array
+!   nbytes: the size of the array in bytes
+
+      TYPE( C_PTR ), INTENT( IN ) :: addr
+      INTEGER( long_ ), INTENT( IN ) :: nbytes
+
+      IF ( nbytes >= hugepage_bytes )                                          &
+        CALL SLBLT_hugepage( addr, INT( nbytes, C_INT64_T ) )
+      RETURN
+
+!  End of subroutine SLBLT_request_hugepages
+
+    END SUBROUTINE SLBLT_request_hugepages
+
 !-*-*-*-*-*-  f a c t o r _ o n e _ n o d e   S U B R O U T I N E  -*-*-*-*-*-*-
 
     SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
@@ -9722,7 +9788,7 @@
 
 !  Dummy arguments
 
-      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ),                  &
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ), TARGET,          &
           DIMENSION( : ) :: node
       INTEGER( ip_ ), INTENT( IN ) :: p, nnodes, n, nb
       LOGICAL, INTENT( IN ) :: action, posdef
@@ -9790,6 +9856,18 @@
           IF ( PRESENT( node_aok ) ) node_aok = .FALSE.
           RETURN
         END IF
+
+!  ask for the (large) frontal and contribution arrays to be backed by huge
+!  pages before they are first touched; this greatly reduces the cost of
+!  page faults when several threads allocate fronts at once
+
+        CALL SLBLT_request_hugepages( C_LOC( nd%lcol ),                        &
+                 INT( STORAGE_SIZE( nd%lcol ) / 8, long_ ) *                   &
+                 SIZE( nd%lcol, KIND = long_ ) )
+        IF ( cm > 0 )                                                          &
+          CALL SLBLT_request_hugepages( C_LOC( nd%contrib ),                   &
+                   INT( STORAGE_SIZE( nd%contrib ) / 8, long_ ) *              &
+                   SIZE( nd%contrib, KIND = long_ ) )
         nd%lcol = zero
 
 !  D is zeroed too: if the factorization of this node fails, the
