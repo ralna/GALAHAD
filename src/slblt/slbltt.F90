@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:35 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 11:27 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -21,6 +21,8 @@
      GALAHAD_error_unknown_storage, GALAHAD_error_access_pivots
    USE GALAHAD_SMT_precision, ONLY: SMT_type, SMT_put
    USE GALAHAD_SPACE_precision, ONLY: SPACE_dealloc_smt_type
+   USE GALAHAD_TOPOLOGY, ONLY: TOPOLOGY_numa_region
+!$ USE omp_lib, ONLY: omp_get_max_threads, omp_set_num_threads
    USE GALAHAD_MS_precision, ONLY: MS_hungarian_scale_sym,                     &
      MS_hungarian_control_type, MS_hungarian_inform_type
    IMPLICIT NONE
@@ -247,6 +249,7 @@
      CALL case_small( )
      CALL case_small_nonpositive( )
      CALL case_blocking_and_threads( )
+     CALL case_thread_cap( )
      CALL case_printing( )
      CALL case_refactor_reuse( )
   !  subtree splitting, including delayed pivots that cross subtree boundaries
@@ -2073,6 +2076,73 @@
    CALL full_solve( 'multiplier = 10.0', n, ptr, row, val, control, .FALSE.,   &
                     .TRUE. )
    END SUBROUTINE case_blocking_and_threads
+
+!  the total number of threads used must not exceed omp_get_max_threads(),
+!  which reflects OMP_NUM_THREADS; it used to be set from the number of cores
+!  found in the machine topology, so OMP_NUM_THREADS was ignored
+
+   SUBROUTINE case_thread_cap( )
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   TYPE( SLBLT_akeep_type ) :: akeep
+   TYPE( SLBLT_fkeep_type ) :: fkeep
+   TYPE( TOPOLOGY_numa_region ) :: topology( 2 )
+   INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
+   INTEGER( ip_ ), ALLOCATABLE :: row( : )
+   REAL( rp_ ), ALLOCATABLE :: val( : )
+   INTEGER( ip_ ) :: max_threads, flag
+   REAL( rp_ ) :: xs( 50 ), b( 50 ), x( 50 )
+   max_threads = 1
+!$ max_threads = INT( omp_get_max_threads( ), KIND = ip_ )
+   CALL quiet( control )
+   CALL kkt( 30_ip_, 20_ip_, ptr, row, val )
+
+!  the guessed topology
+
+   CALL SLBLT_analyse( .TRUE., 50_ip_, ptr, row, akeep, control, inform,       &
+                       val = val )
+   CALL report( inform%status >= 0 .AND.                                       &
+                SUM( akeep%topology( : )%nproc ) <= max_threads .AND.          &
+                ALL( akeep%topology( : )%nproc >= 1 ),                         &
+                'thread cap: guessed topology within omp_get_max_threads' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+
+!  as if OMP_NUM_THREADS = 1
+
+!$ CALL omp_set_num_threads( 1 )
+   CALL SLBLT_analyse( .TRUE., 50_ip_, ptr, row, akeep, control, inform,       &
+                       val = val )
+   CALL report( inform%status >= 0 .AND. SIZE( akeep%topology ) == 1 .AND.     &
+                SUM( akeep%topology( : )%nproc ) == 1,                         &
+                'thread cap: one thread when only one is allowed' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+!$ CALL omp_set_num_threads( INT( max_threads ) )
+
+!  a user topology with two very large NUMA regions, kept separate, is cut
+!  down to the threads available, with at least one thread per region
+
+   topology( : )%nproc = 100000
+   control%ignore_numa = .FALSE.
+   CALL SLBLT_analyse( .TRUE., 50_ip_, ptr, row, akeep, control, inform,       &
+                       val = val, topology = topology )
+   CALL report( inform%status >= 0 .AND.                                       &
+                SUM( akeep%topology( : )%nproc ) == max_threads .AND.          &
+                ALL( akeep%topology( : )%nproc >= 1 ),                         &
+                'thread cap: large user topology cut to the threads available' )
+
+!  and the system is still solved correctly with the capped regions
+
+   CALL make_solution( 50_ip_, xs )
+   CALL symv( 50_ip_, ptr, row, val, xs, b )
+   CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
+   x = b
+   IF ( inform%status >= 0 )                                                   &
+     CALL SLBLT_solve( x, akeep, fkeep, control, inform )
+   CALL report( inform%status >= 0 .AND.                                       &
+                backward_error( 50_ip_, ptr, row, val, x, b ) <= tol,          &
+                'thread cap: solved with the capped NUMA regions' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+   END SUBROUTINE case_thread_cap
 
    SUBROUTINE case_printing( )
    TYPE( SLBLT_control_type ) :: control
