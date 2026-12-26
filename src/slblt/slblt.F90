@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-25 AT 17:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:32 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -5693,7 +5693,7 @@
 
         i = chead( node )
         DO while ( i /=  - 1 )
-          IF ( ptr( invp( i ) + 1 ) /= - ptr( invp( i ) ) ) THEN
+          IF ( ptr( invp( i ) + 1 ) /= ptr( invp( i ) ) ) THEN
             i = cnext( i )
             CYCLE
           END IF
