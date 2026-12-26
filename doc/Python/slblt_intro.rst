@@ -72,6 +72,14 @@ setting the environment variable ``OPENBLAS_NUM_THREADS=1`` for OpenBLAS
 and the number of threads used by the package controlled by
 ``OMP_NUM_THREADS``.
 
+On Linux, the package asks the operating system to store its large
+frontal matrices using transparent huge pages. Where these are enabled
+in the common "madvise" mode, this reduces the time spent by the
+kernel providing fresh memory to the threads, which can otherwise
+dominate the factorization of problems with large fronts. On other
+systems, or when transparent huge pages are disabled, ordinary pages
+are used.
+
 For subtrees allocated to run on the CPU, the factorization of small
 nodes near the leaves of the tree can be amalgamated into a single
 parallel task (normally each would be treated as its own OpenMP task to
