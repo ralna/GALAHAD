@@ -1,7 +1,7 @@
 # Main body of the installation makefile for all the GALAHAD QP packages
 
 #  Nick Gould, for GALAHAD productions
-#  This version: 2026-12-21
+#  This version: 2026-12-26
 
 #  ===========================================================================
 #  ====================  package-dependent parts  ============================
@@ -150,7 +150,8 @@ TEST_CIFACE = make_ciface_eqp_test make_ciface_qpa_test make_ciface_lsqp_test \
               make_ciface_qpb_test make_ciface_blls_test make_ciface_bqp_test \
               make_ciface_bqpb_test make_ciface_cqp_test make_ciface_dqp_test \
               make_ciface_lpa_test make_ciface_lpb_test make_ciface_rpd_test \
-              make_ciface_clls_test make_ciface_slls_test make_ciface_sllsb_test \
+              make_ciface_clls_test make_ciface_slls_test \
+              make_ciface_sllsb_test \
               make_ciface_dlp_test make_ciface_lp_test
 #             make_ciface_qpc_test make_ciface_cdqp_test make_ciface_qp_test
 #             make_ciface_lls_test make_ciface_l1qp_test
@@ -1251,11 +1252,6 @@ make_ciface_cqps_test:
 	( cd $(GALAHAD)/src/oblivion/cqps ; \
           $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_cifaces \
           PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/oblivion/cqps )
-
-make_ciface_dlp_test:
-	( cd $(GALAHAD)/src/dlp ; \
-          $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) test_cifaces \
-          PRECIS=$(PRECIS) PWD=$(GALAHAD)/src/dlp )
 
 make_ciface_dqp_test:
 	( cd $(GALAHAD)/src/dqp ; \
