@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-08-31 AT 09:30 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:34 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -706,7 +707,7 @@
 
         k = 0
         DO i = 1, n
-          IF ( cperm( i )  ==  0 ) THEN
+          IF ( cperm( i ) <= 0 ) THEN
 
 !  row i and col j are not part of the matching
 
@@ -734,11 +735,11 @@
 
 !  skip over unmatched entries
 
-          IF ( cperm( i ) == 0 ) CYCLE
+          IF ( cperm( i ) <= 0 ) CYCLE
           k = k + 1
           DO jlong = j1, j2 - 1
             jj = row2( jlong )
-            IF ( cperm( jj ) == 0 ) CYCLE
+            IF ( cperm( jj ) <= 0 ) CYCLE
             nne = nne + 1
             row2( nne ) = old_to_new( jj )
             val2( nne ) = val2( jlong )

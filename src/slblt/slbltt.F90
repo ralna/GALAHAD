@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:32 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:35 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -21,6 +21,8 @@
      GALAHAD_error_unknown_storage, GALAHAD_error_access_pivots
    USE GALAHAD_SMT_precision, ONLY: SMT_type, SMT_put
    USE GALAHAD_SPACE_precision, ONLY: SPACE_dealloc_smt_type
+   USE GALAHAD_MS_precision, ONLY: MS_hungarian_scale_sym,                     &
+     MS_hungarian_control_type, MS_hungarian_inform_type
    IMPLICIT NONE
 
 
@@ -237,6 +239,7 @@
      CALL case_orderings( )
      CALL case_nemin( )
      CALL case_scalings( )
+     CALL case_hungarian_singular( )
      CALL case_pivot_methods( )
      CALL case_failed_pivot_method( )
      CALL case_threshold_u( )
@@ -1708,6 +1711,85 @@
    CALL full_solve( 'auction scaling, max_iterations = 1', 80_ip_, ptr, row,   &
                     val, control, .FALSE., .TRUE. )
    END SUBROUTINE case_scalings
+
+!  Hungarian (matching-based) scaling of structurally singular matrices. The
+!  matching must flag unmatched rows (by a negative match); this used to be
+!  omitted, so an unmatched row was treated as matched, and an empty
+!  column was given an infinite scaling factor
+
+   SUBROUTINE case_hungarian_singular( )
+   TYPE( MS_hungarian_control_type ) :: hcontrol
+   TYPE( MS_hungarian_inform_type ) :: hinform
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   TYPE( SLBLT_akeep_type ) :: akeep
+   TYPE( SLBLT_fkeep_type ) :: fkeep
+   INTEGER( i8_ ) :: ptr3( 4 ), ptr( 6 )
+   INTEGER( ip_ ) :: row3( 3 ), row( 5 ), match( 3 ), flag, k, i, j
+   REAL( rp_ ) :: val3( 3 ), scaling( 3 ), val( 5 ), x( 5 ), b( 5 )
+   INTEGER( ip_ ), PARAMETER :: sc( 2 ) = (/ 1, 3 /)
+   CHARACTER( LEN = 50 ) :: label
+
+!  3 x 3 with a21 = 1, a11 = 2, a22 = 3 and an empty last row and column
+
+   hcontrol%scale_if_singular = .TRUE.
+   ptr3 = (/ 1_i8_, 3_i8_, 4_i8_, 4_i8_ /)
+   row3 = (/ 1, 2, 2 /)
+   val3 = (/ 2.0_rp_, one, 3.0_rp_ /)
+   CALL MS_hungarian_scale_sym( 3_ip_, ptr3, row3, val3, scaling, hcontrol,    &
+                                hinform, match = match )
+   CALL report( hinform%matched == 2 .AND. match( 3 ) < 0,                     &
+                'Hungarian, empty last column: flagged unmatched' )
+   CALL report( ALL( scaling > zero .AND. scaling <= HUGE( one ) ),            &
+                'Hungarian, empty last column: scaling finite' )
+
+!  the same, but with the empty row and column in the middle
+
+   ptr3 = (/ 1_i8_, 3_i8_, 3_i8_, 4_i8_ /)
+   row3 = (/ 1, 3, 3 /)
+   CALL MS_hungarian_scale_sym( 3_ip_, ptr3, row3, val3, scaling, hcontrol,    &
+                                hinform, match = match )
+   CALL report( hinform%matched == 2 .AND. match( 2 ) < 0,                     &
+                'Hungarian, empty middle column: flagged unmatched' )
+   CALL report( ALL( scaling > zero .AND. scaling <= HUGE( one ) ),            &
+                'Hungarian, empty middle column: scaling finite' )
+
+!  a structurally singular arrow, a11 = a21 = ... = a51 = 1, of structural
+!  rank 2 but with no empty column, solved with Hungarian scaling and with
+!  matching-based ordering and scaling
+
+   ptr = (/ 1_i8_, 6_i8_, 6_i8_, 6_i8_, 6_i8_, 6_i8_ /)
+   row = (/ 1, 2, 3, 4, 5 /)
+   val = one
+
+!  a consistent right-hand side, b = A x with x = (1,2,..,5)
+
+   b = zero
+   DO j = 1, 5
+     DO i = INT( ptr( j ), ip_ ), INT( ptr( j + 1 ), ip_ ) - 1
+       b( row( i ) ) = b( row( i ) ) + val( i ) * REAL( j, rp_ )
+       IF ( row( i ) /= j ) b( j ) = b( j ) + val( i ) * REAL( row( i ), rp_ )
+     END DO
+   END DO
+   CALL quiet( control )
+   control%action = .TRUE.
+   DO k = 1, SIZE( sc )
+     control%scaling = sc( k )
+     control%ordering = MERGE( 2_ip_, 1_ip_, sc( k ) == 3 )
+     WRITE( label, "( 'structurally singular arrow, scaling ', I0 )" ) sc( k )
+     CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform,      &
+                         val = val )
+     CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
+     CALL report( inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.           &
+                  inform%matrix_rank == 2, TRIM( label ) // ': rank 2' )
+     x = b
+     CALL SLBLT_solve( x, akeep, fkeep, control, inform )
+     CALL report( inform%status >= 0 .AND. ALL( ABS( x ) <= HUGE( one ) ) .AND.&
+                  backward_error( 5_ip_, ptr, row, val, x, b ) <= tol,         &
+                  TRIM( label ) // ': solved' )
+     CALL SLBLT_free( akeep, fkeep, flag )
+   END DO
+   END SUBROUTINE case_hungarian_singular
 
    SUBROUTINE case_pivot_methods( )
    TYPE( SLBLT_control_type ) :: control

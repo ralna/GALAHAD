@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.3 - 2025-08-31 AT 10:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:33 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -1519,6 +1520,32 @@ improve: DO j = 1, n
 
         WHERE ( iperm( 1 : m ) == 0 ) dualu( 1 : m ) = zero
 
+!  if the matrix is structurally singular, complete the matching: pair each
+!  unmatched column j with an unmatched row i, and flag the pair by setting
+!  iperm( i ) = - j (callers identify unmatched rows by iperm( i ) < 0).
+!  jperm and longwork are used as workspace
+
+        IF ( num /= MIN( m, n ) ) THEN
+          jperm( 1 : n ) = 0
+          jdum = 0
+          DO i = 1, m
+            IF ( iperm( i ) == 0 ) THEN
+              jdum = jdum + 1
+              longwork( jdum ) = i
+            ELSE
+              jperm( iperm( i ) ) = i
+            END IF
+          END DO
+          kk = 0
+          DO j = 1, n
+            IF ( jperm( j ) /= 0 ) CYCLE
+            kk = kk + 1
+            IF ( kk > jdum ) EXIT ! no unmatched rows remain (n > m)
+            iperm( INT( longwork( kk ), KIND = ip_ ) ) = - j
+          END DO
+        END IF
+        DEALLOCATE ( jperm, out, pr, q, longwork, l, d, STAT = st )
+        st = 0
         RETURN
 
         END SUBROUTINE hungarian_match
@@ -2067,7 +2094,7 @@ improve: DO j = 1, n
           ravg = 0
           cavg = 0
           DO i = 1, m
-            IF ( match( i ) == 0 ) CYCLE
+            IF ( match( i ) <= 0 ) CYCLE
             ravg = ravg + rscaling( i )
             cavg = cavg + cscaling( match( i ) )
           END DO
@@ -2092,7 +2119,7 @@ improve: DO j = 1, n
             END IF
           END DO
           DO i = 1, m
-            IF ( match( i ) == 0 ) CYCLE
+            IF ( match( i ) <= 0 ) CYCLE
             cmax( match( i ) ) = cscaling( match( i ) )
           END DO
           cscaling( 1 : n ) = cmax( 1 : n )
@@ -2112,7 +2139,7 @@ improve: DO j = 1, n
           ravg = 0
           cavg = 0
           DO i = 1, m
-            IF ( match( i ) == 0 ) CYCLE
+            IF ( match( i ) <= 0 ) CYCLE
             ravg = ravg + rscaling( i )
             cavg = cavg + cscaling( match( i ) )
           END DO
@@ -2136,7 +2163,7 @@ improve: DO j = 1, n
 !  matched rows, then copy entire array over rscaling( : )
 
           DO i = 1, m
-            IF ( match( i ) /= 0 ) CYCLE
+            IF ( match( i ) > 0 ) CYCLE
             IF ( rmax( i ) == zero ) THEN
               rscaling( i ) = zero
             ELSE
