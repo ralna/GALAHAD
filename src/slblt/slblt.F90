@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-24 AT 14:13 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 07:32 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
 #include "galahad_modules.h"
@@ -5654,7 +5655,7 @@
 
         i = chead( node )
         DO while ( i /=  - 1 )
-          IF ( ptr( invp( i ) + 1 ) /= - ptr( invp( i ) ) ) THEN
+          IF ( ptr( invp( i ) + 1 ) /= ptr( invp( i ) ) ) THEN
             i = cnext( i )
             CYCLE
           END IF
