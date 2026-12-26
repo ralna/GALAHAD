@@ -67,6 +67,10 @@ functions
                A scaling is also computed that may be used by
                ``slblt.factorize_matrix`` (see options['scaling'] below).
 
+             * **3**
+
+               an approximate minimum degree (AMD) ordering is used.
+
           nemin : int
              the supernode amalgamation threshold. Two neighbours in the
              elimination tree are merged if they both involve fewer than
