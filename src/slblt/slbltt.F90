@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 11:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 14:19 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -239,6 +239,7 @@
 
      WRITE( 6, "( /, ' -- non-default control parameters --' )" )
      CALL case_orderings( )
+     CALL case_amd_ordering( )
      CALL case_nemin( )
      CALL case_scalings( )
      CALL case_hungarian_singular( )
@@ -667,9 +668,9 @@
    control%ordering = - 1
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
    CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = -1' )
-   control%ordering = 3
+   control%ordering = 4
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
-   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = 3' )
+   CALL report_flag( inform%status, GALAHAD_error_permutation, 'ordering = 4' )
    control%ordering = HUGE( 1_ip_ )
    CALL SLBLT_analyse( .TRUE., 5_ip_, ptr, row, akeep, control, inform )
    CALL report_flag( inform%status, GALAHAD_error_permutation,                 &
@@ -1254,11 +1255,11 @@
      END DO
    END DO
 
-!  try both of SLBLT's own orderings
+!  try each of SLBLT's own orderings
 
    CALL quiet( control )
    control%action = .TRUE.
-   DO ord = 1, 2
+   DO ord = 1, 3
      control%ordering = ord
      WRITE( label, "( 'empty column, ordering ', I0 )" ) ord
      CALL SLBLT_analyse( .TRUE., 6_ip_, ptr, row, akeep, control, inform,      &
@@ -1651,7 +1652,81 @@
                     row, val, control, .FALSE., .TRUE. )
    CALL full_solve( 'ordering = 2, check = .false.', 80_ip_, ptr, row, val,    &
                     control, .FALSE., .FALSE. )
+   control%ordering = 3
+   control%scaling = 0
+   CALL full_solve( 'ordering = 3 (approximate minimum degree)', 80_ip_, ptr,  &
+                    row, val, control, .FALSE., .TRUE. )
+   CALL full_solve( 'ordering = 3, check = .false.', 80_ip_, ptr, row, val,    &
+                    control, .FALSE., .FALSE. )
    END SUBROUTINE case_orderings
+
+!  approximate minimum degree ordering of an arrowhead matrix, whose dense
+!  first row and column must be eliminated last to avoid fill-in
+
+   SUBROUTINE case_amd_ordering( )
+   TYPE( SLBLT_akeep_type ) :: akeep
+   TYPE( SLBLT_fkeep_type ) :: fkeep
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( ip_ ), PARAMETER :: n = 10, ne = 2 * n - 1
+   INTEGER( i8_ ) :: ptr( n + 1 )
+   INTEGER( ip_ ) :: row( ne ), col( ne ), order( n ), flag, i
+   REAL( rp_ ) :: val( ne ), x( n ), b( n ), xs( n )
+   LOGICAL :: perm
+
+!  column 1 is full, the remaining columns hold only their diagonals
+
+   ptr( 1 ) = 1
+   ptr( 2 : n + 1 ) = (/ ( INT( n + i, i8_ ), i = 1, n ) /)
+   row( 1 : n ) = (/ ( i, i = 1, n ) /)
+   row( n + 1 : ne ) = (/ ( i, i = 2, n ) /)
+   col( 1 : n ) = 1
+   col( n + 1 : ne ) = row( n + 1 : ne )
+   val( 1 ) = REAL( 2 * n, rp_ )
+   val( 2 : n ) = one
+   val( n + 1 : ne ) = 4.0_rp_
+   xs = (/ ( REAL( i, rp_ ), i = 1, n ) /)
+   CALL symv( n, ptr, row, val, xs, b )
+
+   CALL quiet( control )
+   control%ordering = 3
+   control%nemin = 1
+   order = 0
+   CALL SLBLT_analyse( .TRUE., n, ptr, row, akeep, control, inform,            &
+                       order = order )
+   CALL report( inform%status == 0, 'AMD arrowhead: analyse' )
+   perm = ALL( order >= 1 .AND. order <= n )
+   IF ( perm ) THEN
+     DO i = 1, n
+       perm = perm .AND. COUNT( order == i ) == 1
+     END DO
+   END IF
+   CALL report( perm, 'AMD arrowhead: order is a permutation' )
+   CALL report( order( 1 ) == n, 'AMD arrowhead: dense variable last' )
+   CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
+   CALL report( inform%status == 0 .AND. inform%num_factor == ne,              &
+                'AMD arrowhead: no fill-in' )
+   x = b
+   CALL SLBLT_solve( x, akeep, fkeep, control, inform )
+   CALL report( inform%status == 0 .AND.                                       &
+                backward_error( n, ptr, row, val, x, b ) <= tol,               &
+                'AMD arrowhead: solve' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+
+!  the same matrix in coordinate form
+
+   CALL SLBLT_analyse_coord( n, INT( ne, long_ ), row, col, akeep, control,    &
+                             inform, order = order )
+   CALL report( inform%status == 0 .AND. order( 1 ) == n,                      &
+                'AMD arrowhead (coordinate): analyse' )
+   CALL SLBLT_factor( .TRUE., val, akeep, fkeep, control, inform )
+   x = b
+   CALL SLBLT_solve( x, akeep, fkeep, control, inform )
+   CALL report( inform%status == 0 .AND. inform%num_factor == ne .AND.         &
+                backward_error( n, ptr, row, val, x, b ) <= tol,               &
+                'AMD arrowhead (coordinate): solve' )
+   CALL SLBLT_free( akeep, fkeep, flag )
+   END SUBROUTINE case_amd_ordering
 
    SUBROUTINE case_nemin( )
    TYPE( SLBLT_control_type ) :: control

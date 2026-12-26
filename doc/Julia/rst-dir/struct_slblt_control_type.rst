@@ -132,6 +132,8 @@ the ordering method to use in the analyse phase. Possible values are:
   systems. A scaling is also computed that may be used in the
   factorization (see scaling below)
 
+* 3 an approximate minimum degree (AMD) ordering is used
+
 The default is ordering = 1.
 
 .. index:: pair: variable; nemin

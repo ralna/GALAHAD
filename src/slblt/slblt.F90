@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 11:26 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 14:19 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -63,6 +63,9 @@
                                     MS_hungarian_control_type,                 &
                                     MS_hungarian_inform_type
     USE GALAHAD_MO_precision, ONLY: MO_match_order_metis
+    USE GALAHAD_AMD_precision, ONLY: AMD_order, AMD_data_type,                 &
+                                     AMD_control_type, AMD_inform_type,        &
+                                     AMD_terminate
     USE GALAHAD_RB_precision, ONLY: RB_write_options, RB_write
     USE GALAHAD_NODEND_precision, ONLY: NODEND_half_order,                     &
                                         NODEND_control_type,                   &
@@ -210,6 +213,7 @@
 !   0 Order must be supplied by user
 !   1 METIS ordering with default settings is used.
 !   2 Matching with METIS on compressed matrix.
+!   3 Approximate minimum degree (AMD) ordering is used.
 
       INTEGER( ip_ ) :: ordering = 1
 
@@ -2669,7 +2673,7 @@
 
 !  check control%ordering has a valid value
 
-    IF ( control%ordering < 0 .OR. control%ordering > 2 ) THEN
+    IF ( control%ordering < 0 .OR. control%ordering > 3 ) THEN
       inform%status = GALAHAD_error_permutation
       akeep%inform = inform
       CALL inform%print_flag( control, context )
@@ -2794,6 +2798,23 @@
         CALL expand_pattern( n, nz, ptr, row, ptr2, row2 )
       END IF
       flag = inform%status
+
+!  approximate minimum degree ordering
+
+    CASE( 3 )
+      IF ( check ) THEN
+        CALL amd_order_lower( n, akeep%ptr, akeep%row, order2, flag, st )
+        IF ( flag /= GALAHAD_ok ) THEN
+          inform%status = flag ; GO TO 490
+        END IF
+        CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
+      ELSE
+        CALL amd_order_lower( n, ptr, row, order2, flag, st )
+        IF ( flag /= GALAHAD_ok ) THEN
+          inform%status = flag ; GO TO 490
+        END IF
+        CALL expand_pattern( n, nz, ptr, row, ptr2, row2 )
+      END IF
 
 !  matching-based ordering required; expand the matrix as more efficient to do
 !  it and then call MO_match_order_metis( ) with full matrix supplied
@@ -3053,7 +3074,7 @@
     CHARACTER( LEN = 50 )  :: context!  procedure name ( used when printing ).
     INTEGER( KIND = ip_ ) :: mu_flag  !  error flag for matrix_util routines
     INTEGER( KIND = long_ ) :: nz  !  entries in expanded matrix
-!   INTEGER( KIND = ip_ ) :: flag  !  error flag for metis
+    INTEGER( KIND = ip_ ) :: flag  !  error flag for orderings
     INTEGER( KIND = ip_ ) :: st    !  stat parameter
     INTEGER( KIND = ip_ ) :: free_flag
     TYPE( slblt_inform_type ) :: inform_default
@@ -3099,7 +3120,7 @@
 
 !  check control%ordering has a valid value
 
-    IF ( control%ordering < 0 .OR. control%ordering > 2 ) THEN
+    IF ( control%ordering < 0 .OR. control%ordering > 3 ) THEN
       inform%status = GALAHAD_error_permutation
       akeep%inform = inform
       CALL inform%print_flag( control, context )
@@ -3194,6 +3215,15 @@
       IF ( inform%nodend_inform%status < 0 ) THEN
         inform%status = inform%nodend_inform%status
         GO TO 490
+      END IF
+      CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
+
+!  approximate minimum degree ordering
+
+    CASE( 3 )
+      CALL amd_order_lower( n, akeep%ptr, akeep%row, order2, flag, st )
+      IF ( flag /= GALAHAD_ok ) THEN
+        inform%status = flag ; GO TO 490
       END IF
       CALL expand_pattern( n, nz, akeep%ptr, akeep%row, ptr2, row2 )
 
@@ -4431,6 +4461,78 @@
     RETURN
 
     END SUBROUTINE check_order
+
+!-*-*-*-*-  G A L A H A D -  amd_order_lower  S U B R O U T I N E  -*-*-*-*-
+
+    SUBROUTINE amd_order_lower( n, ptr, row, order, status, st )
+
+!  compute an approximate minimum degree ordering of a symmetric matrix
+!  whose lower triangle is stored by columns, using GALAHAD's AMD package
+
+!  Dummy arguments
+
+!  n is the order of the matrix
+!  ptr and row hold the lower triangle of the matrix by columns; any
+!   diagonal entries are ignored
+!  order( i ) gives the position of variable i in the pivot sequence on exit
+!  status is GALAHAD_ok on success, and otherwise gives the error
+!  st is the status of the last allocate or deallocate
+
+    INTEGER( KIND = ip_ ), INTENT( IN ) :: n
+    INTEGER( KIND = long_ ), DIMENSION( n + 1 ), INTENT( IN ) :: ptr
+    INTEGER( KIND = ip_ ), DIMENSION( ptr( n + 1 ) - 1 ), INTENT( IN ) :: row
+    INTEGER( KIND = ip_ ), DIMENSION( n ), INTENT( OUT ) :: order
+    INTEGER( KIND = ip_ ), INTENT( OUT ) :: status, st
+
+!  Local variables
+
+    INTEGER( KIND = ip_ ) :: i
+    INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: ptr_amd, pivots
+    TYPE( AMD_data_type ) :: amd_data
+    TYPE( AMD_control_type ) :: amd_control
+    TYPE( AMD_inform_type ) :: amd_inform
+
+!  AMD requires default-integer column pointers, so the number of entries
+!  must be representable
+
+    st = 0
+    IF ( ptr( n + 1 ) - 1 > INT( HUGE( 1_ip_ ), KIND = long_ ) ) THEN
+      status = GALAHAD_error_restrictions
+      RETURN
+    END IF
+
+    ALLOCATE( ptr_amd( n + 1 ), pivots( n ), STAT = st )
+    IF ( st /= 0 ) THEN
+      status = GALAHAD_error_allocate
+      RETURN
+    END IF
+    ptr_amd( 1 : n + 1 ) = INT( ptr( 1 : n + 1 ), KIND = ip_ )
+
+!  AMD_order returns the pivot sequence, i.e., pivots( j ) is the j-th
+!  variable to be eliminated
+
+    amd_control%out = - 1
+    CALL AMD_order( n, ptr_amd, row, pivots, amd_data, amd_control,            &
+                    amd_inform )
+    status = amd_inform%status
+    IF ( status /= GALAHAD_ok ) THEN
+      IF ( status == GALAHAD_error_allocate ) st = amd_inform%alloc_status
+    ELSE
+
+!  SLBLT requires order( i ) to be the position of variable i in the pivot
+!  sequence, so invert the AMD permutation
+
+      DO i = 1, n
+        order( pivots( i ) ) = i
+      END DO
+    END IF
+    CALL AMD_terminate( amd_data, amd_control, amd_inform )
+    DEALLOCATE( ptr_amd, pivots, STAT = i )
+    RETURN
+
+!  End of subroutine amd_order_lower
+
+    END SUBROUTINE amd_order_lower
 
 !  G A L A H A D -  S L B L T _ e x p a n d _ p a t t e r n  S U B R O U T I N E
 
