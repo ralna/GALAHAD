@@ -225,24 +225,24 @@ SPRALRBS64 = mu rb
 SPRALRBD64 = mu rb
 SPRALRBQ64 = mu rb
 
-SLBLTS = basics $(SPRALRBS) ms mo topology \
+SLBLTS = basics $(SPRALRBS) ms mo topology amd \
          $(RLGS)(slblt_hugepage_single.o) $(RLGS)(slblt_single.o)
 
-SLBLTD = basics $(SPRALRBD) ms mo topology \
+SLBLTD = basics $(SPRALRBD) ms mo topology amd \
          $(RLGD)(slblt_hugepage_double.o) $(RLGD)(slblt_double.o)
 
-SLBLTQ = basics $(SPRALRBQ) ms mo topology \
+SLBLTQ = basics $(SPRALRBQ) ms mo topology amd \
          $(RLGQ)(slblt_hugepage_quadruple.o) $(RLGQ)(slblt_quadruple.o)
 
-SLBLTS64 = basics $(SPRALRBS64) ms mo topology \
+SLBLTS64 = basics $(SPRALRBS64) ms mo topology amd \
          $(RLGS64)(slblt_hugepage_single_64.o) \
          $(RLGS64)(slblt_single_64.o)
 
-SLBLTD64 = basics $(SPRALRBD64) ms mo topology \
+SLBLTD64 = basics $(SPRALRBD64) ms mo topology amd \
          $(RLGD64)(slblt_hugepage_double_64.o) \
          $(RLGD64)(slblt_double_64.o)
 
-SLBLTQ64 = basics $(SPRALRBQ64) ms mo topology \
+SLBLTQ64 = basics $(SPRALRBQ64) ms mo topology amd \
          $(RLGQ64)(slblt_hugepage_quadruple_64.o) \
          $(RLGQ64)(slblt_quadruple_64.o)
 
@@ -779,6 +779,9 @@ basics:
 topology:
 	( cd ../topology ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
             topology_silent PRECIS=$(PRECIS) PWD=$(PWD)/../topology )
+amd:
+	( cd ../amd ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            amd_silent PRECIS=$(PRECIS) PWD=$(PWD)/../amd )
 mo:
 	( cd ../mo ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
             mo_silent PRECIS=$(PRECIS) PWD=$(PWD)/../mo )

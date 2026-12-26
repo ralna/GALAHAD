@@ -22,7 +22,7 @@ DEPENDENCIES = make_dummy make_specfile make_zd11 make_smt make_space
 
 #  other packages that depend on package
 
-DEPENDS = sls
+DEPENDS = sls slblt
 
 #  auxiliary packages that are needed for tests (prepend with make_)
 
