@@ -2900,7 +2900,10 @@
     SUBROUTINE squash_topology( topology, control, st )
 
 !  given an initial topology, modify it to squash any resources control
-!  parameters tell us to ignore.
+!  parameters tell us to ignore, and so that the total number of threads
+!  does not exceed the number that OpenMP makes available
+!  (omp_get_max_threads, which reflects OMP_NUM_THREADS and the CPU
+!  affinity of the process)
 
     IMPLICIT NONE
     TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE,                 &
@@ -2911,7 +2914,8 @@
 !  local variables
 
     LOGICAL :: no_omp
-    INTEGER( KIND = ip_ ) :: i
+    INTEGER( KIND = ip_ ) :: i, j, max_threads, nregion, total, excess
+    INTEGER( KIND = ip_ ), DIMENSION( : ), ALLOCATABLE :: cores
     TYPE( TOPOLOGY_numa_region ), DIMENSION( : ), ALLOCATABLE :: new_topology
 
     st = 0
@@ -2940,6 +2944,60 @@
       END DO
       DEALLOCATE( topology )
       CALL move_alloc( new_topology, topology )
+    END IF
+
+!  cap the total number of threads at the number OpenMP makes available
+
+    IF ( no_omp ) RETURN
+    max_threads = HUGE( max_threads )
+!$  max_threads = MAX( INT( omp_get_max_threads( ), KIND = ip_ ), 1_ip_ )
+    nregion = SIZE( topology )
+    total = 0
+    DO i = 1, nregion
+      topology( i )%nproc = MAX( topology( i )%nproc, 1_ip_ )
+      total = total + topology( i )%nproc
+    END DO
+    IF ( total <= max_threads ) RETURN
+
+!  too few threads for one per region: use a single region
+
+    IF ( max_threads < nregion ) THEN
+      ALLOCATE( new_topology( 1 ), STAT = st )
+      IF ( st /= 0 ) RETURN
+      new_topology( 1 )%nproc = max_threads
+      DEALLOCATE( topology )
+      CALL move_alloc( new_topology, topology )
+
+!  otherwise share the threads between the regions in proportion to their
+!  numbers of cores, with at least one thread per region. Rounding may
+!  leave a few threads over or under the allowance; these are then added
+!  to, or removed from, the regions with the most cores per thread, or the
+!  most threads, respectively
+
+    ELSE
+      ALLOCATE( cores( nregion ), STAT = st )
+      IF ( st /= 0 ) RETURN
+      excess = - max_threads
+      DO i = 1, nregion
+        cores( i ) = topology( i )%nproc
+        topology( i )%nproc = MAX( 1_ip_, INT( ( INT( cores( i ),              &
+          KIND = long_ ) * INT( max_threads, KIND = long_ ) )                  &
+            / INT( total, KIND = long_ ), KIND = ip_ ) )
+        excess = excess + topology( i )%nproc
+      END DO
+      DO WHILE ( excess > 0 )
+        j = MAXLOC( topology( : )%nproc, DIM = 1 )
+        topology( j )%nproc = topology( j )%nproc - 1
+        excess = excess - 1
+      END DO
+      DO WHILE ( excess < 0 )
+        j = MAXLOC( REAL( cores( : ), KIND = rp_ )                             &
+                    / REAL( topology( : )%nproc, KIND = rp_ ), DIM = 1 )
+        topology( j )%nproc = topology( j )%nproc + 1
+        excess = excess + 1
+      END DO
+      DEALLOCATE( cores, STAT = st )
+      st = 0
     END IF
     RETURN
 
