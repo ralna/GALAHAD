@@ -227,6 +227,7 @@
      WRITE( 6, "( /, ' -- extreme matrices --' )" )
      CALL case_n_one( )
      CALL case_singular( )
+     CALL case_empty_column( )
      CALL case_zero_diagonal_2x2( )
      CALL case_extreme_scale( )
      CALL case_not_posdef( )
@@ -1217,6 +1218,60 @@
                      'zero matrix: posdef rejected' )
    CALL SLBLT_free( akeep, fkeep, flag )
    END SUBROUTINE case_singular
+
+!  a structurally singular matrix with an empty row and column (no stored
+!  entries at all, not even a diagonal). The empty column is a "null root"
+!  of the elimination tree; these used never to be numbered, so analyse
+!  produced an incomplete pivot order and later read beyond its arrays
+
+   SUBROUTINE case_empty_column( )
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   TYPE( SLBLT_akeep_type ) :: akeep
+   TYPE( SLBLT_fkeep_type ) :: fkeep
+   INTEGER( ip_ ), PARAMETER :: ne = 8
+   INTEGER( i8_ ) :: ptr( 7 )
+   INTEGER( ip_ ) :: row( ne ), flag, ord, i, j
+   REAL( rp_ ) :: val( ne ), x( 6 ), b( 6 )
+   CHARACTER( LEN = 40 ) :: label
+
+!  tridiagonal blocks on variables 1-3 and 5-6; row and column 4 empty
+
+   ptr = (/ 1_i8_, 3_i8_, 5_i8_, 6_i8_, 6_i8_, 8_i8_, 9_i8_ /)
+   row = (/ 1, 2, 2, 3, 3, 5, 6, 6 /)
+   val = (/ 4.0_rp_, one, 4.0_rp_, one, 4.0_rp_, 4.0_rp_, one, 4.0_rp_ /)
+
+!  a consistent right-hand side, b = A x with x = (1,2,..,6), so b(4) = 0
+
+   b = zero
+   DO j = 1, 6
+     DO i = INT( ptr( j ), ip_ ), INT( ptr( j + 1 ), ip_ ) - 1
+       b( row( i ) ) = b( row( i ) ) + val( i ) * REAL( j, rp_ )
+       IF ( row( i ) /= j ) b( j ) = b( j ) + val( i ) * REAL( row( i ), rp_ )
+     END DO
+   END DO
+
+!  try both of SLBLT's own orderings
+
+   CALL quiet( control )
+   control%action = .TRUE.
+   DO ord = 1, 2
+     control%ordering = ord
+     WRITE( label, "( 'empty column, ordering ', I0 )" ) ord
+     CALL SLBLT_analyse( .TRUE., 6_ip_, ptr, row, akeep, control, inform,      &
+                         val = val )
+     CALL report( inform%status >= 0, TRIM( label ) // ': analyse' )
+     CALL SLBLT_factor( .FALSE., val, akeep, fkeep, control, inform )
+     CALL report( inform%status == SLBLT_WARNING_FACT_SINGULAR .AND.           &
+                  inform%matrix_rank == 5, TRIM( label ) // ': rank n - 1' )
+     x = b
+     CALL SLBLT_solve( x, akeep, fkeep, control, inform )
+     CALL report( inform%status >= 0 .AND. ALL( ABS( x ) <= HUGE( one ) ) .AND.&
+                  backward_error( 6_ip_, ptr, row, val, x, b ) <= tol,         &
+                  TRIM( label ) // ': consistent rhs solved' )
+     CALL SLBLT_free( akeep, fkeep, flag )
+   END DO
+   END SUBROUTINE case_empty_column
 
    SUBROUTINE case_zero_diagonal_2x2( )
    TYPE( SLBLT_akeep_type ) :: akeep
