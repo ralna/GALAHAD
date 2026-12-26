@@ -1,5 +1,7 @@
 libgalahad_src += files('slblt.F90')
 
+libgalahad_cc_src += files('slblt_hugepage.c')
+
 libgalahad_c_src += files('C/slblt_ciface.F90')
 
 libgalahad_python_src += [['slblt', files('Python/slblt_pyiface.c',

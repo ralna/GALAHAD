@@ -1911,6 +1911,14 @@ restricted to one thread, for example by setting the environment variable
 for MKL, or {\tt BLIS\_NUM\_THREADS=1} for BLIS), and the number of threads
 used by the package controlled by {\tt OMP\_NUM\_THREADS}.
 
+On Linux, the package asks the operating system to store its large
+frontal matrices using transparent huge pages. Where these are enabled
+in the common ``madvise'' mode, this reduces the time spent by the
+kernel providing fresh memory to the threads, which can otherwise
+dominate the factorization of problems with large fronts. On other
+systems, or when transparent huge pages are disabled, ordinary pages
+are used.
+
 \subsection{Data checking}
 %\label{\detokenize{data-checking}
 If {\tt check} is set to \true\ on the call to {\tt \packagename\_analyse} or if
