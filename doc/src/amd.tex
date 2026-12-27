@@ -1,0 +1,542 @@
+\documentclass{galahad}
+
+% set the package name
+
+\newcommand{\package}{amd}
+\newcommand{\packagename}{AMD}
+\newcommand{\fullpackagename}{\libraryname\_\-\packagename}
+
+\begin{document}
+
+\galheader
+
+%%%%%%%%%%%%%%%%%%%%%% SUMMARY %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galsummary
+
+This package
+{\bf finds a symmetric row and column permutation $\bmP \bmA \bmP^T$
+of a symmetric, sparse matrix $\bmA$ with the aim of limiting
+the fill-in during subsequent Cholesky-like factorization}.
+The permutation is computed using the approximate minimum degree (AMD)
+heuristic of Amestoy, Davis and Duff. The package is a modern-Fortran
+translation of the Fortran implementation of Algorithm 837 from
+ACM Transactions on Mathematical Software, used by permission,
+together with the separate treatment of dense rows recommended by
+its authors.
+
+%%%%%%%%%%%%%%%%%%%%%% attributes %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galattributes
+\galversions{\tt  \fullpackagename\_single, \fullpackagename\_double}.
+\galcalls
+{\tt GALAHAD\-\_KINDS},
+{\tt GAL\-AHAD\-\_SYMBOLS}
+and
+{\tt GALAHAD\_SPECFILE}.
+\galdate October 2022, dense rows December 2026.
+\galorigin T. A. Davis, P. R. Amestoy, I. S. Duff and J. K. Reid;
+translated to modern Fortran by N. I. M. Gould,
+Rutherford Appleton Laboratory.
+\gallanguage Fortran~2003.
+
+%%%%%%%%%%%%%%%%%%%%%% HOW TO USE %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galhowto
+
+\input{versions}
+
+\noindent
+If it is required to use more than one of the modules at the same time,
+the derived types
+{\tt \packagename\_control\-\_type},
+{\tt \packagename\_inform\_type}
+and
+{\tt \packagename\_data\_type}
+(\S\ref{galtypes}),
+and the subroutines
+{\tt \packagename\-\_initialize},
+{\tt \packagename\-\_order},
+{\tt \packagename\-\_terminate}
+and
+{\tt \packagename\-\_read\_specfile}
+(\S\ref{galarguments} and \S\ref{galfeatures})
+must be renamed on one of the {\tt USE} statements.
+
+\noindent There are three principal subroutines for user calls.
+
+\begin{description}
+\item[]{\tt \packagename\_initialize} is used to set default
+ control and information values.
+
+\item[] {\tt \packagename\_order} takes the (symmetric) pattern of $\bmA$
+ and finds a symmetric permutation $\bmP$ so that the fill-in
+ during Cholesky-like factorizations of $\bmP \bmA \bmP^T$
+ is kept small.
+
+\item[] {\tt \packagename\_terminate} is provided for future
+ extensions; it currently does nothing.
+\end{description}
+
+\noindent
+The underlying subroutine {\tt \packagename\_main}, which operates on the
+quotient-graph representation of the whole of $\bmA$, is also public, but
+is intended only for experts; its arguments are described in comments
+in the source code.
+
+%%%%%%%%%%%%%%%%%%%%%% matrix formats %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galmatrix
+The sparsity pattern of {\bf one triangle} (lower or upper) of the
+matrix $\bmA$ is stored by columns. For the $j$-th column, the
+$j$-th component of an integer array {\tt PTR} holds the position of the
+first entry in this column, while {\tt PTR}$(n+1)$ holds the total number
+of entries plus one. The row indices $i$ of the entries in the $j$-th
+column are stored in components $l =$ {\tt PTR}$(j)$, \ldots,
+{\tt PTR}$(j+1)-1$ of the integer array {\tt ROW}, in any order.
+Diagonal entries may be present, but are ignored.
+Equivalently, since $\bmA$ is symmetric, the same arrays describe the
+other triangle stored by rows.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%% kinds %%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{kinds}
+
+%%%%%%%%%%%%%%%%%%%%%% derived types %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galtypes
+Three derived data types are used by the package.
+
+\subsubsection{The derived data type for holding control
+ parameters}\label{typecontrol}
+The derived data type
+{\tt \packagename\_control\_type}
+is used to hold controlling data. Values may be changed at run time by
+calling {\tt \packagename\_read\-\_specfile} (see \S\ref{readspec}).
+The components of
+{\tt \packagename\_control\_type}
+are:
+
+\begin{description}
+
+\itt{error} is a scalar variable of type \integer, that holds the
+unit number for error messages.
+Printing of error messages is suppressed if ${\tt error} < {\tt 0}$.
+The default is {\tt error = 6}.
+
+\itt{warning} is a scalar variable of type \integer, that holds the
+unit number for warning messages.
+Printing of warning messages is suppressed if ${\tt warning} < {\tt 0}$.
+The default is {\tt warning = 6}.
+
+\ittf{out} is a scalar variable of type \integer, that holds the
+unit number for informational messages.
+Printing of informational messages is suppressed if ${\tt out} < {\tt 0}$.
+The default is {\tt out = 6}.
+
+\itt{print\_level} is a scalar variable of type \integer,
+that is used to control the amount of informational output that is
+required. No informational output will occur if
+${\tt print\_level} \leq {\tt 0}$. The default is {\tt print\_level = 0}.
+
+\itt{expansion} is a scalar variable of type \realdp, that gives
+the amount of workspace provided for the quotient graph, as a multiple
+of that needed to hold the whole of $\bmA$ (both triangles, without the
+diagonal). Values larger than one reduce the number of workspace
+compressions required (see {\tt inform\%compresses}), at the cost of
+extra memory. The default is {\tt expansion = 1.2}.
+
+\itt{aggressive} is a scalar variable of type default \logical, that
+must be set \true\ if aggressive absorption, which tightens the bounds on
+the degrees, is to be used, and \false\ otherwise.
+The default is {\tt aggressive = \true}.
+
+\itt{dense\_row} is a scalar variable of type \realdp, that is used to
+identify dense rows. Any row of the whole of $\bmA$ (excluding the
+diagonal) with more than
+$\max( {\tt dense\_min}, {\tt dense\_row} \sqrt{n} )$
+entries is considered dense; dense rows (and their columns) are removed
+before the ordering of the remaining variables is computed, and the
+dense variables are ordered last. This avoids the cost of repeatedly
+updating the degrees of variables that are adjacent to almost all
+others. A negative value means that no row will be considered dense.
+The default is {\tt dense\_row = 10.0}.
+
+\itt{dense\_min} is a scalar variable of type \integer, that gives the
+smallest number of entries that a row must have before it may be
+considered dense (see {\tt dense\_row}).
+The default is {\tt dense\_min = 16}.
+
+\itt{prefix} is a scalar variable of type default \character\
+and length 30, that may be used to provide a user-selected
+character string to preface every line of printed output.
+Specifically, each line of output will be prefaced by the string
+{\tt prefix(2:LEN(TRIM(prefix))-1)},
+thus ignoring the first and last non-null components of the
+supplied string. If the user does not want to preface lines by such
+a string, the default {\tt prefix = ""} should be used.
+
+\end{description}
+
+\subsubsection{The derived data type for holding informational
+ parameters}\label{typeinform}
+The derived data type
+{\tt \packagename\_inform\_type}
+is used to hold parameters that give information about the progress
+of the algorithm. The components of
+{\tt \packagename\_inform\_type}
+are:
+
+\begin{description}
+
+\itt{status} is a scalar variable of type \integer, that gives the
+exit status of the algorithm.
+See \S\ref{galerrors} for details.
+
+\itt{alloc\_status} is a scalar variable of type \integer, that gives
+the status of the last attempted array allocation or deallocation.
+
+\itt{compresses} is a scalar variable of type \integer, that gives
+the number of times that the workspace holding the quotient graph had to
+be compressed. Ideally this is zero; otherwise, consider increasing
+{\tt control\%expansion}.
+
+\itt{dense\_rows} is a scalar variable of type \integer, that gives
+the number of rows that were considered dense, and thus ordered last
+(see {\tt control\%dense\_row}).
+
+\end{description}
+
+\subsubsection{The derived data type for holding problem data}\label{typedata}
+The derived data type
+{\tt \packagename\_data\_type}
+is reserved for future extensions. All components are private.
+
+%%%%%%%%%%%%%%%%%%%%%% argument lists %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galarguments
+
+\subsubsection{The initialization subroutine}\label{subinit}
+ Default values are provided as follows:
+\vspace*{1mm}
+
+\hspace{8mm}
+{\tt CALL \packagename\_initialize( data, control, inform )}
+
+\vspace*{-3mm}
+\begin{description}
+
+\itt{data} is a scalar \intentinout\ argument of type
+{\tt \packagename\_data\_type}
+(see \S\ref{typedata}).
+
+\itt{control} is a scalar \intentout\ argument of type
+{\tt \packagename\_control\_type}
+(see \S\ref{typecontrol}).
+On exit, {\tt control} contains default values for the components as
+described in \S\ref{typecontrol}.
+These values should only be changed after calling
+{\tt \packagename\_initialize}.
+
+\itt{inform} is a scalar \intentout\ argument of type
+{\tt \packagename\_inform\_type}
+(see \S\ref{typeinform}). A successful call to
+{\tt \packagename\_initialize}
+is indicated when the  component {\tt status} has the value 0.
+
+\end{description}
+
+\subsubsection{The ordering subroutine}\label{suborder}
+An approximate minimum degree ordering of the sparsity pattern of $\bmA$
+may be obtained as follows:
+\vskip2mm
+
+\hskip0.5in
+{\tt CALL \packagename\_order( n, PTR, ROW, PERM, data, control, inform )}
+\begin{description}
+\ittf{n} is a scalar \intentin\ argument of type \integer, that gives
+ the order $n$ of $\bmA$.
+ \restriction {\tt n} $\geq$ {\tt 1}.
+
+\itt{PTR} is a rank-one \intentin\ array argument of type \integer\
+ and length {\tt n+1}, that holds the positions in {\tt ROW} of the
+ first entry in each column of one triangle of $\bmA$, together with
+ the total number of entries plus one in {\tt PTR(n+1)}
+ (see \S\ref{galmatrix}).
+
+\itt{ROW} is a rank-one \intentin\ array argument of type \integer\
+ and length {\tt PTR(n+1)-1}, that holds the row indices of the entries
+ in each column of one triangle of $\bmA$ (see \S\ref{galmatrix}).
+
+\itt{PERM} is a rank-one \intentout\ array argument of type \integer\
+ and length {\tt n}, that gives the pivot sequence. That is,
+ {\tt PERM(j)} is the index of the variable that is eliminated
+ $j$-th, so that if $i =$ {\tt PERM(j)}, row and column $i$ of $\bmA$
+ become row and column $j$ of $\bmP \bmA \bmP^T$.
+ The position of each variable in the pivot sequence, as required
+ by many factorization packages, is given by the inverse permutation.
+
+\itt{data} is a scalar \intentinout\ argument of type
+{\tt \packagename\_data\_type} (see \S\ref{typedata}). It must not have
+been altered by the user since the last call to
+{\tt \packagename\_initialize}.
+
+\itt{control} is a scalar \intentin\ argument of type
+{\tt \packagename\_control\_type}. Its components control the action
+of the ordering, as explained in \S\ref{typecontrol}.
+
+\itt{inform} is a scalar \intentout\ argument of type
+{\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
+A successful call is indicated when the component {\tt status} has the
+value 0. For other return values of {\tt status}, see \S\ref{galerrors}.
+
+\end{description}
+
+\subsubsection{The termination subroutine}\label{subterm}
+All internal workspace is deallocated automatically by
+{\tt \packagename\_order}. For consistency with other \galahad\ packages,
+and for future extensions, a termination subroutine is also provided:
+\vskip2mm
+
+\hskip0.5in
+{\tt CALL \packagename\_terminate( data, control, inform )}
+
+\begin{description}
+\itt{data} is a scalar \intentinout\ argument of type
+{\tt \packagename\_data\_type} (see \S\ref{typedata}).
+
+\itt{control} is a scalar \intentout\ argument of type
+{\tt \packagename\_control\_type} (see \S\ref{typecontrol}).
+
+\itt{inform} is a scalar \intentout\ argument of type
+{\tt \packagename\_inform\_type} (see \S\ref{typeinform}).
+\end{description}
+
+%%%%%%%%%%%%%%%%%%%%%% Warning and error messages %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galerrors
+A negative value of {\tt inform\%status} on exit from
+{\tt \packagename\_order} indicates that an error has occurred.
+Possible values are:
+
+\begin{description}
+
+\itt{\galerrallocate} An allocation error occurred. The returned
+allocation status is held in {\tt inform\%alloc\_\-status}.
+
+\itt{\galerrdeallocate} A deallocation error occurred. The returned
+allocation status is held in {\tt inform\%alloc\_\-status}.
+
+\end{description}
+
+%%%%%%%%%%%%%%%%%%%%%% Further features %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galfeatures
+\galcontrolfeatures
+\noindent In this section, we describe an alternative means of setting
+control parameters, that is components of the variable {\tt control} of type
+{\tt \packagename\_control\_type}
+(see \S\ref{typecontrol}),
+by reading an appropriate data specification file using the
+subroutine {\tt \packagename\_read\_specfile}. This facility
+is useful as it allows a user to change {\tt \packagename} control parameters
+without editing and recompiling programs that call {\tt \packagename}.
+
+A specification file, or specfile, is a data file containing a number of
+``specification commands''. Each command occurs on a separate line,
+and comprises a ``keyword'',
+that is a string (in a close-to-natural language) used to identify a
+control parameter, and
+an (optional) "value", which defines the value to be assigned to the given
+control parameter. All keywords and values are case insensitive,
+keywords may be preceded by one or more blanks but
+values must not contain blanks, and
+each value must be separated from its keyword by at least one blank.
+Values must not contain more than 30 characters, and
+each line of the specification file is limited to 80 characters,
+including the blanks separating keyword and value.
+
+The portion of the specification file used by
+{\tt \packagename\_read\_specfile}
+must start
+with a ``{\tt BEGIN \packagename}'' command and end with an
+``{\tt END}'' command.  The syntax of the specfile is thus defined as follows:
+\begin{verbatim}
+  ( .. lines ignored by AMD_read_specfile .. )
+    BEGIN AMD
+       keyword    value
+       .......    .....
+       keyword    value
+    END
+  ( .. lines ignored by AMD_read_specfile .. )
+\end{verbatim}
+where keyword and value are two strings separated by (at least) one blank.
+The ``{\tt BEGIN \packagename}'' and ``{\tt END}'' delimiter command lines
+may contain additional (trailing) strings so long as such strings are
+separated by one or more blanks, so that lines such as
+\begin{verbatim}
+    BEGIN AMD SPECIFICATION
+\end{verbatim}
+and
+\begin{verbatim}
+    END AMD SPECIFICATION
+\end{verbatim}
+are acceptable. Furthermore,
+between the
+``{\tt BEGIN \packagename}'' and ``{\tt END}'' delimiters,
+specification commands may occur in any order.  Blank lines and
+lines whose first non-blank character is {\tt !} or {\tt *} are ignored.
+The content
+of a line after a {\tt !} or {\tt *} character is also
+ignored (as is the {\tt !} or {\tt *}
+character itself). This provides an easy way to ``comment out'' some
+specification commands, or to comment specific values
+of certain control parameters.
+
+The value of a control parameter may be of four different types, namely
+integer, logical, real or character.
+Integer and real values may be expressed in any relevant Fortran integer and
+floating-point formats (respectively). Permitted values for logical
+parameters are "{\tt ON}", "{\tt TRUE}", "{\tt .TRUE.}", "{\tt T}",
+"{\tt YES}", "{\tt Y}", or "{\tt OFF}", "{\tt NO}",
+"{\tt N}", "{\tt FALSE}", "{\tt .FALSE.}" and "{\tt F}".
+Empty values are also allowed for logical control parameters, and
+are interpreted as "{\tt TRUE}".
+
+The specification file must be open for
+input when {\tt \packagename\_read\_specfile}
+is called, and the associated unit number
+passed to the routine in {\tt device} (see below).
+Note that the corresponding
+file is rewound, which makes it possible to combine the specifications
+for more than one program/routine.  For the same reason, the file is not
+closed by {\tt \packagename\_read\_specfile}.
+
+\subsubsection{To read control parameters from a specification file}
+\label{readspec}
+
+Control parameters may be read from a file as follows:
+\hskip0.5in
+
+\def\baselinestretch{0.8}
+{\tt
+\begin{verbatim}
+     CALL AMD_read_specfile( control, device )
+\end{verbatim}
+}
+\def\baselinestretch{1.0}
+
+\begin{description}
+\itt{control} is a scalar \intentinout\ argument of type
+{\tt \packagename\_control\_type}
+(see \S\ref{typecontrol}).
+Default values should have already been set, perhaps by calling
+{\tt \packagename\_initialize}.
+On exit, individual components of {\tt control} may have been changed
+according to the commands found in the specfile. Specfile commands and
+the component (see \S\ref{typecontrol}) of {\tt control}
+that each affects are given in Table~\ref{specfile}.
+
+\pctable{|l|l|l|}
+\hline
+  command & component of {\tt control} & value type \\
+\hline
+{\tt error-printout-device} & {\tt \%error} & integer \\
+{\tt printout-device} & {\tt \%out} & integer \\
+{\tt print-level} & {\tt \%print\_level} & integer \\
+{\tt minimum-dense-row-degree} & {\tt \%dense\_min} & integer \\
+{\tt workspace-expansion-factor} & {\tt \%expansion} & real \\
+{\tt dense-row-multiplier} & {\tt \%dense\_row} & real \\
+{\tt aggressive-absorption} & {\tt \%aggressive} & logical \\
+{\tt output-line-prefix} & {\tt \%prefix} & character \\
+\hline
+
+\ectable{\label{specfile}Specfile commands and associated
+components of {\tt control}.}
+
+\itt{device} is a scalar \intentin\ argument of type \integer,
+that must be set to the unit number on which the specification file
+has been opened. If {\tt device} is not open, {\tt control} will
+not be altered and execution will continue, but an error message
+will be printed on unit {\tt control\%error}.
+
+\end{description}
+
+%%%%%%%%%%%%%%%%%%%%%% GENERAL INFORMATION %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galgeneral
+
+\galworkspace Provided automatically by the module.
+\galmodules {\tt GALAHAD\_KINDS},
+{\tt GALAHAD\_SYMBOLS}
+and
+{\tt GALAHAD\_SPECFILE\_single/double}.
+\galio None.
+\galrestrictions {\tt n} $\geq$ {\tt 1}.
+\galportability ISO Fortran~2003. The package is thread-safe.
+
+%%%%%%%%%%%%%%%%%%%%%% METHOD %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galmethod
+The method is the approximate minimum degree heuristic of
+Amestoy, Davis and Duff (1996). At each stage, the variable
+with the smallest approximate external degree is eliminated. Rather than
+compute exact degrees, which is expensive, the method maintains
+inexpensive upper bounds on them, using a quotient graph to represent
+the partially-eliminated matrix implicitly. Supervariables (sets of
+variables with identical patterns) are detected and eliminated together
+(mass elimination), and elements that become subsets of others are
+absorbed; with aggressive absorption ({\tt control\%aggressive = \true}),
+elements are absorbed whenever this is possible, which tightens the
+degree bounds.
+
+The cost of the degree updates is proportional to the number of entries
+in the rows involved. A row that is adjacent to almost every other
+variable would thus be updated at almost every stage, making the overall
+cost roughly quadratic in $n$. As recommended by Amestoy, Davis and Duff
+(2004), such dense rows (see {\tt control\%dense\_row}) are removed
+before the ordering is computed, and the corresponding variables are
+ordered last; since a dense variable is adjacent to nearly all others,
+eliminating it last introduces little extra fill-in.
+
+\galreferences
+\vspace*{1mm}
+
+\noindent
+The method is described in
+
+\noindent
+P. R. Amestoy, T. A. Davis and I. S. Duff (1996).
+An approximate minimum degree ordering algorithm.
+SIAM Journal on Matrix Analysis and Applications {\bf 17(4)} 886--905,
+
+\noindent
+and the implementation in
+
+\noindent
+P. R. Amestoy, T. A. Davis and I. S. Duff (2004).
+Algorithm 837: AMD, an approximate minimum degree ordering algorithm.
+ACM Transactions on Mathematical Software {\bf 30(3)} 381--388.
+
+%%%%%%%%%%%%%%%%%%%%%% EXAMPLE %%%%%%%%%%%%%%%%%%%%%%%%
+
+\galexample
+We illustrate the use of the package on the symmetric matrix with structure
+\disp{\mat{ccccc}{ \ast & \ast &      &      &      \\
+                   \ast & \ast & \ast &      & \ast \\
+                        & \ast & \ast & \ast & \ast \\
+                        &      & \ast & \ast &      \\
+                        & \ast & \ast &      & \ast },}
+where $\ast$ denotes a nonzero, whose lower triangle is stored by columns.
+Then, we may use the following code to find a suitable pivot sequence
+prior to Cholesky-like factorization.
+
+{\tt \small
+\VerbatimInput{\packageexample}
+}
+\noindent
+This produces the following output:
+{\tt \small
+\VerbatimInput{\packageresults}
+}
+\end{document}
