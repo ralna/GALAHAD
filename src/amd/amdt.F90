@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-24 AT 14:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-27 AT 11:15 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_AMD_EXAMPLE
@@ -18,6 +18,8 @@
    INTEGER ( KIND = ip_ ) :: i, l
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PTR_big, ROW_big
    INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PERM_big, POS
+   INTEGER ( KIND = ip_ ), PARAMETER :: n_hub = 2000, n_full = 20
+   INTEGER ( KIND = ip_ ) :: j, n_fail
    CALL AMD_initialize( data, control, inform ) ! Initialize control parameters
    CALL AMD_order( n, PTR, ROW, PERM, data, control, inform ) ! find permutation
    WRITE( 6, "( ' Aggressive absorption' )" )
@@ -76,5 +78,95 @@
      STOP 1
    END IF
    DEALLOCATE( PTR_big, ROW_big, PERM_big, POS )
+
+!  dense rows. A tridiagonal matrix of order n_hub plus a hub (variable 1)
+!  adjacent to every other variable; the hub is dense (degree n_hub - 1 >
+!  10 * SQRT( n_hub )), so it should be removed and ordered last
+
+   n_fail = 0
+   ALLOCATE( PTR_big( n_hub + 1 ), ROW_big( 3 * n_hub ), PERM_big( n_hub ),   &
+             POS( n_hub ) )
+   l = 0
+   DO j = 1, n_hub
+     PTR_big( j ) = l + 1
+     l = l + 1 ; ROW_big( l ) = j
+     IF ( j == 1 ) THEN
+       DO i = 2, n_hub
+         l = l + 1 ; ROW_big( l ) = i
+       END DO
+     ELSE IF ( j < n_hub ) THEN
+       l = l + 1 ; ROW_big( l ) = j + 1
+     END IF
+   END DO
+   PTR_big( n_hub + 1 ) = l + 1
+   CALL AMD_order( n_hub, PTR_big, ROW_big, PERM_big, data, control, inform )
+   IF ( inform%status /= 0 .OR. inform%dense_rows /= 1 .OR.                   &
+        .NOT. valid( n_hub, PERM_big ) .OR. PERM_big( n_hub ) /= 1 ) THEN
+     WRITE( 6, "( ' AMD: hub not treated as dense, status = ', I0,            &
+    &  ', dense rows = ', I0 )" ) inform%status, inform%dense_rows
+     n_fail = n_fail + 1
+   END IF
+
+!  as above, but with dense-row detection switched off
+
+   control%dense_row = - 1.0_rp_
+   CALL AMD_order( n_hub, PTR_big, ROW_big, PERM_big, data, control, inform )
+   IF ( inform%status /= 0 .OR. inform%dense_rows /= 0 .OR.                   &
+        .NOT. valid( n_hub, PERM_big ) ) THEN
+     WRITE( 6, "( ' AMD: dense-row detection not switched off' )" )
+     n_fail = n_fail + 1
+   END IF
+   DEALLOCATE( PTR_big, ROW_big, PERM_big, POS )
+
+!  a full matrix of order n_full, so that every row has degree n_full - 1.
+!  With dense_row = 0, all rows are dense if dense_min < n_full - 1, and
+!  none are otherwise
+
+   ALLOCATE( PTR_big( n_full + 1 ), ROW_big( n_full * ( n_full + 1 ) / 2 ),   &
+             PERM_big( n_full ), POS( n_full ) )
+   l = 0
+   DO j = 1, n_full
+     PTR_big( j ) = l + 1
+     DO i = j, n_full
+       l = l + 1 ; ROW_big( l ) = i
+     END DO
+   END DO
+   PTR_big( n_full + 1 ) = l + 1
+   control%dense_row = 0.0_rp_
+   control%dense_min = n_full - 2
+   CALL AMD_order( n_full, PTR_big, ROW_big, PERM_big, data, control, inform )
+   IF ( inform%status /= 0 .OR. inform%dense_rows /= n_full .OR.              &
+        .NOT. valid( n_full, PERM_big ) ) THEN
+     WRITE( 6, "( ' AMD: full matrix not wholly dense' )" )
+     n_fail = n_fail + 1
+   END IF
+   control%dense_min = n_full - 1
+   CALL AMD_order( n_full, PTR_big, ROW_big, PERM_big, data, control, inform )
+   IF ( inform%status /= 0 .OR. inform%dense_rows /= 0 .OR.                   &
+        .NOT. valid( n_full, PERM_big ) ) THEN
+     WRITE( 6, "( ' AMD: dense_min ignored' )" )
+     n_fail = n_fail + 1
+   END IF
+   DEALLOCATE( PTR_big, ROW_big, PERM_big, POS )
+   IF ( n_fail > 0 ) STOP 1
+   WRITE( 6, "( ' AMD: dense-row tests passed' )" )
    CALL AMD_terminate( data, control, inform )  !  delete internal workspace
+
+   CONTAINS
+
+!  is PERM a permutation of 1, ..., n?
+
+     LOGICAL FUNCTION valid( n, PERM )
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: n
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: PERM( n )
+     LOGICAL :: seen( n )
+     INTEGER ( KIND = ip_ ) :: k
+     seen = .FALSE. ; valid = .FALSE.
+     DO k = 1, n
+       IF ( PERM( k ) < 1 .OR. PERM( k ) > n ) RETURN
+       IF ( seen( PERM( k ) ) ) RETURN
+       seen( PERM( k ) ) = .TRUE.
+     END DO
+     valid = .TRUE.
+     END FUNCTION valid
    END PROGRAM GALAHAD_AMD_EXAMPLE

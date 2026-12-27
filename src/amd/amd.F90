@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-24 AT 14:57 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-27 AT 11:15 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -69,6 +69,13 @@
         PUBLIC :: AMD_initialize, AMD_read_specfile, AMD_order, AMD_main,      &
                   AMD_terminate
 
+!----------------------
+!   P a r a m e t e r s
+!----------------------
+
+        REAL ( KIND = rp_ ), PARAMETER :: zero = 0.0_rp_
+        REAL ( KIND = rp_ ), PARAMETER :: ten = 10.0_rp_
+
 !-------------------------------------------------
 !  D e r i v e d   t y p e   d e f i n i t i o n s
 !-------------------------------------------------
@@ -104,6 +111,15 @@
 
           LOGICAL :: aggressive = .TRUE.
 
+!  rows of the whole matrix (excluding the diagonal) with more than
+!  MAX( dense_min, dense_row * SQRT( n ) ) entries are considered dense;
+!  they are removed before the ordering is computed, and ordered last
+!  (see Amestoy, Davis and Duff, ACM TOMS 30(3), 2004). A negative value
+!  of dense_row means that no row is considered dense
+
+          REAL ( KIND = rp_ ) :: dense_row = ten
+          INTEGER ( KIND = ip_ ) :: dense_min = 16
+
 !  all output lines will be prefixed by %prefix(2:LEN(TRIM(%prefix))-1)
 !   where %prefix contains the required string enclosed in
 !   quotes, e.g. "string" or 'string'
@@ -134,6 +150,10 @@
 !  consider increasing control%expansion)
 
           INTEGER ( KIND = ip_ ) :: compresses = - 1
+
+!  the number of rows considered dense (see control%dense_row)
+
+          INTEGER ( KIND = ip_ ) :: dense_rows = 0
 
         END TYPE AMD_inform_type
 
@@ -191,7 +211,9 @@
 !  error-printout-device                           6
 !  printout-device                                 6
 !  print-level                                     0
+!  minimum-dense-row-degree                        16
 !  workspace-expansion-factor                      1.2
+!  dense-row-multiplier                            10.0
 !  aggressive-absorption                           .TRUE.
 !  output-line-prefix                              ""
 ! END AMD SPECIFICATIONS
@@ -213,8 +235,10 @@
         INTEGER ( KIND = ip_ ), PARAMETER :: error = 1
         INTEGER ( KIND = ip_ ), PARAMETER :: out = error + 1
         INTEGER ( KIND = ip_ ), PARAMETER :: print_level = out + 1
-        INTEGER ( KIND = ip_ ), PARAMETER :: expansion = print_level + 1
-        INTEGER ( KIND = ip_ ), PARAMETER :: aggressive = expansion + 1
+        INTEGER ( KIND = ip_ ), PARAMETER :: dense_min = print_level + 1
+        INTEGER ( KIND = ip_ ), PARAMETER :: expansion = dense_min + 1
+        INTEGER ( KIND = ip_ ), PARAMETER :: dense_row = expansion + 1
+        INTEGER ( KIND = ip_ ), PARAMETER :: aggressive = dense_row + 1
         INTEGER ( KIND = ip_ ), PARAMETER :: prefix = aggressive + 1
         INTEGER ( KIND = ip_ ), PARAMETER :: lspec = prefix
         CHARACTER( LEN = 4 ), PARAMETER :: specname = 'AMD '
@@ -229,10 +253,12 @@
         spec( error )%keyword = 'error-printout-device'
         spec( out )%keyword = 'printout-device'
         spec( print_level )%keyword = 'print-level'
+        spec( dense_min )%keyword = 'minimum-dense-row-degree'
 
 !  Real key-words
 
         spec( expansion )%keyword = 'workspace-expansion-factor'
+        spec( dense_row )%keyword = 'dense-row-multiplier'
 
 !  Logical key-words
 
@@ -263,11 +289,17 @@
         CALL SPECFILE_assign_value( spec( print_level ),                       &
                                     control%print_level,                       &
                                     control%error )
+        CALL SPECFILE_assign_value( spec( dense_min ),                         &
+                                    control%dense_min,                         &
+                                    control%error )
 
 !  Set real values
 
         CALL SPECFILE_assign_value( spec( expansion ),                         &
                                     control%expansion,                         &
+                                    control%error )
+        CALL SPECFILE_assign_value( spec( dense_row ),                         &
+                                    control%dense_row,                         &
                                     control%error )
 
 !  Set logical values
@@ -334,7 +366,10 @@
 
 !  local variables
 
-        INTEGER ( KIND = ip_ ) :: len_whole, pfree, nnz
+        INTEGER ( KIND = ip_ ) :: len_whole, pfree, nnz, nr, i, j, k, p, pstart
+        INTEGER ( KIND = ip_ ) :: pend
+        REAL ( KIND = rp_ ) :: dense_tol
+        INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: MAP, OLD
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: PTR_whole
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: ROW_whole
         INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: LEN, NEXT, HEAD
@@ -364,11 +399,80 @@
         LEN = PTR_whole( 2 : n + 1 ) - PTR_whole( 1 : n )
         pfree = nnz + 1
 
-!  find the AMD permutation
+!  count the dense rows, if any
 
-        CALL AMD_main( control%aggressive, n, PTR_whole, ROW_whole, LEN,       &
-                       len_whole, pfree, NV, NEXT, PERM, HEAD, ELEN, DEGREE,   &
-                       inform%compresses, W )
+        inform%dense_rows = 0
+        IF ( control%dense_row >= zero ) THEN
+          dense_tol = MAX( REAL( control%dense_min, KIND = rp_ ),              &
+                           control%dense_row * SQRT( REAL( n, KIND = rp_ ) ) )
+          inform%dense_rows = COUNT( REAL( LEN, KIND = rp_ ) > dense_tol )
+        END IF
+
+!  no dense rows: find the AMD permutation of the whole matrix
+
+        IF ( inform%dense_rows == 0 ) THEN
+          CALL AMD_main( control%aggressive, n, PTR_whole, ROW_whole, LEN,     &
+                         len_whole, pfree, NV, NEXT, PERM, HEAD, ELEN, DEGREE, &
+                         inform%compresses, W )
+
+!  otherwise remove the dense rows and columns. MAP(i) gives the index of
+!  variable i in the reduced matrix (0 if it is dense), while OLD(j) gives
+!  the variable that is j-th in the reduced matrix for j <= nr, and the
+!  dense variables in OLD(nr+1:n)
+
+        ELSE
+          ALLOCATE( MAP( n ), OLD( n ), STAT = inform%alloc_status )
+          IF ( inform%alloc_status /= 0 ) GO TO 900
+          nr = 0 ; k = n - inform%dense_rows
+          DO i = 1, n
+            IF ( REAL( LEN( i ), KIND = rp_ ) > dense_tol ) THEN
+              MAP( i ) = 0
+              k = k + 1 ; OLD( k ) = i
+            ELSE
+              nr = nr + 1
+              MAP( i ) = nr ; OLD( nr ) = i
+            END IF
+          END DO
+
+!  compress the whole matrix in place, renumbering the remaining entries.
+!  Column j moves to column MAP(j) <= j, and its entries can only move
+!  forward, so nothing is overwritten before it has been read
+
+          p = 1
+          DO j = 1, n
+            pstart = PTR_whole( j ) ; pend = PTR_whole( j + 1 ) - 1
+            IF ( MAP( j ) == 0 ) CYCLE
+            PTR_whole( MAP( j ) ) = p
+            DO k = pstart, pend
+              i = MAP( ROW_whole( k ) )
+              IF ( i > 0 ) THEN
+                ROW_whole( p ) = i ; p = p + 1
+              END IF
+            END DO
+          END DO
+          PTR_whole( nr + 1 ) = p
+          nnz = p - 1
+          LEN( 1 : nr ) = PTR_whole( 2 : nr + 1 ) - PTR_whole( 1 : nr )
+          pfree = nnz + 1
+
+!  find the AMD permutation of the reduced matrix
+
+          inform%compresses = 0
+          IF ( nr > 0 ) CALL AMD_main( control%aggressive, nr, PTR_whole,      &
+                                       ROW_whole, LEN, len_whole, pfree, NV,   &
+                                       NEXT, PERM, HEAD, ELEN, DEGREE,         &
+                                       inform%compresses, W )
+
+!  map the pivot sequence back to the original variables, and append the
+!  dense variables
+
+          DO j = 1, nr
+            PERM( j ) = OLD( PERM( j ) )
+          END DO
+          PERM( nr + 1 : n ) = OLD( nr + 1 : n )
+          DEALLOCATE( MAP, OLD, STAT = inform%alloc_status )
+          IF ( inform%alloc_status /= 0 ) GO TO 910
+        END IF
 
 !  deallocate all workspace
 
