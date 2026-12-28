@@ -1,7 +1,7 @@
 //* \file galahad_nodend.h */
 
 /*
- * THIS VERSION: GALAHAD 5.2 - 2025-03-23 AT 13:50 GMT
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:06 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_NODEND C INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -122,6 +122,7 @@ struct nodend_control_type {
     ipc_ metis5_pfactor;
     ipc_ metis5_nseps;
     ipc_ metis5_ufactor;
+    ipc_ metis5_mmdswitch;
     ipc_ metis5_niparts;
     ipc_ metis5_ondisk;
     ipc_ metis5_dropedges;

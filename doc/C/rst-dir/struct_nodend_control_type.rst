@@ -47,6 +47,7 @@ nodend_control_type structure
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_pfactor<doxid-structnodend__control__type_metis5_pfactor>`;
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_nseps<doxid-structnodend__control__type_metis5_nseps>`;
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_ufactor<doxid-structnodend__control__type_metis5_ufactor>`;
+       :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_mmdswitch<doxid-structnodend__control__type_metis5_mmdswitch>`;
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_niparts<doxid-structnodend__control__type_metis5_niparts>`;
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_ondisk<doxid-structnodend__control__type_metis5_ondisk>`;
        :ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`metis5_dropedges<doxid-structnodend__control__type_metis5_dropedges>`;
@@ -392,6 +393,16 @@ the number of different separators that the algorithm will compute at each level
 	:ref:`ipc_<doxid-galahad__ipc_8h_>` metis5_ufactor
 
 the maximum allowed load imbalance (1 +metis5_ufactor)/1000 among the partitions.
+
+.. index:: pair: variable; metis5_mmdswitch 
+.. _doxid-structnodend__control__type_metis5_mmdswitch:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`ipc_<doxid-galahad__ipc_8h_>` metis5_mmdswitch
+
+nested dissection orders subgraphs with at most metis5_mmdswitch vertices by multiple minimum degree rather than dissecting them further. This is a GALAHAD extension of MeTiS 5.1 and 5.2 (the MeTiS value is 120); values smaller than 1 give this default.
 
 .. index:: pair: variable; metis5_dropedges 
 .. _doxid-structnodend__control__type_metis5_dropedges:

@@ -151,6 +151,7 @@ typedef struct ctrl_t {
   idx_t contig;                 /* Indicates if contigous partitions are required */
   idx_t nseps;			/* The number of separators to be found during multiple bisections */
   idx_t ufactor;                /* The user-supplied load imbalance factor */
+  idx_t mmdswitch;              /* GALAHAD: subgraph size for switch to MMD */
   idx_t compress;               /* If the graph will be compressed prior to ordering */
   idx_t ccorder;                /* If connected components will be ordered separately */
   idx_t seed;                   /* The seed for the random number generator */

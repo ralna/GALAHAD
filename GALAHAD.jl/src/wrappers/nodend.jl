@@ -33,6 +33,7 @@ struct nodend_control_type{INT}
   metis5_pfactor::INT
   metis5_nseps::INT
   metis5_ufactor::INT
+  metis5_mmdswitch::INT
   metis5_niparts::INT
   metis5_ondisk::INT
   metis5_dropedges::INT

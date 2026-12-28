@@ -326,6 +326,7 @@ struct nodend_control_type {
     int32_t metis5_pfactor;
     int32_t metis5_nseps;
     int32_t metis5_ufactor;
+    int32_t metis5_mmdswitch;
     int32_t metis5_niparts;
     int32_t metis5_ondisk;
     int32_t metis5_dropedges;
@@ -366,6 +367,7 @@ struct nodend_control_type_64 {
     int64_t metis5_pfactor;
     int64_t metis5_nseps;
     int64_t metis5_ufactor;
+    int64_t metis5_mmdswitch;
     int64_t metis5_niparts;
     int64_t metis5_ondisk;
     int64_t metis5_dropedges;

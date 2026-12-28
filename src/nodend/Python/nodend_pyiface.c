@@ -1,7 +1,7 @@
 //* \file nodend_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.2 - 2025-04-05 AT 16:00 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:06 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_NODEND PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -235,6 +235,12 @@ bool nodend_update_control(struct nodend_control_type *control,
                 return false;
             continue;
         }
+        if(strcmp(key_name, "metis5_mmdswitch") == 0){
+            if(!parse_int_option(value, "metis5_mmdswitch",
+                                  &control->metis5_mmdswitch))
+                return false;
+            continue;
+        }
         if(strcmp(key_name, "metis5_niparts") == 0){
             if(!parse_int_option(value, "metis5_niparts",
                                   &control->metis5_niparts))
@@ -344,6 +350,8 @@ PyObject* nodend_make_options_dict(const struct nodend_control_type *control){
                          PyLong_FromLong(control->metis5_nseps));
     GALAHAD_DICT_SET_NEW(py_options, "metis5_ufactor",
                          PyLong_FromLong(control->metis5_ufactor));
+    GALAHAD_DICT_SET_NEW(py_options, "metis5_mmdswitch",
+                         PyLong_FromLong(control->metis5_mmdswitch));
     GALAHAD_DICT_SET_NEW(py_options, "metis5_niparts",
                          PyLong_FromLong(control->metis5_niparts));
     GALAHAD_DICT_SET_NEW(py_options, "metis5_ondisk",

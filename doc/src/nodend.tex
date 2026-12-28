@@ -439,6 +439,15 @@ among the partitions.
 The default is {\tt metis5\_ufactor = 200}, and any negative value will be
 replaced by this default.
 
+\itt{metis5\_mmdswitch} is a scalar variable of type \integer, that specifies
+that nested dissection will order subgraphs with at most
+{\tt metis5\_mmdswitch} vertices by the multiple minimum degree method
+rather than by dissecting them further. Larger values usually reduce the
+time taken to compute the ordering, but may increase the fill-in.
+This is a GALAHAD extension of MeTiS 5.1 and 5.2.
+The default is {\tt metis5\_mmdswitch = 120}, the value built into MeTiS,
+and any value smaller than 1 will be replaced by this default.
+
 \itt{metis5\_dropedges} is a scalar variable of type \integer, that specifies
 whether edges will be dropped ({\tt 0} = no, {\tt 1} = yes) by MeTiS 5.2.
 The default is {\tt metis5\_dropedges = 0}, and any invalid value will be
@@ -848,6 +857,7 @@ that each affects are given in Table~\ref{specfile}.
 {\tt metis5-pfactor} & {\tt \%metis5\_pfactor} & {\tt integer} \\
 {\tt metis5-nseps} & {\tt \%metis5\_nseps} & {\tt integer} \\
 {\tt metis5-ufactor} & {\tt \%metis5\_ufactor} & {\tt integer} \\
+{\tt metis5-mmdswitch} & {\tt \%metis5\_mmdswitch} & {\tt integer} \\
 {\tt metis5-dropedges} & {\tt \%metis5\_dropedges} & {\tt integer} \\
 {\tt metis5-no2hop} & {\tt \%metis5\_no2hop} & {\tt integer} \\
 {\tt metis5-twohop} & {\tt \%metis5\_twohop} & {\tt integer} \\

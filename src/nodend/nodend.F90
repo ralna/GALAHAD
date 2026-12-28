@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 13:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:04 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 #undef METIS_DBG_INFO
@@ -82,6 +83,12 @@
      INTEGER, PARAMETER :: METIS51_OPTION_UFACTOR = 17
      INTEGER, PARAMETER :: METIS51_OPTION_NUMBERING = 18
 
+!  GALAHAD addition to MeTiS 5.1 and 5.2: the last option address holds the
+!  size of subgraph below which nested dissection switches to multiple
+!  minimum degree
+
+     INTEGER, PARAMETER :: METIS5_OPTION_MMDSWITCH = 40
+
 !  MeTiS 5.2 (non-command-line) option addresses
 
      INTEGER, PARAMETER :: METIS52_OPTION_PTYPE = 1
@@ -135,6 +142,7 @@
      INTEGER, PARAMETER :: metis5_pfactor_default = 0
      INTEGER, PARAMETER :: metis5_nseps_default = 1
      INTEGER, PARAMETER :: metis5_ufactor_default = 200
+     INTEGER, PARAMETER :: metis5_mmdswitch_default = 120
      INTEGER, PARAMETER :: metis5_niparts_default = -1
      INTEGER, PARAMETER :: metis5_ondisk_default = 0
      INTEGER, PARAMETER :: metis5_dropedges_default = 0
@@ -349,6 +357,12 @@
 
        INTEGER ( KIND = ip_ ) :: metis5_ufactor = metis5_ufactor_default
 
+!  nested dissection orders subgraphs with at most metis5_mmdswitch
+!  vertices by multiple minimum degree rather than dissecting them further
+!  (a GALAHAD extension of MeTiS 5; values smaller than 1 give the default):
+
+       INTEGER ( KIND = ip_ ) :: metis5_mmdswitch = metis5_mmdswitch_default
+
 !  --------------------------------------------------------
 !  additional MeTiS 5.2 default options (with alternatives)
 !  --------------------------------------------------------
@@ -548,6 +562,7 @@
 !  metis5-pfactor                                    0  
 !  metis5-nseps                                      1
 !  metis5-ufactor                                    200
+!  metis5-mmdswitch                                  120
 !  metis5-dropedges                                  0
 !  metis5-no2hop                                     0
 !  metis5-twohop                                     -1
@@ -596,7 +611,10 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_pfactor = metis5_ccorder + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_nseps = metis5_pfactor + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_ufactor = metis5_nseps + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: metis5_dropedges = metis5_ufactor + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: metis5_mmdswitch                    &
+                                             = metis5_ufactor + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: metis5_dropedges                    &
+                                             = metis5_mmdswitch + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_no2hop = metis5_dropedges + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_twohop = metis5_no2hop + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: metis5_fast = metis5_twohop + 1
@@ -640,6 +658,7 @@
       spec( metis5_pfactor )%keyword = 'metis5-pfactor'
       spec( metis5_nseps )%keyword = 'metis5-nseps'
       spec( metis5_ufactor )%keyword = 'metis5-ufactor'
+      spec( metis5_mmdswitch )%keyword = 'metis5-mmdswitch'
       spec( metis5_dropedges )%keyword = 'metis5-dropedges'
       spec( metis5_no2hop )%keyword = 'metis5-no2hop'
       spec( metis5_twohop )%keyword = 'metis5-twohop'
@@ -749,6 +768,9 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( metis5_ufactor ),                      &
                                   control%metis5_ufactor,                      &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( metis5_mmdswitch ),                    &
+                                  control%metis5_mmdswitch,                    &
                                   control%error )
       CALL SPECFILE_assign_value( spec( metis5_dropedges ),                    &
                                   control%metis5_dropedges,                    &
@@ -1429,6 +1451,11 @@
         ELSE
           options( METIS51_OPTION_UFACTOR ) = metis5_ufactor_default
         END IF
+        IF ( control%metis5_mmdswitch > 0 ) THEN
+          options( METIS5_OPTION_MMDSWITCH ) = control%metis5_mmdswitch
+        ELSE
+          options( METIS5_OPTION_MMDSWITCH ) = metis5_mmdswitch_default
+        END IF
         options( METIS51_OPTION_NUMBERING ) = 1  ! no choice
 
 !  call MeTiS 5.1 to get ordering via C MeTiS 4 to 5.1 adapter
@@ -1543,6 +1570,11 @@
           options( METIS52_OPTION_UFACTOR ) = control%metis5_ufactor
         ELSE
           options( METIS52_OPTION_UFACTOR ) = metis5_ufactor_default
+        END IF
+        IF ( control%metis5_mmdswitch > 0 ) THEN
+          options( METIS5_OPTION_MMDSWITCH ) = control%metis5_mmdswitch
+        ELSE
+          options( METIS5_OPTION_MMDSWITCH ) = metis5_mmdswitch_default
         END IF
         options( METIS52_OPTION_NUMBERING ) = 1  ! no choice
         IF ( control%metis5_dropedges == 0 .OR.                                &

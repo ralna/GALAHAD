@@ -245,6 +245,11 @@ typedef enum {
   METIS_OPTION_UBVEC
 } moptions_et;
 
+/* GALAHAD addition: the size of subgraph below which nested dissection
+   switches to multiple minimum degree (MMDSWITCH by default). It uses
+   the last entry of options[], which METIS itself does not use */
+#define METIS_OPTION_MMDSWITCH  (METIS_NOPTIONS-1)
+
 
 /*! Partitioning Schemes */
 typedef enum {

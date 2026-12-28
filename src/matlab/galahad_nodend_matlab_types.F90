@@ -1,6 +1,7 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.2 - 2025-03-25 AT 16:00 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:06 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 !-*-*-  G A L A H A D _ N O D E N D _ M A T L A B _ T Y P E S   M O D U L E  -*-
 
@@ -181,6 +182,9 @@
         CASE( 'metis5_ufactor' )
           CALL MATLAB_get_value( ps, 'metis5_ufactor',                         &
                                  pc, NODEND_control%metis5_ufactor )
+        CASE( 'metis5_mmdswitch' )
+          CALL MATLAB_get_value( ps, 'metis5_mmdswitch',                       &
+                                 pc, NODEND_control%metis5_mmdswitch )
         CASE( 'metis5_niparts' )
           CALL MATLAB_get_value( ps, 'metis5_niparts',                         &
                                  pc, NODEND_control%metis5_niparts )
@@ -230,7 +234,7 @@
       mwPointer :: mxCreateStructMatrix
       mwPointer :: pointer
 
-      INTEGER * 4, PARAMETER :: ninform = 36
+      INTEGER * 4, PARAMETER :: ninform = 37
       CHARACTER ( LEN = 31 ), PARAMETER :: finform( ninform ) = (/             &
          'version                        ', 'error                          ', &
          'out                            ', 'print_level                    ', &
@@ -247,9 +251,10 @@
          'metis5_minconn                 ', 'metis5_contig                  ', &
          'metis5_compress                ', 'metis5_ccorder                 ', &
          'metis5_pfactor                 ', 'metis5_nseps                   ', &
-         'metis5_ufactor                 ', 'metis5_niparts                 ', &
-         'metis5_ondisk                  ', 'metis5_dropedges               ', &
-         'metis5_twohop                  ', 'metis5_fast                    ' /)
+         'metis5_ufactor                 ', 'metis5_mmdswitch               ', &
+         'metis5_niparts                 ', 'metis5_ondisk                  ', &
+         'metis5_dropedges               ', 'metis5_twohop                  ', &
+         'metis5_fast                    ' /)
                    
 !  create the structure
 
@@ -325,6 +330,8 @@
                                   NODEND_control%metis5_nseps )
       CALL MATLAB_fill_component( pointer, 'metis5_ufactor',                   &
                                   NODEND_control%metis5_ufactor )
+      CALL MATLAB_fill_component( pointer, 'metis5_mmdswitch',                 &
+                                  NODEND_control%metis5_mmdswitch )
       CALL MATLAB_fill_component( pointer, 'metis5_niparts',                   &
                                   NODEND_control%metis5_niparts )
       CALL MATLAB_fill_component( pointer, 'metis5_ondisk',                    &

@@ -207,13 +207,13 @@ void MlevelNestedDissection(ctrl_t *ctrl, graph_t *graph, idx_t *order,
 
   /* Recurse on lgraph first, as its lastvtx depends on rgraph->nvtxs, which
      will not be defined upon return from MlevelNestedDissection. */
-  if (lgraph->nvtxs > MMDSWITCH && lgraph->nedges > 0)
+  if (lgraph->nvtxs > ctrl->mmdswitch && lgraph->nedges > 0)
     MlevelNestedDissection(ctrl, lgraph, order, lastvtx-rgraph->nvtxs);
   else {
     MMDOrder(ctrl, lgraph, order, lastvtx-rgraph->nvtxs);
     FreeGraph(&lgraph);
   }
-  if (rgraph->nvtxs > MMDSWITCH && rgraph->nedges > 0)
+  if (rgraph->nvtxs > ctrl->mmdswitch && rgraph->nedges > 0)
     MlevelNestedDissection(ctrl, rgraph, order, lastvtx);
   else {
     MMDOrder(ctrl, rgraph, order, lastvtx);
@@ -276,7 +276,7 @@ void MlevelNestedDissectionCC(ctrl_t *ctrl, graph_t *graph, idx_t *order,
        inside MlevelNestedDissectionCC, and as such it will be undefined. */
     snvtxs = sgraphs[i]->nvtxs;
 
-    if (sgraphs[i]->nvtxs > MMDSWITCH && sgraphs[i]->nedges > 0) {
+    if (sgraphs[i]->nvtxs > ctrl->mmdswitch && sgraphs[i]->nedges > 0) {
       MlevelNestedDissectionCC(ctrl, sgraphs[i], order, lastvtx-rnvtxs);
     }
     else {
