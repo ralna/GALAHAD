@@ -1,0 +1,8 @@
+# Tools that build the documentation site (.github/workflows/docs.yml).
+mkdocs==1.6.1
+mkdocs-material==9.8.3
+pymdown-extensions==14.0
+sphinx==9.1.1
+numpydoc==1.11.0
+pydata-sphinx-theme==0.25.0
+sphinx-math-dollar==1.3
