@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-10 AT 22:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 10:12 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_QPA_EXAMPLE
    USE GALAHAD_KINDS_precision
@@ -865,6 +866,9 @@
      WRITE( 6, "( /, ' -- l_1 penalty problems and larger problems --' )" )
      CALL case_l1_and_large( )
      CALL case_l1_equalities( )
+
+     WRITE( 6, "( /, ' -- failed updates of the Schur complement --' )" )
+     CALL case_failed_schur_update( )
 
      WRITE( 6, "( /, '  ', I0, ' checks passed, ', I0, ' failed' )" )         &
        npass, nfail
@@ -1843,6 +1847,41 @@
    CALL report( nbad == 0,                                                     &
                'larger problems (n = 300, m = 175..250): 4 problems' )
    END SUBROUTINE case_l1_and_large
+
+!  =========================================================================
+!  larger problems on which, in single precision, an update of the Schur
+!  complement once failed when a constraint was added to the working set.
+!  The record of the working set was then left inconsistent, so that every
+!  later factorization was of a singular matrix, and QPA repeated the same
+!  failure until it reached its iteration limit. The last problem, solved
+!  with a large pivot tolerance, also once ended in a STOP when the Schur
+!  complement of the reference matrix was formed
+!  =========================================================================
+
+   SUBROUTINE case_failed_schur_update( )
+   TYPE ( qp_type ) :: qp
+   TYPE ( QPA_control_type ) :: control
+   TYPE ( result_type ) :: res
+   INTEGER ( KIND = ip_ ) :: trial
+   INTEGER ( KIND = i8_ ), DIMENSION( 3 ), PARAMETER :: seeds =               &
+     (/ 79365_i8_, 261527_i8_, - 6340995906382703248_i8_ /)
+   INTEGER ( KIND = ip_ ), DIMENSION( 3 ), PARAMETER :: ms =                   &
+     (/ 175_ip_, 200_ip_, 250_ip_ /)
+   CHARACTER ( LEN = 60 ) :: lab
+   CALL set_controls( control )
+   DO trial = 1, 3
+     seed = seeds( trial )
+     CALL planted( qp, 300_ip_, ms( trial ), 0.2_rp_, 0.05_rp_, 3_ip_, one )
+     CALL solve( qp, control, res )
+     WRITE( lab, "( 'seeded larger problem ', I0 )" ) trial
+     CALL check( qp, res, TRIM( lab ) )
+   END DO
+   control%SLS_control%relative_pivot_tolerance = 0.1_rp_
+   seed = seeds( 3 )
+   CALL planted( qp, 300_ip_, ms( 3 ), 0.2_rp_, 0.05_rp_, 3_ip_, one )
+   CALL solve( qp, control, res )
+   CALL check( qp, res, 'seeded larger problem 3, pivot tolerance 0.1' )
+   END SUBROUTINE case_failed_schur_update
 
 !  in the l_1 problems, a violated equality constraint is penalized like any
 !  other: q(x) = 1 + 2 x_2 + 1/2 x^T H x with H = ( 1 0 0 ; 0 2 1 ; 0 1 3 ),
