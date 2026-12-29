@@ -136,6 +136,13 @@ the ordering method to use in the analyse phase. Possible values are:
 
 The default is ordering = 1.
 
+An AMD ordering is usually much cheaper to compute than a METIS one,
+and is often the faster choice when a single factorization of a
+positive-definite or mildly indefinite matrix follows the analysis.
+METIS orderings usually give sparser factors, and are preferable when
+the analysis is reused for several factorizations, for example of
+H + lambda I for a number of values of lambda.
+
 .. index:: pair: variable; nemin
 .. _doxid-structslblt__control__type_nemin:
 
