@@ -71,6 +71,14 @@ functions
 
                an approximate minimum degree (AMD) ordering is used.
 
+             An AMD ordering is usually much cheaper to compute than a
+             METIS one, and is often the faster choice when a single
+             factorization of a positive-definite or mildly indefinite
+             matrix follows the analysis. METIS orderings usually give
+             sparser factors, and are preferable when the analysis is
+             reused for several factorizations, for example of
+             H + lambda I for a number of values of lambda.
+
           nemin : int
              the supernode amalgamation threshold. Two neighbours in the
              elimination tree are merged if they both involve fewer than

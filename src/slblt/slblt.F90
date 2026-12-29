@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 14:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 09:49 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -214,6 +214,10 @@
 !   1 METIS ordering with default settings is used.
 !   2 Matching with METIS on compressed matrix.
 !   3 Approximate minimum degree (AMD) ordering is used.
+!  AMD is usually much cheaper to compute than METIS, and often the faster
+!  choice when a single factorization of a positive-definite or mildly
+!  indefinite matrix follows; METIS usually gives sparser factors, and is
+!  preferable when the analysis is reused for several factorizations
 
       INTEGER( ip_ ) :: ordering = 1
 

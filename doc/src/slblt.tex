@@ -391,6 +391,12 @@ be used in {\tt \packagename\_factor} (see \%scaling below).
 {\tt \libraryname\_AMD}.
 \end{description}
 The default is {\tt ordering = 1}.
+An AMD ordering is usually much cheaper to compute than a MeTiS one, and
+is often the faster choice when a single factorization of a
+positive-definite or mildly indefinite matrix follows the analysis.
+MeTiS orderings usually give sparser factors, and are preferable when the
+analysis is reused for several factorizations, for example of
+$H + \lambda I$ for a number of values of $\lambda$.
 
 \itt{nemin}
 is a scalar variable of type \integer, that gives the
