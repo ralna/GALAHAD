@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-26 AT 14:19 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 12:00 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -30,7 +30,7 @@
 
 !  data for the edge-case tests (see SLBLT_edge_tests below)
 
-   REAL( rp_ ), PARAMETER :: zero = 0.0_rp_, one = 1.0_rp_
+   REAL( rp_ ), PARAMETER :: zero = 0.0_rp_, one = 1.0_rp_, half = 0.5_rp_
    REAL( rp_ ), PARAMETER :: eps = EPSILON( one )
    REAL( rp_ ), PARAMETER :: tol = 1000.0_rp_ * eps       ! backward-error tol
    REAL( rp_ ), PARAMETER :: loose = 100.0_rp_ * SQRT( eps )
@@ -247,6 +247,7 @@
      CALL case_failed_pivot_method( )
      CALL case_threshold_u( )
      CALL case_tpp_emergency_4x4( )
+     CALL case_tpp_cyclic_search( )
      CALL case_small( )
      CALL case_small_nonpositive( )
      CALL case_blocking_and_threads( )
@@ -2033,6 +2034,77 @@
      CALL SLBLT_free( akeep, fkeep, flag )
    END DO
    END SUBROUTINE case_tpp_emergency_4x4
+
+!  threshold partial pivoting on a front in which many candidate pivots fail
+!  until others have been eliminated: the KKT matrix
+!
+!      [ 0   B   ]
+!  K = [ B^T delta I ],  B( i, 2i-1 ) = 1, B( i, 2i ) = - 1, B( i, 2i+1 ) = 1/2,
+!
+!  with m constraints first, 2m variables and delta = 1e-4, ordered as given
+!  and factorized as one front (nemin = 3m). The constraint columns have zero
+!  diagonals and the variable columns fail the 1x1 test, so pivots are 2x2
+!  ones found only after many failures. The candidates are searched
+!  cyclically; restarting the search after each pivot made such fronts cost
+!  quadratically more in the number of failing columns
+
+   SUBROUTINE case_tpp_cyclic_search( )
+   INTEGER( ip_ ), PARAMETER :: m = 100, nv = 2 * m, n = m + nv
+   INTEGER( ip_ ), PARAMETER :: pms( 2 ) = (/ 1, 3 /)
+   REAL( rp_ ), PARAMETER :: delta = 0.0001_rp_
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ) :: ptr( n + 1 )
+   INTEGER( ip_ ) :: row( 4 * m + nv ), order( n ), i, k, ne
+   REAL( rp_ ) :: val( 4 * m + nv )
+   CHARACTER( LEN = 60 ) :: lab
+
+!  the lower triangle, by columns: constraint i has an explicit zero diagonal
+!  and couples variables 2i-1, 2i and 2i+1 (the last only if it exists), then
+!  the diagonal of delta I
+
+   ne = 0
+   DO i = 1, m
+     ptr( i ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     row( ne ) = i
+     val( ne ) = zero
+     DO k = 2 * i - 1, MIN( 2 * i + 1, nv )
+       ne = ne + 1
+       row( ne ) = m + k
+       IF ( k == 2 * i - 1 ) THEN
+         val( ne ) = one
+       ELSE IF ( k == 2 * i ) THEN
+         val( ne ) = - one
+       ELSE
+         val( ne ) = half
+       END IF
+     END DO
+   END DO
+   DO k = 1, nv
+     ptr( m + k ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     row( ne ) = m + k
+     val( ne ) = delta
+   END DO
+   ptr( n + 1 ) = INT( ne + 1, i8_ )
+   order = (/ ( i, i = 1, n ) /)
+
+   CALL quiet( control )
+   control%ordering = 0
+   control%nemin = n
+   control%scaling = 0
+   control%relative_pivot_tolerance = 0.01_rp_
+   DO k = 1, 2
+     control%pivot_method = pms( k )
+     WRITE( lab, "( 'TPP cyclic search, pivot_method = ', I0 )" ) pms( k )
+     CALL full_solve( TRIM( lab ), n, ptr( : n + 1 ), row( : ne ),             &
+                      val( : ne ), control, .FALSE., .TRUE., order = order,    &
+                      inform_out = inform )
+     CALL report( inform%num_neg == m .AND. inform%matrix_rank == n,           &
+                  TRIM( lab ) // ', inertia' )
+   END DO
+   END SUBROUTINE case_tpp_cyclic_search
 
    SUBROUTINE case_small( )
    TYPE( SLBLT_akeep_type ) :: akeep

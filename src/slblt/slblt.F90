@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 09:49 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 12:00 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -7253,7 +7253,8 @@
 
 !  Local variables
 
-      INTEGER( ip_ ) :: p, t
+      INTEGER( ip_ ) :: p, t, pnext, ntested
+      LOGICAL :: found
       REAL( rp_ ) :: maxt, maxp
 
 !  external procedures
@@ -7264,6 +7265,7 @@
 
       nelim = 0
       flag = 0
+      pnext = 1
       DO WHILE ( nelim < n )
 
 !  need to check if col nelim is zero now or it gets missed
@@ -7284,9 +7286,17 @@
           CYCLE
         END IF
 
-!  p is the index of current candidate pivot [starts at col 2]
+!  p is the index of current candidate pivot. The candidates nelim+1:n-1 are
+!  searched cyclically, starting from the column at which the last pivot was
+!  found, until a pivot is found or every candidate has failed once. Starting
+!  again from nelim+1 after each pivot would test the same failing columns
+!  over and over, at a cost quadratic in their number
 
-        DO p = nelim + 1, n - 1
+        found = .FALSE.
+        ntested = 0
+        p = MAX( pnext, nelim + 1 )
+        IF ( p > n - 1 ) p = nelim + 1
+        DO WHILE ( ntested < n - nelim - 1 )
 
 !  check if column p is effectively zero
 
@@ -7303,6 +7313,8 @@
             d( 2 * nelim + 1 ) = zero
             d( 2 * nelim + 2 ) = zero
             nelim = nelim + 1
+            found = .TRUE.
+            pnext = p
             EXIT
           END IF
 
@@ -7329,6 +7341,8 @@
                           a( nelim + 3, nelim + 1 ), lda, ld( nelim + 3, 1 ),  &
                           ldld, one, a( nelim + 3, nelim + 3 ), lda )
             nelim = nelim + 2
+            found = .TRUE.
+            pnext = p
             EXIT
           END IF
 
@@ -7349,14 +7363,22 @@
                           a( nelim + 2, nelim + 1 ), lda, ld( nelim + 2, 1 ),  &
                           ldld, one, a( nelim + 2, nelim + 2 ), lda )
             nelim = nelim + 1
+            found = .TRUE.
+            pnext = p
             EXIT
           END IF
+
+!  move on to the next candidate, wrapping round to the first
+
+          ntested = ntested + 1
+          p = p + 1
+          IF ( p > n - 1 ) p = nelim + 1
         END DO
 
 !  the pivot search failed. Try a 1x1 pivot on p=nelim as the last resort
-!  (recall, we started at p=nelim+1)
+!  (recall, the candidates were nelim+1:n-1)
 
-        IF ( p >= n ) THEN
+        IF ( .NOT. found ) THEN
           p = nelim
           maxp = find_rc_abs_max_exclude( p, nelim, m, a, lda, -1_ip_ )
           IF ( ABS( a( p + 1, p + 1 ) ) >= u * maxp ) THEN
