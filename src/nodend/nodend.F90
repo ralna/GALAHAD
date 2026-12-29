@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:04 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 08:11 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -29,7 +29,6 @@
      USE GALAHAD_SYMBOLS
      USE GALAHAD_SPECFILE_precision
      USE GALAHAD_SMT_precision
-     USE GALAHAD_SORT_precision
 
      IMPLICIT NONE
 
@@ -1152,8 +1151,8 @@
 
 !  local variables
 
-      INTEGER ( KIND = ip_ ) :: i, status
-      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_ptr, IW
+      INTEGER ( KIND = ip_ ) :: i, j, k, l, nz, k_start
+      INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: A_ptr, IW, IND
       CHARACTER ( LEN = LEN( TRIM( control%prefix ) ) - 2 ) :: prefix
       IF ( LEN( TRIM( control%prefix ) ) > 2 )                                 &
         prefix = control%prefix( 2 : LEN( TRIM( control%prefix ) ) - 1 )
@@ -1176,31 +1175,80 @@
 
 !  allocate further workspace for the full matrix
 
-      ALLOCATE( A_ptr( n + 1 ), IW( n + 1 ), STAT = inform%alloc_status )
+      ALLOCATE( A_ptr( n + 1 ), IW( n + 1 ), IND( ne ),                        &
+                STAT = inform%alloc_status )
       IF ( inform%alloc_status /= 0 ) THEN
-        WRITE( control%error, "( A, ' allocation error ', I0, ' for IW' )" )   &
+        WRITE( control%error, "( A, ' allocation error ', I0, ' for IND' )" )  &
           prefix, inform%alloc_status
-        inform%status = GALAHAD_error_allocate ; inform%bad_alloc = 'IW'
+        inform%status = GALAHAD_error_allocate ; inform%bad_alloc = 'IND'
         RETURN
       END IF
 
-!  reorder the full matrix to column order
+!  build the adjacency graph, that is the row indices IND of the full matrix
+!  stored by columns, in a single counting pass (rather than sorting the
+!  co-ordinates in place, which is much slower for large graphs). Entries
+!  that are out of range, or on the diagonal, are ignored. First count the
+!  entries in each column
 
-      CALL SORT_reorder_by_cols( n, n, ne, A_row, A_col, ne, A_ptr, n + 1,     &
-                                 IW, n + 1, control%error, control%out, status )
-      IF ( status > 0 ) THEN
-        WRITE( control%error, "( A, ' sort error = ', I0 )" ) prefix, status
+      IW( : n + 1 ) = 0
+      DO k = 1, ne
+        i = A_row( k ) ; j = A_col( k )
+        IF ( i < 1 .OR. i > n .OR. j < 1 .OR. j > n .OR. i == j ) CYCLE
+        IW( j ) = IW( j ) + 1
+      END DO
+
+!  set A_ptr(j) to point to the start of column j, and IW(j) to the next
+!  free position in column j
+
+      A_ptr( 1 ) = 1
+      DO j = 1, n
+        A_ptr( j + 1 ) = A_ptr( j ) + IW( j )
+        IW( j ) = A_ptr( j )
+      END DO
+
+!  if all the entries are out of range or on the diagonal, exit
+
+      IF ( A_ptr( n + 1 ) == 1 ) THEN
+        WRITE( control%error, "( A, ' no off-diagonal entries are in range' )")&
+          prefix
         inform%status = GALAHAD_error_sort
-      ELSE
+        GO TO 900
+      END IF
+
+!  scatter the row indices into their columns
+
+      DO k = 1, ne
+        i = A_row( k ) ; j = A_col( k )
+        IF ( i < 1 .OR. i > n .OR. j < 1 .OR. j > n .OR. i == j ) CYCLE
+        IND( IW( j ) ) = i
+        IW( j ) = IW( j ) + 1
+      END DO
+
+!  remove any duplicate entries, compressing the columns in place; IW(i) = j
+!  records that row i has already occurred in column j
+
+      IW( : n ) = 0
+      nz = 0
+      DO j = 1, n
+        k_start = A_ptr( j ) ; A_ptr( j ) = nz + 1
+        DO l = k_start, A_ptr( j + 1 ) - 1
+          i = IND( l )
+          IF ( IW( i ) /= j ) THEN
+            IW( i ) = j
+            nz = nz + 1 ; IND( nz ) = i
+          END IF
+        END DO
+      END DO
+      A_ptr( n + 1 ) = nz + 1
 
 !  call the nodend ordering packages
 
-        CALL NODEND_order_adjacency( n, A_ptr, A_row, PERM, control, inform )
-      END IF
+      CALL NODEND_order_adjacency( n, A_ptr, IND, PERM, control, inform )
 
 !  deallocate workspace arrays
 
-      DEALLOCATE( A_ptr, IW, STAT = inform%alloc_status )
+  900 CONTINUE
+      DEALLOCATE( A_ptr, IW, IND, STAT = inform%alloc_status )
       IF ( inform%alloc_status /= 0 ) THEN
         WRITE( control%error, "( A, ' deallocation error ', I0, ' for A_*' )") &
           prefix, inform%alloc_status

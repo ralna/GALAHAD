@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-20 AT 16:58 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 10:12 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -9938,6 +9938,7 @@ main: DO
 !            = 4    ls less than the number of entries in S (the
 !                   number required is in nes);
 !            = 5    allocation error
+!            = 6    the diagonals of K are not in order
 !  nes is the actual number of entries in S
 !  COL_count is the number of entries in each column of A
 !  ROW_count is the number of entries in each row in A and, later,
@@ -10003,16 +10004,18 @@ main: DO
         RETURN
       END IF
 
-!  Ensure that the diagonals of K are ordered correctly
+!  Ensure that the diagonals of K are ordered correctly. If not, the
+!  Schur complement cannot be formed, and the caller should use the
+!  augmented system instead
 
       DO i = 1, n_free
-        IF ( D_row( i ) /= i ) THEN
-          write(6,"( ' diagonals unordered ', 2I6 )") D_row( i ), i
-          stop
-        END IF
-        IF ( D_col( i ) /= i ) THEN
-          write(6,"( ' diagonals unordered ', 2I6 )") D_col( i ), i
-          stop
+        IF ( D_row( i ) /= i .OR. D_col( i ) /= i ) THEN
+          ierr = 6
+          IF ( control%out > 0 .AND. control_print_level >= 1 )                &
+            WRITE( control%out, "( A, ' diagonal ', I0, ' of K is in',         &
+           &  ' position (', I0, ',', I0, ')' )" ) prefix, i, D_row( i ),      &
+              D_col( i )
+          RETURN
         END IF
       END DO
 
@@ -11727,7 +11730,7 @@ main: DO
                           S_ne, S_val, S_row, S_col, S_colptr,                 &
                           ierr, factor, max_col, prefix,                       &
                           print_level, control, inform )
-          IF ( ierr == 5 ) THEN
+          IF ( ierr == 5 .OR. ierr == 6 ) THEN
             IF ( printi ) WRITE( control%out, 2210 ) prefix
             factor = 2
           END IF
@@ -12308,7 +12311,7 @@ main: DO
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: i, ii, j, jj, ll, lll, nbd
+      INTEGER ( KIND = ip_ ) :: i, ii, j, jj, ll, lll, nbd, i_ref, j_ref
       LOGICAL :: on_up, x_r0, y0, x_f0, z0
       CHARACTER ( LEN = 2 ) :: uplow
 
@@ -12464,6 +12467,7 @@ main: DO
         IF ( printm ) WRITE( out, "( ' previously deleted reference ', I5,     &
        &                     ' to be reintroduced. In SC as ', I5 )" ) j, ll
 
+        j_ref = j ; i_ref = - ii
         REF( - ii ) = j
         DO i = ll, SCU_mat%m - 1
            j = SC( i + 1 )
@@ -12489,7 +12493,15 @@ main: DO
         IF ( printt ) WRITE ( out, "( '  adding with SCU_delete ' )" )
         CALL SCU_delete( SCU_mat, SCU_data, VECTOR( : SCU_mat%n ),             &
                          scu_status, SCU_info, ll )
+
+!  the constraint could not be reintroduced. Restore SC, REF, C_stat, B_stat
+!  and the counts to their values on entry, as otherwise the next reference
+!  set would be inconsistent
+
         IF ( scu_status /= 0 ) THEN
+          CALL QPA_restore_sc( m, ll, SCU_mat%m, C_stat, B_stat, SC, REF )
+          SC( ll ) = - j_ref ; REF( i_ref ) = - ll
+          s_minus = s_minus + 1 ; m_active = m_active - 1
           QPA_add_constraint_status = 3
           RETURN
         END IF
@@ -12663,7 +12675,20 @@ main: DO
         IF ( printt ) WRITE ( out, "( '  deleting with SCU_delete ' )" )
         CALL SCU_delete( SCU_mat, SCU_data, VECTOR( : SCU_mat%n ),             &
                          scu_status, SCU_info, ii )
+
+!  the constraint could not be deleted. Restore SC, REF, C_stat, B_stat and
+!  the counts to their values on entry, as otherwise the next reference set
+!  would be inconsistent
+
         IF ( scu_status /= 0 ) THEN
+          CALL QPA_restore_sc( m, ii, SCU_mat%m, C_stat, B_stat, SC, REF )
+          SC( ii ) = j
+          IF ( j <= m ) THEN
+            C_stat( j ) = ii
+          ELSE
+            B_stat( j - m ) = ii
+          END IF
+          s_plus = s_plus + 1 ; m_active = m_active + 1
           QPA_delete_constraint_status = 3
           RETURN
         END IF
@@ -12760,6 +12785,52 @@ main: DO
 !  End of QPA_delete_constraint
 
       END SUBROUTINE QPA_delete_constraint
+
+!-*-*-*-*-*-*-*-*-*-*-   Q P A _ R E S T O R E _ S C   -*-*-*-*-*-*-*-*-*-*-*-
+
+      SUBROUTINE QPA_restore_sc( m, first, last, C_stat, B_stat, SC, REF )
+
+!  Reverse the shift SC( i ) <- SC( i + 1 ), i = first, ..., last - 1, made
+!  when the constraint in position first of the Schur complement was to be
+!  removed, together with the corresponding changes to C_stat, B_stat and
+!  REF. This is needed when the removal fails. On exit, SC( first ) must be
+!  reset by the caller
+
+!  Dummy arguments
+
+      INTEGER ( KIND = ip_ ), INTENT( IN ) :: m, first, last
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( : ) :: C_stat
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( : ) :: B_stat
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( : ) :: SC
+      INTEGER ( KIND = ip_ ), INTENT( INOUT ), DIMENSION( : ) :: REF
+
+!  Local variables
+
+      INTEGER ( KIND = ip_ ) :: i, j, l
+
+      DO i = last - 1, first, - 1
+        j = SC( i )
+        IF ( j > 0 ) THEN  ! ** active other
+          IF ( j <= m ) THEN ! ** general constraint
+            C_stat( j ) = C_stat( j ) + 1
+          ELSE ! ** simple bound
+            B_stat( j - m ) = B_stat( j - m ) + 1
+          END IF
+        ELSE IF ( j < 0 ) THEN ! ** inactive reference
+          IF ( j >= - m ) THEN ! ** general constraint
+            l = - C_stat( - j )
+          ELSE ! ** simple bound
+            l = - B_stat( - j - m )
+          END IF
+          REF( l ) = REF( l ) - 1
+        END IF
+        SC( i + 1 ) = j
+      END DO
+      RETURN
+
+!  End of subroutine QPA_restore_sc
+
+      END SUBROUTINE QPA_restore_sc
 
 ! -----------------------------------------------------------------------------
 ! =============================================================================

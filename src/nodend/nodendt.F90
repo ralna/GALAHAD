@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:06 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 08:10 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -119,6 +119,63 @@
      END DO
 
      DEALLOCATE( A%row, A%col, A%ptr )
+
+!  the lower triangle of the 5-point Laplacian on a 10 by 10 grid, given in
+!  co-ordinate form, first cleanly, and then with duplicate, diagonal and
+!  out-of-range entries appended. The adjacency graph, and hence the
+!  permutation, must be the same
+
+   BLOCK
+     INTEGER ( KIND = ip_ ), PARAMETER :: ng = 10, n_grid = ng * ng
+     INTEGER ( KIND = ip_ ), PARAMETER :: ne_clean = 2 * ng * ( ng - 1 )
+     INTEGER ( KIND = ip_ ), PARAMETER :: ne_extra = 6
+     INTEGER ( KIND = ip_ ) :: i, j, l
+     INTEGER ( KIND = ip_ ) :: PERM_clean( n_grid ), PERM_grid( n_grid )
+     LOGICAL :: seen( n_grid )
+     TYPE ( SMT_type ) :: G
+     CALL SMT_put( G%type, 'COORDINATE', status )
+     G%n = n_grid
+     ALLOCATE( G%row( ne_clean + ne_extra ), G%col( ne_clean + ne_extra ) )
+     l = 0
+     DO j = 1, ng
+       DO i = 1, ng
+         IF ( i < ng ) THEN
+           l = l + 1 ; G%row( l ) = ( j - 1 ) * ng + i + 1
+           G%col( l ) = ( j - 1 ) * ng + i
+         END IF
+         IF ( j < ng ) THEN
+           l = l + 1 ; G%row( l ) = j * ng + i
+           G%col( l ) = ( j - 1 ) * ng + i
+         END IF
+       END DO
+     END DO
+     G%ne = ne_clean
+     CALL NODEND_initialize( control, inform )
+     CALL NODEND_order( G, PERM_clean, control, inform )
+     IF ( inform%status /= 0 ) THEN
+       WRITE( out, "( ' Nodend grid failure, status = ', I0 )" ) inform%status
+       STOP 1
+     END IF
+     G%row( ne_clean + 1 : ne_clean + ne_extra ) =                            &
+       (/ G%row( 1 ), G%col( 2 ), 5_ip_, n_grid + 1, 3_ip_, - 1_ip_ /)
+     G%col( ne_clean + 1 : ne_clean + ne_extra ) =                            &
+       (/ G%col( 1 ), G%row( 2 ), 5_ip_, 1_ip_, 2 * n_grid, 4_ip_ /)
+     G%ne = ne_clean + ne_extra
+     CALL NODEND_order( G, PERM_grid, control, inform )
+     seen = .FALSE.
+     DO i = 1, n_grid
+       j = PERM_grid( i )
+       IF ( j >= 1 .AND. j <= n_grid ) seen( j ) = .TRUE.
+     END DO
+     IF ( inform%status /= 0 .OR. .NOT. ALL( seen ) .OR.                      &
+          ANY( PERM_grid /= PERM_clean ) ) THEN
+       WRITE( out, "( ' Nodend grid with faulty entries FAILED, status = ',   &
+      &  I0 )" ) inform%status
+       STOP 1
+     END IF
+     WRITE( out, "( ' Nodend grid with faulty entries passed' )" )
+     DEALLOCATE( G%row, G%col, G%type )
+   END BLOCK
 
 !  order a 30 by 30 grid with MeTiS 5.1 and 5.2, and check that changing the
 !  subgraph size at which nested dissection switches to minimum degree
