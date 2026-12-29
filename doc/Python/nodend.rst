@@ -127,6 +127,12 @@ functions
           metis5_ufactor : int
             the maximum allowed load imbalance (1 + metis5_ufactor)/1000 
             among the partitions.
+          metis5_mmdswitch : int
+            nested dissection orders subgraphs with at most
+            metis5_mmdswitch vertices by multiple minimum degree rather
+            than dissecting them further. This is a GALAHAD extension of
+            MeTiS 5.1 and 5.2 (the MeTiS value is 120); values smaller
+            than 1 give this default.
           metis5_dropedges : int
             will edges be dropped (0 = no, 1 = yes) by MeTiS 5.2.
           metis5_no2hop : int

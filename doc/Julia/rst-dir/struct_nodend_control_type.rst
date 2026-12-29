@@ -43,6 +43,7 @@ nodend_control_type structure
           metis5_pfactor::INT
           metis5_nseps::INT
           metis5_ufactor::INT
+          metis5_mmdswitch::INT
           metis5_niparts::INT
           metis5_ondisk::INT
           metis5_dropedges::INT
@@ -388,6 +389,16 @@ the number of different separators that the algorithm will compute at each level
 	INT metis5_ufactor
 
 the maximum allowed load imbalance (1 +metis5_ufactor)/1000 among the partitions.
+
+.. index:: pair: variable; metis5_mmdswitch 
+.. _doxid-structnodend__control__type_metis5_mmdswitch:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT metis5_mmdswitch
+
+nested dissection orders subgraphs with at most metis5_mmdswitch vertices by multiple minimum degree rather than dissecting them further. This is a GALAHAD extension of MeTiS 5.1 and 5.2 (the MeTiS value is 120); values smaller than 1 give this default.
 
 .. index:: pair: variable; metis5_dropedges 
 .. _doxid-structnodend__control__type_metis5_dropedges:

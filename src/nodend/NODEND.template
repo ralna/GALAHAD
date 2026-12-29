@@ -28,6 +28,7 @@
 !  metis5-pfactor                                    0  
 !  metis5-nseps                                      1
 !  metis5-ufactor                                    200
+!  metis5-mmdswitch                                  120
 !  metis5-dropedges                                  0
 !  metis5-no2hop                                     0
 !  metis5-twohop                                     -1

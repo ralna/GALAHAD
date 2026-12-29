@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-27 AT 15:26 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 08:10 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -177,7 +177,66 @@
      DEALLOCATE( G%row, G%col, G%type )
    END BLOCK
 
-!  check that the specification file sets print-level
+!  order a 30 by 30 grid with MeTiS 5.1 and 5.2, and check that changing the
+!  subgraph size at which nested dissection switches to minimum degree
+!  changes the ordering, while still giving a permutation
+
+   BLOCK
+     INTEGER ( KIND = ip_ ), PARAMETER :: ng = 30, n_grid = ng * ng
+     INTEGER ( KIND = ip_ ), PARAMETER :: ne_grid = 2 * ng * ( ng - 1 )
+     INTEGER ( KIND = ip_ ), PARAMETER, DIMENSION( 3 ) ::                     &
+       switch = (/ 0_ip_, 10_ip_, 1000_ip_ /)
+     INTEGER ( KIND = ip_ ) :: i, j, l, trial
+     INTEGER ( KIND = ip_ ) :: PERM_grid( n_grid, 3 )
+     LOGICAL :: seen( n_grid ), ok
+     TYPE ( SMT_type ) :: G
+     CALL SMT_put( G%type, 'COORDINATE', status )
+     G%n = n_grid ; G%ne = ne_grid
+     ALLOCATE( G%row( ne_grid ), G%col( ne_grid ) )
+     l = 0
+     DO j = 1, ng
+       DO i = 1, ng
+         IF ( i < ng ) THEN
+           l = l + 1 ; G%row( l ) = ( j - 1 ) * ng + i + 1
+           G%col( l ) = ( j - 1 ) * ng + i
+         END IF
+         IF ( j < ng ) THEN
+           l = l + 1 ; G%row( l ) = j * ng + i
+           G%col( l ) = ( j - 1 ) * ng + i
+         END IF
+       END DO
+     END DO
+     DO version = 2, 3
+       ok = .TRUE.
+       DO trial = 1, 3
+         CALL NODEND_initialize( control, inform )
+         IF ( version == 2 ) THEN
+           control%version = '5.1'
+         ELSE
+           control%version = '5.2'
+         END IF
+         control%metis5_mmdswitch = switch( trial )
+         CALL NODEND_order( G, PERM_grid( : , trial ), control, inform )
+         seen = .FALSE.
+         DO i = 1, n_grid
+           j = PERM_grid( i, trial )
+           IF ( j >= 1 .AND. j <= n_grid ) seen( j ) = .TRUE.
+         END DO
+         IF ( inform%status /= 0 .OR. .NOT. ALL( seen ) ) ok = .FALSE.
+       END DO
+       IF ( .NOT. ok .OR.                                                      &
+            ALL( PERM_grid( : , 3 ) == PERM_grid( : , 1 ) ) ) THEN
+         WRITE( out, "( ' Nodend ', A, ' metis5_mmdswitch test FAILED' )" )   &
+           TRIM( control%version )
+         STOP 1
+       END IF
+       WRITE( out, "( ' Nodend ', A, ' metis5_mmdswitch test passed' )" )     &
+         TRIM( control%version )
+     END DO
+     DEALLOCATE( G%row, G%col, G%type )
+   END BLOCK
+
+!  check that the specification file sets print-level and metis5_mmdswitch
 
    BLOCK
      TYPE ( NODEND_control_type ), SAVE :: control
@@ -187,11 +246,12 @@
      OPEN( NEWUNIT = spec_unit, STATUS = 'SCRATCH' )
      WRITE( spec_unit, "( 'BEGIN NODEND SPECIFICATIONS' )" )
      WRITE( spec_unit, "( '  print-level  2' )" )
+     WRITE( spec_unit, "( '  metis5-mmdswitch  500' )" )
      WRITE( spec_unit, "( 'END NODEND SPECIFICATIONS' )" )
      REWIND( spec_unit )
      CALL NODEND_read_specfile( control, spec_unit )
      CLOSE( spec_unit )
-     IF ( control%print_level /= 2 ) THEN
+     IF ( control%print_level /= 2 .OR. control%metis5_mmdswitch /= 500 ) THEN
        WRITE( 6, "( ' NODEND specification file test FAILED' )" )
        STOP 1
      END IF

@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-11-17 AT 15:29 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-28 AT 15:06 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 #include "galahad_cfunctions.h"
@@ -67,6 +68,7 @@
       INTEGER ( KIND = ipc_ ) :: metis5_pfactor
       INTEGER ( KIND = ipc_ ) :: metis5_nseps
       INTEGER ( KIND = ipc_ ) :: metis5_ufactor
+      INTEGER ( KIND = ipc_ ) :: metis5_mmdswitch
       INTEGER ( KIND = ipc_ ) :: metis5_niparts
       INTEGER ( KIND = ipc_ ) :: metis5_ondisk
       INTEGER ( KIND = ipc_ ) :: metis5_dropedges
@@ -135,6 +137,7 @@
     fcontrol%metis5_pfactor = ccontrol%metis5_pfactor
     fcontrol%metis5_nseps = ccontrol%metis5_nseps
     fcontrol%metis5_ufactor = ccontrol%metis5_ufactor
+    fcontrol%metis5_mmdswitch = ccontrol%metis5_mmdswitch
     fcontrol%metis5_niparts = ccontrol%metis5_niparts
     fcontrol%metis5_ondisk = ccontrol%metis5_ondisk
     fcontrol%metis5_dropedges = ccontrol%metis5_dropedges
@@ -199,6 +202,7 @@
     ccontrol%metis5_pfactor = fcontrol%metis5_pfactor
     ccontrol%metis5_nseps = fcontrol%metis5_nseps
     ccontrol%metis5_ufactor = fcontrol%metis5_ufactor
+    ccontrol%metis5_mmdswitch = fcontrol%metis5_mmdswitch
     ccontrol%metis5_niparts = fcontrol%metis5_niparts
     ccontrol%metis5_ondisk = fcontrol%metis5_ondisk
     ccontrol%metis5_dropedges = fcontrol%metis5_dropedges

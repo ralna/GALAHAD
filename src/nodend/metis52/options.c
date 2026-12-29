@@ -68,6 +68,7 @@ ctrl_t *SetupCtrl(moptype_et optype, idx_t *options, idx_t ncon, idx_t nparts,
       ctrl->ufactor  = GETOPTION(options, METIS_OPTION_UFACTOR,  OMETIS_DEFAULT_UFACTOR);
       ctrl->compress = GETOPTION(options, METIS_OPTION_COMPRESS, 1);
       ctrl->ccorder  = GETOPTION(options, METIS_OPTION_CCORDER,  0);
+      ctrl->mmdswitch = GETOPTION(options, METIS_OPTION_MMDSWITCH, MMDSWITCH);
       ctrl->pfactor  = 0.1*GETOPTION(options, METIS_OPTION_PFACTOR,  0);
 
       ctrl->CoarsenTo = 100;
