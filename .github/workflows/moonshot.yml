@@ -14,6 +14,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
+# The GITHUB_TOKEN may only read the repository contents; jobs that need
+# more (publishing a release, Trusted Publishing to PyPI) widen it themselves
+permissions:
+  contents: read
+
 jobs:
   test-moonshot-hsl:
     name: ${{ matrix.os }}/${{ matrix.compiler }}-v${{ matrix.version }}/Int${{ matrix.int }}
