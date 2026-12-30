@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 18:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -10447,6 +10447,7 @@
       INTEGER( ip_ ) :: dcol, ndout, ci, st
       INTEGER( ip_ ), ALLOCATABLE :: cache( : )
       REAL( rp_ ) :: contrib_dummy( 1, 1 ), val
+      REAL( rp_ ), ALLOCATABLE :: lsave( : , : )
 
       node_ok = .TRUE.
       IF ( PRESENT( node_aok ) ) node_aok = .TRUE.
@@ -10673,11 +10674,25 @@
           END IF
         END IF
 
-!  the children's contributions have now been assembled, so free them
+!  the children's contributions have now been assembled, so free them.
+!  Their delayed columns have been copied into this node too, so only the
+!  columns that a child eliminated are still needed (by the solves); shrink
+!  its factor to these, as delayed columns passed up a long chain of nodes
+!  would otherwise be stored again at each of them. If the smaller array
+!  cannot be allocated, the larger one is simply kept
 
         c = fchild( p )
         DO WHILE ( c > 0 )
-          IF ( ALLOCATED( node( c )%contrib ) ) DEALLOCATE( node( c )%contrib )
+          ASSOCIATE ( ch => node( c ) )
+            IF ( ALLOCATED( ch%contrib ) ) DEALLOCATE( ch%contrib )
+            IF ( ch%ndelay_out > 0 .AND. ALLOCATED( ch%lcol ) ) THEN
+              ALLOCATE( lsave( ch%ldl, ch%nelim ), STAT = st )
+              IF ( st == 0 ) THEN
+                lsave = ch%lcol( : , 1 : ch%nelim )
+                CALL MOVE_ALLOC( lsave, ch%lcol )
+              END IF
+            END IF
+          END ASSOCIATE
           c = nsib( c )
         END DO
       END ASSOCIATE
