@@ -157,6 +157,16 @@ functions
 
                threshold partial pivoting. This is not parallel.
 
+          panel_width : int
+             the number of pivots in each panel of the threshold partial
+             pivoting factorization, used by pivot method 3 and, when
+             failed_pivot_method = 1, to eliminate the columns that the a
+             posteriori pivoting of methods 1 and 2 fails to eliminate.
+             The updates from the pivots of a panel are applied together,
+             at matrix-matrix (BLAS-3) speed; apart from the effects of
+             rounding, the pivots chosen do not depend on the panel
+             width. Values smaller than 2 give the unblocked
+             factorization.
           absolute_pivot_tolerance : float
              the threshold below which an entry is treated as zero.
              Values smaller than the smallest positive normalized

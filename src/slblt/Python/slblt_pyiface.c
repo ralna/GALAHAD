@@ -1,7 +1,7 @@
 //* \file slblt_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 14:47 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 18:25 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SLBLT PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -139,6 +139,12 @@ bool slblt_update_control(struct slblt_control_type *control,
                 return false;
             continue;
         }
+        if(strcmp(key_name, "panel_width") == 0){
+            if(!parse_int_option(value, "panel_width",
+                                  &control->panel_width))
+                return false;
+            continue;
+        }
         if(strcmp(key_name, "absolute_pivot_tolerance") == 0){
             if(!parse_double_option(value, "absolute_pivot_tolerance",
                                   &control->absolute_pivot_tolerance))
@@ -220,6 +226,8 @@ PyObject* slblt_make_options_dict(const struct slblt_control_type *control){
                          PyBool_FromLong(control->posdef));
     GALAHAD_DICT_SET_NEW(py_options, "pivot_method",
                          PyLong_FromLong(control->pivot_method));
+    GALAHAD_DICT_SET_NEW(py_options, "panel_width",
+                         PyLong_FromLong(control->panel_width));
     GALAHAD_DICT_SET_NEW(py_options, "absolute_pivot_tolerance",
                          PyFloat_FromDouble(control->absolute_pivot_tolerance));
     GALAHAD_DICT_SET_NEW(py_options, "relative_pivot_tolerance",

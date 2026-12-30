@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 14:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -248,6 +248,7 @@
      CALL case_threshold_u( )
      CALL case_tpp_emergency_4x4( )
      CALL case_tpp_cyclic_search( )
+     CALL case_panel_width( )
      CALL case_delay_chain( )
      CALL case_small( )
      CALL case_small_nonpositive( )
@@ -2106,6 +2107,98 @@
                   TRIM( lab ) // ', inertia' )
    END DO
    END SUBROUTINE case_tpp_cyclic_search
+
+!  the panel width of the threshold partial pivoting factorization, used by
+!  pivot_method = 3 and, with failed_pivot_method = 1, to finish off the
+!  columns that the a posteriori pivoting of pivot_method = 1 fails to
+!  eliminate. Each width must give an accurate solution and the right
+!  inertia (apart from the effects of rounding, the pivots do not depend on
+!  the panel width, but a borderline threshold test may be decided either
+!  way). The matrices are a KKT matrix with fronts of up to 64 columns, and
+!  the KKT matrix of case_tpp_cyclic_search, factorized as one front in
+!  which many candidate pivots fail before others are found
+
+   SUBROUTINE case_panel_width( )
+   INTEGER( ip_ ), PARAMETER :: npw = 5, mc = 100, nv = 2 * mc, nc = mc + nv
+   INTEGER( ip_ ), PARAMETER :: pws( npw ) = (/ 1, 2, 5, 32, 1000 /)
+   INTEGER( ip_ ), PARAMETER :: pms( 2 ) = (/ 1, 3 /)
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
+   INTEGER( ip_ ), ALLOCATABLE :: row( : )
+   REAL( rp_ ), ALLOCATABLE :: val( : )
+   INTEGER( i8_ ) :: ptrc( nc + 1 )
+   INTEGER( ip_ ) :: rowc( 4 * mc + nv ), order( nc ), i, k, ne, ipm, ipw
+   REAL( rp_ ) :: valc( 4 * mc + nv )
+   CHARACTER( LEN = 60 ) :: lab
+
+!  the KKT matrix of case_tpp_cyclic_search
+
+   ne = 0
+   DO i = 1, mc
+     ptrc( i ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     rowc( ne ) = i
+     valc( ne ) = zero
+     DO k = 2 * i - 1, MIN( 2 * i + 1, nv )
+       ne = ne + 1
+       rowc( ne ) = mc + k
+       IF ( k == 2 * i - 1 ) THEN
+         valc( ne ) = one
+       ELSE IF ( k == 2 * i ) THEN
+         valc( ne ) = - one
+       ELSE
+         valc( ne ) = half
+       END IF
+     END DO
+   END DO
+   DO k = 1, nv
+     ptrc( mc + k ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     rowc( ne ) = mc + k
+     valc( ne ) = 0.0001_rp_
+   END DO
+   ptrc( nc + 1 ) = INT( ne + 1, i8_ )
+   order = (/ ( i, i = 1, nc ) /)
+
+   CALL quiet( control )
+   CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
+   control%failed_pivot_method = 1
+   DO ipm = 1, 2
+     control%pivot_method = pms( ipm )
+
+!  the KKT matrix with fronts of up to 64 columns
+
+     control%ordering = 1
+     control%nemin = 64
+     control%scaling = 0
+     DO ipw = 1, npw
+       control%panel_width = pws( ipw )
+       WRITE( lab, "( 'panel_width = ', I0, ', pivot_method = ', I0 )" )       &
+         pws( ipw ), pms( ipm )
+       CALL full_solve( TRIM( lab ), 500_ip_, ptr, row, val, control,          &
+                        .FALSE., .TRUE., inform_out = inform )
+       CALL report( inform%num_neg == 200, TRIM( lab ) // ', inertia' )
+     END DO
+
+!  one front with many failing candidate pivots
+
+     control%ordering = 0
+     control%nemin = nc
+     control%relative_pivot_tolerance = 0.01_rp_
+     DO ipw = 1, npw
+       control%panel_width = pws( ipw )
+       WRITE( lab, "( 'panel_width = ', I0, ', pivot_method = ', I0,           &
+      &               ', one front' )" ) pws( ipw ), pms( ipm )
+       CALL full_solve( TRIM( lab ), nc, ptrc, rowc( : ne ), valc( : ne ),     &
+                        control, .FALSE., .TRUE., order = order,               &
+                        inform_out = inform )
+       CALL report( inform%num_neg == mc .AND. inform%matrix_rank == nc,       &
+                    TRIM( lab ) // ', inertia' )
+     END DO
+   END DO
+   DEALLOCATE( ptr, row, val )
+   END SUBROUTINE case_panel_width
 
 !  delayed pivots passed up a chain of nodes. Variables c_i (zero diagonal),
 !  p_i and r_i, i = 1, ..., l, are ordered c_1, p_1, ..., c_l, p_l, r_1, ...,

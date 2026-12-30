@@ -26,6 +26,7 @@ slblt_control_type structure
           action::Bool
           posdef::Bool
           pivot_method::INT
+          panel_width::INT
           absolute_pivot_tolerance::T
           relative_pivot_tolerance::T
           nodend_control::nodend_control_type{INT}
@@ -280,6 +281,23 @@ the pivot method to be used on the CPU. Possible values are:
 * 3 threshold partial pivoting. This is not parallel
 
 Any other value is treated as 2. The default is pivot_method = 2.
+
+.. index:: pair: variable; panel_width
+.. _doxid-structslblt__control__type_panel_width:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT panel_width
+
+the number of pivots in each panel of the threshold partial pivoting
+factorization, used by pivot method 3 and, when failed_pivot_method = 1,
+to eliminate the columns that the a posteriori pivoting of methods 1 and
+2 fails to eliminate. The updates from the pivots of a panel are applied
+together, at matrix-matrix (BLAS-3) speed; apart from the effects of
+rounding, the pivots chosen do not depend on the panel width. Values
+smaller than 2 give the unblocked factorization. The default is
+panel_width = 32.
 
 .. index:: pair: variable; absolute_pivot_tolerance
 .. _doxid-structslblt__control__type_absolute_pivot_tolerance:

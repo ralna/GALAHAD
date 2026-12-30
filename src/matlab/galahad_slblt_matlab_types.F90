@@ -1,6 +1,7 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 16:25 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 18:25 GMT.
+!  SPDX-License-Identifier: BSD-3-Clause
 
 !-*-*-  G A L A H A D _ S L B L T _ M A T L A B _ T Y P E S   M O D U L E  -*-*-
 
@@ -130,6 +131,9 @@
         CASE( 'pivot_method' )
           CALL MATLAB_get_value( ps, 'pivot_method',                           &
                                  pc, SLBLT_control%pivot_method )
+        CASE( 'panel_width' )
+          CALL MATLAB_get_value( ps, 'panel_width',                            &
+                                 pc, SLBLT_control%panel_width )
         CASE( 'absolute_pivot_tolerance' )
           CALL MATLAB_get_value( ps, 'absolute_pivot_tolerance',               &
                                  pc, SLBLT_control%absolute_pivot_tolerance )
@@ -185,7 +189,7 @@
       mwPointer :: mxCreateStructMatrix
       mwPointer :: pointer
 
-      INTEGER * 4, PARAMETER :: ninform = 20
+      INTEGER * 4, PARAMETER :: ninform = 21
       CHARACTER ( LEN = 24 ), PARAMETER :: finform( ninform ) = (/             &
            'print_level             ', 'out                     ',             &
            'error                   ', 'warning                 ',             &
@@ -194,6 +198,7 @@
            'scaling                 ', 'small_subtree_threshold ',             &
            'block_size              ', 'action                  ',             &
            'posdef                  ', 'pivot_method            ',             &
+           'panel_width             ',                                         &
            'absolute_pivot_tolerance', 'relative_pivot_tolerance',             &
            'multiplier              ', 'min_loadbalance         ',             &
            'failed_pivot_method     ', 'NODEND_control          ' /)
@@ -239,6 +244,8 @@
                                   SLBLT_control%posdef )
       CALL MATLAB_fill_component( pointer, 'pivot_method',                     &
                                   SLBLT_control%pivot_method )
+      CALL MATLAB_fill_component( pointer, 'panel_width',                      &
+                                  SLBLT_control%panel_width )
       CALL MATLAB_fill_component( pointer, 'absolute_pivot_tolerance',         &
                                   SLBLT_control%absolute_pivot_tolerance )
       CALL MATLAB_fill_component( pointer, 'relative_pivot_tolerance',         &

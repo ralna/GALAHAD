@@ -41,6 +41,7 @@ struct slblt_control_type {
    bool action;
    bool posdef; // A positive definite? (used by slblt_factorize_matrix)
    ipc_ pivot_method;
+   ipc_ panel_width;
    rpc_ absolute_pivot_tolerance;
    rpc_ relative_pivot_tolerance;
    struct nodend_control_type nodend_control;

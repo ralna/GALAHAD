@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 14:37 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -115,6 +115,7 @@
 
     INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
     INTEGER( ip_ ), PARAMETER :: block_size_default = 256 ! APP block size
+    INTEGER( ip_ ), PARAMETER :: panel_width_default = 32 ! TPP panel width
 
 !  on Linux, arrays of at least hugepage_bytes bytes (the usual size of a
 !  transparent huge page) are marked for backing by huge pages (see
@@ -286,6 +287,16 @@
 !  any other value is treated as 2
 
       INTEGER( ip_ ) :: pivot_method = PIVOT_METHOD_APP_BLOCK
+
+!  the number of pivots in each panel of the threshold partial pivoting
+!  factorization, used by pivot method 3 and, when failed_pivot_method = 1,
+!  to eliminate the columns that the a posteriori pivoting of methods 1 and 2
+!  fails to eliminate. The updates from the pivots of a panel are applied
+!  together, at matrix-matrix (BLAS-3) speed; apart from the effects of
+!  rounding, the pivots chosen do not depend on the panel width. Values
+!  smaller than 2 give the unblocked factorization.
+
+      INTEGER( ip_ ) :: panel_width = panel_width_default
 
 !  minimum pivot size (absolute value of a pivot must be of size at least
 !  absolute_pivot_tolerance to be accepted). Values smaller than
@@ -1176,6 +1187,7 @@
 !  small-subtree-threshold                           4000000
 !  block-size                                        256
 !  pivot-method                                      2
+!  panel-width                                       32
 !  failed-pivot-method                               1
 !  max-load-inbalance                                1.2
 !  absolute-pivot-tolerance                          1.0D-20
@@ -1208,8 +1220,9 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: block_size                          &
                                              = small_subtree_threshold + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: pivot_method = block_size + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: panel_width = pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
-                                             = pivot_method + 1
+                                             = panel_width + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: max_load_inbalance                  &
                                              = failed_pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: absolute_pivot_tolerance            &
@@ -1242,6 +1255,7 @@
       spec( small_subtree_threshold )%keyword = 'small-subtree-threshold'
       spec( block_size )%keyword = 'block-size'             
       spec( pivot_method )%keyword = 'pivot-method'           
+      spec( panel_width )%keyword = 'panel-width'
       spec( failed_pivot_method )%keyword = 'failed-pivot-method'    
 
 !  Real key-words
@@ -1301,6 +1315,9 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( pivot_method ),                        &
                                   control%pivot_method,                        &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( panel_width ),                         &
+                                  control%panel_width,                         &
                                   control%error )
       CALL SPECFILE_assign_value( spec( failed_pivot_method ),                 &
                                   control%failed_pivot_method,                 &
@@ -7233,7 +7250,429 @@
 
     FUNCTION SLBLT_ldlt_tpp_factor( m, n, perm, a, lda, d, ld, ldld, action,   &
                                     u, small, nleft, aleft, ldleft,            &
-                                    flag ) RESULT( nelim )
+                                    flag, panel_width ) RESULT( nelim )
+
+!  -- an LDL^T factorization with threshold partial pivoting of the m by n
+!  block column a. If panel_width > 1, the updates are blocked: the pivots
+!  are taken in panels of up to panel_width columns, and the trailing block
+!  is updated once per panel (see tpp_factor_panel). The pivots chosen are
+!  the same as those of the unblocked factorization (tpp_factor_unblocked),
+!  which is used if panel_width is absent or at most 1, or if the
+!  workspace cannot be allocated
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldld, nleft, ldleft
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldld, * ) :: ld
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldleft, * ) :: aleft
+      LOGICAL, INTENT( IN ) :: action
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
+      INTEGER( ip_ ) :: nelim
+
+!  Local variables
+
+      INTEGER( ip_ ) :: nb, st
+      REAL( rp_ ), ALLOCATABLE :: work( : , : )
+
+!  the panel width cannot usefully exceed the number of columns
+
+      nb = 1
+      IF ( PRESENT( panel_width ) ) nb = MIN( panel_width, n )
+
+!  the workspace holds the panel's columns of L D (one extra column, as a
+!  2x2 pivot may complete a panel), and two candidate columns
+
+      st = 1
+      IF ( nb > 1 ) ALLOCATE( work( m, nb + 3 ), STAT = st )
+      IF ( st == 0 ) THEN
+        nelim = tpp_factor_panel( m, n, perm, a, lda, d, work, m, nb,          &
+                                  work( 1, nb + 2 ), work( 1, nb + 3 ),        &
+                                  action, u, small, nleft, aleft, ldleft,      &
+                                  flag )
+        DEALLOCATE( work )
+      ELSE
+        nelim = tpp_factor_unblocked( m, n, perm, a, lda, d, ld, ldld,         &
+                                      action, u, small, nleft, aleft, ldleft,  &
+                                      flag )
+      END IF
+
+!  End of function SLBLT_ldlt_tpp_factor
+
+    END FUNCTION SLBLT_ldlt_tpp_factor
+
+!-*-*-*-*-*-  t p p _ f a c t o r _ p a n e l   F U N C T I O N  -*-*-*-*-*-*-
+
+    FUNCTION tpp_factor_panel( m, n, perm, a, lda, d, w, ldw, nb, vp, vt,      &
+                               action, u, small, nleft, aleft, ldleft,         &
+                               flag ) RESULT( nelim )
+
+!  -- an LDL^T factorization with threshold partial pivoting whose updates
+!  are blocked. The pivots are those of tpp_factor_unblocked: the
+!  candidates are searched cyclically, and each candidate column (and its
+!  2x2 partner) is tested with up-to-date values. But the trailing block is
+!  not updated after each pivot. Instead, the columns of L D for the
+!  pivots of the current panel (columns k0:nelim-1) are kept in w, and the
+!  candidate columns are brought up to date in vp and vt before they are
+!  tested; an accepted pivot column is brought up to date in place. The
+!  trailing block is updated by a single DGEMM when the panel holds nb
+!  pivots, when a candidate fails the tests (so that the many tests of a
+!  long fruitless search are made on up-to-date values at no extra cost),
+!  and on exit
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldw, nb, nleft, ldleft
+      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldw, * ) :: w
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: vp, vt
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldleft, * ) :: aleft
+      LOGICAL, INTENT( IN ) :: action
+      REAL( rp_ ), INTENT( IN ) :: u, small
+      INTEGER( ip_ ), INTENT( OUT ) :: flag
+      INTEGER( ip_ ) :: nelim
+
+!  Local variables
+
+      INTEGER( ip_ ) :: k, p, t, k0, pnext, ntested
+      LOGICAL :: found
+      REAL( rp_ ) :: maxt, maxp, a11, a21, a22
+
+!  the number of columns updated by each DGEMM when a panel is applied
+
+      INTEGER( ip_ ), PARAMETER :: update_block = 128
+
+!  external procedures
+
+      EXTERNAL :: DGEMM, DGEMV
+
+!  nelim is the number of eliminated variables, and the pivots of the
+!  current panel are in columns k0:nelim-1
+
+      nelim = 0
+      flag = 0
+      pnext = 1
+      k0 = 0
+      DO WHILE ( nelim < n )
+
+!  need to check if col nelim is zero now or it gets missed
+
+        CALL get_column( nelim )
+        IF ( column_small( vp ) ) THEN
+
+!  record a zero pivot
+
+          IF ( .NOT. action ) THEN
+            CALL update_trailing( )
+            flag = flag_singular
+            RETURN ! singular, action=.FALSE., abort
+          END IF
+          CALL zero_pivot( )
+          IF ( nelim - k0 >= nb ) CALL update_trailing( )
+          CYCLE
+        END IF
+
+!  p is the index of current candidate pivot. The candidates nelim+1:n-1 are
+!  searched cyclically, starting from the column at which the last pivot was
+!  found, until a pivot is found or every candidate has failed once
+
+        found = .FALSE.
+        ntested = 0
+        p = MAX( pnext, nelim + 1 )
+        IF ( p > n - 1 ) p = nelim + 1
+        DO WHILE ( ntested < n - nelim - 1 )
+
+!  check if column p is effectively zero
+
+          CALL get_column( p )
+          IF ( column_small( vp ) ) THEN
+
+!  record a zero pivot
+
+            IF ( .NOT. action ) THEN
+              CALL update_trailing( )
+              flag = flag_singular
+              RETURN ! singular, action=.FALSE., abort
+            END IF
+            CALL swap_pivot( p, nelim )
+            CALL zero_pivot( )
+            found = .TRUE.
+            pnext = p
+            EXIT
+          END IF
+
+!  find a column index t of largest entry in |a(p, nelim+1:p-1)|, and bring
+!  column t up to date in vt
+
+          t = nelim
+          maxt = ABS( vp( nelim + 1 ) )
+          DO k = nelim + 1, p - 1
+            IF ( ABS( vp( k + 1 ) ) > maxt ) THEN
+              t = k
+              maxt = ABS( vp( k + 1 ) )
+            END IF
+          END DO
+          CALL get_column_t( t )
+
+!  try (t,p) as a 2x2 pivot
+
+          maxt = column_max_exclude( vt, t, p )
+          maxp = column_max_exclude( vp, p, t )
+          a11 = vt( t + 1 )
+          a21 = vp( t + 1 )
+          a22 = vp( p + 1 )
+          IF ( test_2x2_values( a11, a21, a22, maxt, maxp, u, small, d,        &
+                                nelim ) ) THEN
+            CALL swap_pivot( t, nelim )
+            CALL swap_pivot( p, nelim + 1 )
+            CALL update_column( nelim )
+            CALL update_column( nelim + 1 )
+            CALL apply_2x2( nelim, m, a, lda, w( 1, nelim - k0 + 1 ), ldw, d )
+            nelim = nelim + 2
+            found = .TRUE.
+            pnext = p
+            EXIT
+          END IF
+
+!  try p as a 1x1 pivot
+
+          maxp = MAX( maxp, ABS( a21 ) )
+          IF ( ABS( a22 ) >= u * maxp ) THEN
+            CALL swap_pivot( p, nelim )
+            CALL update_column( nelim )
+            d( 2 * nelim + 1 ) = one / a( nelim + 1, nelim + 1 )
+            d( 2 * nelim + 2 ) = zero
+            CALL apply_1x1( nelim, m, a, lda, w( 1, nelim - k0 + 1 ), ldw, d )
+            nelim = nelim + 1
+            found = .TRUE.
+            pnext = p
+            EXIT
+          END IF
+
+!  the candidate failed. Bring the trailing block up to date, so that later
+!  candidates are tested without the extra cost of the pending updates,
+!  and move on to the next candidate, wrapping round to the first
+
+          CALL update_trailing( )
+          ntested = ntested + 1
+          p = p + 1
+          IF ( p > n - 1 ) p = nelim + 1
+        END DO
+
+        IF ( found ) THEN
+          IF ( nelim - k0 >= nb ) CALL update_trailing( )
+          CYCLE
+        END IF
+
+!  the pivot search failed. Try a 1x1 pivot on p=nelim as the last resort
+!  (recall, the candidates were nelim+1:n-1)
+
+        CALL update_trailing( )
+        p = nelim
+        maxp = find_rc_abs_max_exclude( p, nelim, m, a, lda, -1_ip_ )
+        IF ( ABS( a( p + 1, p + 1 ) ) >= u * maxp ) THEN
+          d( 2 * nelim + 1 ) = one / a( nelim + 1, nelim + 1 )
+          d( 2 * nelim + 2 ) = zero
+          CALL apply_1x1( nelim, m, a, lda, w( 1, 1 ), ldw, d )
+          nelim = nelim + 1
+          IF ( nelim - k0 >= nb ) CALL update_trailing( )
+        ELSE
+
+!  that didn't work either. No more pivots to be found
+
+          EXIT
+        END IF
+      END DO
+
+!  apply any outstanding updates
+
+      CALL update_trailing( )
+      RETURN
+
+!  internal procedures
+
+      CONTAINS
+
+!  bring column col (row col over columns nelim:col-1, then column col over
+!  rows col:m-1) up to date in vp( nelim+1:m )
+
+        SUBROUTINE get_column( col )
+        INTEGER( ip_ ), INTENT( IN ) :: col
+        CALL gather_column( col, vp )
+        END SUBROUTINE get_column
+
+!  the same for column col in vt
+
+        SUBROUTINE get_column_t( col )
+        INTEGER( ip_ ), INTENT( IN ) :: col
+        CALL gather_column( col, vt )
+        END SUBROUTINE get_column_t
+
+        SUBROUTINE gather_column( col, v )
+        INTEGER( ip_ ), INTENT( IN ) :: col
+        REAL( rp_ ), INTENT( OUT ), DIMENSION( * ) :: v
+        INTEGER( ip_ ) :: r
+        DO r = nelim, col - 1
+          v( r + 1 ) = a( col + 1, r + 1 )
+        END DO
+        DO r = col, m - 1
+          v( r + 1 ) = a( r + 1, col + 1 )
+        END DO
+        IF ( nelim > k0 )                                                      &
+          CALL DGEMV( 'N', m - nelim, nelim - k0, - one,                       &
+                      a( nelim + 1, k0 + 1 ), lda, w( col + 1, 1 ), ldw, one,  &
+                      v( nelim + 1 ), 1_ip_ )
+        END SUBROUTINE gather_column
+
+!  true if every entry of the column in v( nelim+1:m ) is smaller than small
+
+        LOGICAL FUNCTION column_small( v )
+        REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: v
+        INTEGER( ip_ ) :: r
+        column_small = .TRUE.
+        DO r = nelim, m - 1
+          column_small = column_small .AND. ( ABS( v( r + 1 ) ) < small )
+        END DO
+        END FUNCTION column_small
+
+!  the largest off-diagonal entry of column col in v( nelim+1:m ), other
+!  than that in row exclude
+
+        REAL( rp_ ) FUNCTION column_max_exclude( v, col, exclude )
+        REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: v
+        INTEGER( ip_ ), INTENT( IN ) :: col, exclude
+        INTEGER( ip_ ) :: r
+        column_max_exclude = zero
+        DO r = nelim, m - 1
+          IF ( r == col .OR. r == exclude ) CYCLE
+          column_max_exclude = MAX( column_max_exclude, ABS( v( r + 1 ) ) )
+        END DO
+        END FUNCTION column_max_exclude
+
+!  move column col to position pos, swapping the rows of the panel's L D too
+
+        SUBROUTINE swap_pivot( col, pos )
+        INTEGER( ip_ ), INTENT( IN ) :: col, pos
+        INTEGER( ip_ ) :: c
+        REAL( rp_ ) :: rtmp
+        IF ( col == pos ) RETURN
+        CALL swap_cols( col, pos, m, perm, a, lda, nleft, aleft, ldleft )
+        DO c = 1, nelim - k0
+          rtmp = w( col + 1, c )
+          w( col + 1, c ) = w( pos + 1, c )
+          w( pos + 1, c ) = rtmp
+        END DO
+        END SUBROUTINE swap_pivot
+
+!  bring the pivot column col (rows col:m-1) up to date in place
+
+        SUBROUTINE update_column( col )
+        INTEGER( ip_ ), INTENT( IN ) :: col
+        IF ( nelim > k0 )                                                      &
+          CALL DGEMV( 'N', m - col, nelim - k0, - one, a( col + 1, k0 + 1 ),   &
+                      lda, w( col + 1, 1 ), ldw, one, a( col + 1, col + 1 ),   &
+                      1_ip_ )
+        END SUBROUTINE update_column
+
+!  record a zero pivot in column nelim. Its columns of L and L D are zero,
+!  so it is kept out of the panels: the pending updates are applied first,
+!  and the next panel starts after it (a zero column in a panel would cost
+!  as much in the update as any other)
+
+        SUBROUTINE zero_pivot( )
+        CALL update_trailing( )
+        CALL zero_col( nelim, m, a, lda )
+        d( 2 * nelim + 1 ) = zero
+        d( 2 * nelim + 2 ) = zero
+        nelim = nelim + 1
+        k0 = nelim
+        END SUBROUTINE zero_pivot
+
+!  apply the updates from the pivots of the current panel to the lower
+!  triangle of the trailing block a( nelim+1:m, nelim+1:n ), and start a new
+!  panel. The update is made by blocks of update_block columns, each from
+!  its diagonal downwards, as the strict upper triangle is not used
+
+        SUBROUTINE update_trailing( )
+        INTEGER( ip_ ) :: j, jw
+        IF ( nelim > k0 .AND. m > nelim .AND. n > nelim ) THEN
+          DO j = nelim, n - 1, update_block
+            jw = MIN( update_block, n - j )
+            CALL DGEMM( 'N', 'T', m - j, jw, nelim - k0, - one,                &
+                        a( j + 1, k0 + 1 ), lda, w( j + 1, 1 ), ldw, one,      &
+                        a( j + 1, j + 1 ), lda )
+          END DO
+        END IF
+        k0 = nelim
+        END SUBROUTINE update_trailing
+
+!  End of function tpp_factor_panel
+
+    END FUNCTION tpp_factor_panel
+
+!-*-*-*-*-*-*-  t e s t _ 2 x 2 _ v a l u e s   F U N C T I O N  -*-*-*-*-*-*-
+
+    LOGICAL FUNCTION test_2x2_values( a11, a21, a22, maxt, maxp, u, small, d,  &
+                                      nelim ) RESULT( ok )
+
+!  return true if the 2x2 block ( a11 a21 ; a21 a22 ) is a good pivot, false
+!  otherwise (as test_2x2, but given the values of the block)
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nelim
+      REAL( rp_ ), INTENT( IN ) :: a11, a21, a22, maxt, maxp, u, small
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
+
+!  Local variables
+
+      REAL( rp_ ) :: detpiv, detpiv0, detpiv1, detscale, maxpiv, x1, x2
+
+!  check there is a non-zero in the pivot block
+
+      maxpiv = MAX( ABS( a11 ), ABS( a21 ), ABS( a22 ) )
+      ok = .FALSE.
+      IF ( maxpiv < small ) RETURN
+
+!  ensure non-singular and not afflicted by cancellation
+
+      detscale = one / maxpiv
+      detpiv0 = ( a11 * detscale ) * a22
+      detpiv1 = ( a21 * detscale ) * a21
+      detpiv = detpiv0 - detpiv1
+      IF ( ABS( detpiv ) < MAX( small,                                         &
+           MAX( ABS( detpiv0 / 2 ), ABS( detpiv1 / 2 ) ) ) )                   &
+        RETURN
+
+!  finally apply the threshold pivot check
+
+      d( 2 * nelim + 1 ) = ( a22 * detscale ) / detpiv
+      d( 2 * nelim + 2 ) = ( -a21 * detscale ) / detpiv
+      d( 2 * nelim + 3 ) = IEEE_VALUE( one, IEEE_POSITIVE_INF )
+      d( 2 * nelim + 4 ) = ( a11 * detscale ) / detpiv
+      IF ( MAX( maxt, maxp ) < small ) THEN
+        ok = .TRUE.
+        RETURN
+      END IF
+      x1 = ABS( d( 2 * nelim + 1 ) ) * maxt + ABS( d( 2 * nelim + 2 ) ) * maxp
+      x2 = ABS( d( 2 * nelim + 2 ) ) * maxt + ABS( d( 2 * nelim + 4 ) ) * maxp
+      IF ( u * MAX( x1, x2 ) < one ) ok = .TRUE.
+
+!  End of function test_2x2_values
+
+    END FUNCTION test_2x2_values
+
+!-*-*-*-  t p p _ f a c t o r _ u n b l o c k e d   F U N C T I O N  -*-*-*-*-
+
+    FUNCTION tpp_factor_unblocked( m, n, perm, a, lda, d, ld, ldld, action,    &
+                                   u, small, nleft, aleft, ldleft,             &
+                                   flag ) RESULT( nelim )
 
 !  -- a simple LDL^T factorization with threshold partial pivoting.
 !  This is intended for finishing off small matrices, not for performance
@@ -7406,16 +7845,17 @@
         END IF
       END DO
 
-!  End of function SLBLT_ldlt_tpp_factor
+!  End of function tpp_factor_unblocked
 
-    END FUNCTION SLBLT_ldlt_tpp_factor
+    END FUNCTION tpp_factor_unblocked
 
 ! ========================= ldlt_blocked ==============================
 
 !-*-*-*-*-*-*-*-  SLBLT_ldlt_blocked_factor   F U N C T I O N  -*-*-*-*-*-*-*-*-
 
     FUNCTION SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,       &
-                                        action, nb, flag ) RESULT( nelim )
+                                        action, nb, flag, panel_width )        &
+                                        RESULT( nelim )
 
 !  Blocked RIGHT-looking LDL^T-TPP with intra-front OpenMP parallelism --
 !  the practical core of the block LDL^T. Each block column (width nb) is
@@ -7425,7 +7865,8 @@
 !  (the tree DAG in SLBLT_factor_subtree_delay) so they compose without
 !  oversubscription; with no enclosing parallel region they run serially.
 !  A delayed pivot finishes the tail with a full ldlt_tpp (delays match the
-!  unblocked kernel). nb >= n reduces to a single unblocked call.
+!  unblocked kernel). nb >= n reduces to a single call of ldlt_tpp, whose
+!  updates are themselves blocked if panel_width > 1.
 
 !  Dummy arguments
 
@@ -7436,13 +7877,16 @@
       REAL( rp_ ), INTENT( IN ) :: u, small
       LOGICAL, INTENT( IN ) :: action
       INTEGER( ip_ ), INTENT( OUT ) :: flag
+      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
       INTEGER( ip_ ) :: nelim
 
 !  Local variables
 
-      INTEGER( ip_ ) :: ps, pe, kf, nrem, js, je
+      INTEGER( ip_ ) :: ps, pe, kf, nrem, js, je, pw
       REAL( rp_ ), ALLOCATABLE :: ldw( :, : )
 
+      pw = 1
+      IF ( PRESENT( panel_width ) ) pw = panel_width
       nelim = 0
       flag = 0
       ps = 0
@@ -7455,7 +7899,8 @@
         kf = SLBLT_ldlt_tpp_factor( m - ps, pe - ps, perm( ps + 1 ),           &
                                     a( ps + 1, ps + 1 ), lda, d( 2 * ps + 1 ), &
                                     ldw, m - ps, action, u, small, ps,         &
-                                    a( ps + 1, 1 ), lda, flag )
+                                    a( ps + 1, 1 ), lda, flag,                 &
+                                    panel_width = pw )
         DEALLOCATE( ldw )
         nelim = nelim + kf
         IF ( flag /= 0 ) RETURN
@@ -7472,7 +7917,8 @@
                                         a( nelim + 1, nelim + 1 ), lda,        &
                                         d( 2 * nelim + 1 ), ldw, m - nelim,    &
                                         action, u, small, nelim,               &
-                                        a( nelim + 1, 1 ), lda, flag )
+                                        a( nelim + 1, 1 ), lda, flag,          &
+                                        panel_width = pw )
             DEALLOCATE( ldw )
             nelim = nelim + kf
           END IF
@@ -9490,7 +9936,8 @@
     SUBROUTINE SLBLT_factor_node_indef( nrow, ncol, ndelay_in, a, lda, d,      &
                                         perm, contrib, ldcontrib, action, u,   &
                                         small, nb, posdef, nelim, ndelay_out,  &
-                                        failed_tpp, nfirst, nsecond, alloc_err )
+                                        failed_tpp, nfirst, nsecond, alloc_err,&
+                                        panel_width )
 
 !  Dummy arguments
 
@@ -9509,9 +9956,13 @@
       INTEGER( ip_ ), INTENT( OUT ), OPTIONAL :: nfirst, nsecond
       LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_err ! .true. on OOM
 
+!  the panel width of the threshold partial pivoting (see control%panel_width)
+
+      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
+
 !  Local variables
 
-      INTEGER( ip_ ) :: m, n, flag, nbe, nelim2, ldld, nelim_app, st
+      INTEGER( ip_ ) :: m, n, flag, nbe, nelim2, ldld, nelim_app, st, pw
       LOGICAL :: ftpp, lfin
       REAL( rp_ ), ALLOCATABLE :: ldblk( :, : ), ldw( :, : )
 
@@ -9545,13 +9996,15 @@
 
       ftpp = .TRUE.
       IF ( PRESENT( failed_tpp ) ) ftpp = failed_tpp
+      pw = 1
+      IF ( PRESENT( panel_width ) ) pw = panel_width
       nbe = nb
       IF ( nbe == 0 ) THEN
 
 !  TPP method (sentinel nb=0): single unblocked ldlt_tpp panel
 
         nelim = SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,    &
-                                           action, n, flag )
+                                           action, n, flag, panel_width = pw )
       ELSE IF ( nbe > 0 ) THEN
 
 !  APP_BLOCK: a-posteriori pivoted, outer block nbe (= block_size),
@@ -9605,7 +10058,7 @@
                                         a( nelim + 1, nelim + 1 ), lda,        &
                                         d( 2 * nelim + 1 ), ldw, ldld, action, &
                                         u, small, nelim, a( nelim + 1, 1 ),    &
-                                        lda, flag )
+                                        lda, flag, panel_width = pw )
         DEALLOCATE( ldw )
         IF ( flag < 0 ) THEN ! singular during TPP finish, action=.FALSE.
           nelim = -1
@@ -9965,7 +10418,7 @@
 
     SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, node_ok, fchild, nsib, contribs,       &
-                                failed_tpp, node_aok )
+                                failed_tpp, node_aok, panel_width )
 
 !  Factor one node: assemble children (+ foreign contribs), factor, form the
 !  Schur contribution. Uses a per-thread scratch pmap so it is
@@ -9985,6 +10438,7 @@
           DIMENSION( : ) :: contribs
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
       LOGICAL, INTENT( OUT ), OPTIONAL :: node_aok ! .false. on OOM
+      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
 
 !  Local variables
 
@@ -10154,14 +10608,16 @@
                                         nd%perm, nd%contrib, ncc, action, u,   &
                                         small, nb, posdef, nd%nelim, ndout,    &
                                         failed_tpp = ftpp, nfirst = nd%nfirst, &
-                                        nsecond = nd%nsecond, alloc_err = aerr )
+                                        nsecond = nd%nsecond, alloc_err = aerr,&
+                                        panel_width = panel_width )
         ELSE
           CALL SLBLT_factor_node_indef( nd%symb_nrow, nd%symb_ncol,            &
                                         nd%ndelay_in, nd%lcol, nd%ldl, nd%d,   &
                                         nd%perm, contrib_dummy, 1_ip_, action, &
                                         u, small, nb, posdef, nd%nelim, ndout, &
                                         failed_tpp = ftpp, nfirst = nd%nfirst, &
-                                        nsecond = nd%nsecond, alloc_err = aerr )
+                                        nsecond = nd%nsecond, alloc_err = aerr,&
+                                        panel_width = panel_width )
         END IF
         IF ( aerr ) THEN ! out of memory during this node's factor
           node_ok = .FALSE.
@@ -10250,7 +10706,7 @@
     SUBROUTINE SLBLT_factor_subtree_delay( node, nnodes, n, action, u, small,  &
                                            nb, posdef, ok, contribs,           &
                                            small_subtree_threshold,            &
-                                           failed_tpp, alloc_ok )
+                                           failed_tpp, alloc_ok, panel_width )
 
 !  Factor the whole subtree with an OpenMP task DAG: one task per node, with
 !  dependencies encoding the elimination tree. A node's task writes its own
@@ -10272,10 +10728,12 @@
       INTEGER( long_ ), INTENT( IN ), OPTIONAL :: small_subtree_threshold
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
       LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_ok ! .false. on OOM
+      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width ! TPP panel width
 
 !  Local variables
 
       LOGICAL :: ftpp, aok
+      INTEGER( ip_ ) :: pw
       INTEGER( ip_ ) :: p, pp, q, lop
       INTEGER( ip_ ), ALLOCATABLE :: sync( : ), lo( : ), fchild( : ), nsib( : )
       INTEGER( long_ ), ALLOCATABLE :: flops( : )
@@ -10288,6 +10746,8 @@
       aok = .TRUE.
       ftpp = .TRUE.
       IF ( PRESENT( failed_tpp ) ) ftpp = failed_tpp
+      pw = 1
+      IF ( PRESENT( panel_width ) ) pw = panel_width
       IF ( nnodes <= 0 ) RETURN
       ALLOCATE( sync( 0 : nnodes ) )
       sync = 0 ! slot 0 = sentinel for roots
@@ -10372,7 +10832,7 @@
             CALL factor_one_node( node, q, nnodes, n, action, u, small, nb,    &
                                   posdef, nok, fchild, nsib, contribs,         &
                                   failed_tpp = ftpp,                           &
-                                  node_aok = naok )
+                                  node_aok = naok, panel_width = pw )
             IF ( .NOT. nok ) THEN
               !$omp atomic write
               ok = .FALSE.
@@ -10390,7 +10850,7 @@
           CALL factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, nok, fchild, nsib, contribs,           &
                                 failed_tpp = ftpp,                             &
-                                node_aok = naok )
+                                node_aok = naok, panel_width = pw )
           IF ( .NOT. nok ) THEN
             !$omp atomic write
             ok = .FALSE.
@@ -10851,7 +11311,7 @@
         ok, contribs,                                                          &
         small_subtree_threshold = control%small_subtree_threshold,             &
         failed_tpp = control%failed_pivot_method <= FAILED_PIVOT_METHOD_TPP,   &
-        alloc_ok = aok )
+        alloc_ok = aok, panel_width = control%panel_width )
       IF ( .NOT. aok ) THEN
         inform%status = GALAHAD_error_allocate ! out of memory during factor
       ELSE IF ( .NOT. ok ) THEN

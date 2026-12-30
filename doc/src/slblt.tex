@@ -497,6 +497,17 @@ recalculation of entries within its own block column.
 \end{description}
 The default is {\tt pivot\_method = 2}.
 
+\itt{panel\_width}
+is a scalar variable of type \integer, that specifies the number of pivots
+in each panel of the threshold partial pivoting factorization, used by {\tt
+pivot\_method = 3} and, when {\tt failed\_pivot\_method = 1}, to eliminate
+the columns that the a posteriori pivoting of methods 1 and 2 fails to
+eliminate. The updates from the pivots of a panel are applied together, at
+matrix-matrix (BLAS-3) speed; apart from the effects of rounding, the pivots
+chosen do not depend on the panel width. Values smaller than 2 give the
+unblocked factorization.
+The default is {\tt panel\_width = 32}.
+
 \itt{absolute\_pivot\_tolerance}
 is a scalar variable of type \realdp, that holds the threshold below which an
 entry is treated as equivalent to {\tt 0.0}. Values smaller than
@@ -1833,6 +1844,7 @@ that each affects are given in Table~\ref{specfile}.
 {\tt small-subtree-threshold} & {\tt \%small\_subtree\_threshold} & {\tt integer(long)} \\
 {\tt block-size} & {\tt \%block\_size} & {\tt integer} \\
 {\tt pivot-method} & {\tt \%pivot\_method} & {\tt integer} \\
+{\tt panel-width} & {\tt \%panel\_width} & {\tt integer} \\
 {\tt failed-pivot-method} & {\tt \%failed\_pivot\_method} & {\tt integer} \\
 {\tt max-load-inbalance} & {\tt \%max\_load\_inbalance} & {\tt real} \\
 {\tt absolute-pivot-tolerance} & {\tt \%absolute\_pivot\_tolerance} & {\tt real} \\

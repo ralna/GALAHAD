@@ -16,6 +16,7 @@ struct slblt_control_type{T,INT}
   action::Bool
   posdef::Bool
   pivot_method::INT
+  panel_width::INT
   absolute_pivot_tolerance::T
   relative_pivot_tolerance::T
   nodend_control::nodend_control_type{INT}
