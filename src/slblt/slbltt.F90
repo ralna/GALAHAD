@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 12:00 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 14:42 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -248,6 +248,7 @@
      CALL case_threshold_u( )
      CALL case_tpp_emergency_4x4( )
      CALL case_tpp_cyclic_search( )
+     CALL case_delay_chain( )
      CALL case_small( )
      CALL case_small_nonpositive( )
      CALL case_blocking_and_threads( )
@@ -2105,6 +2106,72 @@
                   TRIM( lab ) // ', inertia' )
    END DO
    END SUBROUTINE case_tpp_cyclic_search
+
+!  delayed pivots passed up a chain of nodes. Variables c_i (zero diagonal),
+!  p_i and r_i, i = 1, ..., l, are ordered c_1, p_1, ..., c_l, p_l, r_1, ...,
+!  r_l. The p_i form the chain tridiag( -1, 4, -1 ), each c_i is coupled to
+!  p_i by 1e-6 and to r_i by 1, and r_i has diagonal 1. No pivot involving
+!  c_i passes the threshold test until r_i is reached, so c_1, ..., c_j are
+!  all delayed past p_j, and the root eliminates every c_i with r_i. Once a
+!  parent has taken over its child's delayed columns, the child keeps only
+!  the columns it eliminated; this checks that the solves still find all
+!  they need. The inertia is l negative eigenvalues
+
+   SUBROUTINE case_delay_chain( )
+   INTEGER( ip_ ), PARAMETER :: l = 40, n = 3 * l
+   REAL( rp_ ), PARAMETER :: coupling = 0.000001_rp_, four = 4.0_rp_
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ) :: ptr( n + 1 )
+   INTEGER( ip_ ) :: row( 6 * l ), order( n ), i, ne
+   REAL( rp_ ) :: val( 6 * l )
+
+!  the lower triangle, by columns, in the order c_1, p_1, ..., r_l (that is,
+!  c_i is column 2i-1, p_i is column 2i and r_i is column 2l+i)
+
+   ne = 0
+   DO i = 1, l
+     ptr( 2 * i - 1 ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     row( ne ) = 2 * i - 1
+     val( ne ) = zero
+     ne = ne + 1
+     row( ne ) = 2 * i
+     val( ne ) = coupling
+     ne = ne + 1
+     row( ne ) = 2 * l + i
+     val( ne ) = one
+     ptr( 2 * i ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     row( ne ) = 2 * i
+     val( ne ) = four
+     IF ( i < l ) THEN
+       ne = ne + 1
+       row( ne ) = 2 * i + 2
+       val( ne ) = - one
+     END IF
+   END DO
+   DO i = 1, l
+     ptr( 2 * l + i ) = INT( ne + 1, i8_ )
+     ne = ne + 1
+     row( ne ) = 2 * l + i
+     val( ne ) = one
+   END DO
+   ptr( n + 1 ) = INT( ne + 1, i8_ )
+   order = (/ ( i, i = 1, n ) /)
+
+   CALL quiet( control )
+   control%ordering = 0
+   control%nemin = 1
+   control%scaling = 0
+   control%relative_pivot_tolerance = 0.01_rp_
+   CALL full_solve( 'delays passed up a chain', n, ptr, row( : ne ),           &
+                    val( : ne ), control, .FALSE., .TRUE., order = order,      &
+                    inform_out = inform )
+   CALL report( inform%num_neg == l .AND. inform%matrix_rank == n .AND.        &
+                inform%num_delay >= l * ( l - 1 ) / 2,                         &
+                'delays passed up a chain, inertia and delays' )
+   END SUBROUTINE case_delay_chain
 
    SUBROUTINE case_small( )
    TYPE( SLBLT_akeep_type ) :: akeep
