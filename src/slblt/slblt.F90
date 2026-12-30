@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 09:43 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -4380,6 +4380,10 @@
                       akeep%contrib_ptr( i + 1 ) - 1 ), control )
     END DO
 !$omp end parallel
+
+!  the map from A to L has been copied into the subtrees, so release it
+
+    DEALLOCATE( akeep%nlist, akeep%nptr, STAT = st )
 
 !  info
 
@@ -10530,6 +10534,10 @@
             IF ( i > nd%symb_ncol ) i = i + nd%ndelay_in
             nd%lcol( i, nd%aj( k ) ) = nd%lcol( i, nd%aj( k ) ) + nd%av( k )
           END DO
+
+!  the entries of A are now in the front, so release them
+
+          DEALLOCATE( nd%ai, nd%aj, nd%av, STAT = st )
         END IF
         dcol = nd%symb_ncol
         c = fchild( p )
