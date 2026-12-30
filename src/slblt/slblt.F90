@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 15:02 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 17:27 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -701,7 +701,13 @@
       INTEGER( ip_ ) :: nelim = 0, ndelay_out = 0
       INTEGER( ip_ ) :: nfirst = 0, nsecond = 0 ! cols not elim by 1st/2nd pass
       INTEGER( ip_ ), ALLOCATABLE :: rlist(:), perm( : )
-      REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : ), contrib( : , : )
+      REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : )
+
+!  the lower triangle of the contribution block, stored by block columns of
+!  width contrib_nb (see cb_offset and cb_colbase)
+
+      REAL( rp_ ), ALLOCATABLE :: contrib( : )
+      INTEGER( ip_ ) :: contrib_nb = 1
       INTEGER( ip_ ), ALLOCATABLE :: ai( : ), aj( : )
       REAL( rp_ ), ALLOCATABLE :: av( : )
       INTEGER( ip_ ), ALLOCATABLE :: contribs( : )
@@ -10073,7 +10079,7 @@
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
       INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
       LOGICAL, INTENT( IN ) :: action, posdef
       REAL( rp_ ), INTENT( IN ) :: u, small
       INTEGER( ip_ ), INTENT( OUT ) :: nelim, ndelay_out
@@ -10222,7 +10228,7 @@
         CALL SLBLT_calc_ld( .FALSE., m - n, nelim, a( n + 1, 1 ), lda, d,      &
                             ldblk, m - n )
         CALL SLBLT_form_contrib( m - n, nelim, a( n + 1, 1 ), lda, ldblk,      &
-                                 m - n, contrib, ldcontrib, nb )
+                                 m - n, contrib, nb )
         DEALLOCATE( ldblk )
       END IF
       ndelay_out = n - nelim
@@ -10246,7 +10252,7 @@
       INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldcontrib, nb
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
       INTEGER( ip_ ), INTENT( OUT ) :: flag
 
 !  Local variables
@@ -10284,7 +10290,7 @@
         END IF ! out of memory
         CALL SLBLT_calc_ld( .FALSE., m2, n, a( n + 1, 1 ), lda, d, ldblk, m2 )
         CALL SLBLT_form_contrib( m2, n, a( n + 1, 1 ), lda, ldblk, m2,         &
-                                 contrib, ldcontrib, nb )
+                                 contrib, nb )
         DEALLOCATE( ldblk )
       END IF
 
@@ -10294,41 +10300,41 @@
 
 !-*-*-*-*-  S L B L T _ f o r m _ c o n t r i b   S U B R O U T I N E  -*-*-*-
 
-    SUBROUTINE SLBLT_form_contrib( mc, k, l, ldl, ld, ldld, contrib, ldc, nb )
+    SUBROUTINE SLBLT_form_contrib( mc, k, l, ldl, ld, ldld, contrib, nb )
 
 !  Form the contribution block contrib = - L ( L D )^T of a front, where L
 !  is mc x k and LD = L D is held in ld. Only the lower triangle of contrib
 !  is used by the assembly, so only the block columns on and below the
-!  diagonal are computed, each block column of width the block size as an
-!  OpenMP task (these bind to the enclosing team, and run serially if there
-!  is none). The block size is |nb| if nb is nonzero (nb = 0 selects TPP,
-!  for which the default block size is used)
+!  diagonal are computed and stored, each block column of width the block
+!  size contrib_block( nb ) as an OpenMP task (these bind to the enclosing
+!  team, and run serially if there is none). Block column jb is held as an
+!  ( mc - jb + 1 ) by ( block size ) matrix starting at position
+!  cb_offset( jb, mc, block size ) + 1 of contrib
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: mc, k, ldl, ldld, ldc, nb
+      INTEGER( ip_ ), INTENT( IN ) :: mc, k, ldl, ldld, nb
       REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
       REAL( rp_ ), INTENT( IN ), DIMENSION( ldld, * ) :: ld
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldc, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
 
 !  Local variables
 
       INTEGER( ip_ ) :: mb, jb, je
+      INTEGER( long_ ) :: pos
 
 !  external procedures
 
       EXTERNAL :: DGEMM
 
-      IF ( nb == 0 ) THEN
-        mb = block_size_default
-      ELSE
-        mb = ABS( nb )
-      END IF
+      mb = contrib_block( nb )
       DO jb = 1, mc, mb
         je = MIN( jb + mb - 1, mc )
-        !$omp task default( shared ) firstprivate( jb, je ) if ( mc > mb )
+        !$omp task default( shared ) firstprivate( jb, je ) private( pos )     &
+        !$omp   if ( mc > mb )
+        pos = cb_offset( ( jb - 1 ) / mb, mc, mb ) + 1
         CALL DGEMM( 'N', 'T', mc - jb + 1, je - jb + 1, k, - one, l( jb, 1 ),  &
-                    ldl, ld( jb, 1 ), ldld, zero, contrib( jb, jb ), ldc )
+                    ldl, ld( jb, 1 ), ldld, zero, contrib( pos ), mc - jb + 1 )
         !$omp end task
       END DO
       !$omp taskwait
@@ -10336,6 +10342,247 @@
 !  End of subroutine SLBLT_form_contrib
 
     END SUBROUTINE SLBLT_form_contrib
+
+! ================= blocked lower-triangular contribution ==================
+
+!  The lower triangle of an m by m contribution block is stored by block
+!  columns of width nb: block column J (counted from 0), comprising columns
+!  J * nb + 1 to MIN( ( J + 1 ) * nb, m ), is held column by column as a
+!  matrix with m - J * nb rows (those from the diagonal of the block
+!  downwards), and the block columns follow each other. This needs
+!  about half the storage of the full block, while keeping each block
+!  column suitable for level-3 BLAS
+
+!-*-*-*-*-*-*-*-  c o n t r i b _ b l o c k   F U N C T I O N  -*-*-*-*-*-*-*-
+
+    PURE INTEGER( ip_ ) FUNCTION contrib_block( nb )
+
+!  the width of the block columns in which a contribution block is stored,
+!  |nb| if nb is nonzero (nb = 0 selects TPP, for which the default block
+!  size is used)
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nb
+
+      IF ( nb == 0 ) THEN
+        contrib_block = block_size_default
+      ELSE
+        contrib_block = ABS( nb )
+      END IF
+
+!  End of function contrib_block
+
+    END FUNCTION contrib_block
+
+!-*-*-*-*-*-*-*-*-*-  c b _ o f f s e t   F U N C T I O N  -*-*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_offset( jblk, m, nb )
+
+!  the number of entries stored before block column jblk (counted from 0)
+!  of an m by m contribution block held by block columns of width nb
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: jblk, m, nb
+
+!  Local variables
+
+      INTEGER( long_ ) :: j
+
+      j = INT( jblk, long_ )
+      cb_offset = INT( nb, long_ ) * ( j * INT( m, long_ )                     &
+                    - INT( nb, long_ ) * ( ( j * ( j - 1_long_ ) ) / 2_long_ ) )
+
+!  End of function cb_offset
+
+    END FUNCTION cb_offset
+
+!-*-*-*-*-*-*-*-*-*-*-  c b _ s i z e   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_size( m, nb )
+
+!  the number of entries needed to store an m by m contribution block by
+!  block columns of width nb
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, nb
+
+!  Local variables
+
+      INTEGER( ip_ ) :: last
+      INTEGER( long_ ) :: w
+
+      IF ( m <= 0 ) THEN
+        cb_size = 0
+      ELSE
+        last = ( m - 1 ) / nb
+        w = INT( m - last * nb, long_ )
+        cb_size = cb_offset( last, m, nb ) + w * w
+      END IF
+
+!  End of function cb_size
+
+    END FUNCTION cb_size
+
+!-*-*-*-*-*-*-*-*-*-  c b _ c o l b a s e   F U N C T I O N  -*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_colbase( i, m, nb )
+
+!  entry ( j, i ), j >= i, of an m by m contribution block held by block
+!  columns of width nb is stored in position cb_colbase( i, m, nb ) + j
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: i, m, nb
+
+!  Local variables
+
+      INTEGER( ip_ ) :: jblk, c0
+
+      jblk = ( i - 1 ) / nb
+      c0 = jblk * nb
+      cb_colbase = cb_offset( jblk, m, nb )                                    &
+                     + INT( i - c0 - 1, long_ ) * INT( m - c0, long_ )         &
+                     - INT( c0, long_ )
+
+!  End of function cb_colbase
+
+    END FUNCTION cb_colbase
+
+!-*-*-*-*-*-*-  a s s e m b l e _ b l o c k e d   S U B R O U T I N E  -*-*-*-*-
+
+    SUBROUTINE assemble_blocked( cm, cnb, cache, contrib, lcol, ldl,           &
+                                 parent_ncol )
+
+!  add the columns of a child's contribution block that map to the fully-
+!  summed columns of its parent into the parent's front lcol
+
+!  Dummy arguments
+
+!   cm           (in) the order of the contribution block
+!   cnb          (in) the width of its block columns
+!   cache        (in) cache( i ) is the row of lcol for row i of contrib
+!   contrib      (in) the contribution block, stored by block columns
+!   lcol, ldl    (inout) the parent's front and its leading dimension
+!   parent_ncol  (in) the number of fully-summed columns of the parent
+
+      INTEGER( ip_ ), INTENT( IN ) :: cm, cnb, ldl, parent_ncol
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldl, * ) :: lcol
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c
+      INTEGER( long_ ) :: base
+
+      DO i = 1, cm
+        c = cache( i )
+        IF ( c <= parent_ncol ) THEN
+          base = cb_colbase( i, cm, cnb )
+          DO j = i, cm
+            lcol( cache( j ), c ) = lcol( cache( j ), c ) + contrib( base + j )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_blocked
+
+    END SUBROUTINE assemble_blocked
+
+!-*-  a s s e m b l e _ b l o c k e d _ c o n t r i b   S U B R O U T I N E  -*-
+
+    SUBROUTINE assemble_blocked_contrib( cm, cnb, cache, contrib, pcm, pnb,    &
+                                         pcontrib )
+
+!  add the remaining columns of a child's contribution block into the
+!  contribution block of its parent
+
+!  Dummy arguments
+
+!   cm        (in) the order of the child's contribution block
+!   cnb       (in) the width of its block columns
+!   cache     (in) cache( i ) is the row of pcontrib for row i of contrib,
+!             or less than 1 if it is not a row of pcontrib
+!   contrib   (in) the child's contribution block, stored by block columns
+!   pcm       (in) the order of the parent's contribution block
+!   pnb       (in) the width of its block columns
+!   pcontrib  (inout) the parent's contribution block, stored likewise
+
+      INTEGER( ip_ ), INTENT( IN ) :: cm, cnb, pcm, pnb
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: pcontrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, r
+      INTEGER( long_ ) :: base, pbase
+
+      DO i = 1, cm
+        c = cache( i )
+        IF ( c >= 1 ) THEN
+          base = cb_colbase( i, cm, cnb )
+          pbase = cb_colbase( c, pcm, pnb )
+          DO j = i, cm
+            r = cache( j )
+            IF ( r >= 1 ) pcontrib( pbase + r ) = pcontrib( pbase + r )        &
+                                                  + contrib( base + j )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_blocked_contrib
+
+    END SUBROUTINE assemble_blocked_contrib
+
+!-*-*-*-  a s s e m b l e _ f u l l _ c o n t r i b   S U B R O U T I N E  -*-*-
+
+    SUBROUTINE assemble_full_contrib( cn, cache, val, ldv, pcm, pnb,           &
+                                      pcontrib )
+
+!  add the remaining columns of the lower triangle of a contribution block
+!  from another subtree, held as a full matrix, into the contribution block
+!  of its parent
+
+!  Dummy arguments
+
+!   cn        (in) the order of the contribution block val
+!   cache     (in) cache( i ) is the row of pcontrib for row i of val,
+!             or less than 1 if it is not a row of pcontrib
+!   val, ldv  (in) the contribution block and its leading dimension
+!   pcm       (in) the order of the parent's contribution block
+!   pnb       (in) the width of its block columns
+!   pcontrib  (inout) the parent's contribution block, stored by block
+!             columns
+
+      INTEGER( ip_ ), INTENT( IN ) :: cn, ldv, pcm, pnb
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldv, * ) :: val
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: pcontrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, r
+      INTEGER( long_ ) :: pbase
+
+      DO i = 1, cn
+        c = cache( i )
+        IF ( c >= 1 ) THEN
+          pbase = cb_colbase( c, pcm, pnb )
+          DO j = i, cn
+            r = cache( j )
+            IF ( r >= 1 ) pcontrib( pbase + r ) = pcontrib( pbase + r )        &
+                                                  + val( j, i )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_full_contrib
+
+    END SUBROUTINE assemble_full_contrib
 
 ! ============================ assemble ================================
 
@@ -10574,7 +10821,7 @@
       INTEGER( ip_ ) :: c, i, j, s, k, cm, ncc, pcol, ccol, crow, pr, g
       INTEGER( ip_ ) :: dcol, ndout, ci, st
       INTEGER( ip_ ), ALLOCATABLE :: cache( : )
-      REAL( rp_ ) :: contrib_dummy( 1, 1 ), val
+      REAL( rp_ ) :: contrib_dummy( 1 ), val
       REAL( rp_ ), ALLOCATABLE :: lsave( : , : )
 
       node_ok = .TRUE.
@@ -10618,7 +10865,8 @@
         END IF
         IF ( st == 0 .AND. cm > 0 ) THEN
           IF ( ALLOCATED( nd%contrib ) ) DEALLOCATE( nd%contrib )
-          ALLOCATE( nd%contrib( cm, cm ), STAT = st )
+          nd%contrib_nb = contrib_block( nb )
+          ALLOCATE( nd%contrib( cb_size( cm, nd%contrib_nb ) ), STAT = st )
         END IF
         IF ( st /= 0 ) THEN ! out of memory forming this front
           node_ok = .FALSE.
@@ -10689,12 +10937,9 @@
             END DO
             IF ( ch%symb_nrow - ch%symb_ncol > 0 ) THEN
               CALL build_cache( ch, tls_pmap, cache )
-              CALL SLBLT_assemble_expected( 1_ip_,                             &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            cache, ch%contrib,                 &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            nd%lcol, nd%ldl, nd%ncol )
+              CALL assemble_blocked( ch%symb_nrow - ch%symb_ncol,              &
+                                     ch%contrib_nb, cache, ch%contrib,         &
+                                     nd%lcol, nd%ldl, nd%ncol )
             END IF
           END ASSOCIATE
           c = nsib( c )
@@ -10781,10 +11026,10 @@
                 DO k = 1, ch%symb_nrow - ch%symb_ncol
                   cache( k ) = cache( k ) - nd%ncol
                 END DO
-                CALL SLBLT_assemble_expected_contrib( 1_ip_,                   &
-                    ch%symb_nrow - ch%symb_ncol, ch%symb_nrow - ch%symb_ncol,  &
-                    cache, ch%contrib, ch%symb_nrow - ch%symb_ncol,            &
-                    nd%contrib, ncc )
+                CALL assemble_blocked_contrib( ch%symb_nrow - ch%symb_ncol,    &
+                                               ch%contrib_nb, cache,           &
+                                               ch%contrib, ncc,                &
+                                               nd%contrib_nb, nd%contrib )
               END IF
             END ASSOCIATE
             c = nsib( c )
@@ -10798,8 +11043,8 @@
                   DO k = 1, ct%cn
                     cache( k ) = tls_pmap( ct%rlist( k ) ) - nd%ncol
                   END DO
-                  CALL SLBLT_assemble_expected_contrib( 1_ip_, ct%cn, ct%cn,   &
-                      cache, ct%val, ct%cn, nd%contrib, ncc )
+                  CALL assemble_full_contrib( ct%cn, cache, ct%val, ct%cn,     &
+                                              ncc, nd%contrib_nb, nd%contrib )
                 END IF
               END ASSOCIATE
             END DO
@@ -11022,6 +11267,7 @@
 !  Local variables
 
       INTEGER( ip_ ) :: cm, i, j, k, lddelay, dc
+      INTEGER( long_ ) :: pos
 
       cm = nd%symb_nrow - nd%symb_ncol
       ct%cn = cm
@@ -11030,7 +11276,13 @@
         ALLOCATE( ct%rlist( cm ) )
         ct%rlist = nd%rlist( nd%symb_ncol + 1 : nd%symb_nrow )
         ALLOCATE( ct%val( cm, cm ) )
-        ct%val = nd%contrib
+        ct%val = zero
+        DO i = 1, cm
+          pos = cb_colbase( i, cm, nd%contrib_nb )
+          DO j = i, cm
+            ct%val( j, i ) = nd%contrib( pos + j )
+          END DO
+        END DO
       END IF
       IF ( ct%ndelay > 0 ) THEN
         ALLOCATE( ct%delay_perm( ct%ndelay ) )
