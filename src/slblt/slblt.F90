@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 17:27 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 18:46 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -823,6 +823,11 @@
       INTEGER( ip_ ), ALLOCATABLE :: row( : ) ! row indices
       INTEGER( long_ ) :: lmap ! length of map
       INTEGER( long_ ), ALLOCATABLE :: map( : ) ! map from old A to cleaned A
+
+!  map_identity is .TRUE. if the map is the identity (the input matrix
+!  needed no cleaning), in which case map is not stored
+
+      LOGICAL :: map_identity = .FALSE.
 
 !  scaling from matching-based ordering
 
@@ -2541,6 +2546,56 @@
     END SUBROUTINE SLBLT_information
 
 
+!-*-*-*-*-*-*-*-  c o m p a c t _ m a p   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE compact_map( n, akeep )
+
+!  the map from the input matrix to its cleaned version has been allocated
+!  for the worst case. If it is the identity (the input needed no
+!  cleaning), discard it, as the input values may then be used directly;
+!  otherwise, if possible, trim it to its actual length
+
+!  Dummy arguments
+
+!   n      (in) the order of the matrix
+!   akeep  (inout) the analysis data, holding the cleaned matrix and map
+
+      INTEGER( ip_ ), INTENT( IN ) :: n
+      TYPE( SLBLT_akeep_type ), INTENT( INOUT ) :: akeep
+
+!  Local variables
+
+      INTEGER( ip_ ) :: st
+      INTEGER( long_ ) :: k, nz
+      INTEGER( long_ ), ALLOCATABLE :: map_new( : )
+
+      akeep%map_identity = .FALSE.
+      IF ( .NOT. ALLOCATED( akeep%map ) ) RETURN
+      nz = akeep%ptr( n + 1 ) - 1
+      IF ( akeep%lmap == nz ) THEN
+        akeep%map_identity = .TRUE.
+        DO k = 1, nz
+          IF ( akeep%map( k ) /= k ) THEN
+            akeep%map_identity = .FALSE.
+            EXIT
+          END IF
+        END DO
+      END IF
+      IF ( akeep%map_identity ) THEN
+        DEALLOCATE( akeep%map, STAT = st )
+        akeep%lmap = 0
+      ELSE IF ( SIZE( akeep%map, KIND = long_ ) > akeep%lmap ) THEN
+        ALLOCATE( map_new( akeep%lmap ), STAT = st )
+        IF ( st == 0 ) THEN
+          map_new( 1 : akeep%lmap ) = akeep%map( 1 : akeep%lmap )
+          CALL MOVE_ALLOC( map_new, akeep%map )
+        END IF
+      END IF
+
+!  End of subroutine compact_map
+
+    END SUBROUTINE compact_map
+
 !-*-*-  G A L A H A D - S L B L T _ analyse_ptr32  S U B R O U T I N E  -*-*-
 
     SUBROUTINE analyse_precision_ptr32( check, n, ptr, row, akeep, control,    &
@@ -2746,6 +2801,7 @@
                              map = akeep%map, noor = inform%matrix_outrange,   &
                              ndup = inform%matrix_dup )
       END IF
+      IF ( mu_flag >= 0 ) CALL compact_map( n, akeep )
 
 !  check for errors
 
@@ -3194,6 +3250,7 @@
                                      noor = inform%matrix_outrange,            &
                                      ndup = inform%matrix_dup )
     END IF
+    IF ( mu_flag >= 0 ) CALL compact_map( n, akeep )
 
 !  check for errors
 
@@ -3409,6 +3466,7 @@
 !  local variables
 
     REAL( KIND = rp_ ), DIMENSION( : ), ALLOCATABLE, TARGET :: val2
+    REAL( KIND = rp_ ), DIMENSION( : ), POINTER, CONTIGUOUS :: vclean
     CHARACTER( LEN = 50 ) :: context
     INTEGER( KIND = ip_ ) :: i, n, st
     INTEGER( KIND = i8_ ) :: nz
@@ -3487,14 +3545,21 @@
       matrix_type = MU_MATRIX_REAL_SYM_INDEF
     END IF
 
-!  if matrix has been checked, produce a clean version of val in val2
+!  if matrix has been checked, vclean points to a clean version of val; this
+!  is val itself if it needed no cleaning, and otherwise a copy in val2
 
+    NULLIFY( vclean )
     IF ( akeep%check ) THEN
       nz = akeep%ptr( n + 1 ) - 1
-      ALLOCATE( val2( nz ),STAT = st )
-      IF ( st /= 0 ) GO TO 10
-      CALL MU_apply_conversion_map( matrix_type, akeep%lmap, akeep%map, val,   &
-                                    nz, val2 )
+      IF ( akeep%map_identity ) THEN
+        vclean => val( 1 : nz )
+      ELSE
+        ALLOCATE( val2( nz ),STAT = st )
+        IF ( st /= 0 ) GO TO 10
+        CALL MU_apply_conversion_map( matrix_type, akeep%lmap, akeep%map,      &
+                                      val, nz, val2 )
+        vclean => val2
+      END IF
     ELSE
 
 !  analyse run with no checking so must have ptr and row present
@@ -3507,7 +3572,7 @@
       END IF
     END IF
 
-!  at this point, either (ptr, row, val) or ( akeep%ptr, akeep%row, val2)
+!  at this point, either (ptr, row, val) or ( akeep%ptr, akeep%row, vclean )
 !  hold the lower triangular part of A. Dump the matrix if required
 
     IF ( ALLOCATED( control%rb_dump ) ) THEN
@@ -3515,7 +3580,7 @@
         "Dumping matrix to '", control%rb_dump, "'"
       IF ( akeep%check ) THEN
         CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
-                       akeep%ptr, akeep%row, rb_control, flag, val = val2 )
+                       akeep%ptr, akeep%row, rb_control, flag, val = vclean )
       ELSE
         CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
                        ptr, row, rb_control, flag, val = val )
@@ -3568,8 +3633,8 @@
 
       hscontrol%scale_if_singular = control%action
       IF ( akeep%check ) THEN
-        CALL MS_hungarian_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,   &
-                                     hscontrol, hsinform )
+        CALL MS_hungarian_scale_sym( n, akeep%ptr, akeep%row, vclean,          &
+                                     scaling, hscontrol, hsinform )
       ELSE
         CALL MS_hungarian_scale_sym( n, ptr, row, val, scaling,                &
                                      hscontrol, hsinform )
@@ -3609,8 +3674,8 @@
 !  run the auction algorithm
 
       IF ( akeep%check ) THEN
-        CALL MS_auction_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,     &
-                                   control%auction, inform%auction )
+        CALL MS_auction_scale_sym( n, akeep%ptr, akeep%row, vclean,            &
+                                   scaling, control%auction, inform%auction )
       ELSE
         CALL MS_auction_scale_sym( n, ptr, row, val, scaling,                  &
                                    control%auction, inform%auction )
@@ -3658,8 +3723,8 @@
 !  run equilibriation algorithm
 
       IF ( akeep%check ) THEN
-        CALL MS_equilib_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,     &
-                                   escontrol, esinform )
+        CALL MS_equilib_scale_sym( n, akeep%ptr, akeep%row, vclean,            &
+                                   scaling, escontrol, esinform )
       ELSE
         CALL MS_equilib_scale_sym( n, ptr, row, val, scaling,                  &
                                    escontrol, esinform )
@@ -3710,8 +3775,7 @@
 !  Call the main factorization routine
 
     IF ( akeep%check ) THEN
-!     WRITE( 6,* ) 'val2 = ', val2( :nz )
-      CALL fkeep%inner_factor( akeep, val2, control, inform )
+      CALL fkeep%inner_factor( akeep, vclean, control, inform )
     ELSE
 !     WRITE( 6,* ) 'val = ', val( :ptr( n + 1 )-1 )
       CALL fkeep%inner_factor( akeep, val, control, inform )
