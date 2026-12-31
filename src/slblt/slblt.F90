@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 13:28 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 18:26 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -225,7 +225,10 @@
 !  AMD is usually much cheaper to compute than METIS, and often the faster
 !  choice when a single factorization of a positive-definite or mildly
 !  indefinite matrix follows; METIS usually gives sparser factors, and is
-!  preferable when the analysis is reused for several factorizations
+!  preferable when the analysis is reused for several factorizations.
+!  AMD can be very slow for singular saddle-point systems (e.g. from
+!  discretized optimal control), whose elimination tree may be a long chain
+!  of small nodes up which unpivotable columns are passed; use METIS there
 
       INTEGER( ip_ ) :: ordering = 1
 
