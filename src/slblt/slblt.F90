@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 18:46 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -671,6 +671,17 @@
       REAL( rp_ ), DIMENSION( : ), ALLOCATABLE :: val
     END TYPE real_ptr_type
 
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  one block of the backup kept by the a-posteriori pivoted (APP)
+!  factorization; it is allocated when the block is backed up and freed
+!  once the backup is no longer needed, so that only the block row and
+!  column being eliminated are held, rather than a copy of the whole front
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE :: app_backup_block
+      REAL( rp_ ), DIMENSION( :, : ), ALLOCATABLE :: v
+    END TYPE app_backup_block
+
 !  ----------------------------------
 !  extracted from SLBLT_factor module
 !  ----------------------------------
@@ -690,7 +701,13 @@
       INTEGER( ip_ ) :: nelim = 0, ndelay_out = 0
       INTEGER( ip_ ) :: nfirst = 0, nsecond = 0 ! cols not elim by 1st/2nd pass
       INTEGER( ip_ ), ALLOCATABLE :: rlist(:), perm( : )
-      REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : ), contrib( : , : )
+      REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : )
+
+!  the lower triangle of the contribution block, stored by block columns of
+!  width contrib_nb (see cb_offset and cb_colbase)
+
+      REAL( rp_ ), ALLOCATABLE :: contrib( : )
+      INTEGER( ip_ ) :: contrib_nb = 1
       INTEGER( ip_ ), ALLOCATABLE :: ai( : ), aj( : )
       REAL( rp_ ), ALLOCATABLE :: av( : )
       INTEGER( ip_ ), ALLOCATABLE :: contribs( : )
@@ -806,6 +823,11 @@
       INTEGER( ip_ ), ALLOCATABLE :: row( : ) ! row indices
       INTEGER( long_ ) :: lmap ! length of map
       INTEGER( long_ ), ALLOCATABLE :: map( : ) ! map from old A to cleaned A
+
+!  map_identity is .TRUE. if the map is the identity (the input matrix
+!  needed no cleaning), in which case map is not stored
+
+      LOGICAL :: map_identity = .FALSE.
 
 !  scaling from matching-based ordering
 
@@ -2524,6 +2546,56 @@
     END SUBROUTINE SLBLT_information
 
 
+!-*-*-*-*-*-*-*-  c o m p a c t _ m a p   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE compact_map( n, akeep )
+
+!  the map from the input matrix to its cleaned version has been allocated
+!  for the worst case. If it is the identity (the input needed no
+!  cleaning), discard it, as the input values may then be used directly;
+!  otherwise, if possible, trim it to its actual length
+
+!  Dummy arguments
+
+!   n      (in) the order of the matrix
+!   akeep  (inout) the analysis data, holding the cleaned matrix and map
+
+      INTEGER( ip_ ), INTENT( IN ) :: n
+      TYPE( SLBLT_akeep_type ), INTENT( INOUT ) :: akeep
+
+!  Local variables
+
+      INTEGER( ip_ ) :: st
+      INTEGER( long_ ) :: k, nz
+      INTEGER( long_ ), ALLOCATABLE :: map_new( : )
+
+      akeep%map_identity = .FALSE.
+      IF ( .NOT. ALLOCATED( akeep%map ) ) RETURN
+      nz = akeep%ptr( n + 1 ) - 1
+      IF ( akeep%lmap == nz ) THEN
+        akeep%map_identity = .TRUE.
+        DO k = 1, nz
+          IF ( akeep%map( k ) /= k ) THEN
+            akeep%map_identity = .FALSE.
+            EXIT
+          END IF
+        END DO
+      END IF
+      IF ( akeep%map_identity ) THEN
+        DEALLOCATE( akeep%map, STAT = st )
+        akeep%lmap = 0
+      ELSE IF ( SIZE( akeep%map, KIND = long_ ) > akeep%lmap ) THEN
+        ALLOCATE( map_new( akeep%lmap ), STAT = st )
+        IF ( st == 0 ) THEN
+          map_new( 1 : akeep%lmap ) = akeep%map( 1 : akeep%lmap )
+          CALL MOVE_ALLOC( map_new, akeep%map )
+        END IF
+      END IF
+
+!  End of subroutine compact_map
+
+    END SUBROUTINE compact_map
+
 !-*-*-  G A L A H A D - S L B L T _ analyse_ptr32  S U B R O U T I N E  -*-*-
 
     SUBROUTINE analyse_precision_ptr32( check, n, ptr, row, akeep, control,    &
@@ -2729,6 +2801,7 @@
                              map = akeep%map, noor = inform%matrix_outrange,   &
                              ndup = inform%matrix_dup )
       END IF
+      IF ( mu_flag >= 0 ) CALL compact_map( n, akeep )
 
 !  check for errors
 
@@ -3177,6 +3250,7 @@
                                      noor = inform%matrix_outrange,            &
                                      ndup = inform%matrix_dup )
     END IF
+    IF ( mu_flag >= 0 ) CALL compact_map( n, akeep )
 
 !  check for errors
 
@@ -3392,6 +3466,7 @@
 !  local variables
 
     REAL( KIND = rp_ ), DIMENSION( : ), ALLOCATABLE, TARGET :: val2
+    REAL( KIND = rp_ ), DIMENSION( : ), POINTER, CONTIGUOUS :: vclean
     CHARACTER( LEN = 50 ) :: context
     INTEGER( KIND = ip_ ) :: i, n, st
     INTEGER( KIND = i8_ ) :: nz
@@ -3470,14 +3545,21 @@
       matrix_type = MU_MATRIX_REAL_SYM_INDEF
     END IF
 
-!  if matrix has been checked, produce a clean version of val in val2
+!  if matrix has been checked, vclean points to a clean version of val; this
+!  is val itself if it needed no cleaning, and otherwise a copy in val2
 
+    NULLIFY( vclean )
     IF ( akeep%check ) THEN
       nz = akeep%ptr( n + 1 ) - 1
-      ALLOCATE( val2( nz ),STAT = st )
-      IF ( st /= 0 ) GO TO 10
-      CALL MU_apply_conversion_map( matrix_type, akeep%lmap, akeep%map, val,   &
-                                    nz, val2 )
+      IF ( akeep%map_identity ) THEN
+        vclean => val( 1 : nz )
+      ELSE
+        ALLOCATE( val2( nz ),STAT = st )
+        IF ( st /= 0 ) GO TO 10
+        CALL MU_apply_conversion_map( matrix_type, akeep%lmap, akeep%map,      &
+                                      val, nz, val2 )
+        vclean => val2
+      END IF
     ELSE
 
 !  analyse run with no checking so must have ptr and row present
@@ -3490,7 +3572,7 @@
       END IF
     END IF
 
-!  at this point, either (ptr, row, val) or ( akeep%ptr, akeep%row, val2)
+!  at this point, either (ptr, row, val) or ( akeep%ptr, akeep%row, vclean )
 !  hold the lower triangular part of A. Dump the matrix if required
 
     IF ( ALLOCATED( control%rb_dump ) ) THEN
@@ -3498,7 +3580,7 @@
         "Dumping matrix to '", control%rb_dump, "'"
       IF ( akeep%check ) THEN
         CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
-                       akeep%ptr, akeep%row, rb_control, flag, val = val2 )
+                       akeep%ptr, akeep%row, rb_control, flag, val = vclean )
       ELSE
         CALL RB_write( control%rb_dump, MU_MATRIX_REAL_SYM_INDEF, n, n,        &
                        ptr, row, rb_control, flag, val = val )
@@ -3551,8 +3633,8 @@
 
       hscontrol%scale_if_singular = control%action
       IF ( akeep%check ) THEN
-        CALL MS_hungarian_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,   &
-                                     hscontrol, hsinform )
+        CALL MS_hungarian_scale_sym( n, akeep%ptr, akeep%row, vclean,          &
+                                     scaling, hscontrol, hsinform )
       ELSE
         CALL MS_hungarian_scale_sym( n, ptr, row, val, scaling,                &
                                      hscontrol, hsinform )
@@ -3592,8 +3674,8 @@
 !  run the auction algorithm
 
       IF ( akeep%check ) THEN
-        CALL MS_auction_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,     &
-                                   control%auction, inform%auction )
+        CALL MS_auction_scale_sym( n, akeep%ptr, akeep%row, vclean,            &
+                                   scaling, control%auction, inform%auction )
       ELSE
         CALL MS_auction_scale_sym( n, ptr, row, val, scaling,                  &
                                    control%auction, inform%auction )
@@ -3641,8 +3723,8 @@
 !  run equilibriation algorithm
 
       IF ( akeep%check ) THEN
-        CALL MS_equilib_scale_sym( n, akeep%ptr, akeep%row, val2, scaling,     &
-                                   escontrol, esinform )
+        CALL MS_equilib_scale_sym( n, akeep%ptr, akeep%row, vclean,            &
+                                   scaling, escontrol, esinform )
       ELSE
         CALL MS_equilib_scale_sym( n, ptr, row, val, scaling,                  &
                                    escontrol, esinform )
@@ -3693,8 +3775,7 @@
 !  Call the main factorization routine
 
     IF ( akeep%check ) THEN
-!     WRITE( 6,* ) 'val2 = ', val2( :nz )
-      CALL fkeep%inner_factor( akeep, val2, control, inform )
+      CALL fkeep%inner_factor( akeep, vclean, control, inform )
     ELSE
 !     WRITE( 6,* ) 'val = ', val( :ptr( n + 1 )-1 )
       CALL fkeep%inner_factor( akeep, val, control, inform )
@@ -4380,6 +4461,10 @@
                       akeep%contrib_ptr( i + 1 ) - 1 ), control )
     END DO
 !$omp end parallel
+
+!  the map from A to L has been copied into the subtrees, so release it
+
+    DEALLOCATE( akeep%nlist, akeep%nptr, STAT = st )
 
 !  info
 
@@ -8497,7 +8582,8 @@
                                      lperm( :, : )
       INTEGER( ip_ ), ALLOCATABLE :: fperm( : ), perm_copy( : ), up2d( :, : )
       LOGICAL, ALLOCATABLE :: cfirst( : )
-      REAL( rp_ ), ALLOCATABLE :: bcopy( :, : ), fdiag( :, : ), frect( :, : )
+      REAL( rp_ ), ALLOCATABLE :: fdiag( :, : ), frect( :, : )
+      TYPE( app_backup_block ), ALLOCATABLE :: bk( :, : )
       INTEGER( ip_ ) :: insert, finsert, jf, jins, iins, ifl
       LOGICAL :: aborted
 
@@ -8512,14 +8598,13 @@
                 cnpass( 0 : nblk - 1 ) )
       ALLOCATE( cfirst( 0 : nblk - 1 ) )
       ALLOCATE( lperm( bs, 0 : nblk - 1 ) )
-      ALLOCATE( bcopy( m, n ), STAT = ast ) ! O(m*n) -- guard against OOM
+      ALLOCATE( bk( 0 : mblk - 1, 0 : nblk - 1 ), STAT = ast )
       IF ( ast /= 0 ) THEN
         flag = flag_oom
         num_elim = -1
         DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm )
         RETURN
       END IF
-      bcopy = zero
       cnelim = 0
       cdoff = 0
       cnpass = 0
@@ -8534,7 +8619,23 @@
 !  careful pivoted pass from the first not-fully-accepted block column.
 
       IF ( aggr ) THEN
-        bcopy( 1 : m, 1 : n ) = a( 1 : m, 1 : n ) ! full backup for restore
+
+!  full backup of the (lower triangle of the) front, for the roll back
+
+        DO jblk = 0, nblk - 1
+          DO iblk = jblk, mblk - 1
+            CALL bkp_alloc( bk( iblk, jblk ), blk_nrow( iblk, m, bs ),         &
+                            blk_ncol( jblk, n, bs ), ast )
+            IF ( ast /= 0 ) THEN
+              flag = flag_oom
+              num_elim = -1
+              CALL bkp_free_all( bk )
+              DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bk )
+              RETURN
+            END IF
+            CALL bkp_create( iblk, jblk, a, lda, bk( iblk, jblk )%v, bs, m, n )
+          END DO
+        END DO
         ALLOCATE( perm_copy( n ) )
         perm_copy( 1 : n ) = perm( 1 : n )
         ALLOCATE( up2d( 0 : mblk - 1, 0 : nblk - 1 ) )
@@ -8548,7 +8649,8 @@
         IF ( uflag /= 0 .OR. nu < 0 ) THEN
           flag = MERGE( flag_oom, flag_singular, uflag == flag_oom )
           num_elim = -1
-          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy, perm_copy,  &
+          CALL bkp_free_all( bk )
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bk, perm_copy,     &
                       up2d )
           RETURN
         END IF
@@ -8557,7 +8659,8 @@
 !  optimistic pass fully succeeded -- no failed columns, no compaction
 
           num_elim = nu
-          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy, perm_copy,  &
+          CALL bkp_free_all( bk )
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bk, perm_copy,     &
                       up2d )
           RETURN
         END IF
@@ -8566,8 +8669,9 @@
 
         from_blk = nu / bs
         CALL restore_unpiv( from_blk, m, n, perm, a, lda, d, bs, mblk, nblk,   &
-                            cnelim, cdoff, lperm, bcopy, up2d, perm_copy )
+                            cnelim, cdoff, lperm, bk, up2d, perm_copy )
         next_elim = from_blk * bs
+        CALL bkp_free_all( bk )
         DEALLOCATE( perm_copy, up2d )
       END IF
 
@@ -8576,10 +8680,12 @@
 
       CALL run_pivoted( m, n, perm, a, lda, d, u, small, action, bs, inner,    &
                         from_blk, mblk, nblk, cnelim, cnpass, cfirst, cdoff,   &
-                        lperm, bcopy, next_elim, lut, flag )
+                        lperm, bk, next_elim, lut, flag )
+      CALL bkp_free_all( bk )
+      DEALLOCATE( bk )
       IF ( flag /= 0 ) THEN
         num_elim = -1
-        DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+        DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm )
         RETURN
       END IF
       num_elim = next_elim
@@ -8614,7 +8720,7 @@
         IF ( ast /= 0 ) THEN ! OOM in the compaction buffers
           flag = flag_oom
           num_elim = -1
-          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+          DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm )
           IF ( ALLOCATED( fperm ) ) DEALLOCATE( fperm )
           RETURN
         END IF
@@ -8682,7 +8788,7 @@
         END DO
         DEALLOCATE( fperm, fdiag, frect )
       END IF
-      DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm, bcopy )
+      DEALLOCATE( cnelim, cdoff, cnpass, cfirst, lperm )
 
 !  End of function SLBLT_ldlt_app_factor
 
@@ -8692,7 +8798,7 @@
 
     RECURSIVE SUBROUTINE run_pivoted( m, n, perm, a, lda, d, u, small, action, &
                                       bs, inner, from_blk, mblk, nblk, cnelim, &
-                                      cnpass, cfirst, cdoff, lperm, bcopy,     &
+                                      cnpass, cfirst, cdoff, lperm, bk,        &
                                       next_elim, lut, flag )
 
 !  Parallel a-posteriori pivoted elimination (port of run_elim_pivoted): each
@@ -8709,7 +8815,8 @@
       INTEGER( ip_ ), INTENT( INOUT ) :: next_elim
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( m, * ) :: bcopy
+      TYPE( app_backup_block ), INTENT( INOUT ),                               &
+          DIMENSION( 0 : mblk - 1, 0 : nblk - 1 ) :: bk
       REAL( rp_ ), INTENT( IN ) :: u, small
       LOGICAL, INTENT( IN ) :: action, lut
       INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( 0 : * ) :: cnelim, cnpass,   &
@@ -8721,7 +8828,7 @@
 !  Local variables
 
       INTEGER( ip_ ) :: blk, iblk, jblk, adr, adc
-      INTEGER( ip_ ) :: tnc, tnr, tdoff, tnelim, tlflag, tk, tbp, tnp
+      INTEGER( ip_ ) :: tnc, tnr, tdoff, tnelim, tlflag, tk, tbp, tnp, tst
       REAL( rp_ ) :: td11, td21, adum( 1, 1 )
       LOGICAL :: tfin, aborted
       REAL( rp_ ), ALLOCATABLE :: tldw( :, : )
@@ -8734,15 +8841,25 @@
 !  ---- factor diagonal ----
 
         !$omp task if ( lut ) default( shared ) firstprivate( blk )            &
-        !$omp   private( tnc, tnr, tdoff, tnelim, tldw, tlflag, tk )           &
+        !$omp   private( tnc, tnr, tdoff, tnelim, tldw, tlflag, tk, tst )      &
         !$omp   depend( inout : a( blk * bs + 1, blk * bs + 1 ) )              &
         !$omp   depend( inout : perm( blk * bs + 1 ) )
         IF ( .NOT. aborted ) THEN
           tnc = MIN( bs, n - blk * bs )
           tnr = MIN( bs, m - blk * bs )
+          CALL bkp_alloc( bk( blk, blk ), tnr, tnc, tst )
+          IF ( tst /= 0 ) THEN
+            !$omp atomic write
+            aborted = .TRUE.
+            flag = flag_oom
+          END IF
+        END IF
+        IF ( .NOT. aborted ) THEN
+          tnc = MIN( bs, n - blk * bs )
+          tnr = MIN( bs, m - blk * bs )
           tdoff = 2 * next_elim
           cdoff( blk ) = tdoff
-          CALL bkp_create( blk, blk, a, lda, bcopy, m, bs, m, n )
+          CALL bkp_create( blk, blk, a, lda, bk( blk, blk )%v, bs, m, n )
           DO tk = 1, tnc
             lperm( tk, blk ) = tk - 1
           END DO
@@ -8805,13 +8922,22 @@
 
         DO jblk = 0, blk - 1
           !$omp task if ( lut ) default( shared ) firstprivate( blk, jblk )    &
-          !$omp   private( tbp, tnc )                                          &
+          !$omp   private( tbp, tnc, tst )                                     &
           !$omp   depend( in : a( blk * bs + 1, blk * bs + 1 ) )               &
           !$omp   depend( inout : a( blk * bs + 1, jblk * bs + 1 ) )           &
           !$omp   depend( in : perm( blk * bs + 1 ) )
           IF ( .NOT. aborted ) THEN
+            CALL bkp_alloc( bk( blk, jblk ), blk_nrow( blk, m, bs ),           &
+                            blk_ncol( jblk, n, bs ), tst )
+            IF ( tst /= 0 ) THEN
+              !$omp atomic write
+              aborted = .TRUE.
+              flag = flag_oom
+            END IF
+          END IF
+          IF ( .NOT. aborted ) THEN
             tnc = MIN( bs, n - blk * bs )
-            CALL bkp_rperm( blk, jblk, a, lda, bcopy, m, bs, n,                &
+            CALL bkp_rperm( blk, jblk, a, lda, bk( blk, jblk )%v, bs, m, n,    &
                             lperm( 1, blk ), tnc )
             tbp = apply_T( blk, jblk, a, lda, d, cdoff, cnelim, m, n, bs,      &
                            small, u )
@@ -8825,11 +8951,20 @@
 
         DO iblk = blk + 1, mblk - 1
           !$omp task if ( lut ) default( shared ) firstprivate( blk, iblk )    &
-          !$omp   private( tbp ) depend( in : a( blk * bs + 1,                 &
+          !$omp   private( tbp, tst ) depend( in : a( blk * bs + 1,            &
           !$omp   blk * bs + 1 ) ) depend( inout : a( iblk * bs + 1,           &
           !$omp   blk * bs + 1 ) ) depend( in : perm( blk * bs + 1 ) )
           IF ( .NOT. aborted ) THEN
-            CALL bkp_cperm( iblk, blk, a, lda, bcopy, m, bs, n,                &
+            CALL bkp_alloc( bk( iblk, blk ), blk_nrow( iblk, m, bs ),          &
+                            blk_ncol( blk, n, bs ), tst )
+            IF ( tst /= 0 ) THEN
+              !$omp atomic write
+              aborted = .TRUE.
+              flag = flag_oom
+            END IF
+          END IF
+          IF ( .NOT. aborted ) THEN
+            CALL bkp_cperm( iblk, blk, a, lda, bk( iblk, blk )%v, bs, m, n,    &
                             lperm( 1, blk ) )
             tbp = apply_N( iblk, blk, a, lda, d, cdoff, cnelim, m, n, bs,      &
                            small, u )
@@ -8876,8 +9011,8 @@
             !$omp   depend( in : a( blk * bs + 1, jblk * bs + 1 ) )            &
             !$omp   depend( in : a( adr, adc ) )
             IF ( .NOT. aborted ) THEN
-              CALL restore_if_req( iblk, jblk, blk, a, lda, bcopy, m, bs, n,   &
-                                   cnelim, lperm )
+              CALL restore_if_req( iblk, jblk, blk, a, lda, bk( iblk, jblk ),  &
+                                   bs, m, n, cnelim, lperm )
               CALL update_left( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m,  &
                                 n, bs )
             END IF
@@ -8896,8 +9031,8 @@
             !$omp   depend( in : a( iblk * bs + 1, blk * bs + 1 ) )            &
             !$omp   depend( in : a( jblk * bs + 1, blk * bs + 1 ) )
             IF ( .NOT. aborted ) THEN
-              CALL restore_if_req( iblk, jblk, blk, a, lda, bcopy, m, bs, n,   &
-                                   cnelim, lperm )
+              CALL restore_if_req( iblk, jblk, blk, a, lda, bk( iblk, jblk ),  &
+                                   bs, m, n, cnelim, lperm )
               CALL update_right( iblk, jblk, blk, a, lda, d, cdoff, cnelim, m, &
                                  n, bs )
             END IF
@@ -8964,17 +9099,74 @@
 
     END SUBROUTINE permute_blkperm
 
-!-*-*-*-*-*-*-*-  b k p _ c r e a t e   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+!-*-*-*-*-*-*-*-*-  b k p _ a l l o c   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
 
-    SUBROUTINE bkp_create( iblk, jblk, a, lda, bcopy, ldb, bs, m, n )
+    SUBROUTINE bkp_alloc( blk, nr, nc, st )
 
 !------------------ backup / restore ------------------
 
+!  provide storage for an nr by nc block of the backup
+
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, m, n
+!   blk  (inout) the backup block
+!   nr   (in) the number of rows of the block
+!   nc   (in) the number of columns of the block
+!   st   (out) the allocation status (0 = success)
+
+      TYPE( app_backup_block ), INTENT( INOUT ) :: blk
+      INTEGER( ip_ ), INTENT( IN ) :: nr, nc
+      INTEGER( ip_ ), INTENT( OUT ) :: st
+
+      st = 0
+      IF ( ALLOCATED( blk%v ) ) THEN
+        IF ( SIZE( blk%v, 1 ) == nr .AND. SIZE( blk%v, 2 ) == nc ) RETURN
+        DEALLOCATE( blk%v )
+      END IF
+      ALLOCATE( blk%v( nr, nc ), STAT = st )
+
+!  End of subroutine bkp_alloc
+
+    END SUBROUTINE bkp_alloc
+
+!-*-*-*-*-*-*-*-  b k p _ f r e e _ a l l   S U B R O U T I N E  -*-*-*-*-*-*-*-
+
+    SUBROUTINE bkp_free_all( bk )
+
+!  release the storage of every block of the backup
+
+!  Dummy arguments
+
+!   bk  (inout) the blocks of the backup
+
+      TYPE( app_backup_block ), INTENT( INOUT ), DIMENSION( 0 :, 0 : ) :: bk
+
+!  Local variables
+
+      INTEGER( ip_ ) :: iblk, jblk
+
+      DO jblk = 0, UBOUND( bk, 2 )
+        DO iblk = 0, UBOUND( bk, 1 )
+          IF ( ALLOCATED( bk( iblk, jblk )%v ) )                               &
+            DEALLOCATE( bk( iblk, jblk )%v )
+        END DO
+      END DO
+
+!  End of subroutine bkp_free_all
+
+    END SUBROUTINE bkp_free_all
+
+!-*-*-*-*-*-*-*-  b k p _ c r e a t e   S U B R O U T I N E  -*-*-*-*-*-*-*-*-
+
+    SUBROUTINE bkp_create( iblk, jblk, a, lda, b, bs, m, n )
+
+!  back up block ( iblk, jblk ) of a in b
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n
       REAL( rp_ ), INTENT( IN ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( :, : ) :: b
 
 !  Local variables
 
@@ -8984,8 +9176,7 @@
       nco = blk_ncol( jblk, n, bs )
       DO j = 1, nco
         DO i = 1, nr
-          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
-                                                  jblk * bs + j )
+          b( i, j ) = a( iblk * bs + i, jblk * bs + j )
         END DO
       END DO
 
@@ -8995,36 +9186,36 @@
 
 !-*-*-*-*-*-*-*-*-  b k p _ r p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
 
-    SUBROUTINE bkp_rperm( iblk, jblk, a, lda, bcopy, ldb, bs, n, lperm, nperm )
+    SUBROUTINE bkp_rperm( iblk, jblk, a, lda, b, bs, m, n, lperm, nperm )
+
+!  back up block ( iblk, jblk ) of a in b, applying the row permutation
+!  lperm to its first nperm rows, and permute those rows of a likewise
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, n, nperm
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n, nperm
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( :, : ) :: b
 
 !  Local variables
 
       INTEGER( ip_ ) :: i, j, r, nr, nco
 
-      nr = blk_nrow( iblk, ldb, bs ) ! ldb passed as m
+      nr = blk_nrow( iblk, m, bs )
       nco = blk_ncol( jblk, n, bs )
       DO j = 1, nco
         DO i = 1, nperm
           r = lperm( i ) + 1
-          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + r,            &
-                                                  jblk * bs + j )
+          b( i, j ) = a( iblk * bs + r, jblk * bs + j )
         END DO
         DO i = nperm + 1, nr
-          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
-                                                  jblk * bs + j )
+          b( i, j ) = a( iblk * bs + i, jblk * bs + j )
         END DO
       END DO
       DO j = 1, nco
         DO i = 1, nperm
-          a( iblk * bs + i, jblk * bs + j ) = bcopy( iblk * bs + i,            &
-                                              jblk * bs + j )
+          a( iblk * bs + i, jblk * bs + j ) = b( i, j )
         END DO
       END DO
 
@@ -9034,32 +9225,33 @@
 
 !-*-*-*-*-*-*-*-*-  b k p _ c p e r m   S U B R O U T I N E  -*-*-*-*-*-*-*-*-*-
 
-    SUBROUTINE bkp_cperm( iblk, jblk, a, lda, bcopy, ldb, bs, n, lperm )
+    SUBROUTINE bkp_cperm( iblk, jblk, a, lda, b, bs, m, n, lperm )
+
+!  back up block ( iblk, jblk ) of a in b, applying the column permutation
+!  lperm, and permute the columns of a likewise
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, lda, bs, m, n
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldb, * ) :: bcopy
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( :, : ) :: b
 
 !  Local variables
 
       INTEGER( ip_ ) :: i, j, c, nr, nco
 
-      nr = blk_nrow( iblk, ldb, bs )
+      nr = blk_nrow( iblk, m, bs )
       nco = blk_ncol( jblk, n, bs )
       DO j = 1, nco
         c = lperm( j ) + 1
         DO i = 1, nr
-          bcopy( iblk * bs + i, jblk * bs + j ) = a( iblk * bs + i,            &
-                                                  jblk * bs + c )
+          b( i, j ) = a( iblk * bs + i, jblk * bs + c )
         END DO
       END DO
       DO j = 1, nco
         DO i = 1, nr
-          a( iblk * bs + i, jblk * bs + j ) = bcopy( iblk * bs + i,            &
-                                              jblk * bs + j )
+          a( iblk * bs + i, jblk * bs + j ) = b( i, j )
         END DO
       END DO
 
@@ -9069,26 +9261,27 @@
 
 !-*-*-*-*-  b k p _ r e s t o r e _ p a r t   S U B R O U T I N E  -*-*-*-*-*-
 
-    SUBROUTINE bkp_restore_part( iblk, jblk, rfrom, cfrom, a, lda, bcopy, ldb, &
-                                 bs, n )
+    SUBROUTINE bkp_restore_part( iblk, jblk, rfrom, cfrom, a, lda, b, bs, m,   &
+                                 n )
+
+!  restore rows rfrom: and columns cfrom: (counted from 0) of block
+!  ( iblk, jblk ) of a from its backup b
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, rfrom, cfrom, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, rfrom, cfrom, lda, bs, m, n
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+      REAL( rp_ ), INTENT( IN ), DIMENSION( :, : ) :: b
 
 !  Local variables
 
       INTEGER( ip_ ) :: i, j, nr, nco
 
-      nr = blk_nrow( iblk, ldb, bs )
+      nr = blk_nrow( iblk, m, bs )
       nco = blk_ncol( jblk, n, bs )
       DO j = cfrom, nco - 1
         DO i = rfrom, nr - 1
-          a( iblk * bs + i + 1,                                                &
-              jblk * bs + j + 1 ) = bcopy( iblk * bs + i + 1,                  &
-              jblk * bs + j + 1 )
+          a( iblk * bs + i + 1, jblk * bs + j + 1 ) = b( i + 1, j + 1 )
         END DO
       END DO
 
@@ -9098,40 +9291,36 @@
 
 !-*-*-*-*-*-  b k p _ r e s t o r e _ s y m   S U B R O U T I N E  -*-*-*-*-*-*-
 
-    SUBROUTINE bkp_restore_sym( iblk, jblk, from, a, lda, bcopy, ldb, bs, n,   &
-                                lperm )
+    SUBROUTINE bkp_restore_sym( iblk, jblk, from, a, lda, b, bs, m, n, lperm )
+
+!  restore the failed part of diagonal block ( iblk, jblk ) of a from its
+!  backup b, applying the symmetric permutation lperm
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, from, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, from, lda, bs, m, n
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: lperm
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+      REAL( rp_ ), INTENT( IN ), DIMENSION( :, : ) :: b
 
 !  Local variables
 
       INTEGER( ip_ ) :: i, j, c, r, nr, nco
 
-      nr = blk_nrow( iblk, ldb, bs )
+      nr = blk_nrow( iblk, m, bs )
       nco = blk_ncol( jblk, n, bs )
       DO j = from, nco - 1
         c = lperm( j + 1 )
         DO i = from, nco - 1
           r = lperm( i + 1 )
           IF ( r > c ) THEN
-            a( iblk * bs + i + 1,                                              &
-                jblk * bs + j + 1 ) = bcopy( iblk * bs + r + 1,                &
-                jblk * bs + c + 1 )
+            a( iblk * bs + i + 1, jblk * bs + j + 1 ) = b( r + 1, c + 1 )
           ELSE
-            a( iblk * bs + i + 1,                                              &
-                jblk * bs + j + 1 ) = bcopy( iblk * bs + c + 1,                &
-                jblk * bs + r + 1 )
+            a( iblk * bs + i + 1, jblk * bs + j + 1 ) = b( c + 1, r + 1 )
           END IF
         END DO
         DO i = nco, nr - 1
-          a( iblk * bs + i + 1,                                                &
-              jblk * bs + j + 1 ) = bcopy( iblk * bs + i + 1,                  &
-              jblk * bs + c + 1 )
+          a( iblk * bs + i + 1, jblk * bs + j + 1 ) = b( i + 1, c + 1 )
         END DO
       END DO
 
@@ -9141,16 +9330,21 @@
 
 !-*-*-*-*-*-  r e s t o r e _ i f _ r e q   S U B R O U T I N E  -*-*-*-*-*-*-
 
-    SUBROUTINE restore_if_req( iblk, jblk, elim, a, lda, bcopy, ldb, bs, n,    &
+    SUBROUTINE restore_if_req( iblk, jblk, elim, a, lda, blk, bs, m, n,        &
                                cnelim, lperm )
+
+!  restore block ( iblk, jblk ) of a from its backup blk if the elimination
+!  of block column elim left failed pivots there. The backup of a block in
+!  block row or column elim was taken for this elimination step and is not
+!  needed afterwards, so it is then released
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, elim, lda, ldb, bs, n
+      INTEGER( ip_ ), INTENT( IN ) :: iblk, jblk, elim, lda, bs, m, n
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cnelim
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( bs, 0 : * ) :: lperm
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( IN ), DIMENSION( ldb, * ) :: bcopy
+      TYPE( app_backup_block ), INTENT( INOUT ) :: blk
 
 !  Local variables
 
@@ -9158,19 +9352,22 @@
 
       IF ( iblk == elim .AND. jblk == elim ) THEN
         IF ( cnelim( iblk ) < blk_ncol( iblk, n, bs ) )                        &
-          CALL bkp_restore_sym( iblk, jblk, cnelim( iblk ), a, lda, bcopy,     &
-                                ldb, bs, n, lperm( 1, iblk ) )
+          CALL bkp_restore_sym( iblk, jblk, cnelim( iblk ), a, lda, blk%v,     &
+                                bs, m, n, lperm( 1, iblk ) )
       ELSE IF ( iblk == elim ) THEN
-        IF ( cnelim( iblk ) < blk_nrow( iblk, ldb, bs ) )                      &
+        IF ( cnelim( iblk ) < blk_nrow( iblk, m, bs ) )                        &
           CALL bkp_restore_part( iblk, jblk, cnelim( iblk ), cnelim( jblk ),   &
-                                 a, lda, bcopy, ldb, bs, n )
+                                 a, lda, blk%v, bs, m, n )
       ELSE IF ( jblk == elim ) THEN
         IF ( cnelim( jblk ) < blk_ncol( jblk, n, bs ) ) THEN
           rfrom = 0
           IF ( iblk <= elim ) rfrom = cnelim( iblk )
           CALL bkp_restore_part( iblk, jblk, rfrom, cnelim( jblk ), a, lda,    &
-                                 bcopy, ldb, bs, n )
+                                 blk%v, bs, m, n )
         END IF
+      END IF
+      IF ( iblk == elim .OR. jblk == elim ) THEN
+        IF ( ALLOCATED( blk%v ) ) DEALLOCATE( blk%v )
       END IF
 
 !  End of subroutine restore_if_req
@@ -9688,7 +9885,7 @@
 !  assume every pivot passes; abort at the first block column that does not
 !  fully eliminate or whose below-block fails the a-posteriori test. Records
 !  per-block progress in up2d for restore(). Serial. A full backup of a into
-!  bcopy must be taken by the caller beforehand.
+!  the backup bk must be taken by the caller beforehand.
 
 !  Dummy arguments
 
@@ -9715,7 +9912,7 @@
       REAL( rp_ ), ALLOCATABLE :: tldw( :, : )
 
 !  Task-parallel optimistic unpivoted pass (port of run_elim_unpivoted). The
-!  full backup lives in bcopy (taken by the caller), so tasks never back up.
+!  full backup lives in bk (taken by the caller), so tasks never back up.
 !  Dependencies are purely on the a-blocks (no adjust / no perm token); each
 !  task records its progress in up2d and bails out if another task has
 !  already signalled abort. With lut=.false. (or no OpenMP) every task is
@@ -9869,7 +10066,7 @@
 !-*-*-*-*-*-*-  r e s t o r e _ u n p i v   S U B R O U T I N E  -*-*-*-*-*-*-*-
 
     SUBROUTINE restore_unpiv( nelim_blk, m, n, perm, a, lda, d, bs, mblk,      &
-                              nblk, cnelim, cdoff, lperm, bcopy, up2d,         &
+                              nblk, cnelim, cdoff, lperm, bk, up2d,            &
                               old_perm )
 
 !  Roll back the matrix after a failed optimistic pass to a state consistent
@@ -9882,7 +10079,8 @@
       INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
-      REAL( rp_ ), INTENT( IN ), DIMENSION( m, * ) :: bcopy
+      TYPE( app_backup_block ), INTENT( IN ),                                  &
+          DIMENSION( 0 : mblk - 1, 0 : nblk - 1 ) :: bk
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( 0 : * ) :: cnelim, cdoff
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( bs, 0 : * ) :: lperm
       INTEGER( ip_ ), INTENT( IN ),                                            &
@@ -9916,8 +10114,8 @@
         DO iblk = jblk, mblk - 1
           progress = up2d( iblk, jblk )
           IF ( progress >= nelim_blk ) THEN
-            CALL bkp_restore_part( iblk, jblk, 0_ip_, 0_ip_, a, lda, bcopy, m, &
-                                   bs, n )
+            CALL bkp_restore_part( iblk, jblk, 0_ip_, 0_ip_, a, lda,           &
+                                   bk( iblk, jblk )%v, bs, m, n )
             progress = -1
           END IF
           DO kblk = progress + 1, nelim_blk - 1
@@ -9945,7 +10143,7 @@
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
       INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
       LOGICAL, INTENT( IN ) :: action, posdef
       REAL( rp_ ), INTENT( IN ) :: u, small
       INTEGER( ip_ ), INTENT( OUT ) :: nelim, ndelay_out
@@ -10094,7 +10292,7 @@
         CALL SLBLT_calc_ld( .FALSE., m - n, nelim, a( n + 1, 1 ), lda, d,      &
                             ldblk, m - n )
         CALL SLBLT_form_contrib( m - n, nelim, a( n + 1, 1 ), lda, ldblk,      &
-                                 m - n, contrib, ldcontrib, nb )
+                                 m - n, contrib, nb )
         DEALLOCATE( ldblk )
       END IF
       ndelay_out = n - nelim
@@ -10118,7 +10316,7 @@
       INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, ldcontrib, nb
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
       REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldcontrib, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
       INTEGER( ip_ ), INTENT( OUT ) :: flag
 
 !  Local variables
@@ -10156,7 +10354,7 @@
         END IF ! out of memory
         CALL SLBLT_calc_ld( .FALSE., m2, n, a( n + 1, 1 ), lda, d, ldblk, m2 )
         CALL SLBLT_form_contrib( m2, n, a( n + 1, 1 ), lda, ldblk, m2,         &
-                                 contrib, ldcontrib, nb )
+                                 contrib, nb )
         DEALLOCATE( ldblk )
       END IF
 
@@ -10166,41 +10364,41 @@
 
 !-*-*-*-*-  S L B L T _ f o r m _ c o n t r i b   S U B R O U T I N E  -*-*-*-
 
-    SUBROUTINE SLBLT_form_contrib( mc, k, l, ldl, ld, ldld, contrib, ldc, nb )
+    SUBROUTINE SLBLT_form_contrib( mc, k, l, ldl, ld, ldld, contrib, nb )
 
 !  Form the contribution block contrib = - L ( L D )^T of a front, where L
 !  is mc x k and LD = L D is held in ld. Only the lower triangle of contrib
 !  is used by the assembly, so only the block columns on and below the
-!  diagonal are computed, each block column of width the block size as an
-!  OpenMP task (these bind to the enclosing team, and run serially if there
-!  is none). The block size is |nb| if nb is nonzero (nb = 0 selects TPP,
-!  for which the default block size is used)
+!  diagonal are computed and stored, each block column of width the block
+!  size contrib_block( nb ) as an OpenMP task (these bind to the enclosing
+!  team, and run serially if there is none). Block column jb is held as an
+!  ( mc - jb + 1 ) by ( block size ) matrix starting at position
+!  cb_offset( jb, mc, block size ) + 1 of contrib
 
 !  Dummy arguments
 
-      INTEGER( ip_ ), INTENT( IN ) :: mc, k, ldl, ldld, ldc, nb
+      INTEGER( ip_ ), INTENT( IN ) :: mc, k, ldl, ldld, nb
       REAL( rp_ ), INTENT( IN ), DIMENSION( ldl, * ) :: l
       REAL( rp_ ), INTENT( IN ), DIMENSION( ldld, * ) :: ld
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldc, * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: contrib
 
 !  Local variables
 
       INTEGER( ip_ ) :: mb, jb, je
+      INTEGER( long_ ) :: pos
 
 !  external procedures
 
       EXTERNAL :: DGEMM
 
-      IF ( nb == 0 ) THEN
-        mb = block_size_default
-      ELSE
-        mb = ABS( nb )
-      END IF
+      mb = contrib_block( nb )
       DO jb = 1, mc, mb
         je = MIN( jb + mb - 1, mc )
-        !$omp task default( shared ) firstprivate( jb, je ) if ( mc > mb )
+        !$omp task default( shared ) firstprivate( jb, je ) private( pos )     &
+        !$omp   if ( mc > mb )
+        pos = cb_offset( ( jb - 1 ) / mb, mc, mb ) + 1
         CALL DGEMM( 'N', 'T', mc - jb + 1, je - jb + 1, k, - one, l( jb, 1 ),  &
-                    ldl, ld( jb, 1 ), ldld, zero, contrib( jb, jb ), ldc )
+                    ldl, ld( jb, 1 ), ldld, zero, contrib( pos ), mc - jb + 1 )
         !$omp end task
       END DO
       !$omp taskwait
@@ -10208,6 +10406,247 @@
 !  End of subroutine SLBLT_form_contrib
 
     END SUBROUTINE SLBLT_form_contrib
+
+! ================= blocked lower-triangular contribution ==================
+
+!  The lower triangle of an m by m contribution block is stored by block
+!  columns of width nb: block column J (counted from 0), comprising columns
+!  J * nb + 1 to MIN( ( J + 1 ) * nb, m ), is held column by column as a
+!  matrix with m - J * nb rows (those from the diagonal of the block
+!  downwards), and the block columns follow each other. This needs
+!  about half the storage of the full block, while keeping each block
+!  column suitable for level-3 BLAS
+
+!-*-*-*-*-*-*-*-  c o n t r i b _ b l o c k   F U N C T I O N  -*-*-*-*-*-*-*-
+
+    PURE INTEGER( ip_ ) FUNCTION contrib_block( nb )
+
+!  the width of the block columns in which a contribution block is stored,
+!  |nb| if nb is nonzero (nb = 0 selects TPP, for which the default block
+!  size is used)
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: nb
+
+      IF ( nb == 0 ) THEN
+        contrib_block = block_size_default
+      ELSE
+        contrib_block = ABS( nb )
+      END IF
+
+!  End of function contrib_block
+
+    END FUNCTION contrib_block
+
+!-*-*-*-*-*-*-*-*-*-  c b _ o f f s e t   F U N C T I O N  -*-*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_offset( jblk, m, nb )
+
+!  the number of entries stored before block column jblk (counted from 0)
+!  of an m by m contribution block held by block columns of width nb
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: jblk, m, nb
+
+!  Local variables
+
+      INTEGER( long_ ) :: j
+
+      j = INT( jblk, long_ )
+      cb_offset = INT( nb, long_ ) * ( j * INT( m, long_ )                     &
+                    - INT( nb, long_ ) * ( ( j * ( j - 1_long_ ) ) / 2_long_ ) )
+
+!  End of function cb_offset
+
+    END FUNCTION cb_offset
+
+!-*-*-*-*-*-*-*-*-*-*-  c b _ s i z e   F U N C T I O N  -*-*-*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_size( m, nb )
+
+!  the number of entries needed to store an m by m contribution block by
+!  block columns of width nb
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: m, nb
+
+!  Local variables
+
+      INTEGER( ip_ ) :: last
+      INTEGER( long_ ) :: w
+
+      IF ( m <= 0 ) THEN
+        cb_size = 0
+      ELSE
+        last = ( m - 1 ) / nb
+        w = INT( m - last * nb, long_ )
+        cb_size = cb_offset( last, m, nb ) + w * w
+      END IF
+
+!  End of function cb_size
+
+    END FUNCTION cb_size
+
+!-*-*-*-*-*-*-*-*-*-  c b _ c o l b a s e   F U N C T I O N  -*-*-*-*-*-*-*-*-
+
+    PURE INTEGER( long_ ) FUNCTION cb_colbase( i, m, nb )
+
+!  entry ( j, i ), j >= i, of an m by m contribution block held by block
+!  columns of width nb is stored in position cb_colbase( i, m, nb ) + j
+
+!  Dummy arguments
+
+      INTEGER( ip_ ), INTENT( IN ) :: i, m, nb
+
+!  Local variables
+
+      INTEGER( ip_ ) :: jblk, c0
+
+      jblk = ( i - 1 ) / nb
+      c0 = jblk * nb
+      cb_colbase = cb_offset( jblk, m, nb )                                    &
+                     + INT( i - c0 - 1, long_ ) * INT( m - c0, long_ )         &
+                     - INT( c0, long_ )
+
+!  End of function cb_colbase
+
+    END FUNCTION cb_colbase
+
+!-*-*-*-*-*-*-  a s s e m b l e _ b l o c k e d   S U B R O U T I N E  -*-*-*-*-
+
+    SUBROUTINE assemble_blocked( cm, cnb, cache, contrib, lcol, ldl,           &
+                                 parent_ncol )
+
+!  add the columns of a child's contribution block that map to the fully-
+!  summed columns of its parent into the parent's front lcol
+
+!  Dummy arguments
+
+!   cm           (in) the order of the contribution block
+!   cnb          (in) the width of its block columns
+!   cache        (in) cache( i ) is the row of lcol for row i of contrib
+!   contrib      (in) the contribution block, stored by block columns
+!   lcol, ldl    (inout) the parent's front and its leading dimension
+!   parent_ncol  (in) the number of fully-summed columns of the parent
+
+      INTEGER( ip_ ), INTENT( IN ) :: cm, cnb, ldl, parent_ncol
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( ldl, * ) :: lcol
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c
+      INTEGER( long_ ) :: base
+
+      DO i = 1, cm
+        c = cache( i )
+        IF ( c <= parent_ncol ) THEN
+          base = cb_colbase( i, cm, cnb )
+          DO j = i, cm
+            lcol( cache( j ), c ) = lcol( cache( j ), c ) + contrib( base + j )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_blocked
+
+    END SUBROUTINE assemble_blocked
+
+!-*-  a s s e m b l e _ b l o c k e d _ c o n t r i b   S U B R O U T I N E  -*-
+
+    SUBROUTINE assemble_blocked_contrib( cm, cnb, cache, contrib, pcm, pnb,    &
+                                         pcontrib )
+
+!  add the remaining columns of a child's contribution block into the
+!  contribution block of its parent
+
+!  Dummy arguments
+
+!   cm        (in) the order of the child's contribution block
+!   cnb       (in) the width of its block columns
+!   cache     (in) cache( i ) is the row of pcontrib for row i of contrib,
+!             or less than 1 if it is not a row of pcontrib
+!   contrib   (in) the child's contribution block, stored by block columns
+!   pcm       (in) the order of the parent's contribution block
+!   pnb       (in) the width of its block columns
+!   pcontrib  (inout) the parent's contribution block, stored likewise
+
+      INTEGER( ip_ ), INTENT( IN ) :: cm, cnb, pcm, pnb
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: contrib
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: pcontrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, r
+      INTEGER( long_ ) :: base, pbase
+
+      DO i = 1, cm
+        c = cache( i )
+        IF ( c >= 1 ) THEN
+          base = cb_colbase( i, cm, cnb )
+          pbase = cb_colbase( c, pcm, pnb )
+          DO j = i, cm
+            r = cache( j )
+            IF ( r >= 1 ) pcontrib( pbase + r ) = pcontrib( pbase + r )        &
+                                                  + contrib( base + j )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_blocked_contrib
+
+    END SUBROUTINE assemble_blocked_contrib
+
+!-*-*-*-  a s s e m b l e _ f u l l _ c o n t r i b   S U B R O U T I N E  -*-*-
+
+    SUBROUTINE assemble_full_contrib( cn, cache, val, ldv, pcm, pnb,           &
+                                      pcontrib )
+
+!  add the remaining columns of the lower triangle of a contribution block
+!  from another subtree, held as a full matrix, into the contribution block
+!  of its parent
+
+!  Dummy arguments
+
+!   cn        (in) the order of the contribution block val
+!   cache     (in) cache( i ) is the row of pcontrib for row i of val,
+!             or less than 1 if it is not a row of pcontrib
+!   val, ldv  (in) the contribution block and its leading dimension
+!   pcm       (in) the order of the parent's contribution block
+!   pnb       (in) the width of its block columns
+!   pcontrib  (inout) the parent's contribution block, stored by block
+!             columns
+
+      INTEGER( ip_ ), INTENT( IN ) :: cn, ldv, pcm, pnb
+      INTEGER( ip_ ), INTENT( IN ), DIMENSION( * ) :: cache
+      REAL( rp_ ), INTENT( IN ), DIMENSION( ldv, * ) :: val
+      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: pcontrib
+
+!  Local variables
+
+      INTEGER( ip_ ) :: i, j, c, r
+      INTEGER( long_ ) :: pbase
+
+      DO i = 1, cn
+        c = cache( i )
+        IF ( c >= 1 ) THEN
+          pbase = cb_colbase( c, pcm, pnb )
+          DO j = i, cn
+            r = cache( j )
+            IF ( r >= 1 ) pcontrib( pbase + r ) = pcontrib( pbase + r )        &
+                                                  + val( j, i )
+          END DO
+        END IF
+      END DO
+
+!  End of subroutine assemble_full_contrib
+
+    END SUBROUTINE assemble_full_contrib
 
 ! ============================ assemble ================================
 
@@ -10446,7 +10885,7 @@
       INTEGER( ip_ ) :: c, i, j, s, k, cm, ncc, pcol, ccol, crow, pr, g
       INTEGER( ip_ ) :: dcol, ndout, ci, st
       INTEGER( ip_ ), ALLOCATABLE :: cache( : )
-      REAL( rp_ ) :: contrib_dummy( 1, 1 ), val
+      REAL( rp_ ) :: contrib_dummy( 1 ), val
       REAL( rp_ ), ALLOCATABLE :: lsave( : , : )
 
       node_ok = .TRUE.
@@ -10490,7 +10929,8 @@
         END IF
         IF ( st == 0 .AND. cm > 0 ) THEN
           IF ( ALLOCATED( nd%contrib ) ) DEALLOCATE( nd%contrib )
-          ALLOCATE( nd%contrib( cm, cm ), STAT = st )
+          nd%contrib_nb = contrib_block( nb )
+          ALLOCATE( nd%contrib( cb_size( cm, nd%contrib_nb ) ), STAT = st )
         END IF
         IF ( st /= 0 ) THEN ! out of memory forming this front
           node_ok = .FALSE.
@@ -10530,6 +10970,10 @@
             IF ( i > nd%symb_ncol ) i = i + nd%ndelay_in
             nd%lcol( i, nd%aj( k ) ) = nd%lcol( i, nd%aj( k ) ) + nd%av( k )
           END DO
+
+!  the entries of A are now in the front, so release them
+
+          DEALLOCATE( nd%ai, nd%aj, nd%av, STAT = st )
         END IF
         dcol = nd%symb_ncol
         c = fchild( p )
@@ -10557,12 +11001,9 @@
             END DO
             IF ( ch%symb_nrow - ch%symb_ncol > 0 ) THEN
               CALL build_cache( ch, tls_pmap, cache )
-              CALL SLBLT_assemble_expected( 1_ip_,                             &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            cache, ch%contrib,                 &
-                                            ch%symb_nrow - ch%symb_ncol,       &
-                                            nd%lcol, nd%ldl, nd%ncol )
+              CALL assemble_blocked( ch%symb_nrow - ch%symb_ncol,              &
+                                     ch%contrib_nb, cache, ch%contrib,         &
+                                     nd%lcol, nd%ldl, nd%ncol )
             END IF
           END ASSOCIATE
           c = nsib( c )
@@ -10649,10 +11090,10 @@
                 DO k = 1, ch%symb_nrow - ch%symb_ncol
                   cache( k ) = cache( k ) - nd%ncol
                 END DO
-                CALL SLBLT_assemble_expected_contrib( 1_ip_,                   &
-                    ch%symb_nrow - ch%symb_ncol, ch%symb_nrow - ch%symb_ncol,  &
-                    cache, ch%contrib, ch%symb_nrow - ch%symb_ncol,            &
-                    nd%contrib, ncc )
+                CALL assemble_blocked_contrib( ch%symb_nrow - ch%symb_ncol,    &
+                                               ch%contrib_nb, cache,           &
+                                               ch%contrib, ncc,                &
+                                               nd%contrib_nb, nd%contrib )
               END IF
             END ASSOCIATE
             c = nsib( c )
@@ -10666,8 +11107,8 @@
                   DO k = 1, ct%cn
                     cache( k ) = tls_pmap( ct%rlist( k ) ) - nd%ncol
                   END DO
-                  CALL SLBLT_assemble_expected_contrib( 1_ip_, ct%cn, ct%cn,   &
-                      cache, ct%val, ct%cn, nd%contrib, ncc )
+                  CALL assemble_full_contrib( ct%cn, cache, ct%val, ct%cn,     &
+                                              ncc, nd%contrib_nb, nd%contrib )
                 END IF
               END ASSOCIATE
             END DO
@@ -10890,6 +11331,7 @@
 !  Local variables
 
       INTEGER( ip_ ) :: cm, i, j, k, lddelay, dc
+      INTEGER( long_ ) :: pos
 
       cm = nd%symb_nrow - nd%symb_ncol
       ct%cn = cm
@@ -10898,7 +11340,13 @@
         ALLOCATE( ct%rlist( cm ) )
         ct%rlist = nd%rlist( nd%symb_ncol + 1 : nd%symb_nrow )
         ALLOCATE( ct%val( cm, cm ) )
-        ct%val = nd%contrib
+        ct%val = zero
+        DO i = 1, cm
+          pos = cb_colbase( i, cm, nd%contrib_nb )
+          DO j = i, cm
+            ct%val( j, i ) = nd%contrib( pos + j )
+          END DO
+        END DO
       END IF
       IF ( ct%ndelay > 0 ) THEN
         ALLOCATE( ct%delay_perm( ct%ndelay ) )
