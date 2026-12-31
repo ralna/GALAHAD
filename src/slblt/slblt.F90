@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 08:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 13:28 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -116,6 +116,13 @@
     INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
     INTEGER( ip_ ), PARAMETER :: block_size_default = 256 ! APP block size
     INTEGER( ip_ ), PARAMETER :: panel_width_default = 32 ! TPP panel width
+
+!  by default, free memory is returned to the operating system whenever
+!  a node has released at least 32 megabytes (see control%
+!  memory_release_threshold)
+
+    INTEGER( long_ ), PARAMETER :: memory_release_threshold_default            &
+                                     = 32_long_ * 2_long_ ** 20
 
 !  on Linux, arrays of at least hugepage_bytes bytes (the usual size of a
 !  transparent huge page) are marked for backing by huge pages (see
@@ -297,6 +304,17 @@
 !  smaller than 2 give the unblocked factorization.
 
       INTEGER( ip_ ) :: panel_width = panel_width_default
+
+!  when the factorization of a node releases at least memory_release_threshold
+!  bytes (the contribution blocks of its children and its own temporary
+!  storage), free memory is returned to the operating system. Otherwise,
+!  memory freed in the middle of the heap remains part of the process, and
+!  its resident size may then be much larger than the memory actually in use.
+!  This costs a little time, and only has an effect with the GNU C library.
+!  Values smaller than 1 mean that memory is never returned in this way
+
+      INTEGER( long_ ) :: memory_release_threshold                             &
+                            = memory_release_threshold_default
 
 !  minimum pivot size (absolute value of a pivot must be of size at least
 !  absolute_pivot_tolerance to be accepted). Values smaller than
@@ -1158,6 +1176,36 @@
       END SUBROUTINE SLBLT_hugepage
     END INTERFACE
 
+!  the C procedure (slblt_hugepage.c) used to return free memory to the
+!  operating system
+
+    INTERFACE
+#ifdef INTEGER_64
+#ifdef REAL_32
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory_s_64' )
+#elif REAL_128
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory_q_64' )
+#else
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory_64' )
+#endif
+#else
+#ifdef REAL_32
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory_s' )
+#elif REAL_128
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory_q' )
+#else
+      SUBROUTINE SLBLT_release_memory( )                                       &
+                   BIND( C, NAME = 'galahad_slblt_release_memory' )
+#endif
+#endif
+      END SUBROUTINE SLBLT_release_memory
+    END INTERFACE
+
   CONTAINS
 
 !-*-*-*-*-*-   S B L S  _ I N I T I A L I Z E   S U B R O U T I N E   -*-*-*-*-*
@@ -1245,6 +1293,7 @@
 !  block-size                                        256
 !  pivot-method                                      2
 !  panel-width                                       32
+!  memory-release-threshold                          33554432
 !  failed-pivot-method                               1
 !  max-load-inbalance                                1.2
 !  absolute-pivot-tolerance                          1.0D-20
@@ -1278,8 +1327,10 @@
                                              = small_subtree_threshold + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: pivot_method = block_size + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: panel_width = pivot_method + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
+      INTEGER ( KIND = ip_ ), PARAMETER :: memory_release_threshold            &
                                              = panel_width + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
+                                             = memory_release_threshold + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: max_load_inbalance                  &
                                              = failed_pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: absolute_pivot_tolerance            &
@@ -1313,6 +1364,7 @@
       spec( block_size )%keyword = 'block-size'             
       spec( pivot_method )%keyword = 'pivot-method'           
       spec( panel_width )%keyword = 'panel-width'
+      spec( memory_release_threshold )%keyword = 'memory-release-threshold'
       spec( failed_pivot_method )%keyword = 'failed-pivot-method'    
 
 !  Real key-words
@@ -1375,6 +1427,9 @@
                                   control%error )
       CALL SPECFILE_assign_value( spec( panel_width ),                         &
                                   control%panel_width,                         &
+                                  control%error )
+      CALL SPECFILE_assign_long ( spec( memory_release_threshold ),            &
+                                  control%memory_release_threshold,            &
                                   control%error )
       CALL SPECFILE_assign_value( spec( failed_pivot_method ),                 &
                                   control%failed_pivot_method,                 &
@@ -10893,7 +10948,7 @@
     SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, node_ok, fchild, nsib, contribs,       &
                                 aval, scaling, failed_tpp, node_aok,           &
-                                panel_width )
+                                panel_width, release_threshold )
 
 !  Factor one node: assemble children (+ foreign contribs), factor, form the
 !  Schur contribution. Uses a per-thread scratch pmap so it is
@@ -10916,12 +10971,17 @@
       LOGICAL, INTENT( OUT ), OPTIONAL :: node_aok ! .false. on OOM
       INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
 
+!  free memory is returned to the operating system if the node releases at
+!  least release_threshold bytes (see control%memory_release_threshold)
+
+      INTEGER( long_ ), INTENT( IN ), OPTIONAL :: release_threshold
+
 !  Local variables
 
       LOGICAL :: ftpp, aerr
       INTEGER( ip_ ) :: c, i, j, s, k, cm, ncc, pcol, ccol, crow, pr, g
       INTEGER( ip_ ) :: dcol, ndout, ci, st
-      INTEGER( long_ ) :: ka
+      INTEGER( long_ ) :: ka, nfreed
       INTEGER( ip_ ), ALLOCATABLE :: cache( : )
       REAL( rp_ ) :: contrib_dummy( 1 ), val
       REAL( rp_ ), ALLOCATABLE :: lsave( : , : )
@@ -11165,20 +11225,40 @@
 !  would otherwise be stored again at each of them. If the smaller array
 !  cannot be allocated, the larger one is simply kept
 
+
+!  nfreed counts the entries released by the node: its temporary L D block,
+!  and its children's contribution blocks and unused columns
+
+        nfreed = INT( nd%nrow - nd%ncol, long_ )                               &
+                   * INT( MAX( nd%nelim, 0 ), long_ )
         c = fchild( p )
         DO WHILE ( c > 0 )
           ASSOCIATE ( ch => node( c ) )
-            IF ( ALLOCATED( ch%contrib ) ) DEALLOCATE( ch%contrib )
+            IF ( ALLOCATED( ch%contrib ) ) THEN
+              nfreed = nfreed + SIZE( ch%contrib, KIND = long_ )
+              DEALLOCATE( ch%contrib )
+            END IF
             IF ( ch%ndelay_out > 0 .AND. ALLOCATED( ch%lcol ) ) THEN
               ALLOCATE( lsave( ch%ldl, ch%nelim ), STAT = st )
               IF ( st == 0 ) THEN
                 lsave = ch%lcol( : , 1 : ch%nelim )
+                nfreed = nfreed + SIZE( ch%lcol, KIND = long_ )                &
+                           - SIZE( lsave, KIND = long_ )
                 CALL MOVE_ALLOC( lsave, ch%lcol )
               END IF
             END IF
           END ASSOCIATE
           c = nsib( c )
         END DO
+
+!  if enough has been released, return free memory to the operating system
+
+        IF ( PRESENT( release_threshold ) ) THEN
+          IF ( release_threshold > 0 ) THEN
+            IF ( nfreed * INT( STORAGE_SIZE( zero ) / 8, long_ )               &
+                   >= release_threshold ) CALL SLBLT_release_memory( )
+          END IF
+        END IF
       END ASSOCIATE
 
 !  End of subroutine factor_one_node
@@ -11190,7 +11270,8 @@
     SUBROUTINE SLBLT_factor_subtree_delay( node, nnodes, n, action, u, small,  &
                                            nb, posdef, ok, contribs, aval,     &
                                            scaling, small_subtree_threshold,   &
-                                           failed_tpp, alloc_ok, panel_width )
+                                           failed_tpp, alloc_ok, panel_width,  &
+                                           release_threshold )
 
 !  Factor the whole subtree with an OpenMP task DAG: one task per node, with
 !  dependencies encoding the elimination tree. A node's task writes its own
@@ -11218,6 +11299,10 @@
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
       LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_ok ! .false. on OOM
       INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width ! TPP panel width
+
+!  see control%memory_release_threshold
+
+      INTEGER( long_ ), INTENT( IN ), OPTIONAL :: release_threshold
 
 !  Local variables
 
@@ -11318,7 +11403,8 @@
             CALL factor_one_node( node, q, nnodes, n, action, u, small, nb,    &
                                   posdef, nok, fchild, nsib, contribs,         &
                                   aval, scaling, failed_tpp = ftpp,            &
-                                  node_aok = naok, panel_width = pw )
+                                  node_aok = naok, panel_width = pw,           &
+                                  release_threshold = release_threshold )
             IF ( .NOT. nok ) THEN
               !$omp atomic write
               ok = .FALSE.
@@ -11336,7 +11422,8 @@
           CALL factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, nok, fchild, nsib, contribs,           &
                                 aval, scaling, failed_tpp = ftpp,              &
-                                node_aok = naok, panel_width = pw )
+                                node_aok = naok, panel_width = pw,             &
+                                release_threshold = release_threshold )
           IF ( .NOT. nok ) THEN
             !$omp atomic write
             ok = .FALSE.
@@ -11823,7 +11910,8 @@
         ok, contribs, aval = aval, scaling = scaling,                          &
         small_subtree_threshold = control%small_subtree_threshold,             &
         failed_tpp = control%failed_pivot_method <= FAILED_PIVOT_METHOD_TPP,   &
-        alloc_ok = aok, panel_width = control%panel_width )
+        alloc_ok = aok, panel_width = control%panel_width,                     &
+        release_threshold = control%memory_release_threshold )
       IF ( .NOT. aok ) THEN
         inform%status = GALAHAD_error_allocate ! out of memory during factor
       ELSE IF ( .NOT. ok ) THEN

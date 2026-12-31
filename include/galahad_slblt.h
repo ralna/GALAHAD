@@ -1,6 +1,6 @@
 //* \file galahad_slblt.h */
 /**
- * \version   GALAHAD 5.6 - 2026-12-12 AT 14:56 GMT
+ * \version   GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT
  */
 
 #ifdef __cplusplus
@@ -42,6 +42,7 @@ struct slblt_control_type {
    bool posdef; // A positive definite? (used by slblt_factorize_matrix)
    ipc_ pivot_method;
    ipc_ panel_width;
+   int64_t memory_release_threshold;
    rpc_ absolute_pivot_tolerance;
    rpc_ relative_pivot_tolerance;
    struct nodend_control_type nodend_control;

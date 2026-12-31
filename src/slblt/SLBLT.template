@@ -9,6 +9,7 @@
 ! block-size                                        256
 ! pivot-method                                      2
 ! panel-width                                       32
+! memory-release-threshold                          33554432
 ! failed-pivot-method                               1
 ! max-load-inbalance                                1.2
 ! absolute-pivot-tolerance                          1.0D-20

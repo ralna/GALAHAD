@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 07:43 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -249,6 +249,7 @@
      CALL case_tpp_emergency_4x4( )
      CALL case_tpp_cyclic_search( )
      CALL case_panel_width( )
+     CALL case_memory_release( )
      CALL case_delay_chain( )
      CALL case_small( )
      CALL case_small_nonpositive( )
@@ -2199,6 +2200,38 @@
    END DO
    DEALLOCATE( ptr, row, val )
    END SUBROUTINE case_panel_width
+
+!  memory returned to the operating system after the factorization of a
+!  node (a threshold of 1 byte releases it after every node, and 0 never
+!  does); the factors must not be affected
+
+   SUBROUTINE case_memory_release( )
+   INTEGER( i8_ ), PARAMETER :: mrts( 3 ) = (/ 0_i8_, 1_i8_, 33554432_i8_ /)
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
+   INTEGER( ip_ ), ALLOCATABLE :: row( : )
+   REAL( rp_ ), ALLOCATABLE :: val( : )
+   INTEGER( ip_ ) :: ipm, it
+   CHARACTER( LEN = 60 ) :: lab
+
+   CALL quiet( control )
+   CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
+   control%ordering = 1
+   control%nemin = 8
+   DO ipm = 1, 3
+     control%pivot_method = ipm
+     DO it = 1, 3
+       control%memory_release_threshold = mrts( it )
+       WRITE( lab, "( 'memory_release_threshold = ', I0,                      &
+      &               ', pivot_method = ', I0 )" ) mrts( it ), ipm
+       CALL full_solve( TRIM( lab ), 500_ip_, ptr, row, val, control,          &
+                        .FALSE., .TRUE., inform_out = inform )
+       CALL report( inform%num_neg == 200, TRIM( lab ) // ', inertia' )
+     END DO
+   END DO
+   DEALLOCATE( ptr, row, val )
+   END SUBROUTINE case_memory_release
 
 !  delayed pivots passed up a chain of nodes. Variables c_i (zero diagonal),
 !  p_i and r_i, i = 1, ..., l, are ordered c_1, p_1, ..., c_l, p_l, r_1, ...,
