@@ -27,6 +27,7 @@ slblt_control_type structure
           posdef::Bool
           pivot_method::INT
           panel_width::INT
+          memory_release_threshold::Int64
           absolute_pivot_tolerance::T
           relative_pivot_tolerance::T
           nodend_control::nodend_control_type{INT}
@@ -298,6 +299,23 @@ together, at matrix-matrix (BLAS-3) speed; apart from the effects of
 rounding, the pivots chosen do not depend on the panel width. Values
 smaller than 2 give the unblocked factorization. The default is
 panel_width = 32.
+
+.. index:: pair: variable; memory_release_threshold
+.. _doxid-structslblt__control__type_memory_release_threshold:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	Int64 memory_release_threshold
+
+when the factorization of a node releases at least this number of bytes
+(the contribution blocks of its children and its own temporary storage),
+free memory is returned to the operating system. Otherwise, memory freed
+in the middle of the heap remains part of the process, and its resident
+size may then be much larger than the memory actually in use. This costs
+a little time, and only has an effect with the GNU C library. Values
+smaller than 1 mean that memory is never returned in this way. The
+default is memory_release_threshold = 33554432 (32 megabytes).
 
 .. index:: pair: variable; absolute_pivot_tolerance
 .. _doxid-structslblt__control__type_absolute_pivot_tolerance:

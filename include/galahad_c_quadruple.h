@@ -2238,6 +2238,7 @@ struct slblt_control_type_q {
     bool posdef;
     int32_t pivot_method;
     int32_t panel_width;
+    int64_t memory_release_threshold;
     __float128 absolute_pivot_tolerance;
     __float128 relative_pivot_tolerance;
     struct nodend_control_type nodend_control;
@@ -2263,6 +2264,7 @@ struct slblt_control_type_q_64 {
     bool posdef;
     int64_t pivot_method;
     int64_t panel_width;
+    int64_t memory_release_threshold;
     __float128 absolute_pivot_tolerance;
     __float128 relative_pivot_tolerance;
     struct nodend_control_type_64 nodend_control;

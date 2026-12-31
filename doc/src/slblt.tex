@@ -508,6 +508,17 @@ chosen do not depend on the panel width. Values smaller than 2 give the
 unblocked factorization.
 The default is {\tt panel\_width = 32}.
 
+\itt{memory\_release\_threshold}
+is a scalar variable of type \longinteger, that specifies that, when the
+factorization of a node releases at least this number of bytes (the
+contribution blocks of its children and its own temporary storage), free
+memory is returned to the operating system. Otherwise, memory freed in the
+middle of the heap remains part of the process, and its resident size may then
+be much larger than the memory actually in use. This costs a little time, and
+only has an effect with the GNU C library. Values smaller than 1 mean that
+memory is never returned in this way.
+The default is {\tt memory\_release\_threshold = 33554432} (32 megabytes).
+
 \itt{absolute\_pivot\_tolerance}
 is a scalar variable of type \realdp, that holds the threshold below which an
 entry is treated as equivalent to {\tt 0.0}. Values smaller than
@@ -1845,6 +1856,7 @@ that each affects are given in Table~\ref{specfile}.
 {\tt block-size} & {\tt \%block\_size} & {\tt integer} \\
 {\tt pivot-method} & {\tt \%pivot\_method} & {\tt integer} \\
 {\tt panel-width} & {\tt \%panel\_width} & {\tt integer} \\
+{\tt memory-release-threshold} & {\tt \%memory\_release\_threshold} & {\tt integer(long)} \\
 {\tt failed-pivot-method} & {\tt \%failed\_pivot\_method} & {\tt integer} \\
 {\tt max-load-inbalance} & {\tt \%max\_load\_inbalance} & {\tt real} \\
 {\tt absolute-pivot-tolerance} & {\tt \%absolute\_pivot\_tolerance} & {\tt real} \\

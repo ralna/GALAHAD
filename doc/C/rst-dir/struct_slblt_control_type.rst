@@ -31,6 +31,7 @@ slblt_control_type structure
 		bool :ref:`posdef<doxid-structslblt__control__type_posdef>`;
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`pivot_method<doxid-structslblt__control__type_pivot_method>`;
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`panel_width<doxid-structslblt__control__type_panel_width>`;
+		int64_t :ref:`memory_release_threshold<doxid-structslblt__control__type_memory_release_threshold>`;
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` :ref:`absolute_pivot_tolerance<doxid-structslblt__control__type_absolute_pivot_tolerance>`;
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` :ref:`relative_pivot_tolerance<doxid-structslblt__control__type_relative_pivot_tolerance>`;
 		struct :ref:`nodend_control_type<doxid-structnodend__control__type>` :ref:`nodend_control<doxid-structslblt__control__type_nodend_control>`;
@@ -302,6 +303,23 @@ together, at matrix-matrix (BLAS-3) speed; apart from the effects of
 rounding, the pivots chosen do not depend on the panel width. Values
 smaller than 2 give the unblocked factorization. The default is
 panel_width = 32.
+
+.. index:: pair: variable; memory_release_threshold
+.. _doxid-structslblt__control__type_memory_release_threshold:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	int64_t memory_release_threshold
+
+when the factorization of a node releases at least this number of bytes
+(the contribution blocks of its children and its own temporary storage),
+free memory is returned to the operating system. Otherwise, memory freed
+in the middle of the heap remains part of the process, and its resident
+size may then be much larger than the memory actually in use. This costs
+a little time, and only has an effect with the GNU C library. Values
+smaller than 1 mean that memory is never returned in this way. The
+default is memory_release_threshold = 33554432 (32 megabytes).
 
 .. index:: pair: variable; absolute_pivot_tolerance
 .. _doxid-structslblt__control__type_absolute_pivot_tolerance:

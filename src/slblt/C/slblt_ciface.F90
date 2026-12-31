@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-29 AT 18:25 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -88,6 +88,7 @@
        LOGICAL ( KIND = C_BOOL ) :: posdef
        INTEGER ( KIND = ipc_ ) :: pivot_method
        INTEGER ( KIND = ipc_ ) :: panel_width
+       INTEGER ( KIND = longc_ ) :: memory_release_threshold
        REAL ( KIND = rpc_ ) :: absolute_pivot_tolerance
        REAL ( KIND = rpc_ ) :: relative_pivot_tolerance
        TYPE ( nodend_control_type ) :: nodend_control
@@ -153,6 +154,7 @@
     fcontrol%posdef = ccontrol%posdef
     fcontrol%pivot_method = ccontrol%pivot_method
     fcontrol%panel_width = ccontrol%panel_width
+    fcontrol%memory_release_threshold = ccontrol%memory_release_threshold
     fcontrol%absolute_pivot_tolerance = ccontrol%absolute_pivot_tolerance
     fcontrol%relative_pivot_tolerance = ccontrol%relative_pivot_tolerance
     CALL copy_nodend_control_in( ccontrol%nodend_control,                      &
@@ -191,6 +193,7 @@
     ccontrol%posdef = fcontrol%posdef
     ccontrol%pivot_method = fcontrol%pivot_method
     ccontrol%panel_width = fcontrol%panel_width
+    ccontrol%memory_release_threshold = fcontrol%memory_release_threshold
     ccontrol%absolute_pivot_tolerance = fcontrol%absolute_pivot_tolerance
     ccontrol%relative_pivot_tolerance = fcontrol%relative_pivot_tolerance
     CALL copy_nodend_control_out( fcontrol%nodend_control,                     &

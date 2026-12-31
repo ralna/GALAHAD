@@ -167,6 +167,18 @@ functions
              rounding, the pivots chosen do not depend on the panel
              width. Values smaller than 2 give the unblocked
              factorization.
+          memory_release_threshold : int
+             when the factorization of a node releases at
+             least this number of bytes (the contribution
+             blocks of its children and its own temporary
+             storage), free memory is returned to the
+             operating system. Otherwise, memory freed in the
+             middle of the heap remains part of the process,
+             and its resident size may then be much larger
+             than the memory actually in use. This costs a
+             little time, and only has an effect with the GNU
+             C library. Values smaller than 1 mean that memory
+             is never returned in this way.
           absolute_pivot_tolerance : float
              the threshold below which an entry is treated as zero.
              Values smaller than the smallest positive normalized

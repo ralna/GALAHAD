@@ -17,6 +17,7 @@ struct slblt_control_type{T,INT}
   posdef::Bool
   pivot_method::INT
   panel_width::INT
+  memory_release_threshold::Int64
   absolute_pivot_tolerance::T
   relative_pivot_tolerance::T
   nodend_control::nodend_control_type{INT}

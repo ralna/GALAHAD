@@ -1,13 +1,24 @@
-/* THIS VERSION: GALAHAD 5.6 - 2026-12-25 AT 17:13 GMT */
+/* THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT */
 /* SPDX-License-Identifier: BSD-3-Clause */
 
-/*  Ask the kernel to back a large array with transparent huge pages.
+/*  Memory helpers for SLBLT.
+
+    galahad_slblt_hugepage:
+    Ask the kernel to back a large array with transparent huge pages.
     Used by SLBLT for its frontal and contribution arrays: where huge pages
     are enabled in "madvise" mode (the default in many Linux
     distributions), the kernel otherwise uses ordinary pages, and the many
     page faults incurred when several threads allocate large fronts at once
     can dominate the factorization. The advice is only a hint, so failure
     is harmless and is ignored. Elsewhere this does nothing.
+
+    galahad_slblt_release_memory:
+    Return free memory to the operating system. Memory freed in the middle
+    of the heap otherwise remains resident, so that the resident size of a
+    multifrontal factorization, which frees many large contribution blocks
+    in an irregular order, may be much larger than the memory in use. With
+    the GNU C library this calls malloc_trim, which releases the free pages
+    throughout the heap; elsewhere it does nothing.
 
     Nick Gould, for GALAHAD productions, December 2026 */
 
@@ -24,6 +35,9 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 
 /*  a separate symbol for each precision and integer size, so that several
     GALAHAD libraries may be linked together */
@@ -31,16 +45,21 @@
 #ifdef INTEGER_64
 #ifdef REAL_32
 #define galahad_slblt_hugepage galahad_slblt_hugepage_s_64
+#define galahad_slblt_release_memory galahad_slblt_release_memory_s_64
 #elif REAL_128
 #define galahad_slblt_hugepage galahad_slblt_hugepage_q_64
+#define galahad_slblt_release_memory galahad_slblt_release_memory_q_64
 #else
 #define galahad_slblt_hugepage galahad_slblt_hugepage_64
+#define galahad_slblt_release_memory galahad_slblt_release_memory_64
 #endif
 #else
 #ifdef REAL_32
 #define galahad_slblt_hugepage galahad_slblt_hugepage_s
+#define galahad_slblt_release_memory galahad_slblt_release_memory_s
 #elif REAL_128
 #define galahad_slblt_hugepage galahad_slblt_hugepage_q
+#define galahad_slblt_release_memory galahad_slblt_release_memory_q
 #endif
 #endif
 
@@ -63,5 +82,13 @@ void galahad_slblt_hugepage( void *addr, int64_t nbytes ) {
 #else
   (void) addr;
   (void) nbytes;
+#endif
+}
+
+/*  return free memory to the operating system */
+
+void galahad_slblt_release_memory( void ) {
+#if defined(__GLIBC__)
+  (void) malloc_trim( 0 );
 #endif
 }
