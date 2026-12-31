@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-12 AT 12:51 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 08:59 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 !
 ! Unit tests for the pure-Fortran SLBLT kernels (GALAHAD_SLBLT_factor_precision),
 ! templated over precision/integer via the usual _precision mechanism. Two levels:
@@ -10,7 +11,7 @@
 #include "galahad_modules.h"
 
    PROGRAM GALAHAD_SLBLT_factor_test_program
-   USE GALAHAD_KINDS_precision, ONLY : ip_, rp_
+   USE GALAHAD_KINDS_precision, ONLY : ip_, rp_, long_
    USE GALAHAD_SLBLT_precision, ONLY : SLBLT_dense_multifrontal_node,          &
         SLBLT_subtree_contrib_type, SLBLT_factor_subtree_delay,                &
         SLBLT_extract_contrib, SLBLT_subtree_solve_fwd_delay,                  &
@@ -22,7 +23,13 @@
         SLBLT_ldlt_app_solve_bwd
    IMPLICIT NONE
    INTEGER( ip_ ) :: nfail
+
+!  the values of the entries of A of all the nodes built by set_a; each
+!  node's entries are those of tav indexed by its lists%a_src
+
+   REAL( rp_ ), ALLOCATABLE :: tav( : )
    nfail = 0
+   ALLOCATE( tav( 0 ) )
 
    ! per-routine kernel tests
    CALL case_calc_ld( nfail )
@@ -45,6 +52,7 @@
    CALL case_blocked( nfail )
    CALL case_child_contrib( nfail )
 
+   DEALLOCATE( tav )
    IF ( nfail == 0 ) THEN
       WRITE( 6, "( ' slblt fortran kernels: all tests passed' )" )
    ELSE
@@ -60,19 +68,53 @@
       tol = SQRT( EPSILON( 1.0_rp_ ) ) * MAX( MAXVAL( ABS( A ) ), 1.0_rp_ ) * 100.0_rp_
    END FUNCTION tol
 
+   ! each node is given its own index lists (nd%lists), freed by free_nodes
    SUBROUTINE set_node( nd, ncol, rlist, parent )
       TYPE( SLBLT_dense_multifrontal_node ), INTENT( OUT ) :: nd
       INTEGER( ip_ ),   INTENT( IN )  :: ncol, rlist(:), parent
       nd%symb_ncol = ncol; nd%symb_nrow = SIZE( rlist ); nd%parent = parent
-      ALLOCATE( nd%rlist( nd%symb_nrow ) ); nd%rlist = rlist
+      ALLOCATE( nd%lists )
+      ALLOCATE( nd%lists%rlist( nd%symb_nrow ), nd%lists%a_src( 0 ),            &
+                nd%lists%a_ai( 0 ), nd%lists%a_aj( 0 ), nd%lists%contribs( 0 ) )
+      nd%lists%rlist = rlist
    END SUBROUTINE set_node
 
    SUBROUTINE set_a( nd, ai, aj, av )
       TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ) :: nd
       INTEGER( ip_ ),   INTENT( IN ) :: ai(:), aj(:)
       REAL( rp_ ),      INTENT( IN ) :: av(:)
-      nd%ai = ai; nd%aj = aj; nd%av = av
+      INTEGER( long_ ) :: k
+      DEALLOCATE( nd%lists%a_src, nd%lists%a_ai, nd%lists%a_aj )
+      ALLOCATE( nd%lists%a_src( SIZE( av ) ), nd%lists%a_ai( SIZE( ai ) ),      &
+                nd%lists%a_aj( SIZE( aj ) ) )
+      DO k = 1, SIZE( av )
+         nd%lists%a_src( k ) = SIZE( tav, KIND = long_ ) + k
+      END DO
+      nd%lists%a_ai = ai; nd%lists%a_aj = aj
+      tav = [ tav, av ]
+      nd%na = SIZE( av )
    END SUBROUTINE set_a
+
+   SUBROUTINE set_contribs( nd, ids )
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ) :: nd
+      INTEGER( ip_ ),   INTENT( IN ) :: ids(:)
+      DEALLOCATE( nd%lists%contribs )
+      ALLOCATE( nd%lists%contribs( SIZE( ids ) ) )
+      nd%lists%contribs = ids
+      nd%nc = SIZE( ids )
+   END SUBROUTINE set_contribs
+
+   SUBROUTINE free_nodes( node )
+      TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ) :: node(:)
+      INTEGER( ip_ ) :: i
+      DO i = 1, SIZE( node )
+         IF ( .NOT. ASSOCIATED( node(i)%lists ) ) CYCLE
+         DEALLOCATE( node(i)%lists%rlist, node(i)%lists%a_src,                  &
+                     node(i)%lists%a_ai, node(i)%lists%a_aj,                    &
+                     node(i)%lists%contribs )
+         DEALLOCATE( node(i)%lists )
+      END DO
+   END SUBROUTINE free_nodes
 
    SUBROUTINE solve_check( node, nn, A, b, n, nb, label, nfail, posdef )
       TYPE( SLBLT_dense_multifrontal_node ), INTENT( INOUT ) :: node(:)
@@ -85,7 +127,7 @@
       LOGICAL :: ok, pd
       pd = .FALSE. ; IF ( PRESENT( posdef ) ) pd = posdef
       CALL SLBLT_factor_subtree_delay( node, nn, n, .TRUE., 0.01_rp_,               &
-                                 EPSILON( 1.0_rp_ ), nb, pd, ok )
+                                 EPSILON( 1.0_rp_ ), nb, pd, ok, aval = tav )
       x( :, 1 ) = b
       CALL SLBLT_subtree_solve_fwd_delay ( node, nn, 1_ip_, x, n )
       CALL SLBLT_subtree_solve_diag_delay( node, nn, 1_ip_, x, n )
@@ -97,6 +139,7 @@
          WRITE( 6, "( '  FAIL : ', A, '  err=', ES10.3 )" ) label, err
          nfail = nfail + 1
       END IF
+      CALL free_nodes( node )
    END SUBROUTINE solve_check
 
    SUBROUTINE report( cond, label, nfail )
@@ -543,22 +586,23 @@
                            [1_ip_,1_ip_,1_ip_,2_ip_,2_ip_,3_ip_],              &
                   [A(3,3),A(4,3),A(5,3),A(4,4),A(5,4),A(5,5)] )
       CALL SLBLT_factor_subtree_delay( mono, 2_ip_, n, .TRUE., 0.01_rp_,             &
-                                 EPSILON(1.0_rp_), n, .FALSE., ok )
+                                 EPSILON(1.0_rp_), n, .FALSE., ok, aval = tav )
       ! split: leaf as its own subtree, contribution fed to the root
       CALL set_node( child(1), 2_ip_, [1_ip_,2_ip_,3_ip_,4_ip_], 0_ip_ )
       CALL set_a( child(1), [1_ip_,2_ip_,3_ip_,4_ip_,2_ip_,3_ip_,4_ip_],       &
                             [1_ip_,1_ip_,1_ip_,1_ip_,2_ip_,2_ip_,2_ip_],       &
                   [A(1,1),A(2,1),A(3,1),A(4,1),A(2,2),A(3,2),A(4,2)] )
       CALL SLBLT_factor_subtree_delay( child, 1_ip_, n, .TRUE., 0.01_rp_,            &
-                                 EPSILON(1.0_rp_), n, .FALSE., ok )
+                                 EPSILON(1.0_rp_), n, .FALSE., ok, aval = tav )
       CALL SLBLT_extract_contrib( child(1), ct(1) )
       CALL set_node( par(1), 3_ip_, [3_ip_,4_ip_,5_ip_], 0_ip_ )
       CALL set_a( par(1), [1_ip_,2_ip_,3_ip_,2_ip_,3_ip_,3_ip_],               &
                           [1_ip_,1_ip_,1_ip_,2_ip_,2_ip_,3_ip_],               &
                   [A(3,3),A(4,3),A(5,3),A(4,4),A(5,4),A(5,5)] )
-      par(1)%contribs = [ 1_ip_ ]
+      CALL set_contribs( par(1), [ 1_ip_ ] )
       CALL SLBLT_factor_subtree_delay( par, 1_ip_, n, .TRUE., 0.01_rp_,              &
-                                 EPSILON(1.0_rp_), n, .FALSE., ok, contribs = ct )
+                                 EPSILON(1.0_rp_), n, .FALSE., ok, contribs = ct, &
+                                 aval = tav )
       dl = MAXVAL( ABS( mono(2)%lcol( 1:mono(2)%nrow, 1:mono(2)%ncol ) -       &
                         par(1)%lcol( 1:par(1)%nrow, 1:par(1)%ncol ) ) )
       IF ( par(1)%nelim == mono(2)%nelim .AND.                                 &
@@ -568,6 +612,9 @@
          WRITE( 6, "( '  FAIL : child_contrib, dL=', ES10.3 )" ) dl
          nfail = nfail + 1
       END IF
+      CALL free_nodes( mono )
+      CALL free_nodes( child )
+      CALL free_nodes( par )
    END SUBROUTINE case_child_contrib
 
    END PROGRAM GALAHAD_SLBLT_factor_test_program

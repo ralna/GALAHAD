@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-30 AT 18:46 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 08:59 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -460,12 +460,39 @@
 !  per-node symbolic template (built once at analyse time)
 !  . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-    TYPE :: node_symb_type
-      INTEGER( ip_ ) :: symb_ncol = 0, symb_nrow = 0, parent = 0
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+!  the index lists of all the nodes of a subtree, held contiguously; each
+!  node records its offsets into them (see node_symb_type), so that the
+!  storage needed per node is small, which matters when there are very
+!  many small nodes
+!  . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+    TYPE, PUBLIC :: SLBLT_subtree_lists_type
       INTEGER( ip_ ), ALLOCATABLE :: rlist( : ) ! global rows
       INTEGER( long_ ), ALLOCATABLE :: a_src( : ) ! src index into aval
-      INTEGER( ip_ ), ALLOCATABLE :: a_ai( : ), a_aj( : ) ! symbolic front (r,c)
+      INTEGER( ip_ ), ALLOCATABLE :: a_ai( : ), a_aj( : ) ! front (r,c)
       INTEGER( ip_ ), ALLOCATABLE :: contribs( : ) ! local foreign contrib ids
+    END TYPE SLBLT_subtree_lists_type
+
+!  the lists of a node are held in those of its subtree (see
+!  SLBLT_subtree_lists_type and symbolic_subtree)
+
+    TYPE :: node_symb_type
+      INTEGER( ip_ ) :: symb_ncol = 0, symb_nrow = 0, parent = 0
+
+!  its global rows are rlist( r0 + 1 : r0 + symb_nrow )
+
+      INTEGER( long_ ) :: r0 = 0
+
+!  the source in aval and the row and column in the front of its na entries
+!  of A are a_src, a_ai and a_aj( a0 + 1 : a0 + na )
+
+      INTEGER( long_ ) :: a0 = 0, na = 0
+
+!  the local ids of the nc foreign contributions it receives are
+!  contribs( c0 + 1 : c0 + nc )
+
+      INTEGER( ip_ ) :: c0 = 0, nc = 0
     END TYPE node_symb_type
 
 !  . . . . . . . . . . . . . . . . . . . . . . . .
@@ -497,6 +524,7 @@
     TYPE, EXTENDS( symbolic_subtree_base ) :: symbolic_subtree
       INTEGER( ip_ ) :: n = 0, nnodes = 0
       TYPE( node_symb_type ), ALLOCATABLE :: nodes( : )
+      TYPE( SLBLT_subtree_lists_type ) :: lists
     CONTAINS
       PROCEDURE :: factor
       PROCEDURE :: cleanup => symbolic_cleanup
@@ -700,17 +728,24 @@
       INTEGER( ip_ ) :: ndelay_in = 0, ncol = 0, nrow = 0, ldl = 0
       INTEGER( ip_ ) :: nelim = 0, ndelay_out = 0
       INTEGER( ip_ ) :: nfirst = 0, nsecond = 0 ! cols not elim by 1st/2nd pass
-      INTEGER( ip_ ), ALLOCATABLE :: rlist(:), perm( : )
+      INTEGER( ip_ ), ALLOCATABLE :: perm( : )
       REAL( rp_ ), ALLOCATABLE :: lcol( : , : ), d( : )
+
+!  the index lists of the node are held in those of its subtree, lists:
+!  its global rows are lists%rlist( r0 + 1 : r0 + symb_nrow ), the source
+!  in aval and the row and column in the front of its na entries of A are
+!  lists%a_src, a_ai and a_aj( a0 + 1 : a0 + na ), and the ids of the nc
+!  foreign contributions it receives are lists%contribs( c0 + 1 : c0 + nc )
+
+      TYPE( SLBLT_subtree_lists_type ), POINTER :: lists => NULL( )
+      INTEGER( long_ ) :: r0 = 0, a0 = 0, na = 0
+      INTEGER( ip_ ) :: c0 = 0, nc = 0
 
 !  the lower triangle of the contribution block, stored by block columns of
 !  width contrib_nb (see cb_offset and cb_colbase)
 
       REAL( rp_ ), ALLOCATABLE :: contrib( : )
       INTEGER( ip_ ) :: contrib_nb = 1
-      INTEGER( ip_ ), ALLOCATABLE :: ai( : ), aj( : )
-      REAL( rp_ ), ALLOCATABLE :: av( : )
-      INTEGER( ip_ ), ALLOCATABLE :: contribs( : )
     END TYPE SLBLT_dense_multifrontal_node
 
 !  -----------------------------------
@@ -10857,7 +10892,8 @@
 
     SUBROUTINE factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, node_ok, fchild, nsib, contribs,       &
-                                failed_tpp, node_aok, panel_width )
+                                aval, scaling, failed_tpp, node_aok,           &
+                                panel_width )
 
 !  Factor one node: assemble children (+ foreign contribs), factor, form the
 !  Schur contribution. Uses a per-thread scratch pmap so it is
@@ -10875,6 +10911,7 @@
       INTEGER( ip_ ), INTENT( IN ), DIMENSION( : ) :: fchild, nsib
       TYPE( SLBLT_subtree_contrib_type ), INTENT( IN ), OPTIONAL,              &
           DIMENSION( : ) :: contribs
+      REAL( rp_ ), INTENT( IN ), OPTIONAL, DIMENSION( * ) :: aval, scaling
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
       LOGICAL, INTENT( OUT ), OPTIONAL :: node_aok ! .false. on OOM
       INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
@@ -10884,6 +10921,7 @@
       LOGICAL :: ftpp, aerr
       INTEGER( ip_ ) :: c, i, j, s, k, cm, ncc, pcol, ccol, crow, pr, g
       INTEGER( ip_ ) :: dcol, ndout, ci, st
+      INTEGER( long_ ) :: ka
       INTEGER( ip_ ), ALLOCATABLE :: cache( : )
       REAL( rp_ ) :: contrib_dummy( 1 ), val
       REAL( rp_ ), ALLOCATABLE :: lsave( : , : )
@@ -10905,9 +10943,10 @@
           nd%ndelay_in = nd%ndelay_in + node( c )%ndelay_out
           c = nsib( c )
         END DO
-        IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
-          DO k = 1, SIZE( nd%contribs )
-            nd%ndelay_in = nd%ndelay_in + contribs( nd%contribs( k ) )%ndelay
+        IF ( PRESENT( contribs ) .AND. nd%nc > 0 ) THEN
+          DO k = 1, nd%nc
+            nd%ndelay_in = nd%ndelay_in                                        &
+              + contribs( nd%lists%contribs( nd%c0 + k ) )%ndelay
           END DO
         END IF
         nd%ncol = nd%symb_ncol + nd%ndelay_in
@@ -10958,22 +10997,26 @@
         nd%d = zero
         IF ( cm > 0 ) nd%contrib = zero
         DO i = 1, nd%symb_ncol
-          nd%perm( i ) = nd%rlist( i )
-          tls_pmap( nd%rlist( i ) ) = i
+          nd%perm( i ) = nd%lists%rlist( nd%r0 + i )
+          tls_pmap( nd%lists%rlist( nd%r0 + i ) ) = i
         END DO
         DO i = nd%symb_ncol + 1, nd%symb_nrow
-          tls_pmap( nd%rlist( i ) ) = i + nd%ndelay_in
+          tls_pmap( nd%lists%rlist( nd%r0 + i ) ) = i + nd%ndelay_in
         END DO
-        IF ( ALLOCATED( nd%av ) ) THEN
-          DO k = 1, SIZE( nd%av )
-            i = nd%ai( k )
+
+!  assemble the entries of A, scaled if required
+
+        IF ( PRESENT( aval ) ) THEN
+          DO ka = nd%a0 + 1, nd%a0 + nd%na
+            i = nd%lists%a_ai( ka )
+            j = nd%lists%a_aj( ka )
+            val = aval( nd%lists%a_src( ka ) )
+            IF ( PRESENT( scaling ) )                                          &
+              val = val * scaling( nd%lists%rlist( nd%r0 + i ) )               &
+                        * scaling( nd%lists%rlist( nd%r0 + j ) )
             IF ( i > nd%symb_ncol ) i = i + nd%ndelay_in
-            nd%lcol( i, nd%aj( k ) ) = nd%lcol( i, nd%aj( k ) ) + nd%av( k )
+            nd%lcol( i, j ) = nd%lcol( i, j ) + val
           END DO
-
-!  the entries of A are now in the front, so release them
-
-          DEALLOCATE( nd%ai, nd%aj, nd%av, STAT = st )
         END IF
         dcol = nd%symb_ncol
         c = fchild( p )
@@ -10987,7 +11030,7 @@
                 nd%lcol( pcol + j, pcol ) = ch%lcol( ccol + j, ccol )
               END DO
               DO s = ch%symb_ncol + 1, ch%symb_nrow
-                g = ch%rlist( s )
+                g = ch%lists%rlist( ch%r0 + s )
                 crow = s + ch%ndelay_in
                 val = ch%lcol( crow, ccol )
                 pr = tls_pmap( g )
@@ -11008,9 +11051,9 @@
           END ASSOCIATE
           c = nsib( c )
         END DO
-        IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
-          DO ci = 1, SIZE( nd%contribs )
-            ASSOCIATE ( ct => contribs( nd%contribs( ci ) ) )
+        IF ( PRESENT( contribs ) .AND. nd%nc > 0 ) THEN
+          DO ci = 1, nd%nc
+            ASSOCIATE ( ct => contribs( nd%lists%contribs( nd%c0 + ci ) ) )
               DO i = 1, ct%ndelay
                 pcol = dcol + 1
                 nd%perm( pcol ) = ct%delay_perm( i )
@@ -11098,9 +11141,9 @@
             END ASSOCIATE
             c = nsib( c )
           END DO
-          IF ( PRESENT( contribs ) .AND. ALLOCATED( nd%contribs ) ) THEN
-            DO ci = 1, SIZE( nd%contribs )
-              ASSOCIATE ( ct => contribs( nd%contribs( ci ) ) )
+          IF ( PRESENT( contribs ) .AND. nd%nc > 0 ) THEN
+            DO ci = 1, nd%nc
+              ASSOCIATE ( ct => contribs( nd%lists%contribs( nd%c0 + ci ) ) )
                 IF ( ct%cn > 0 ) THEN
                   IF ( ALLOCATED( cache ) ) DEALLOCATE( cache )
                   ALLOCATE( cache( ct%cn ) )
@@ -11145,8 +11188,8 @@
 !-*-*-*-*-*-*-  SLBLT_factor_subtree_delay   S U B R O U T I N E  -*-*-*-*-*-*-
 
     SUBROUTINE SLBLT_factor_subtree_delay( node, nnodes, n, action, u, small,  &
-                                           nb, posdef, ok, contribs,           &
-                                           small_subtree_threshold,            &
+                                           nb, posdef, ok, contribs, aval,     &
+                                           scaling, small_subtree_threshold,   &
                                            failed_tpp, alloc_ok, panel_width )
 
 !  Factor the whole subtree with an OpenMP task DAG: one task per node, with
@@ -11166,6 +11209,11 @@
       LOGICAL, INTENT( OUT ) :: ok
       TYPE( SLBLT_subtree_contrib_type ), INTENT( IN ), OPTIONAL,              &
           DIMENSION( : ) :: contribs
+
+!  the values of A, the entries of the nodes being lists%a_src of these,
+!  and, optionally, the scale factors to be applied
+
+      REAL( rp_ ), INTENT( IN ), OPTIONAL, DIMENSION( * ) :: aval, scaling
       INTEGER( long_ ), INTENT( IN ), OPTIONAL :: small_subtree_threshold
       LOGICAL, INTENT( IN ), OPTIONAL :: failed_tpp
       LOGICAL, INTENT( OUT ), OPTIONAL :: alloc_ok ! .false. on OOM
@@ -11233,10 +11281,7 @@
 !  parttree boundary),
 !  so a small-leaf group never crosses such a boundary
 
-          IF ( ALLOCATED( node( p )%contribs ) ) THEN
-            IF ( SIZE( node( p )%contribs ) > 0 )                              &
-              flops( p ) = flops( p ) + thresh
-          END IF
+          IF ( node( p )%nc > 0 ) flops( p ) = flops( p ) + thresh
           pp = node( p )%parent
           IF ( pp >= 1 ) THEN
             flops( pp ) = flops( pp ) + flops( p )
@@ -11272,7 +11317,7 @@
           DO q = lop, p ! factor the whole leaf subtree
             CALL factor_one_node( node, q, nnodes, n, action, u, small, nb,    &
                                   posdef, nok, fchild, nsib, contribs,         &
-                                  failed_tpp = ftpp,                           &
+                                  aval, scaling, failed_tpp = ftpp,            &
                                   node_aok = naok, panel_width = pw )
             IF ( .NOT. nok ) THEN
               !$omp atomic write
@@ -11290,7 +11335,7 @@
           !$omp   depend( in : sync( pp ) )
           CALL factor_one_node( node, p, nnodes, n, action, u, small, nb,      &
                                 posdef, nok, fchild, nsib, contribs,           &
-                                failed_tpp = ftpp,                             &
+                                aval, scaling, failed_tpp = ftpp,              &
                                 node_aok = naok, panel_width = pw )
           IF ( .NOT. nok ) THEN
             !$omp atomic write
@@ -11338,7 +11383,8 @@
       ct%ndelay = nd%ndelay_out
       IF ( cm > 0 ) THEN
         ALLOCATE( ct%rlist( cm ) )
-        ct%rlist = nd%rlist( nd%symb_ncol + 1 : nd%symb_nrow )
+        ct%rlist = nd%lists%rlist( nd%r0 + nd%symb_ncol + 1 :                  &
+                                   nd%r0 + nd%symb_nrow )
         ALLOCATE( ct%val( cm, cm ) )
         ct%val = zero
         DO i = 1, cm
@@ -11387,7 +11433,7 @@
       IF ( ALLOCATED( cache ) ) DEALLOCATE( cache )
       ALLOCATE( cache( MAX( ncc, 1_ip_ ) ) )
       DO kk = 1, ncc
-        cache( kk ) = pmap( ch%rlist( ch%symb_ncol + kk ) )
+        cache( kk ) = pmap( ch%lists%rlist( ch%r0 + ch%symb_ncol + kk ) )
       END DO
 
 !  End of subroutine build_cache
@@ -11512,7 +11558,7 @@
         gl( i ) = nd%perm( i )
       END DO
       DO i = nd%ncol + 1, nd%nrow
-        gl( i ) = nd%rlist( i - nd%ndelay_in )
+        gl( i ) = nd%lists%rlist( nd%r0 + i - nd%ndelay_in )
       END DO
 
 !  End of subroutine gl_of
@@ -11598,69 +11644,95 @@
     INTEGER( long_ ), DIMENSION( 2, * ), INTENT( IN ) :: nlist
     INTEGER( ip_ ), DIMENSION( : ), INTENT( IN ) :: contrib_idx
     CLASS( SLBLT_control_type ), INTENT( IN ) :: control
-    INTEGER( ip_ ) :: li, gi, ps, na, k, nrow, ci, tgt
-    INTEGER( long_ ) :: p0
+    INTEGER( ip_ ) :: li, gi, ps, k, nrow, ci, tgt, nct
+    INTEGER( long_ ) :: p0, r0, a0, na, dest0
     NULLIFY( this )
     ALLOCATE( this )
     this%n = n
     this%nnodes = en - sa
-    ALLOCATE( this%nodes( this%nnodes ) )
+
+!  the lists of all the nodes of the subtree are held contiguously, so
+!  find their total lengths, and the number of foreign contributions
+!  received by the subtree
+
+    nct = 0
+    DO ci = 1, SIZE( contrib_idx )
+      tgt = contrib_idx( ci ) - sa + 1
+      IF ( tgt >= 1 .AND. tgt <= this%nnodes ) nct = nct + 1
+    END DO
+    ALLOCATE( this%nodes( this%nnodes ),                                       &
+              this%lists%rlist( rptr( en ) - rptr( sa ) ),                     &
+              this%lists%a_src( nptr( en ) - nptr( sa ) ),                     &
+              this%lists%a_ai( nptr( en ) - nptr( sa ) ),                      &
+              this%lists%a_aj( nptr( en ) - nptr( sa ) ),                      &
+              this%lists%contribs( nct ) )
+    r0 = 0
+    a0 = 0
     DO li = 1, this%nnodes
       gi = sa + li - 1
       ASSOCIATE( nd => this%nodes( li ) )
       nd%symb_ncol = INT( sptr( gi + 1 ) - sptr( gi ), ip_ )
       nrow = INT( rptr( gi + 1 ) - rptr( gi ), ip_ )
       nd%symb_nrow = nrow
-      ALLOCATE( nd%rlist( nrow ) )
+      nd%r0 = r0
       DO k = 1, nrow
-        nd%rlist( k ) = rlist( INT( rptr( gi ), ip_ ) + k - 1 )
+        this%lists%rlist( r0 + k ) = rlist( rptr( gi ) + k - 1 )
       END DO
+      r0 = r0 + nrow
       ps = sparent( gi )
       IF ( ps >= sa .AND. ps <= en - 1 ) THEN
         nd%parent = ps - sa + 1
       ELSE
         nd%parent = 0
       END IF
-      na = INT( nptr( gi + 1 ) - nptr( gi ), ip_ )
-      ALLOCATE( nd%a_src( na ), nd%a_ai( na ), nd%a_aj( na ) )
+      na = nptr( gi + 1 ) - nptr( gi )
+      nd%a0 = a0
+      nd%na = na
       p0 = nptr( gi ) ! 1-based start into nlist columns
-      DO k = 1, na
-       nd%a_src( k ) = nlist( 1, p0 + k - 1 )
-       BLOCK
-         integer( long_ ) :: dest0
-         dest0 = nlist( 2, p0 + k - 1 ) - 1 ! 0-based front linear index
-         nd%a_aj( k ) = INT( dest0 / nrow, ip_ ) + 1
-         nd%a_ai( k ) = INT( MOD( dest0, INT( nrow, long_ ) ), ip_ ) + 1
-       END BLOCK
+      DO k = 1, INT( na, ip_ )
+        this%lists%a_src( a0 + k ) = nlist( 1, p0 + k - 1 )
+        dest0 = nlist( 2, p0 + k - 1 ) - 1 ! 0-based front linear index
+        this%lists%a_aj( a0 + k ) = INT( dest0 / nrow, ip_ ) + 1
+        this%lists%a_ai( a0 + k )                                              &
+          = INT( MOD( dest0, INT( nrow, long_ ) ), ip_ ) + 1
       END DO
+      a0 = a0 + na
       END ASSOCIATE
     END DO
 
-!  record foreign contribution targets
+!  record the foreign contribution targets, those of each node in
+!  increasing order of their ids: count them, find where each node's
+!  list starts, and fill the lists in
 
     DO ci = 1, SIZE( contrib_idx )
       tgt = contrib_idx( ci ) - sa + 1
       IF ( tgt >= 1 .AND. tgt <= this%nnodes )                                 &
-        CALL push( this%nodes( tgt )%contribs, INT( ci, ip_ ) )
+        this%nodes( tgt )%nc = this%nodes( tgt )%nc + 1
+    END DO
+    k = 0
+    DO li = 1, this%nnodes
+      this%nodes( li )%c0 = k
+      k = k + this%nodes( li )%nc
+      this%nodes( li )%nc = 0
+    END DO
+    DO ci = 1, SIZE( contrib_idx )
+      tgt = contrib_idx( ci ) - sa + 1
+      IF ( tgt >= 1 .AND. tgt <= this%nnodes ) THEN
+        this%nodes( tgt )%nc = this%nodes( tgt )%nc + 1
+        this%lists%contribs( this%nodes( tgt )%c0 + this%nodes( tgt )%nc ) = ci
+      END IF
     END DO
     END FUNCTION construct_symbolic_subtree
-
-    SUBROUTINE push( a, v )
-    INTEGER( ip_ ), ALLOCATABLE, INTENT( INOUT ) :: a( : )
-    INTEGER( ip_ ), INTENT( IN ) :: v
-    INTEGER( ip_ ), ALLOCATABLE :: tmp( : )
-    IF ( .NOT. ALLOCATED( a ) ) THEN
-       ALLOCATE( a( 1 ) ); a( 1 ) = v
-    ELSE
-       ALLOCATE( tmp( SIZE( a ) + 1 ) )
-       tmp( 1:SIZE( a ) ) = a; tmp( SIZE( a ) + 1 ) = v
-       CALL MOVE_ALLOC( tmp, a )
-    END IF
-    END SUBROUTINE push
 
     SUBROUTINE symbolic_cleanup( this )
     CLASS( symbolic_subtree ), INTENT( INOUT ) :: this
     IF ( ALLOCATED( this%nodes ) ) DEALLOCATE( this%nodes )
+    IF ( ALLOCATED( this%lists%rlist ) ) DEALLOCATE( this%lists%rlist )
+    IF ( ALLOCATED( this%lists%a_src ) ) DEALLOCATE( this%lists%a_src )
+    IF ( ALLOCATED( this%lists%a_ai ) ) DEALLOCATE( this%lists%a_ai )
+    IF ( ALLOCATED( this%lists%a_aj ) ) DEALLOCATE( this%lists%a_aj )
+    IF ( ALLOCATED( this%lists%contribs ) )                                    &
+      DEALLOCATE( this%lists%contribs )
     END SUBROUTINE symbolic_cleanup
 
 !  free a contribution block produced by get_contrib (Fortran allocations).
@@ -11691,7 +11763,7 @@
     REAL( rp_ ), DIMENSION( * ), TARGET, OPTIONAL, INTENT( IN ) :: scaling
     TYPE( numeric_subtree ), POINTER :: fac
     TYPE( SLBLT_subtree_contrib_type ), ALLOCATABLE :: contribs(:)
-    INTEGER( ip_ ) :: li, k, na, st, nb
+    INTEGER( ip_ ) :: li, k, st, nb
     LOGICAL :: ok, aok
     NULLIFY( factor )
     ALLOCATE( fac, STAT = st ); IF ( st /= 0 ) GO TO 10
@@ -11701,28 +11773,20 @@
     fac%posdef = posdef
     ALLOCATE( fac%fnode( this%nnodes ), STAT = st ); IF ( st /= 0 ) GO TO 10
 
-!  build numeric nodes from the symbolic template + values of A
+!  build numeric nodes from the symbolic template; the values of A are
+!  assembled from aval during the factorization
 
     DO li = 1, this%nnodes
       ASSOCIATE( t => this%nodes( li ), fn => fac%fnode( li ) )
       fn%symb_ncol = t%symb_ncol
       fn%symb_nrow = t%symb_nrow
       fn%parent = t%parent
-      fn%rlist = t%rlist
-      na = SIZE( t%a_src )
-      ALLOCATE( fn%ai( na ), fn%aj( na ), fn%av( na ) )
-      fn%ai = t%a_ai; fn%aj = t%a_aj
-      IF ( PRESENT( scaling ) ) THEN
-        DO k = 1, na
-          fn%av( k )= scaling( t%rlist( t%a_ai( k ) ) ) * aval( t%a_src( k ) ) &
-                        * scaling( t%rlist( t%a_aj( k ) ) )
-        END DO
-      ELSE
-        DO k = 1, na
-          fn%av( k ) = aval( t%a_src( k ) )
-        END DO
-      END IF
-      IF ( ALLOCATED( t%contribs ) ) fn%contribs = t%contribs
+      fn%lists => this%lists
+      fn%r0 = t%r0
+      fn%a0 = t%a0
+      fn%na = t%na
+      fn%c0 = t%c0
+      fn%nc = t%nc
       END ASSOCIATE
     END DO
 
@@ -11756,7 +11820,7 @@
         MIN( 0.5_rp_, MAX( control%relative_pivot_tolerance,                   &
                            EPSILON( 1.0_rp_ ) ) ),                             &
         MAX( control%absolute_pivot_tolerance, TINY( 1.0_rp_ ) ), nb, posdef,  &
-        ok, contribs,                                                          &
+        ok, contribs, aval = aval, scaling = scaling,                          &
         small_subtree_threshold = control%small_subtree_threshold,             &
         failed_tpp = control%failed_pivot_method <= FAILED_PIVOT_METHOD_TPP,   &
         alloc_ok = aok, panel_width = control%panel_width )
