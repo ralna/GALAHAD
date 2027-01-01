@@ -144,6 +144,11 @@ positive-definite or mildly indefinite matrix follows the analysis.
 METIS orderings usually give sparser factors, and are preferable when
 the analysis is reused for several factorizations, for example of
 H + lambda I for a number of values of lambda.
+An AMD ordering can, however, be very slow for singular saddle-point
+systems, for example those from discretized optimal-control problems.
+The elimination tree may then be a long chain of small nodes, and
+columns that cannot be pivoted are passed up the whole chain. A METIS
+ordering should be used for such systems.
 
 .. index:: pair: variable; nemin
 .. _doxid-structslblt__control__type_nemin:
