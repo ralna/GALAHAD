@@ -183,6 +183,9 @@ libclarabel_include = include_directories(get_option('libclarabel_include'))
 libsoplex_include = include_directories(get_option('libsoplex_include'))
 libpiqp_include = include_directories(get_option('libpiqp_include'))
 lm = cc.find_library('m', required : false)
+# dlopen and dlsym (in libdl for glibc before 2.34), used by SLBLT to find
+# the OpenBLAS thread functions at run time
+libdl = dependency('dl', required : false)
 
 # Quadmath
 if build_quadruple
@@ -250,14 +253,15 @@ endif
 libgalahad_single_deps = [libsmumps, libcutest_single, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
                           libasl, libhighs, libosqp, libqpalm,
-                          libscs, libclarabel, libclp]
+                          libscs, libclarabel, libclp, libdl]
 
 libgalahad_double_deps = [libdmumps, libcutest_double, libblas, liblapack,
                           libhsl, libwsmp, libpardiso, libpastixf, libspmf,
                           libasl, libbpmpd, libbqpd, libhighs, libnag, libosqp, libqpalm,
-                          libscs, libclarabel, libclp]
+                          libscs, libclarabel, libclp, libdl]
 
-libgalahad_quadruple_deps = [libcutest_quadruple, libhsl, libquadmath]
+libgalahad_quadruple_deps = [libcutest_quadruple, libhsl, libquadmath,
+                             libdl]
 
 # dependencies of the libraries that are linked into them, and so must not
 # be linked again into programs that use them

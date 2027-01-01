@@ -1,6 +1,6 @@
 //* \file galahad_slblt.h */
 /**
- * \version   GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT
+ * \version   GALAHAD 5.6 - 2027-01-01 AT 12:57 GMT
  */
 
 #ifdef __cplusplus
@@ -43,6 +43,7 @@ struct slblt_control_type {
    ipc_ pivot_method;
    ipc_ panel_width;
    int64_t memory_release_threshold;
+   ipc_ blas_threads;
    rpc_ absolute_pivot_tolerance;
    rpc_ relative_pivot_tolerance;
    struct nodend_control_type nodend_control;

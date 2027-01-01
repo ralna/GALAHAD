@@ -1,7 +1,7 @@
 //* \file slblt_pyiface.c */
 
 /*
- * THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT.
+ * THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 12:57 GMT.
  *
  *-*-*-*-*-*-*-*-*-  GALAHAD_SLBLT PYTHON INTERFACE  *-*-*-*-*-*-*-*-*-*-
  *
@@ -151,6 +151,12 @@ bool slblt_update_control(struct slblt_control_type *control,
                 return false;
             continue;
         }
+        if(strcmp(key_name, "blas_threads") == 0){
+            if(!parse_int_option(value, "blas_threads",
+                                  &control->blas_threads))
+                return false;
+            continue;
+        }
         if(strcmp(key_name, "absolute_pivot_tolerance") == 0){
             if(!parse_double_option(value, "absolute_pivot_tolerance",
                                   &control->absolute_pivot_tolerance))
@@ -236,6 +242,8 @@ PyObject* slblt_make_options_dict(const struct slblt_control_type *control){
                          PyLong_FromLong(control->panel_width));
     GALAHAD_DICT_SET_NEW(py_options, "memory_release_threshold",
                          PyLong_FromLongLong(control->memory_release_threshold));
+    GALAHAD_DICT_SET_NEW(py_options, "blas_threads",
+                         PyLong_FromLong(control->blas_threads));
     GALAHAD_DICT_SET_NEW(py_options, "absolute_pivot_tolerance",
                          PyFloat_FromDouble(control->absolute_pivot_tolerance));
     GALAHAD_DICT_SET_NEW(py_options, "relative_pivot_tolerance",
