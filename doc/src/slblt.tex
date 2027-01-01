@@ -530,6 +530,18 @@ only has an effect with the GNU C library. Values smaller than 1 mean that
 memory is never returned in this way.
 The default is {\tt memory\_release\_threshold = 33554432} (32 megabytes).
 
+\itt{blas\_threads}
+is a scalar variable of type \integer, that specifies the number of threads
+that the BLAS may use while the factorization runs more than one OpenMP
+thread. Each thread then calls the BLAS for its own part of the factorization,
+and a BLAS that starts further threads of its own would oversubscribe the
+processors. The BLAS setting is restored on return. This only has an effect
+with OpenBLAS, whose pthreads build otherwise ignores the OpenMP threads
+(other BLAS libraries either do this themselves or are left unchanged); as the
+OpenBLAS setting applies to the whole program, other BLAS calls made at the
+same time are also affected. Values smaller than 1 leave the BLAS unchanged.
+The default is {\tt blas\_threads = 1}.
+
 \itt{absolute\_pivot\_tolerance}
 is a scalar variable of type \realdp, that holds the threshold below which an
 entry is treated as equivalent to {\tt 0.0}. Values smaller than
@@ -1868,6 +1880,7 @@ that each affects are given in Table~\ref{specfile}.
 {\tt pivot-method} & {\tt \%pivot\_method} & {\tt integer} \\
 {\tt panel-width} & {\tt \%panel\_width} & {\tt integer} \\
 {\tt memory-release-threshold} & {\tt \%memory\_release\_threshold} & {\tt integer(long)} \\
+{\tt blas-threads} & {\tt \%blas\_threads} & {\tt integer} \\
 {\tt failed-pivot-method} & {\tt \%failed\_pivot\_method} & {\tt integer} \\
 {\tt max-load-inbalance} & {\tt \%max\_load\_inbalance} & {\tt real} \\
 {\tt absolute-pivot-tolerance} & {\tt \%absolute\_pivot\_tolerance} & {\tt real} \\

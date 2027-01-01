@@ -1,6 +1,6 @@
 #include <fintrf.h>
 
-!  THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT.
+!  THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 12:57 GMT.
 !  SPDX-License-Identifier: BSD-3-Clause
 
 !-*-*-  G A L A H A D _ S L B L T _ M A T L A B _ T Y P E S   M O D U L E  -*-*-
@@ -137,6 +137,9 @@
         CASE( 'memory_release_threshold' )
           CALL galmxGetLong( ps, 'memory_release_threshold',                   &
                              pc, SLBLT_control%memory_release_threshold )
+        CASE( 'blas_threads' )
+          CALL MATLAB_get_value( ps, 'blas_threads',                           &
+                                 pc, SLBLT_control%blas_threads )
         CASE( 'absolute_pivot_tolerance' )
           CALL MATLAB_get_value( ps, 'absolute_pivot_tolerance',               &
                                  pc, SLBLT_control%absolute_pivot_tolerance )
@@ -192,7 +195,7 @@
       mwPointer :: mxCreateStructMatrix
       mwPointer :: pointer
 
-      INTEGER * 4, PARAMETER :: ninform = 22
+      INTEGER * 4, PARAMETER :: ninform = 23
       CHARACTER ( LEN = 24 ), PARAMETER :: finform( ninform ) = (/             &
            'print_level             ', 'out                     ',             &
            'error                   ', 'warning                 ',             &
@@ -202,6 +205,7 @@
            'block_size              ', 'action                  ',             &
            'posdef                  ', 'pivot_method            ',             &
            'panel_width             ', 'memory_release_threshold',             &
+           'blas_threads            ',                                         &
            'absolute_pivot_tolerance', 'relative_pivot_tolerance',             &
            'multiplier              ', 'min_loadbalance         ',             &
            'failed_pivot_method     ', 'NODEND_control          ' /)
@@ -251,6 +255,8 @@
                                   SLBLT_control%panel_width )
       CALL MATLAB_fill_long_component( pointer, 'memory_release_threshold',    &
                                        SLBLT_control%memory_release_threshold )
+      CALL MATLAB_fill_component( pointer, 'blas_threads',                     &
+                                  SLBLT_control%blas_threads )
       CALL MATLAB_fill_component( pointer, 'absolute_pivot_tolerance',         &
                                   SLBLT_control%absolute_pivot_tolerance )
       CALL MATLAB_fill_component( pointer, 'relative_pivot_tolerance',         &

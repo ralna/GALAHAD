@@ -2239,6 +2239,7 @@ struct slblt_control_type_s {
     int32_t pivot_method;
     int32_t panel_width;
     int64_t memory_release_threshold;
+    int32_t blas_threads;
     float absolute_pivot_tolerance;
     float relative_pivot_tolerance;
     struct nodend_control_type nodend_control;
@@ -2265,6 +2266,7 @@ struct slblt_control_type_s_64 {
     int64_t pivot_method;
     int64_t panel_width;
     int64_t memory_release_threshold;
+    int64_t blas_threads;
     float absolute_pivot_tolerance;
     float relative_pivot_tolerance;
     struct nodend_control_type_64 nodend_control;

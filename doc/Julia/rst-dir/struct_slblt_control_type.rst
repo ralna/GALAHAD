@@ -28,6 +28,7 @@ slblt_control_type structure
           pivot_method::INT
           panel_width::INT
           memory_release_threshold::Int64
+          blas_threads::INT
           absolute_pivot_tolerance::T
           relative_pivot_tolerance::T
           nodend_control::nodend_control_type{INT}
@@ -327,6 +328,24 @@ size may then be much larger than the memory actually in use. This costs
 a little time, and only has an effect with the GNU C library. Values
 smaller than 1 mean that memory is never returned in this way. The
 default is memory_release_threshold = 33554432 (32 megabytes).
+
+.. index:: pair: variable; blas_threads
+.. _doxid-structslblt__control__type_blas_threads:
+
+.. ref-code-block:: julia
+	:class: doxyrest-title-code-block
+
+	INT blas_threads
+
+the number of threads that the BLAS may use while the factorization runs
+more than one OpenMP thread. Each thread then calls the BLAS for its own
+part of the factorization, and a BLAS that starts further threads of its
+own would oversubscribe the processors. The BLAS setting is restored on
+return. This only has an effect with OpenBLAS, whose pthreads build
+otherwise ignores the OpenMP threads (other BLAS libraries either do this
+themselves or are left unchanged); as the OpenBLAS setting applies to the
+whole program, other BLAS calls made at the same time are also affected.
+Values smaller than 1 leave the BLAS unchanged. The default is blas_threads = 1.
 
 .. index:: pair: variable; absolute_pivot_tolerance
 .. _doxid-structslblt__control__type_absolute_pivot_tolerance:

@@ -192,6 +192,21 @@ functions
              little time, and only has an effect with the GNU
              C library. Values smaller than 1 mean that memory
              is never returned in this way.
+          blas_threads : int
+             the number of threads that the BLAS may use while
+             the factorization runs more than one OpenMP thread.
+             Each thread then calls the BLAS for its own part of
+             the factorization, and a BLAS that starts further
+             threads of its own would oversubscribe the
+             processors. The BLAS setting is restored on return.
+             This only has an effect with OpenBLAS, whose
+             pthreads build otherwise ignores the OpenMP threads
+             (other BLAS libraries either do this themselves or
+             are left unchanged); as the OpenBLAS setting applies
+             to the whole program, other BLAS calls made at the
+             same time are also affected. Values smaller than 1
+             leave the BLAS unchanged.
+             The default is 1.
           absolute_pivot_tolerance : float
              the threshold below which an entry is treated as zero.
              Values smaller than the smallest positive normalized
