@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-14 AT 08:09 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 07:35 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
 
@@ -704,7 +705,7 @@
 
 !  Local variables
 
-      INTEGER ( KIND = ip_ ) :: A_ne, i, ii, l, nroots, out, pmax, pmin
+      INTEGER ( KIND = ip_ ) :: A_ne, i, ii, j, l, nroots, out, pmax, pmin
       INTEGER ( KIND = ip_ ) :: n_found, dstat, dalloc, k, k_max
       INTEGER ( KIND = ip_ ), ALLOCATABLE, DIMENSION( : ) :: FOUND
       REAL :: time_now, time_record
@@ -751,6 +752,13 @@
       IF ( inform%SLS_inform%status < 0 ) THEN
         inform%status = inform%SLS_inform%status ; RETURN ; END IF
       data%control%SLS_control%relative_pivot_tolerance = control%pivot_tol
+
+!  the tests for dependence below are on the pivots of K itself, whose rows
+!  have already been scaled. A further scaling by SLS would change the pivots
+!  (by the squares of the scale factors), so that those of the variables might
+!  be judged negligible, and those of dependent constraints might not be
+
+      data%control%SLS_control%scaling = 0
 !     write(6,*) ' solver ', inform%SLS_inform%solver
 
       IF ( out > 0 .AND. data%control%print_level >= 1 ) WRITE( out,           &
@@ -1226,6 +1234,17 @@
             END IF
           END IF
         END DO
+
+!  as a safeguard, only pivots that correspond to constraints may be recorded
+
+        j = 0
+        DO i = 1, n_depen
+          IF ( DEPEN( i ) >= 1 .AND. DEPEN( i ) <= m ) THEN
+            j = j + 1
+            DEPEN( j ) = DEPEN( i )
+          END IF
+        END DO
+        n_depen = j
 
 !  Any null blocks
 

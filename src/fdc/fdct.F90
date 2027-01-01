@@ -1,4 +1,5 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-01 AT 13:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 07:35 GMT.
+! SPDX-License-Identifier: BSD-3-Clause
 #include "galahad_modules.h"
    PROGRAM GALAHAD_FDC_test    !! to be expanded
    USE GALAHAD_KINDS_precision
@@ -46,21 +47,28 @@
 
    CALL DEPENDENT_TESTS( 'sytr' )
    CALL DEPENDENT_TESTS( 'slblt' )
+
+!  the same with the factorization scaled by SLS, which FDC should ignore
+
+   CALL DEPENDENT_TESTS( 'slblt', - 1_ip_ )
+   CALL DEPENDENT_TESTS( 'slblt', - 2_ip_ )
    IF ( failures > 0 ) STOP 1
 
    CONTAINS
 
 !-*-*-*-*-  D E P E N D E N T _ T E S T S   S U B R O U T I N E  -*-*-*-*-
 
-     SUBROUTINE DEPENDENT_TESTS( solver )
+     SUBROUTINE DEPENDENT_TESTS( solver, scaling )
 
 !  generate random consistent systems A x = c with n = 20 and m = 10, in
 !  which the last five rows are combinations of the first five, and check
-!  that FDC finds the five dependent rows and judges the system consistent
+!  that FDC finds the five dependent rows and judges the system consistent.
+!  If scaling is present, it is used as the SLS scaling
 
 !  Dummy arguments
 
      CHARACTER ( LEN = * ), INTENT( IN ) :: solver
+     INTEGER ( KIND = ip_ ), OPTIONAL, INTENT( IN ) :: scaling
 
 !  Local variables
 
@@ -111,6 +119,7 @@
        CALL FDC_initialize( data, control, inform )
        control%use_sls = .TRUE.
        control%symmetric_linear_solver = solver
+       IF ( PRESENT( scaling ) ) control%SLS_control%scaling = scaling
        CALL FDC_find_dependent( nd, md, Ad_val( : ne ), Ad_col( : ne ),        &
                                 Ad_ptr, Cd, n_depen, DEPEN,                    &
                                 data, control, inform )
@@ -127,8 +136,14 @@
        END IF
        CALL FDC_terminate( data, control, inform, DEPEN )
      END DO
-     WRITE( 6, "( 1X, A, ': ', I0, ' of ', I0, ' dependent systems',           &
-    &  ' correctly analysed' )" ) solver, trials - fails, trials
+     IF ( PRESENT( scaling ) ) THEN
+       WRITE( 6, "( 1X, A, ' (SLS scaling ', I0, '): ', I0, ' of ', I0,        &
+      &  ' dependent systems correctly analysed' )" )                          &
+         solver, scaling, trials - fails, trials
+     ELSE
+       WRITE( 6, "( 1X, A, ': ', I0, ' of ', I0, ' dependent systems',         &
+      &  ' correctly analysed' )" ) solver, trials - fails, trials
+     END IF
      failures = failures + fails
 
 !  End of subroutine DEPENDENT_TESTS
