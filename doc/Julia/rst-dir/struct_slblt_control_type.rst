@@ -214,6 +214,12 @@ the scaling algorithm to use. Possible values are:
 * >=4 compute a scaling using the norm-equilibration algorithm of Ruiz
 
 The default is scaling = 0.
+A scaling (particularly scaling = 2) can greatly reduce the time and
+storage needed for difficult saddle-point systems, as it leads to fewer
+delayed pivots. However, a matrix that is exactly singular may then no
+longer be found to be singular, as rounding in the scaled values perturbs
+its zero pivots, and the pivots returned by slblt_enquire_indef and
+slblt_enquire_posdef are those of the scaled matrix.
 
 .. index:: pair: variable; small_subtree_threshold
 .. _doxid-structslblt__control__type_small_subtree_threshold:

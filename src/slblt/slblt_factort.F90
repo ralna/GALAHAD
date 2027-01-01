@@ -1,9 +1,10 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 08:59 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 08:34 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 !
 ! Unit tests for the pure-Fortran SLBLT kernels (GALAHAD_SLBLT_factor_precision),
 ! templated over precision/integer via the usual _precision mechanism. Two levels:
-!   * per-routine kernel tests: SLBLT_calc_ld, SLBLT_ldlt_tpp_factor, SLBLT_ldlt_blocked_factor,
+!   * per-routine kernel tests: SLBLT_calc_ld, SLBLT_ldlt_tpp_factor (unblocked
+!     and with panels),
 !     SLBLT_factor_node_indef, SLBLT_assemble_expected(_contrib), SLBLT_ldlt_app_solve_{fwd,diag,bwd};
 !   * driver/integration tests: 2-node SPD, 3-level (post-assembly), 2x2-pivot
 !     indefinite, forced delayed pivots, blocked path, foreign child_contrib.
@@ -16,7 +17,7 @@
         SLBLT_subtree_contrib_type, SLBLT_factor_subtree_delay,                &
         SLBLT_extract_contrib, SLBLT_subtree_solve_fwd_delay,                  &
         SLBLT_subtree_solve_diag_delay, SLBLT_subtree_solve_bwd_delay,         &
-        SLBLT_calc_ld, SLBLT_ldlt_tpp_factor, SLBLT_ldlt_blocked_factor,       &
+        SLBLT_calc_ld, SLBLT_ldlt_tpp_factor,                                  &
         SLBLT_factor_node_indef, SLBLT_block_ldlt, SLBLT_ldlt_app_factor,      &
         SLBLT_assemble_expected, SLBLT_assemble_expected_contrib,              &
         SLBLT_ldlt_app_solve_fwd, SLBLT_ldlt_app_solve_diag,                   &
@@ -34,7 +35,7 @@
    ! per-routine kernel tests
    CALL case_calc_ld( nfail )
    CALL case_ldlt_tpp( nfail )
-   CALL case_ldlt_blocked( nfail )
+   CALL case_ldlt_tpp_panel( nfail )
    CALL case_block_ldlt( nfail )
    CALL case_ldlt_app( nfail )
    CALL case_ldlt_app_rec( nfail )
@@ -224,20 +225,21 @@
                    "SLBLT_ldlt_tpp_factor + solve", nfail )
    END SUBROUTINE case_ldlt_tpp
 
-   SUBROUTINE case_ldlt_blocked( nfail )
+   SUBROUTINE case_ldlt_tpp_panel( nfail )
       INTEGER( ip_ ), INTENT( INOUT ) :: nfail
       INTEGER( ip_ ), PARAMETER :: n = 10
-      REAL( rp_ ) :: A(n,n), fac(n,n), d(2*n+2), b(n), x(n)
+      REAL( rp_ ) :: A(n,n), fac(n,n), d(2*n+2), ldw(n,2), aleft(1,1), b(n), x(n)
       INTEGER( ip_ ) :: perm(n), flag, nelim, i
       CALL spd_matrix( n, A )
       fac = A ; DO i = 1, n ; perm(i) = i ; END DO
-      nelim = SLBLT_ldlt_blocked_factor( n, n, perm, fac, n, d, 0.01_rp_,             &
-                                   EPSILON( 1.0_rp_ ), .TRUE., 3_ip_, flag )
+      nelim = SLBLT_ldlt_tpp_factor( n, n, perm, fac, n, d, ldw, n, .TRUE., 0.01_rp_, &
+                               EPSILON( 1.0_rp_ ), 0_ip_, aleft, 1_ip_, flag, &
+                               panel_width = 3_ip_ )
       DO i = 1, n ; b(i) = REAL( n - i + 1, rp_ ) ; END DO
       CALL dense_solve( n, fac, perm, d, b, x )
       CALL report( nelim == n .AND. MAXVAL( ABS( MATMUL(A,x) - b ) ) <= tol(A), &
-                   "SLBLT_ldlt_blocked_factor (nb=3) + solve", nfail )
-   END SUBROUTINE case_ldlt_blocked
+                   "SLBLT_ldlt_tpp_factor (panel_width=3) + solve", nfail )
+   END SUBROUTINE case_ldlt_tpp_panel
 
    !> block_ldlt (Bunch-Kaufman) on a full block; matrix designed to force a
    !! 2x2 pivot (small diagonal, large off-diagonal in the leading 2x2).
