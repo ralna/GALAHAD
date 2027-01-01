@@ -202,6 +202,16 @@ functions
              indefinite case. Values outside the range
              $[\epsilon,0.5]$, where $\epsilon$ is the relative machine
              precision, are treated as the closest value in that range.
+             Smaller values allow more pivots to be accepted at each
+             node, so that fewer are delayed, and the factorization may
+             then be much faster and need much less memory, particularly
+             when many pivots are delayed, as often happens with
+             matrices that have not been scaled. The price is that the
+             factors may be less accurate, so the solution should then
+             be improved by iterative refinement, and its accuracy
+             checked. With these precautions, values of 0.0001, and even
+             0.00000001, are worth trying.
+             The default is 0.01.
           multiplier : float
              the factor by which the expected memory size is multiplied
              when making the initial allocation, to allow for delayed
