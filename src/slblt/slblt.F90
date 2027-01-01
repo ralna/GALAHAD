@@ -256,6 +256,10 @@
 !     2: Matching-based scaling by Auction Algorithm
 !     3: Scaling generated during analyse phase for matching-based order
 !   >=4: Norm equilibriation algorithm (MC77-like)
+!  A scaling (particularly 2) can greatly reduce the time and storage for
+!  difficult saddle-point systems, but exactly singular matrices may then not
+!  be found to be singular (rounding perturbs their zero pivots), and the
+!  pivots returned by SLBLT_enquire are those of the scaled matrix
 
       INTEGER( ip_ ) :: scaling = 0
 

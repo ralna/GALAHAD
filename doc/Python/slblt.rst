@@ -126,6 +126,13 @@ functions
                compute a scaling using the norm-equilibration
                algorithm of Ruiz.
 
+             The default is 0. A scaling (particularly 2) can greatly
+             reduce the time and storage needed for difficult
+             saddle-point systems, as it leads to fewer delayed pivots.
+             However, a matrix that is exactly singular may then no
+             longer be found to be singular, as rounding in the scaled
+             values perturbs its zero pivots.
+
           small_subtree_threshold : int
              the maximum number of flops in a subtree treated as a
              single task.

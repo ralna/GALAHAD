@@ -460,6 +460,12 @@ matching-based ordering was not used during analysis.
 \itt{$\geq$ 4} Compute using the norm-equilibration algorithm of Ruiz.
 \end{description}
 The default is {\tt scaling = 0}.
+A scaling (particularly {\tt scaling = 2}) can greatly reduce the time and
+storage needed for difficult saddle-point systems, as it leads to fewer
+delayed pivots. However, a matrix that is exactly singular may then no longer
+be found to be singular, as rounding in the scaled values perturbs its zero
+pivots, and the pivots returned by {\tt \packagename\_enquire} are those
+of the scaled matrix.
 
 \itt{small\_subtree\_threshold}
 is a scalar variable of type \longinteger, that gives the maximum number of
