@@ -556,6 +556,13 @@ indefinite case. Values outside of the range $[u_{\min},0.5]$ are treated
 as the closest value in that range,
 where $u_{\min}$ is {\tt EPSILON(1.0)} ({\tt EPSILON(1.0D0)} in
 {\tt \fullpackagename\_double}).
+Smaller values allow more pivots to be accepted at each node, so that fewer
+are delayed, and the factorization may then be much faster and need much less
+memory, particularly when many pivots are delayed, as often happens with
+matrices that have not been scaled. The price is that the factors may be less
+accurate, so the solution should then be improved by iterative refinement, and
+its accuracy checked. With these precautions, values of 0.0001, and even
+$10^{-8}$, are worth trying.
 The default is {\tt relative\_pivot\_tolerance = 0.01}.
 
 \itt{nodend\_control} is a scalar variable of type

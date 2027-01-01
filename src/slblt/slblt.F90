@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 12:57 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 15:46 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -347,7 +347,14 @@
 !  [EPSILON( 1.0_rp_ ), 0.5] may be used, with the understanding that very
 !  small values can cause large growth in the factors. Values smaller than
 !  EPSILON( 1.0_rp_ ), including zero and negative values, are replaced by
-!  EPSILON( 1.0_rp_ ), and values larger than 0.5 are replaced by 0.5
+!  EPSILON( 1.0_rp_ ), and values larger than 0.5 are replaced by 0.5.
+!  Smaller values allow more pivots to be accepted at each node, so that
+!  fewer are delayed, and the factorization may then be much faster and need
+!  much less memory, particularly when many pivots are delayed, as often
+!  happens with matrices that have not been scaled. The price is that the
+!  factors may be less accurate, so the solution should then be improved by
+!  iterative refinement, and its accuracy checked. With these precautions,
+!  values of 0.0001, and even 0.00000001, are worth trying.
 
       REAL( rp_ ) :: relative_pivot_tolerance = 0.01
 
