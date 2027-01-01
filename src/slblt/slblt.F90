@@ -323,6 +323,18 @@
       INTEGER( long_ ) :: memory_release_threshold                             &
                             = memory_release_threshold_default
 
+!  the number of threads that the BLAS may use while the factorization runs
+!  more than one OpenMP thread. Each thread then calls the BLAS for its own
+!  part of the factorization, and a BLAS that starts further threads of its
+!  own would oversubscribe the processors. The BLAS setting is restored on
+!  return. This only has an effect with OpenBLAS, whose pthreads build
+!  otherwise ignores the OpenMP threads (other BLAS libraries either do this
+!  themselves or are left unchanged); as the OpenBLAS setting applies to the
+!  whole program, other BLAS calls made at the same time are also affected.
+!  Values smaller than 1 leave the BLAS unchanged
+
+      INTEGER( ip_ ) :: blas_threads = 1
+
 !  minimum pivot size (absolute value of a pivot must be of size at least
 !  absolute_pivot_tolerance to be accepted). Values smaller than
 !  TINY( 1.0_rp_ ), including zero
@@ -1220,6 +1232,39 @@
       END SUBROUTINE SLBLT_release_memory
     END INTERFACE
 
+!  the C procedure (slblt_hugepage.c) used to set the number of threads used
+!  by the BLAS; it returns the previous number, or -1 if this is not possible
+
+    INTERFACE
+#ifdef INTEGER_64
+#ifdef REAL_32
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads_s_64' )
+#elif REAL_128
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads_q_64' )
+#else
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads_64' )
+#endif
+#else
+#ifdef REAL_32
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads_s' )
+#elif REAL_128
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads_q' )
+#else
+      FUNCTION SLBLT_blas_threads( nthreads )                                  &
+                 BIND( C, NAME = 'galahad_slblt_blas_threads' )
+#endif
+#endif
+      IMPORT :: C_INT
+      INTEGER( C_INT ), VALUE :: nthreads
+      INTEGER( C_INT ) :: SLBLT_blas_threads
+      END FUNCTION SLBLT_blas_threads
+    END INTERFACE
+
   CONTAINS
 
 !-*-*-*-*-*-   S B L S  _ I N I T I A L I Z E   S U B R O U T I N E   -*-*-*-*-*
@@ -1308,6 +1353,7 @@
 !  pivot-method                                      2
 !  panel-width                                       32
 !  memory-release-threshold                          33554432
+!  blas-threads                                      1
 !  failed-pivot-method                               1
 !  max-load-inbalance                                1.2
 !  absolute-pivot-tolerance                          1.0D-20
@@ -1343,8 +1389,10 @@
       INTEGER ( KIND = ip_ ), PARAMETER :: panel_width = pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: memory_release_threshold            &
                                              = panel_width + 1
-      INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
+      INTEGER ( KIND = ip_ ), PARAMETER :: blas_threads                        &
                                              = memory_release_threshold + 1
+      INTEGER ( KIND = ip_ ), PARAMETER :: failed_pivot_method                 &
+                                             = blas_threads + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: max_load_inbalance                  &
                                              = failed_pivot_method + 1
       INTEGER ( KIND = ip_ ), PARAMETER :: absolute_pivot_tolerance            &
@@ -1379,6 +1427,7 @@
       spec( pivot_method )%keyword = 'pivot-method'           
       spec( panel_width )%keyword = 'panel-width'
       spec( memory_release_threshold )%keyword = 'memory-release-threshold'
+      spec( blas_threads )%keyword = 'blas-threads'
       spec( failed_pivot_method )%keyword = 'failed-pivot-method'    
 
 !  Real key-words
@@ -1444,6 +1493,9 @@
                                   control%error )
       CALL SPECFILE_assign_long ( spec( memory_release_threshold ),            &
                                   control%memory_release_threshold,            &
+                                  control%error )
+      CALL SPECFILE_assign_value( spec( blas_threads ),                        &
+                                  control%blas_threads,                        &
                                   control%error )
       CALL SPECFILE_assign_value( spec( failed_pivot_method ),                 &
                                   control%failed_pivot_method,                 &
@@ -12239,6 +12291,7 @@
      INTEGER( KIND = ip_ ) :: i, numa_region, exec_loc, my_loc
      INTEGER( KIND = ip_ ) :: total_threads, to_launch, thread_num
      INTEGER( KIND = i4_ ) :: nth ! Number of threads within a region
+     INTEGER( KIND = C_INT ) :: blas_threads_old
      LOGICAL :: abort, all_region
      TYPE( contrib_type ), DIMENSION( : ), ALLOCATABLE :: child_contrib
 !  one inform per subtree: subtrees in the same NUMA region are factorized
@@ -12249,6 +12302,8 @@
      TYPE( slblt_inform_type ), DIMENSION( : ), ALLOCATABLE :: subtree_inform
 
 !  begin profile trace (noop if not enabled)
+
+     blas_threads_old = - 1
 
 !  allocate space for subtrees
 
@@ -12261,6 +12316,14 @@
      DO i = 1, SIZE( akeep%topology )
        total_threads = total_threads + akeep%topology( i )%nproc
      END DO
+
+!  when more than one thread is used, restrict the number of threads that
+!  the BLAS may use (see control%blas_threads), and record the previous
+!  number, to be restored on exit
+
+     IF ( total_threads > 1 .AND. control%blas_threads > 0 )                   &
+       blas_threads_old                                                        &
+         = SLBLT_blas_threads( INT( control%blas_threads, KIND = C_INT ) )
 
      ! CALL subtree factor routines
      allocate( child_contrib( akeep%nparts ), STAT = inform%alloc_status )
@@ -12396,6 +12459,11 @@
          CALL free_contrib( child_contrib( i ) )
        END DO
      END IF
+
+!  restore the number of threads used by the BLAS
+
+     IF ( blas_threads_old > 0 )                                               &
+       blas_threads_old = SLBLT_blas_threads( blas_threads_old )
 
      RETURN
 

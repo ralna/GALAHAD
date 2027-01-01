@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-31 AT 11:41 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 12:57 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -250,6 +250,7 @@
      CALL case_tpp_cyclic_search( )
      CALL case_panel_width( )
      CALL case_memory_release( )
+     CALL case_blas_threads( )
      CALL case_delay_chain( )
      CALL case_small( )
      CALL case_small_nonpositive( )
@@ -2232,6 +2233,34 @@
    END DO
    DEALLOCATE( ptr, row, val )
    END SUBROUTINE case_memory_release
+
+!  the number of threads the BLAS may use while the factorization runs
+!  several threads (0 leaves the BLAS unchanged); the factors must not be
+!  affected
+
+   SUBROUTINE case_blas_threads( )
+   INTEGER( ip_ ), PARAMETER :: bts( 3 ) = (/ 0_ip_, 1_ip_, 2_ip_ /)
+   TYPE( SLBLT_control_type ) :: control
+   TYPE( SLBLT_inform_type ) :: inform
+   INTEGER( i8_ ), ALLOCATABLE :: ptr( : )
+   INTEGER( ip_ ), ALLOCATABLE :: row( : )
+   REAL( rp_ ), ALLOCATABLE :: val( : )
+   INTEGER( ip_ ) :: it
+   CHARACTER( LEN = 60 ) :: lab
+
+   CALL quiet( control )
+   CALL kkt( 300_ip_, 200_ip_, ptr, row, val )
+   control%ordering = 1
+   control%nemin = 8
+   DO it = 1, 3
+     control%blas_threads = bts( it )
+     WRITE( lab, "( 'blas_threads = ', I0 )" ) bts( it )
+     CALL full_solve( TRIM( lab ), 500_ip_, ptr, row, val, control,            &
+                      .FALSE., .TRUE., inform_out = inform )
+     CALL report( inform%num_neg == 200, TRIM( lab ) // ', inertia' )
+   END DO
+   DEALLOCATE( ptr, row, val )
+   END SUBROUTINE case_blas_threads
 
 !  delayed pivots passed up a chain of nodes. Variables c_i (zero diagonal),
 !  p_i and r_i, i = 1, ..., l, are ordered c_1, p_1, ..., c_l, p_l, r_1, ...,

@@ -32,6 +32,7 @@ slblt_control_type structure
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`pivot_method<doxid-structslblt__control__type_pivot_method>`;
 		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`panel_width<doxid-structslblt__control__type_panel_width>`;
 		int64_t :ref:`memory_release_threshold<doxid-structslblt__control__type_memory_release_threshold>`;
+		:ref:`ipc_<doxid-galahad__ipc_8h_>` :ref:`blas_threads<doxid-structslblt__control__type_blas_threads>`;
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` :ref:`absolute_pivot_tolerance<doxid-structslblt__control__type_absolute_pivot_tolerance>`;
 		:ref:`rpc_<doxid-galahad__rpc_8h_>` :ref:`relative_pivot_tolerance<doxid-structslblt__control__type_relative_pivot_tolerance>`;
 		struct :ref:`nodend_control_type<doxid-structnodend__control__type>` :ref:`nodend_control<doxid-structslblt__control__type_nodend_control>`;
@@ -331,6 +332,24 @@ size may then be much larger than the memory actually in use. This costs
 a little time, and only has an effect with the GNU C library. Values
 smaller than 1 mean that memory is never returned in this way. The
 default is memory_release_threshold = 33554432 (32 megabytes).
+
+.. index:: pair: variable; blas_threads
+.. _doxid-structslblt__control__type_blas_threads:
+
+.. ref-code-block:: cpp
+	:class: doxyrest-title-code-block
+
+	:ref:`ipc_<doxid-galahad__ipc_8h_>` blas_threads
+
+the number of threads that the BLAS may use while the factorization runs
+more than one OpenMP thread. Each thread then calls the BLAS for its own
+part of the factorization, and a BLAS that starts further threads of its
+own would oversubscribe the processors. The BLAS setting is restored on
+return. This only has an effect with OpenBLAS, whose pthreads build
+otherwise ignores the OpenMP threads (other BLAS libraries either do this
+themselves or are left unchanged); as the OpenBLAS setting applies to the
+whole program, other BLAS calls made at the same time are also affected.
+Values smaller than 1 leave the BLAS unchanged. The default is blas_threads = 1.
 
 .. index:: pair: variable; absolute_pivot_tolerance
 .. _doxid-structslblt__control__type_absolute_pivot_tolerance:
