@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 07:33 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 08:34 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -99,7 +99,7 @@
               SLBLT_factor_subtree_delay, SLBLT_extract_contrib,               &
               SLBLT_subtree_solve_fwd_delay, SLBLT_subtree_solve_diag_delay,   &
               SLBLT_subtree_solve_bwd_delay, SLBLT_calc_ld,                    &
-              SLBLT_ldlt_tpp_factor, SLBLT_ldlt_blocked_factor,                &
+              SLBLT_ldlt_tpp_factor,                                           &
               SLBLT_factor_node_indef, SLBLT_block_ldlt,                       &
               SLBLT_ldlt_app_factor, SLBLT_assemble_expected,                  &
               SLBLT_assemble_expected_contrib, SLBLT_ldlt_app_solve_fwd,       &
@@ -8031,134 +8031,6 @@
 
     END FUNCTION tpp_factor_unblocked
 
-! ========================= ldlt_blocked ==============================
-
-!-*-*-*-*-*-*-*-  SLBLT_ldlt_blocked_factor   F U N C T I O N  -*-*-*-*-*-*-*-*-
-
-    FUNCTION SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,       &
-                                        action, nb, flag, panel_width )        &
-                                        RESULT( nelim )
-
-!  Blocked RIGHT-looking LDL^T-TPP with intra-front OpenMP parallelism --
-!  the practical core of the block LDL^T. Each block column (width nb) is
-!  factored by ldlt_tpp (identical threshold pivoting), then the INDEPENDENT
-!  trailing block-column updates are run as !$omp tasks, so a single large
-!  front is factored in parallel. The tasks bind to the enclosing team
-!  (the tree DAG in SLBLT_factor_subtree_delay) so they compose without
-!  oversubscription; with no enclosing parallel region they run serially.
-!  A delayed pivot finishes the tail with a full ldlt_tpp (delays match the
-!  unblocked kernel). nb >= n reduces to a single call of ldlt_tpp, whose
-!  updates are themselves blocked if panel_width > 1.
-
-!  Dummy arguments
-
-      INTEGER( ip_ ), INTENT( IN ) :: m, n, lda, nb
-      INTEGER( ip_ ), INTENT( INOUT ), DIMENSION( * ) :: perm
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( * ) :: d
-      REAL( rp_ ), INTENT( IN ) :: u, small
-      LOGICAL, INTENT( IN ) :: action
-      INTEGER( ip_ ), INTENT( OUT ) :: flag
-      INTEGER( ip_ ), INTENT( IN ), OPTIONAL :: panel_width
-      INTEGER( ip_ ) :: nelim
-
-!  Local variables
-
-      INTEGER( ip_ ) :: ps, pe, kf, nrem, js, je, pw
-      REAL( rp_ ), ALLOCATABLE :: ldw( :, : )
-
-      pw = 1
-      IF ( PRESENT( panel_width ) ) pw = panel_width
-      nelim = 0
-      flag = 0
-      ps = 0
-      DO WHILE ( ps < n )
-        pe = MIN( ps + nb, n )
-
-!  factor the tall panel [ps:m, ps:pe] (up to date -- right-looking)
-
-        ALLOCATE( ldw( m - ps, 2 ) )
-        kf = SLBLT_ldlt_tpp_factor( m - ps, pe - ps, perm( ps + 1 ),           &
-                                    a( ps + 1, ps + 1 ), lda, d( 2 * ps + 1 ), &
-                                    ldw, m - ps, action, u, small, ps,         &
-                                    a( ps + 1, 1 ), lda, flag,                 &
-                                    panel_width = pw )
-        DEALLOCATE( ldw )
-        nelim = nelim + kf
-        IF ( flag /= 0 ) RETURN
-        IF ( kf < pe - ps ) THEN
-
-!  delayed pivot: bring the untouched trailing up to date, finish tail
-
-          IF ( pe < n ) THEN
-            nrem = n - pe
-            CALL update_trailing_block( m, ps, pe, n, a, lda, d, nelim )
-            ALLOCATE( ldw( m - nelim, 2 ) )
-            kf = SLBLT_ldlt_tpp_factor( m - nelim, n - nelim,                  &
-                                        perm( nelim + 1 ),                     &
-                                        a( nelim + 1, nelim + 1 ), lda,        &
-                                        d( 2 * nelim + 1 ), ldw, m - nelim,    &
-                                        action, u, small, nelim,               &
-                                        a( nelim + 1, 1 ), lda, flag,          &
-                                        panel_width = pw )
-            DEALLOCATE( ldw )
-            nelim = nelim + kf
-          END IF
-          RETURN
-        END IF
-
-!  right-looking: update each trailing block column [pe,n) independently
-
-        DO js = pe, n - 1, nb
-          je = MIN( js + nb, n )
-          !$omp task default( shared ) firstprivate( js, je ) if ( n - pe > nb )
-          CALL update_trailing_block( m, ps, js, je, a, lda, d, nelim )
-          !$omp end task
-        END DO
-        !$omp taskwait
-        ps = pe
-      END DO
-
-!  End of function SLBLT_ldlt_blocked_factor
-
-    END FUNCTION SLBLT_ldlt_blocked_factor
-
-!-*-*-  u p d a t e _ t r a i l i n g _ b l o c k   S U B R O U T I N E  -*-*-*-
-
-    SUBROUTINE update_trailing_block( m, ps0, cs, ce, a, lda, d, nelim )
-
-!  Trailing update of block column [cs,ce) by the pivots [ps0,nelim):
-!  a[cs:m, cs:ce] -= L[cs:m, ps0:nelim] * D * L[cs:ce, ps0:nelim]^T.
-
-!  Dummy arguments
-
-      INTEGER( ip_ ), INTENT( IN ) :: m, ps0, cs, ce, lda, nelim
-      REAL( rp_ ), INTENT( INOUT ), DIMENSION( lda, * ) :: a
-      REAL( rp_ ), INTENT( IN ), DIMENSION( * ) :: d
-
-!  Local variables
-
-      INTEGER( ip_ ) :: k, cw
-      REAL( rp_ ), ALLOCATABLE :: ld2( :, : )
-
-!  external procedures
-
-      EXTERNAL :: DGEMM
-
-      k = nelim - ps0
-      IF ( k <= 0 ) RETURN
-      cw = ce - cs
-      ALLOCATE( ld2( cw, k ) )
-      CALL SLBLT_calc_ld( .FALSE., cw, k, a( cs + 1, ps0 + 1 ), lda,           &
-                          d( 2 * ps0 + 1 ), ld2, cw )
-      CALL DGEMM( 'N', 'T', m - cs, cw, k, -one, a( cs + 1, ps0 + 1 ), lda,    &
-                  ld2, cw, one, a( cs + 1, cs + 1 ), lda )
-      DEALLOCATE( ld2 )
-
-!  End of subroutine update_trailing_block
-
-    END SUBROUTINE update_trailing_block
-
 ! ===================== SLBLT_block_ldlt + a-posteriori pivoted (APP) =========
 !====================== SLBLT_block_ldlt (validated) ==========================
 
@@ -8646,8 +8518,7 @@
                                               action, bs, flag, use_tasks,     &
                                               aggressive ) RESULT( num_elim )
 
-!  Drop-in replacement for SLBLT_ldlt_blocked_factor: factor the m x n panel
-!  a(lda,*)
+!  Factor the m x n panel a(lda,*)
 !  (n fully-summed cols, rows n+1..m are contribution rows) with a-posteriori
 !  pivoting at block size bs (= INNER_BLOCK_SIZE). On exit a holds the packed
 !  factorization: eliminated cols [1,nelim] contiguous with unit-L; failed
@@ -10296,10 +10167,20 @@
       nbe = nb
       IF ( nbe == 0 ) THEN
 
-!  TPP method (sentinel nb=0): single unblocked ldlt_tpp panel
+!  TPP method (sentinel nb=0): threshold partial pivoting of the whole node
 
-        nelim = SLBLT_ldlt_blocked_factor( m, n, perm, a, lda, d, u, small,    &
-                                           action, n, flag, panel_width = pw )
+        ldld = m
+        ALLOCATE( ldw( ldld, 2 ), STAT = st )
+        IF ( st /= 0 ) THEN
+          IF ( PRESENT( alloc_err ) ) alloc_err = .TRUE.
+          nelim = -1
+          ndelay_out = 0
+          RETURN
+        END IF
+        nelim = SLBLT_ldlt_tpp_factor( m, n, perm, a, lda, d, ldw, ldld,       &
+                                       action, u, small, 0_ip_, a, lda, flag,  &
+                                       panel_width = pw )
+        DEALLOCATE( ldw )
       ELSE IF ( nbe > 0 ) THEN
 
 !  APP_BLOCK: a-posteriori pivoted, outer block nbe (= block_size),
