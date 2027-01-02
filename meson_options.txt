@@ -268,7 +268,7 @@ option('libclp_path',
 option('libsoplex',
        type : 'string',
        value : 'soplexshared',
-       description : 'SoPlex linear programming solver library against which to link')
+       description : 'SoPlex linear programming solver library against which to link (if the default soplexshared is not found, soplex is tried)')
 
 option('libsoplex_path',
        type : 'array',
