@@ -44,6 +44,20 @@ If you wish to use smf ...
    This installs the library libsmf_c and the header
    smf/smf_c.h.
 
+   You can use other compilers by, e.g., resetting them prior to
+   the first call, e.g. (in the bash shell)
+
+      CC=icx CXX=icpx FC=ifx cmake ....
+   
+   or by using the flags
+
+     -DCMAKE_C_COMPILER=icx \
+     -DCMAKE_CXX_COMPILER=icpx \ 
+     -DCMAKE_Fortran_COMPILER=ifx \
+
+   but remember to change the name of the build directory (to, e.g.,
+   build_ifx) if you want to have two or more separate builds. 
+
 2. For meson builds, smf is found automatically if it lies on
    the system paths. Otherwise use
 
