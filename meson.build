@@ -166,6 +166,14 @@ libqpoases = fc.find_library(libqpoases_name, dirs : libqpoases_path, required :
 libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
 libclp = fc.find_library(libclp_name, dirs : libclp_path, required : false)
 libsoplex = fc.find_library(libsoplex_name, dirs : libsoplex_path, required : false)
+# the Debian/Ubuntu package names SoPlex's shared library libsoplexshared,
+# but a SoPlex built from source with CMake names it libsoplex. If the
+# default name is not found, try the other (shared only, as the package's
+# static libsoplex.a is not position independent)
+if not libsoplex.found() and libsoplex_name == 'soplexshared'
+  libsoplex = fc.find_library('soplex', dirs : libsoplex_path,
+                              required : false, static : false)
+endif
 libpiqp = fc.find_library(libpiqp_name, dirs : libpiqp_path, required : false)
 libsmf = fc.find_library(libsmf_name, dirs : libsmf_path, required : false)
 
