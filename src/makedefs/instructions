@@ -90,14 +90,14 @@ QRB$(PACKAGE)64 = $(RB_TESTS) $(TESTDEPS) $(OBJQ64)/run$(package)_rb_quadruple.o
 
 ifeq "$(HSL_64)" "_64"
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
-             $(METIS4ND64) $(METIS5ND64) $(PASTIX) $(MUMPS) $(MPI) \
+             $(METIS4ND64) $(METIS5ND64) $(PASTIX) $(SMF) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
              $(QPALM) $(QPOASES) $(CLARABEL) $(SCS) $(CLP) $(SOPLEX) $(PIQP) \
              $(LAPACK) \
              $(BLAS) -lstdc++
 else
   LIBS = -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) $(WSMP) \
-             $(METIS4ND)  $(METIS5ND) $(PASTIX) $(MUMPS) $(MPI) \
+             $(METIS4ND)  $(METIS5ND) $(PASTIX) $(SMF) $(MUMPS) $(MPI) \
              $(UMFPACK) $(BPMPD) $(BQPD) $(HIGHS) $(NAGLIB) $(OSQP) \
              $(QPALM) $(QPOASES) $(CLARABEL) $(SCS) $(CLP) $(SOPLEX) $(PIQP) \
              $(LAPACK) \
@@ -2642,6 +2642,7 @@ $(package)ctm: $($(PACKAGE)CDTM) $($(PACKAGE)OBJECTSCS64)
           $(OBJD)/libmetis4_nodend.a \
           $(OBJD)/libmetis5_nodend.a \
           $(OBJD)/libgalahad_pastix.a \
+          $(OBJD)/libgalahad_smf.a \
           $(OBJD)/libgalahad_mumps.a \
           $(OBJD)/libgalahad_mpi.a \
           $(OBJD)/libgalahad_umfpack.a \
@@ -2657,6 +2658,7 @@ $(package)ctm: $($(PACKAGE)CDTM) $($(PACKAGE)OBJECTSCS64)
           $(OBJS64)/libmetis464_nodend.a \
           $(OBJS64)/libmetis564_nodend.a \
           $(OBJS64)/libgalahad_pastix.a \
+          $(OBJS64)/libgalahad_smf.a \
           $(OBJS64)/libgalahad_mumps.a \
           $(OBJS64)/libgalahad_mpi.a \
           $(OBJS64)/libgalahad_umfpack.a \

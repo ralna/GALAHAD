@@ -556,6 +556,9 @@ fi
 if [[ "$PASTIX" == "" ]]; then
   PASTIX="-lgalahad_pastix"
 fi
+if [[ "$SMF" == "" ]]; then
+  SMF="-lgalahad_smf"
+fi
 if [[ "$MUMPS" == "" ]]; then
   MUMPS="-lgalahad_mumps"
 fi
@@ -646,6 +649,7 @@ echo 'PARDISO="'$PARDISO'"'                                        >> $SYSFILE
 echo 'MKL_PARDISO="'$MKL_PARDISO'"'                                >> $SYSFILE
 echo 'WSMP="'$WSMP'"'                                              >> $SYSFILE
 echo 'PASTIX="'$PASTIX'"'                                          >> $SYSFILE
+echo 'SMF="'$SMF'"'                                                >> $SYSFILE
 echo 'MPI="'$MPI'"'                                                >> $SYSFILE
 echo 'MUMPS="'$MUMPS'"'                                            >> $SYSFILE
 echo 'UMFPACK="'$UMFPACK'"'                                        >> $SYSFILE
@@ -848,6 +852,10 @@ echo ' '                                                           >> $MAKEFILE
 echo '#  -- PASTIX --'                                             >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo 'PASTIX = '$PASTIX                                            >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo '#  -- SMF -- (see src/external/smf/README.smf)'               >> $MAKEFILE
+echo ' '                                                           >> $MAKEFILE
+echo 'SMF = '$SMF                                                  >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE
 echo '#  -- MPI --'                                                >> $MAKEFILE
 echo ' '                                                           >> $MAKEFILE

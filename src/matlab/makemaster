@@ -42,7 +42,7 @@ MLGD = $(OBJD)/libgalahad_matlab.a
 #  Libraries used
 
 LIBS = -lgalahad_matlab -lgalahad $(HSL) $(MKL_PARDISO) $(PARDISO) \
-       $(WSMP) $(PASTIX) $(MUMPS) $(MPI) $(UMFPACK) \
+       $(WSMP) $(PASTIX) $(SMF) $(MUMPS) $(MPI) $(UMFPACK) \
        $(METIS4ND) $(METIS5ND) $(LAPACK) $(BLAS)
 
 #  Archive manipulation strings

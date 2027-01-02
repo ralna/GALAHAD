@@ -17,7 +17,7 @@ DUMMYS = kinds_silent clock_silent extend_silent symbols_silent \
          pastix_silent mpi_silent mumps_silent umfpack_silent \
          bpmpd_silent bqpd_silent highs_silent naglib_silent \
          osqp_silent qpalm_silent qpoases_silent scs_silent clp_silent \
-         soplex_silent piqp_silent \
+         soplex_silent piqp_silent smf_silent \
          string_silent version_silent buildspec_silent
 
 CORE = $(DUMMYS) space_silent specfile_silent sort_silent norms_silent
@@ -605,6 +605,13 @@ piqp_silent:
 	( cd ../external/piqp ; $(MAKE) -f \
            $(GALAHAD)/makefiles/$(VERSION) piqp_dum_silent \
            PRECIS=$(PRECIS) PWD=$(PWD)/../external/piqp )
+
+#  smf package
+
+smf_silent:
+	( cd ../external/smf ; $(MAKE) -f \
+           $(GALAHAD)/makefiles/$(VERSION) smf_dum_silent \
+           PRECIS=$(PRECIS) PWD=$(PWD)/../external/smf )
 
 #  highs package
 

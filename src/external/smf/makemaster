@@ -1,0 +1,109 @@
+#  Main body of the installation makefile for the optional interface to
+#  the smf sparse symmetric solver, used by SLS
+
+#  Nick Gould, for GALAHAD productions
+#  This version: 2027-01-02
+
+#  include standard GALAHAD makefile definitions
+
+include $(GALAHAD)/src/makedefs/definitions
+
+#  compilation agenda
+
+BASICZ = blas lapack symbols dummy blas_inter lapack_inter
+
+SMF_DUMS = $(BASICSZ) $(SMLGS)(galahad_smf_dummy.o)
+SMF_DUMD = $(BASICSZ) $(SMLGD)(galahad_smf_dummy.o)
+SMF_DUMQ = $(BASICSZ) $(SMLGQ)(galahad_smf_dummy.o)
+SMF_DUMS64 = $(BASICSZ) $(SMLGS64)(galahad_smf_dummy.o)
+SMF_DUMD64 = $(BASICSZ) $(SMLGD64)(galahad_smf_dummy.o)
+SMF_DUMQ64 = $(BASICSZ) $(SMLGQ64)(galahad_smf_dummy.o)
+
+#  the dummy interface, used when smf is not available
+
+smf_silent: smf_dum_$(PRECIS)
+smf: smf_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: smf ($(PRECIS) $(SUCC)"
+smf_dum_silent: smf_dum_$(PRECIS)
+smf_dum: smf_dum_$(PRECIS)
+	@printf ' %-21s\n' "GALAHAD: smf_dum ($(PRECIS) $(SUCC)"
+smf_dum_single: $(SMF_DUMS)
+	$(RANLIB) $(SMLGS)
+smf_dum_double: $(SMF_DUMD)
+	$(RANLIB) $(SMLGD)
+smf_dum_quadruple: $(SMF_DUMQ)
+	$(RANLIB) $(SMLGQ)
+smf_dum_single_64: $(SMF_DUMS64)
+	$(RANLIB) $(SMLGS64)
+smf_dum_double_64: $(SMF_DUMD64)
+	$(RANLIB) $(SMLGD64)
+smf_dum_quadruple_64: $(SMF_DUMQ64)
+	$(RANLIB) $(SMLGQ64)
+
+#  the C interface to smf, which needs smf's header smf/smf_c.h (pass
+#  SMFINCLUDE=-I<dir> if it is not on the standard path)
+
+smf_interface: $(SMCLG)(galahad_smf.o)
+	$(RANLIB) $(SMCLG)
+	@printf ' %-21s\n' "GALAHAD: smf_interface ($(PRECIS) $(SUCC)"
+
+$(SMCLG)(galahad_smf.o): ../smf/galahad_smf.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "galahad_smf"
+	$(CP) ../smf/galahad_smf.c $(OBJ)/galahad_smf.c
+	cd $(OBJ); $(CC) -o galahad_smf.o $(CFLAGS) $(SMFINCLUDE) \
+                 galahad_smf.c
+	cd $(OBJ); $(SMCARR) galahad_smf.o ; \
+          $(RM) galahad_smf.c galahad_smf.o
+	$(RANLIB) $(SMCLG)
+	@printf '[ OK ]\n'
+
+#  blas and lapack generic packages and interfaces
+
+blas:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+symbols:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            symbols_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+dummy:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            dummy_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+blas_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            blas_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+lapack_inter:
+	( cd ../../general ; $(MAKE) -f $(GALAHAD)/makefiles/$(VERSION) \
+            lapack_inter_silent PRECIS=$(PRECIS) PWD=$(PWD)/../../general )
+
+#  individual compilations
+
+galahad_smf_dummy.o: $(SMLG)(galahad_smf_dummy.o)
+
+$(SMLG)(galahad_smf_dummy.o): ../../dum/C/galahad_smf_dummy.c
+	@printf ' %-9s %-15s\t\t' "Compiling" "dummy smf"
+	$(CP) ../../dum/C/galahad_smf_dummy.c $(OBJ)/galahad_smf_dummy.c
+	cd $(OBJ); $(CC) -o galahad_smf_dummy.o $(CFLAGS) galahad_smf_dummy.c
+	cd $(OBJ); $(SMARR) galahad_smf_dummy.o ; \
+          $(RM) galahad_smf_dummy.c galahad_smf_dummy.o
+	$(RANLIB) $(SMLG)
+	@printf '[ OK ]\n'
+
+#  book keeping
+
+clean:
+	@printf ' %-9s\t\t' "Cleaning"
+	$(RM) $(SMLG) $(SMCLG)
+	@printf '[ OK ]\n'
+
+cleanall:
+	@printf ' %-14s\t\t' "Removing all $(PRECIS) precision object and module files"
+	$(RM) -r $(OBJ)/* $(MOD)/*
+	@printf '[ OK ]\n'

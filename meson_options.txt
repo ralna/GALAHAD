@@ -295,6 +295,21 @@ option('libpiqp_include',
        value : [],
        description : 'Directories to search for the PIQP C header piqp_c/piqp.h')
 
+option('libsmf',
+       type : 'string',
+       value : 'smf_c',
+       description : 'smf sparse symmetric solver (C interface) library against which to link')
+
+option('libsmf_path',
+       type : 'array',
+       value : [],
+       description : 'Additional directories to search for the smf library')
+
+option('libsmf_include',
+       type : 'array',
+       value : [],
+       description : 'Directories to search for the smf C header smf/smf_c.h')
+
 option('libclarabel',
        type : 'string',
        value : 'clarabel_c',

@@ -1,0 +1,71 @@
+The package smf, a multifrontal solver for sparse symmetric
+systems of linear equations (MIT licence)
+
+  https://github.com/danlil240/smf-solver
+
+is not included as part of GALAHAD, but may be called
+optionally from GALAHAD's linear solver package SLS (set the
+solver argument of SLS_initialize to 'smf'). GALAHAD calls smf's C
+interface through the small C file galahad_smf.c in this directory.
+smf uses double-precision reals and 32-bit integers, so it is only
+available in double precision (both with 32- and 64-bit integers,
+as long as the matrix has fewer than 2^31-1 entries); in single
+and quadruple precision SLS reports that smf is unavailable.
+
+smf always computes its own ordering, so that an ordering requested
+from SLS (control%ordering > 0), or supplied in PERM, is ignored. A
+request for the solver to scale the matrix itself (control%scaling
+< 0) is met by smf's automatic scaling, as smf's matching-based
+scaling can fail for singular matrices. smf does not provide the
+pivots or D (SLS_enquire), does not allow D to be altered
+(SLS_alter_d), and does not solve the Fredholm alternative.
+
+GALAHAD relies on an environment variable, and if smf
+has not been installed, this is set by default as
+
+  SMF = -lgalahad_smf
+
+This allows GALAHAD to function, but any attempt
+to use smf will result in an error return code.
+
+If you wish to use smf ...
+
+1. Build and install smf and its C interface from source with
+   CMake (version 0.3.9 or later is required). For example
+
+    git clone https://github.com/danlil240/smf-solver
+    cd smf-solver
+    cmake -S solver -B build -DCMAKE_BUILD_TYPE=Release \
+      -DSMF_BUILD_BENCHMARKS=OFF \
+      -DCMAKE_INSTALL_PREFIX=$SMF_INSTALL
+    cmake --build build -j
+    cmake --install build
+
+   This installs the library libsmf_c and the header
+   smf/smf_c.h.
+
+2. For meson builds, smf is found automatically if it lies on
+   the system paths. Otherwise use
+
+    meson setup builddir \
+      -Dlibsmf_path=$SMF_INSTALL/lib \
+      -Dlibsmf_include=$SMF_INSTALL/include
+
+   (and, if necessary, -Dlibsmf=<name> if the library is not
+   called libsmf_c).
+
+3. For the legacy makefiles, first compile the C interface into
+   the library libgalahad_smf_c.a by moving to this directory
+   and issuing
+
+    make -f $GALAHAD/makefiles/<arch> smf_interface \
+      PRECIS=double SMFINCLUDE=-I$SMF_INSTALL/include
+
+   and then call GALAHAD with the environment variable
+
+      SMF = -lgalahad_smf_c -L$(SMF_INSTALL)/lib \
+            -Wl,-R$(SMF_INSTALL)/lib -lsmf_c
+
+Nick Gould
+For GALAHAD productions
+January 2nd 2027

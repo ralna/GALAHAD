@@ -16,8 +16,9 @@ solvers from HSL and elsewhere. Currently supported solvers include
 ``SLBLT`` from {GALAHAD},
 ``MUMPS`` from Mumps Technologies,
 ``PARDISO`` both from the Pardiso Project and Intel's MKL,
-``PaStiX`` from Inria, and
-``WSMP`` from the IBM alpha Works, 
+``PaStiX`` from Inria,
+``WSMP`` from the IBM alpha Works, and
+``smf`` (double precision only),
 as well as ``POTR``, ``SYTR`` and ``SBTR`` from LAPACK.
 Note that, with the exception of ``SLBLT`` and the Netlib
 reference LAPACK codes,
@@ -118,6 +119,11 @@ given in the following table:
      - yes 
      - no 
      - OpenMP fully
+   * - ``smf`` 
+     - multifrontal 
+     - yes 
+     - no 
+     - OpenMP fully
    * - ``POTR`` 
      - dense 
      - no 
@@ -189,6 +195,12 @@ version 10.9 or above is required.
 To obtain ``WSMP``, see
 
 - http://www.alphaworks.ibm.com/tech/wsmp .
+
+The solver ``smf`` is available under the MIT licence;
+version 0.3.9 or above is required.
+To obtain ``smf``, see
+
+- https://github.com/danlil240/smf-solver .
 
 The solvers ``POTR``, ``SYTR`` and ``PBTR``,
 are available as

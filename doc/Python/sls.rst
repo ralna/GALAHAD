@@ -20,7 +20,7 @@ functions
         the name of the solver required to solve $Ax=b$. 
         It should be one of 'sils', 'ma27', 'ma57', 'ma77', 'ma86', 
         'ma87', 'ma97', 'slblt', 'mumps', 'pardiso', 'mkl pardiso',
-        'pastix', 'wsmp', 'potr', 'sytr' or 'pbtr';
+        'pastix', 'wsmp', 'smf', 'potr', 'sytr' or 'pbtr';
         lower or upper case variants are allowed.
 
       **Returns:**

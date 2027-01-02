@@ -208,6 +208,16 @@ PQLGQ64 = $(OBJQ64)/libgalahad_piqp.a
 
 PCLG  = $(OBJ)/libgalahad_piqp_c.a
 
+SMLG  = $(OBJ)/libgalahad_smf.a
+SMLGS = $(OBJS)/libgalahad_smf.a
+SMLGD = $(OBJD)/libgalahad_smf.a
+SMLGQ = $(OBJQ)/libgalahad_smf.a
+SMLGS64 = $(OBJS64)/libgalahad_smf.a
+SMLGD64 = $(OBJD64)/libgalahad_smf.a
+SMLGQ64 = $(OBJQ64)/libgalahad_smf.a
+
+SMCLG  = $(OBJ)/libgalahad_smf_c.a
+
 CULG  = $(OBJ)/libgalahad_cutest.a
 CULGS = $(OBJS)/libgalahad_cutest.a
 CULGD = $(OBJD)/libgalahad_cutest.a
@@ -529,6 +539,9 @@ SXARR = $(AR) $(ARREPFLAGS) $(SXLG)
 
 PQARR = $(AR) $(ARREPFLAGS) $(PQLG)
 PCARR = $(AR) $(ARREPFLAGS) $(PCLG)
+
+SMARR = $(AR) $(ARREPFLAGS) $(SMLG)
+SMCARR = $(AR) $(ARREPFLAGS) $(SMCLG)
 
 DARR = $(AR) $(ARREPFLAGS) $(DLG)
 DRMARFILE = $(GALAHAD)/bin/rmarfile $(AR) $(GREP) $(DLG)

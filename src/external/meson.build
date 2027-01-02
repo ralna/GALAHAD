@@ -44,6 +44,13 @@ if libpiqp_found
   libgalahad_cc_src += files('piqp/galahad_piqp.c')
 endif
 
+# smf is called by SLS through a C interface that is only compiled if the
+# library is found (a dummy is used otherwise)
+
+if libsmf_found
+  libgalahad_cc_src += files('smf/galahad_smf.c')
+endif
+
 # SoPlex is C++, and is called through a C interface that is only compiled
 # if the library is found (a dummy is used otherwise). It is compiled
 # separately, without the implicit include directories, as the file
