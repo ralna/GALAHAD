@@ -89,6 +89,7 @@ functions
              the supernode amalgamation threshold. Two neighbours in the
              elimination tree are merged if they both involve fewer than
              nemin eliminations. The default is used if nemin < 1.
+             The default is nemin = 16.
           ignore_numa : bool
              if True, all CPUs are treated as belonging to a single
              NUMA region.

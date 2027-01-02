@@ -412,8 +412,9 @@ and this default is used if {\tt blas\_block\_size\_solve < 1}.
 \itt{node\_amalgamation} is a scalar variable of type \integer,
 that controls node amalgamation. Two neighbours in the elimination tree are
 merged if they both involve fewer than {\tt node\_amalgamation} eliminations.
-The default is {\tt node\_amalgamation$=$32}, and this default is used
-if {\tt node\_amalgamation < 1}.
+The default is {\tt node\_amalgamation$=$32} ($=$16 when the solver is
+{\tt slblt}), and the default for the solver is used if
+{\tt node\_amalgamation < 1}.
 
 \itt{initial\_pool\_size} is a scalar variable of type \integer,
 that holds the initial size of the arrays that store the task pool for

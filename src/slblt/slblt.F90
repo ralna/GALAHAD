@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2027-01-01 AT 15:46 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-02 AT 14:19 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 ! (consistent with SPRAL up to issue #250)
 
@@ -113,7 +113,7 @@
 
 !  extracted from SLBLT_TYPES module
 
-    INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 32 ! node amalgamation
+    INTEGER( ip_ ), PARAMETER, PUBLIC :: nemin_default = 16 ! node amalgamation
     INTEGER( ip_ ), PARAMETER :: block_size_default = 256 ! APP block size
     INTEGER( ip_ ), PARAMETER :: panel_width_default = 32 ! TPP panel width
 
@@ -1346,7 +1346,7 @@
 !  error-printout-device                             6
 !  warning-printout-device                           6
 !  ordering                                          1
-!  nemin                                             32
+!  nemin                                             16
 !  scaling                                           0
 !  small-subtree-threshold                           4000000
 !  block-size                                        256

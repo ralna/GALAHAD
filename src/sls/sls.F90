@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2027-01-02 AT 09:42 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-02 AT 14:19 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -194,7 +194,7 @@
                                    = blas_block_size_solve_default
 
 !  a child node is merged with its parent if they both involve fewer than
-!  node_amalgamation eliminations
+!  node_amalgamation eliminations (the default is 16 for slblt)
 
        INTEGER ( KIND = ip_ ) :: node_amalgamation = node_amalgamation_default
 
@@ -1584,7 +1584,7 @@
 !  = SLBLT =
 
      CASE ( 'slblt' )
-!      control%node_amalgamation = 8
+       control%node_amalgamation = 16
 
 !  = PARDISO =
 
