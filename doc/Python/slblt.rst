@@ -104,14 +104,14 @@ functions
 
              * **1**
 
-               compute a scaling using weighted bipartite matching via
-               the Hungarian algorithm (MC64 algorithm).
+               compute a scaling using weighted bipartite matching via the
+               (Kuhn-Munkres) Hungarian (maximum-weight matching) algorithm.
 
              * **2**
 
                compute a scaling using weighted bipartite matching via
-               the Auction algorithm (may be lower quality than that
-               computed using the Hungarian algorithm, but can be
+               the (Bertsekas) Auction algorithm (may be lower quality than 
+               that computed using the Hungarian algorithm, but can be
                considerably faster).
 
              * **3**

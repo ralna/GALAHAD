@@ -203,9 +203,9 @@ the scaling algorithm to use. Possible values are:
 * <=0 no scaling
 
 * 1 compute a scaling using weighted bipartite matching via the
-  Hungarian algorithm (MC64 algorithm)
+  (Kuhn-Munkres) Hungarian (maximum-weight matching) algorithm.
 
-* 2 compute a scaling using weighted bipartite matching via the
+* 2 compute a scaling using weighted bipartite matching via the (Bertsekas)
   Auction algorithm (may be lower quality than that computed using the
   Hungarian algorithm, but can be considerably faster)
 

@@ -445,9 +445,9 @@ that gives the scaling algorithm to use:
 \itt{$\leq$ 0} No scaling, if {\tt scale} is not present on call to
 {\tt \packagename\_factor}, or user-supplied scaling (if
 {\tt scale(:)} is present).
-\itt{1} Compute using weighted bipartite matching via the
-Hungarian Algorithm ({\tt MC64} algorithm).
-\itt{2} Compute using a weighted bipartite matching via the
+\itt{1} Compute using weighted bipartite matching via the (Kuhn-Munkres) 
+Hungarian (maximum-weight matching) Algorithm.
+\itt{2} Compute using a weighted bipartite matching via the (Bertsekas)
 Auction Algorithm (may be lower quality than that
 computed using the Hungarian Algorithm, but can be
 considerably faster).
