@@ -29,8 +29,9 @@ solvers from HSL and elsewhere. Currently supported solvers include
 {\tt SLBLT} from {GALAHAD},
 {\tt MUMPS} from Mumps Technologies,
 {\tt PARDISO} both from the Pardiso Project and Intel's MKL,
-{\tt PaStiX} from Inria, and
-{\tt WSMP} from the IBM alpha Works, 
+{\tt PaStiX} from Inria,
+{\tt WSMP} from the IBM alpha Works, and
+{\tt smf} (double precision only),
 as well as {\tt POTR}, {\tt SYTR} and {\tt SBTR} from LAPACK.
 Note that, with the exception of {\tt SLBLT} and the Netlib
 reference LAPACK codes,
@@ -166,6 +167,7 @@ are provided in the references cited in \S\ref{galmethod}.
 {\tt MKL\_PARDISO} & left-right-looking & yes & optionally & OpenMP fully \\
 {\tt PaStiX} & left-right-looking & yes & no & OpenMP fully \\
 {\tt WSMP} & left-right-looking & yes & no & OpenMP fully \\
+{\tt smf} & multifrontal & yes & no & OpenMP fully \\
 {\tt POTR} & dense & no & no & with parallel LAPACK \\
 {\tt SYTR} & dense & yes & no & with parallel LAPACK \\
 {\tt PBTR} & dense band & no & no & with parallel LAPACK \\
@@ -1227,6 +1229,16 @@ is desired. The solver supports parallel solution.
 \itt{wsmp} if the IBM alpha Works solver {\tt WSMP} (version 10.9
 or above) is desired. Parallel solution is also offered with this choice.
 
+\itt{smf} if the multifrontal solver {\tt smf} (version 0.3.9 or above)
+is desired. Parallel solution is offered with this choice. {\tt smf} is
+only available in double precision, and for matrices with fewer than
+$2^{31}-1$ entries. It always computes its own ordering, so that
+{\tt control\%ordering} $>0$ and any given {\tt PERM} are ignored;
+a negative {\tt control\%ordering} selects the closest of {\tt smf}'s
+own orderings. A request for the solver to scale
+({\tt control\%scaling} $<0$) is met by {\tt smf}'s automatic scaling,
+which applies matching-based scaling only when many pivots are delayed.
+
 \itt{potr} if the LAPACK dense Cholesky factorization package
 {\tt (S/D)POTR(F/S)} is desired.
 
@@ -1596,6 +1608,8 @@ is summarised in Table~\ref{options}.
 {\tt PaStiX} & $\surd$ & $\times$ & $\times$ & $\times$ & $\times$ & $\times$
 & $\times$ & $\times$ \\
 {\tt WSMP} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & $\surd$
+& $\times^1$ & $\times$ \\
+{\tt smf} & $\times$ & $\times$ & $\times$ & $\times$ & $\times$ & $\surd$
 & $\times^1$ & $\times$ \\
 {\tt POTR} & $\times$ & $\times$ & $\surd$ & $\times$ & $\surd$  & $\surd$
 & $\times^1$ & $\times$ \\
@@ -2075,6 +2089,13 @@ version 10.9 or above is required.
 To obtain {\tt WSMP}, see
 
 {\tt http://www.alphaworks.ibm.com/tech/wsmp }.
+
+\noindent
+The solver {\tt smf} is available under the MIT licence;
+version 0.3.9 or above is required.
+To obtain {\tt smf}, see
+
+{\tt https://github.com/danlil240/smf-solver }.
 
 \noindent
 The solvers {\tt POTR}, {\tt SYTR} and {\tt PBTR},

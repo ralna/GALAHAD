@@ -71,6 +71,9 @@ Alternatively, it is available as an optional binary download as part of many
 Linux distributions, but please make sure that you have Vesion 5.5 (and not
 5.2) at the very least.
 
+The multifrontal solver smf is freely available under the MIT licence,
+and can be built and installed as described in smf/README.smf.
+
 See $GALAHAD/src/makedefs/packages for more details about downloads
 and installation of non-binary packages.
 

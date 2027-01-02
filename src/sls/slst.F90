@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:40 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-02 AT 09:42 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -32,7 +32,8 @@
    INTEGER ( KIND = ip_ ), PARAMETER :: sytr = 13
    INTEGER ( KIND = ip_ ), PARAMETER :: pbtr = 14
    INTEGER ( KIND = ip_ ), PARAMETER :: slblt = 15
-   INTEGER ( KIND = ip_ ), PARAMETER :: all = slblt
+   INTEGER ( KIND = ip_ ), PARAMETER :: smf = 16
+   INTEGER ( KIND = ip_ ), PARAMETER :: all = smf
    INTEGER ( KIND = ip_ ) :: ORDER( n )
    REAL ( KIND = rp_ ) :: B( n ), X( n ), B2( n, 2 ), X2( n, 2 ), D( 2, n )
    REAL ( KIND = rp_ ) :: B_diag( n )
@@ -42,8 +43,8 @@
    TYPE ( SLS_inform_type ) :: finform
    INTEGER ( KIND = ip_ ) :: INDEX_b( n ), INDEX_x( n )
    REAL ( KIND = rp_ ) :: XS( n ), Y( n ), err, tol
-   CHARACTER ( LEN = 5 ), DIMENSION( 3 ) :: fwd_solver =                      &
-     (/ 'potr ', 'sytr ', 'slblt' /)
+   CHARACTER ( LEN = 5 ), DIMENSION( 4 ) :: fwd_solver =                      &
+     (/ 'potr ', 'sytr ', 'slblt', 'smf  ' /)
    INTEGER ( KIND = ip_ ) :: PIV4( 4 )
    INTEGER ( KIND = ip_ ), DIMENSION( 4 ), PARAMETER :: PERM4 = (/ 2, 4, 1, 3 /)
    REAL ( KIND = rp_ ), DIMENSION( 4 ), PARAMETER ::                          &
@@ -158,11 +159,12 @@
 !      DO solver = 13, 13  ! sytr
 !      DO solver = 14, 14  ! pbtr
 !      DO solver = 15, 15  ! slblt
+!      DO solver = 16, 16  ! smf
 
 !        IF ( solver == ma57 .OR. solver == ma86 .OR. solver == ma87 ) CYCLE
          SELECT CASE( solver )
          CASE ( sils, ma57, ma77, ma86, ma97, pardiso, mkl_pardiso,            &
-                wsmp, pastix, mumps, sytr, slblt ) ! indefinite
+                wsmp, pastix, mumps, sytr, slblt, smf ) ! indefinite
 ! assign the matrix and right-hand side
            SELECT CASE( type )
            CASE ( 1 )
@@ -245,6 +247,9 @@
          ELSE IF ( solver == slblt ) THEN
            WRITE( 6, "( '        slblt ' )", advance = 'no' )
            CALL SLS_initialize( 'slblt', data, control, inform )
+         ELSE IF ( solver == smf ) THEN
+           WRITE( 6, "( '          smf ' )", advance = 'no' )
+           CALL SLS_initialize( 'smf', data, control, inform )
          END IF
          control%scaling = 0
 ! Analyse
@@ -426,10 +431,11 @@
 !      DO solver = 13, 13  ! sytr
 !      DO solver = 14, 14  ! pbtr
 !      DO solver = 15, 15  ! slblt
+!      DO solver = 16, 16  ! smf
 !        IF ( solver == ma57 .OR. solver == ma86 .OR. solver == ma87 ) CYCLE
          SELECT CASE( solver )
          CASE ( sils, ma57, ma77, ma86, ma97, pardiso, mkl_pardiso,            &
-                wsmp, pastix, mumps, sytr, slblt ) ! indefinite
+                wsmp, pastix, mumps, sytr, slblt, smf ) ! indefinite
 ! assign the matrix and right-hand side
            SELECT CASE( type )
            CASE ( 1 )
@@ -512,6 +518,9 @@
          ELSE IF ( solver == slblt ) THEN
            WRITE( 6, "( '        slblt ' )", advance = 'no' )
            CALL SLS_initialize( 'slblt', data, control, inform )
+         ELSE IF ( solver == smf ) THEN
+           WRITE( 6, "( '          smf ' )", advance = 'no' )
+           CALL SLS_initialize( 'smf', data, control, inform )
          END IF
          control%ordering = 0
 ! Analyse
@@ -783,6 +792,7 @@
 !      DO solver = 13, 13  ! sytr
 !      DO solver = 14, 14  ! pbtr
 !      DO solver = 15, 15  ! slblt
+!      DO solver = 16, 16  ! smf
 
 ! Initialize the structures
 
@@ -833,6 +843,9 @@
      ELSE IF ( solver == slblt ) THEN
        WRITE( 6, "( '        slblt ' )", advance = 'no' )
        CALL SLS_initialize( 'slblt', data, control, inform )
+     ELSE IF ( solver == smf ) THEN
+       WRITE( 6, "( '          smf ' )", advance = 'no' )
+       CALL SLS_initialize( 'smf', data, control, inform )
      END IF
      control%error = - 1 ; control%warning = - 1
      control%out = - 1 ; control%statistics = - 1 ; control%print_level = - 1
@@ -879,6 +892,8 @@
        CALL SLS_initialize( 'pbtr', data, control, inform )
      ELSE IF ( solver == slblt ) THEN
        CALL SLS_initialize( 'slblt', data, control, inform )
+     ELSE IF ( solver == smf ) THEN
+       CALL SLS_initialize( 'smf', data, control, inform )
      END IF
      control%error = - 1 ; control%warning = - 1
      control%out = - 1 ; control%statistics = - 1 ; control%print_level = - 1
@@ -931,7 +946,8 @@
    WRITE( 6, "( /, ' sparse forward solve tests ', / )" )
    tol = EPSILON( 1.0_rp_ ) ** 0.75
    errors = 0
-   DO k = 1, 3
+   DO k = 1, 4
+     IF ( fwd_solver( k ) == 'smf' .AND. .NOT. SLS_smf_available( ) ) CYCLE
      matrix%n = n ; matrix%ne = 2 * n - 1
      CALL SMT_put( matrix%type, 'COORDINATE', s )
      ALLOCATE( matrix%val( matrix%ne ), matrix%row( matrix%ne ),              &
@@ -1355,6 +1371,162 @@
      CALL SLS_terminate( ddata, control, inform )
      DEALLOCATE( dmatrix%row, dmatrix%col, dmatrix%val, dmatrix%type )
      WRITE( 6, "( ' SLS definite enquire test passed' )" )
+   END BLOCK
+
+!  check the smf-specific features: smf uses its own ordering, so a given
+!  PERM is ignored, a request for the solver to scale (scaling < 0) is met
+!  by smf's automatic scaling, the inertia and rank are reported, partial
+!  solves are available, but solves with L * SQRT(D), SLS_enquire,
+!  SLS_alter_d and SLS_fredholm_alternative are not
+
+   BLOCK
+     TYPE ( SMT_type ) :: smatrix
+     TYPE ( SLS_data_type ), SAVE :: sdata
+     TYPE ( SLS_control_type ), SAVE :: control
+     TYPE ( SLS_inform_type ), SAVE :: inform
+     INTEGER ( KIND = ip_ ) :: sperm( 3 ), sstat, serrors
+     REAL ( KIND = rp_ ) :: sx( 3 ), sx2( 3, 2 ), sd( 2, 3 ), stol
+     REAL ( KIND = rp_ ), DIMENSION( 3 ), PARAMETER ::                         &
+       ssol = (/ 1.0_rp_, 2.0_rp_, 3.0_rp_ /),                                 &
+       sb = (/ 4.0_rp_, - 2.0_rp_, 14.0_rp_ /)
+     serrors = 0
+     stol = EPSILON( 1.0_rp_ ) ** 0.5
+     CALL SLS_initialize( 'smf', sdata, control, inform )
+     IF ( .NOT. SLS_smf_available( ) ) THEN
+       IF ( inform%status /= GALAHAD_unavailable_option ) THEN
+         WRITE( 6, "( ' SLS smf unavailable test FAILED, status ', I0 )" )     &
+           inform%status
+         STOP 1
+       END IF
+       CALL SLS_terminate( sdata, control, inform )
+       WRITE( 6, "( ' SLS smf tests skipped, smf is not available' )" )
+     ELSE
+
+!  the indefinite matrix ( 2 1 0 / 1 -3 1 / 0 1 4 ), with one negative
+!  eigenvalue, and A ssol = sb
+
+       smatrix%n = 3 ; smatrix%ne = 5
+       CALL SMT_put( smatrix%type, 'COORDINATE', sstat )
+       ALLOCATE( smatrix%row( 5 ), smatrix%col( 5 ), smatrix%val( 5 ) )
+       smatrix%row = (/ 1_ip_, 2_ip_, 2_ip_, 3_ip_, 3_ip_ /)
+       smatrix%col = (/ 1_ip_, 1_ip_, 2_ip_, 2_ip_, 3_ip_ /)
+       smatrix%val = (/ 2.0_rp_, 1.0_rp_, - 3.0_rp_, 1.0_rp_, 4.0_rp_ /)
+       control%scaling = - 1
+       sperm = (/ 3_ip_, 1_ip_, 2_ip_ /)
+       CALL SLS_analyse( smatrix, sdata, control, inform, PERM = sperm )
+       IF ( inform%status == GALAHAD_ok )                                      &
+         CALL SLS_factorize( smatrix, sdata, control, inform )
+       IF ( inform%status /= GALAHAD_ok .OR. inform%rank /= 3 .OR.             &
+            inform%negative_eigenvalues /= 1 ) THEN
+         serrors = serrors + 1
+         WRITE( 6, "( ' smf factorization: status ', I0, ', rank ', I0,       &
+        &  ', negative eigenvalues ', I0, ' FAILED' )" ) inform%status,        &
+           inform%rank, inform%negative_eigenvalues
+       ELSE
+
+!  solve with one and two right-hand sides
+
+         sx = sb
+         CALL SLS_solve( smatrix, sx, sdata, control, inform )
+         IF ( inform%status /= GALAHAD_ok .OR.                                 &
+              MAXVAL( ABS( sx - ssol ) ) > stol ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf solve FAILED, status ', I0 )" ) inform%status
+         END IF
+         sx2( : , 1 ) = sb ; sx2( : , 2 ) = 2.0_rp_ * sb
+         CALL SLS_solve( smatrix, sx2, sdata, control, inform )
+         IF ( inform%status /= GALAHAD_ok .OR.                                 &
+              MAXVAL( ABS( sx2( : , 1 ) - ssol ) ) > stol .OR.                 &
+              MAXVAL( ABS( sx2( : , 2 ) - 2.0_rp_ * ssol ) ) > stol ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf multiple solve FAILED, status ', I0 )" )         &
+             inform%status
+         END IF
+
+!  partial solves with L, D and U in turn give the solution
+
+         sx = sb
+         CALL SLS_part_solve( 'L', sx, sdata, control, inform )
+         IF ( inform%status == GALAHAD_ok )                                    &
+           CALL SLS_part_solve( 'D', sx, sdata, control, inform )
+         IF ( inform%status == GALAHAD_ok )                                    &
+           CALL SLS_part_solve( 'U', sx, sdata, control, inform )
+         IF ( inform%status /= GALAHAD_ok .OR.                                 &
+              MAXVAL( ABS( sx - ssol ) ) > stol ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf partial solves FAILED, status ', I0 )" )         &
+             inform%status
+         END IF
+
+!  A is indefinite, so L * SQRT(D) does not exist
+
+         sx = sb
+         CALL SLS_part_solve( 'S', sx, sdata, control, inform )
+         IF ( inform%status /= GALAHAD_error_inertia ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf S solve FAILED, status ', I0 )" ) inform%status
+         END IF
+
+!  unavailable features
+
+         CALL SLS_enquire( sdata, inform, PERM = sperm )
+         IF ( inform%status /= GALAHAD_unavailable_option ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf enquire FAILED, status ', I0 )" ) inform%status
+         END IF
+         sd = 1.0_rp_
+         CALL SLS_alter_d( sdata, sd, inform )
+         IF ( inform%status /= GALAHAD_error_alter_diagonal ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf alter_d FAILED, status ', I0 )" ) inform%status
+         END IF
+         sx = sb
+         CALL SLS_fredholm_alternative( smatrix, sx, sdata, control, inform )
+         IF ( inform%status /= GALAHAD_unavailable_option ) THEN
+           serrors = serrors + 1
+           WRITE( 6, "( ' smf fredholm FAILED, status ', I0 )" ) inform%status
+         END IF
+       END IF
+
+!  without pivoting (pivot_control = 2), A is not definite
+
+       control%pivot_control = 2
+       CALL SLS_analyse( smatrix, sdata, control, inform )
+       IF ( inform%status == GALAHAD_ok )                                      &
+         CALL SLS_factorize( smatrix, sdata, control, inform )
+       IF ( inform%status /= GALAHAD_error_inertia ) THEN
+         serrors = serrors + 1
+         WRITE( 6, "( ' smf definite test FAILED, status ', I0 )" )            &
+           inform%status
+       END IF
+
+!  the singular matrix ( 1 1 0 / 1 1 0 / 0 0 -2 ) has rank 2 and one
+!  negative eigenvalue (restart, as SLS_analyse records that A must be
+!  definite once pivot_control = 2 has been used)
+
+       CALL SLS_terminate( sdata, control, inform )
+       CALL SLS_initialize( 'smf', sdata, control, inform )
+       control%pivot_control = 1
+
+       smatrix%val = (/ 1.0_rp_, 1.0_rp_, 1.0_rp_, 0.0_rp_, - 2.0_rp_ /)
+       CALL SLS_analyse( smatrix, sdata, control, inform )
+       IF ( inform%status == GALAHAD_ok )                                      &
+         CALL SLS_factorize( smatrix, sdata, control, inform )
+       IF ( inform%status /= GALAHAD_ok .OR. inform%rank /= 2 .OR.             &
+            inform%negative_eigenvalues /= 1 ) THEN
+         serrors = serrors + 1
+         WRITE( 6, "( ' smf singular: status ', I0, ' (', I0, '), rank ', I0, &
+        &  ', negative eigenvalues ', I0, ' FAILED' )" ) inform%status,        &
+           inform%more_info, inform%rank, inform%negative_eigenvalues
+       END IF
+       CALL SLS_terminate( sdata, control, inform )
+       DEALLOCATE( smatrix%row, smatrix%col, smatrix%val, smatrix%type )
+       IF ( serrors > 0 ) THEN
+         WRITE( 6, "( 1X, I0, ' SLS smf tests FAILED' )" ) serrors
+         STOP 1
+       END IF
+       WRITE( 6, "( ' SLS smf tests passed' )" )
+     END IF
    END BLOCK
 
    STOP

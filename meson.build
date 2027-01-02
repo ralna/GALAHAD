@@ -152,6 +152,8 @@ libsoplex_name = get_option('libsoplex')
 libsoplex_path = get_option('libsoplex_path')
 libpiqp_name = get_option('libpiqp')
 libpiqp_path = get_option('libpiqp_path')
+libsmf_name = get_option('libsmf')
+libsmf_path = get_option('libsmf_path')
 libclarabel_name = get_option('libclarabel')
 libclarabel_path = get_option('libclarabel_path')
 libbpmpd = fc.find_library(libbpmpd_name, dirs : libbpmpd_path, required : false)
@@ -165,6 +167,7 @@ libscs = fc.find_library(libscs_name, dirs : libscs_path, required : false)
 libclp = fc.find_library(libclp_name, dirs : libclp_path, required : false)
 libsoplex = fc.find_library(libsoplex_name, dirs : libsoplex_path, required : false)
 libpiqp = fc.find_library(libpiqp_name, dirs : libpiqp_path, required : false)
+libsmf = fc.find_library(libsmf_name, dirs : libsmf_path, required : false)
 
 # The BPMPD and BQPD libraries are only available for double-precision reals
 # and 32-bit integers, and the NAG library only for double-precision reals
@@ -182,6 +185,7 @@ libqpalm_modules = include_directories(get_option('libqpalm_modules'))
 libclarabel_include = include_directories(get_option('libclarabel_include'))
 libsoplex_include = include_directories(get_option('libsoplex_include'))
 libpiqp_include = include_directories(get_option('libpiqp_include'))
+libsmf_include = include_directories(get_option('libsmf_include'))
 lm = cc.find_library('m', required : false)
 # dlopen and dlsym (in libdl for glibc before 2.34), used by SLBLT to find
 # the OpenBLAS thread functions at run time
@@ -489,6 +493,21 @@ if libpiqp.found() and cc.has_header('piqp_c/piqp.h', include_directories : libp
   libgalahad_single_deps += libpiqp
   libgalahad_double_deps += libpiqp
   libgalahad_quadruple_deps += libpiqp
+endif
+
+# smf is called by SLS through the C interface in src/external/smf, which is
+# only compiled if the library and its header smf/smf_c.h are found (a dummy
+# is used otherwise). smf only handles double-precision reals and 32-bit
+# integers; SLS copies the matrix to 32-bit indices, and reports smf as
+# unavailable in single and quadruple precision. The C interface is compiled
+# into every library, so the library is linked into each of them
+libsmf_found = false
+if libsmf.found() and cc.has_header('smf/smf_c.h', include_directories : libsmf_include)
+  libsmf_found = true
+  libgalahad_include += libsmf_include
+  libgalahad_single_deps += libsmf
+  libgalahad_double_deps += libsmf
+  libgalahad_quadruple_deps += libsmf
 endif
 
 # qpOASES is C++, and is called through the C++ interface in

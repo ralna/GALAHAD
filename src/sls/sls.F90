@@ -1,4 +1,4 @@
-! THIS VERSION: GALAHAD 5.6 - 2026-12-23 AT 09:39 GMT.
+! THIS VERSION: GALAHAD 5.6 - 2027-01-02 AT 09:42 GMT.
 ! SPDX-License-Identifier: BSD-3-Clause
 
 #include "galahad_modules.h"
@@ -39,6 +39,7 @@
 !     |               MKL PARDISO                 |
 !     |               PASTIX                      |
 !     |               WSMP                        |
+!     |               SMF                         |
 !     |               POTR from LAPACK            |
 !     |               SYTR from LAPACK            |
 !     |               PBTR from LAPACK            |
@@ -76,6 +77,8 @@
      USE galahad_spmf_interfaces
      USE galahad_pastixf_enums, MPI_COMM_WORLD_pastix_duplic8 => MPI_COMM_WORLD
      USE galahad_pastixf_interfaces
+     USE, INTRINSIC :: ISO_C_BINDING, ONLY : C_INT, C_INT64_T, C_DOUBLE,      &
+                                             C_PTR, C_NULL_PTR, C_ASSOCIATED
 !$   USE omp_lib, ONLY: OMP_GET_CANCELLATION, OMP_GET_PROC_BIND,            &
 !$                      OMP_GET_NUM_THREADS
 
@@ -90,7 +93,8 @@
                SLS_ma86_available, SLS_ma87_available, SLS_ma97_available,     &
                SLS_mumps_available, SLS_pardiso_available,                     &
                SLS_mkl_pardiso_available, SLS_pastix_available,                &
-               SLS_wsmp_available, SLS_keyword, SLS_initialize_solver,         &
+               SLS_wsmp_available, SLS_smf_available, SLS_keyword,             &
+               SLS_initialize_solver,                                          &
                SLS_coord_to_extended_csr, SLS_coord_to_sorted_csr,             &
                SLS_full_initialize, SLS_full_terminate,                        &
                SLS_analyse_matrix, SLS_factorize_matrix, SLS_solve_system,     &
@@ -901,6 +905,16 @@
        REAL ( KIND = dpc_ ) :: dparm_pastix( DPARM_SIZE )
        TYPE ( MUMPS_STRUC ) :: mumps_par
 
+!  the C-side smf session, the 0-based column pointers and row indices of the
+!  lower triangle passed to it, and its integer and real controls and output
+
+       TYPE ( C_PTR ) :: smf_session = C_NULL_PTR
+       INTEGER ( KIND = C_INT ), ALLOCATABLE, DIMENSION( : ) :: smf_ptr
+       INTEGER ( KIND = C_INT ), ALLOCATABLE, DIMENSION( : ) :: smf_row
+       INTEGER ( KIND = C_INT ), DIMENSION( 8 ) :: smf_icntl = 0
+       REAL ( KIND = C_DOUBLE ), DIMENSION( 4 ) :: smf_cntl = 0.0_C_DOUBLE
+       INTEGER ( KIND = C_INT64_T ), DIMENSION( 16 ) :: smf_info = 0
+
      CONTAINS
 
 !  finalizer: release the C-side PaStiX instance (pastix_data) and sparse-matrix
@@ -933,6 +947,68 @@
        USE GALAHAD_MUMPS_TYPES_precision
        TYPE ( MUMPS_STRUC ) :: mumps_par
        END SUBROUTINE MUMPS_precision
+     END INTERFACE
+
+!  C interfaces to the smf solver (src/external/smf/galahad_smf.c, or the
+!  dummy src/dum/C/galahad_smf_dummy.c if smf is not available)
+
+     INTERFACE
+       FUNCTION galahad_smf_available( ) RESULT( available )                  &
+           BIND( C, NAME = 'galahad_smf_available' )
+       IMPORT :: C_INT
+       INTEGER ( KIND = C_INT ) :: available
+       END FUNCTION galahad_smf_available
+
+       FUNCTION galahad_smf_create( session ) RESULT( status )                &
+           BIND( C, NAME = 'galahad_smf_create' )
+       IMPORT :: C_INT, C_PTR
+       TYPE ( C_PTR ), INTENT( INOUT ) :: session
+       INTEGER ( KIND = C_INT ) :: status
+       END FUNCTION galahad_smf_create
+
+       FUNCTION galahad_smf_analyse( session, n, ptr, row, icntl, cntl,        &
+                                     info ) RESULT( status )                  &
+           BIND( C, NAME = 'galahad_smf_analyse' )
+       IMPORT :: C_INT, C_INT64_T, C_DOUBLE, C_PTR
+       TYPE ( C_PTR ), VALUE :: session
+       INTEGER ( KIND = C_INT ), VALUE :: n
+       INTEGER ( KIND = C_INT ), DIMENSION( * ), INTENT( IN ) :: ptr, row
+       INTEGER ( KIND = C_INT ), DIMENSION( * ), INTENT( IN ) :: icntl
+       REAL ( KIND = C_DOUBLE ), DIMENSION( * ), INTENT( IN ) :: cntl
+       INTEGER ( KIND = C_INT64_T ), DIMENSION( * ), INTENT( OUT ) :: info
+       INTEGER ( KIND = C_INT ) :: status
+       END FUNCTION galahad_smf_analyse
+
+       FUNCTION galahad_smf_factor( session, posdef, val, icntl, cntl,         &
+                                    info ) RESULT( status )                   &
+           BIND( C, NAME = 'galahad_smf_factor' )
+       IMPORT :: C_INT, C_INT64_T, C_DOUBLE, C_PTR
+       TYPE ( C_PTR ), VALUE :: session
+       INTEGER ( KIND = C_INT ), VALUE :: posdef
+       REAL ( KIND = C_DOUBLE ), DIMENSION( * ), INTENT( IN ) :: val
+       INTEGER ( KIND = C_INT ), DIMENSION( * ), INTENT( IN ) :: icntl
+       REAL ( KIND = C_DOUBLE ), DIMENSION( * ), INTENT( IN ) :: cntl
+       INTEGER ( KIND = C_INT64_T ), DIMENSION( * ), INTENT( OUT ) :: info
+       INTEGER ( KIND = C_INT ) :: status
+       END FUNCTION galahad_smf_factor
+
+       FUNCTION galahad_smf_solve( session, job, nrhs, x, ldx, icntl,          &
+                                   cntl ) RESULT( status )                    &
+           BIND( C, NAME = 'galahad_smf_solve' )
+       IMPORT :: C_INT, C_DOUBLE, C_PTR
+       TYPE ( C_PTR ), VALUE :: session
+       INTEGER ( KIND = C_INT ), VALUE :: job, nrhs, ldx
+       REAL ( KIND = C_DOUBLE ), DIMENSION( * ), INTENT( INOUT ) :: x
+       INTEGER ( KIND = C_INT ), DIMENSION( * ), INTENT( IN ) :: icntl
+       REAL ( KIND = C_DOUBLE ), DIMENSION( * ), INTENT( IN ) :: cntl
+       INTEGER ( KIND = C_INT ) :: status
+       END FUNCTION galahad_smf_solve
+
+       SUBROUTINE galahad_smf_free( session )                                 &
+           BIND( C, NAME = 'galahad_smf_free' )
+       IMPORT :: C_PTR
+       TYPE ( C_PTR ), INTENT( INOUT ) :: session
+       END SUBROUTINE galahad_smf_free
      END INTERFACE
 
    CONTAINS
@@ -1136,6 +1212,20 @@
 
      CASE ( 'wsmp' )
        IF ( PRESENT( available ) ) available = SLS_wsmp_available( )
+       IF ( PRESENT( enquire ) ) enquire = .FALSE.
+       IF ( PRESENT( perm ) ) perm = .FALSE.
+       IF ( PRESENT( pivots ) ) pivots = .FALSE.
+       IF ( PRESENT( d ) ) d = .FALSE.
+       IF ( PRESENT( perturbation ) ) perturbation = .FALSE.
+       IF ( PRESENT( alter ) ) alter = .FALSE.
+       IF ( PRESENT( part_solve ) ) part_solve = .TRUE.
+       IF ( PRESENT( sparse_forward_solve ) ) sparse_forward_solve = .TRUE.
+       IF ( PRESENT( fredholm_alternative ) ) fredholm_alternative = .FALSE.
+
+!  = SMF =
+
+     CASE ( 'smf' )
+       IF ( PRESENT( available ) ) available = SLS_smf_available( )
        IF ( PRESENT( enquire ) ) enquire = .FALSE.
        IF ( PRESENT( perm ) ) perm = .FALSE.
        IF ( PRESENT( pivots ) ) pivots = .FALSE.
@@ -1372,6 +1462,20 @@
       SLS_wsmp_available = IPARM( 64 ) == 0_ip_
       END FUNCTION SLS_wsmp_available
 
+! - G A L A H A D - S L S _ S M F _ A V A I L A B L E  F U N C T I O N -
+
+      LOGICAL FUNCTION SLS_smf_available( )
+
+!  smf is only available in double precision, and only if GALAHAD was built
+!  with it (otherwise the dummy galahad_smf_available returns 0)
+
+#if defined( REAL_32 ) || defined( REAL_128 )
+      SLS_smf_available = .FALSE.
+#else
+      SLS_smf_available = galahad_smf_available( ) == 1_C_INT
+#endif
+      END FUNCTION SLS_smf_available
+
 !- - - G A L A H A D -  S L S _ I N I T I A L I Z E  S U B R O U T I N E - - - 
 
      SUBROUTINE SLS_initialize( solver, data, control, inform, check )
@@ -1490,6 +1594,11 @@
 !  = WSMP =
 
      CASE ( 'wsmp' )
+
+!  = SMF =
+
+     CASE ( 'smf' )
+       control%node_amalgamation = 8
 
 !  = PaStiX =
 
@@ -1778,6 +1887,21 @@
 !  = WSMP =
 
      CASE ( 'wsmp' )
+       data%must_be_definite = .FALSE.
+
+!  = SMF =
+
+     CASE ( 'smf' )
+       IF ( .NOT. SLS_smf_available( ) ) THEN
+         IF ( check_available ) THEN ! if smf is unavailable, use slblt instead
+           data%solver = REPEAT( ' ', len_solver )
+           data%len_solver = 5
+           data%solver( 1 : data%len_solver ) = 'slblt'
+           GO TO 10
+         ELSE
+           inform%status = GALAHAD_unavailable_option ; RETURN
+         END IF
+       END IF
        data%must_be_definite = .FALSE.
 
 !  = POTR =
@@ -2518,6 +2642,86 @@
 !  End of SLS_copy_control_to_wsmp
 
      END SUBROUTINE SLS_copy_control_to_wsmp
+
+!-*-*-  S L S _ C O P Y _ C O N T R O L _ T O _ S M F  S U B R O U T I N E -*-*-
+
+     SUBROUTINE SLS_copy_control_to_smf( control, icntl, cntl, scaling )
+
+!  copy control parameters to their smf equivalents. icntl holds smf's
+!  ordering, scaling, nemin, number of threads and print level, and cntl its
+!  relative and absolute pivot tolerances (see src/external/smf/galahad_smf.c)
+!  (scaling is the value to be used in place of control%scaling)
+
+!  Dummy arguments
+
+     TYPE ( SLS_control_type ), INTENT( IN ) :: control
+     INTEGER ( KIND = ip_ ), INTENT( IN ) :: scaling
+     INTEGER ( KIND = C_INT ), INTENT( OUT ), DIMENSION( 8 ) :: icntl
+     REAL ( KIND = C_DOUBLE ), INTENT( OUT ), DIMENSION( 4 ) :: cntl
+
+!  Local variables
+
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_order_auto = 0
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_order_amd = 1
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_order_metis = 2
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_order_matching = 3
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_scale_none = 0
+     INTEGER ( KIND = C_INT ), PARAMETER :: smf_scale_auto = 3
+
+     icntl = 0 ; cntl = 0.0_C_DOUBLE
+
+!  smf always uses its own ordering. A negative control%ordering asks for
+!  ordering - control%ordering computed by the solver, and the nearest smf
+!  equivalent is chosen; anything else gives smf's automatic choice
+
+     SELECT CASE ( control%ordering )
+     CASE ( - 1, - 2, - 7 )
+       icntl( 1 ) = smf_order_amd
+     CASE ( - 3 )
+       icntl( 1 ) = smf_order_metis
+     CASE ( - 4 )
+       icntl( 1 ) = smf_order_matching
+     CASE DEFAULT
+       icntl( 1 ) = smf_order_auto
+     END SELECT
+
+!  smf cannot apply an explicit scaling, so a request (scaling < 0) for
+!  the solver to scale the matrix itself is met by smf's automatic scaling
+!  (its matching-based scaling can fail on singular matrices). Explicit
+!  scalings (scaling > 0) are applied by SLS before smf is called
+
+     IF ( scaling < 0 ) THEN
+       icntl( 2 ) = smf_scale_auto
+     ELSE
+       icntl( 2 ) = smf_scale_none
+     END IF
+
+!  node amalgamation, let smf choose the number of threads, and the
+!  print level (smf is silent for negative values)
+
+     icntl( 3 ) = INT( MAX( control%node_amalgamation, 1_ip_ ), KIND = C_INT )
+     icntl( 4 ) = 0
+     IF ( control%print_level_solver > 0 ) THEN
+       icntl( 5 ) = INT( MIN( control%print_level_solver, 3_ip_ ),            &
+                         KIND = C_INT )
+     ELSE
+       icntl( 5 ) = - 1
+     END IF
+
+!  pivot tolerances: without pivoting (pivot_control > 1), accept any
+!  nonzero pivot
+
+     IF ( control%pivot_control == 1 ) THEN
+       cntl( 1 ) = REAL( control%relative_pivot_tolerance, KIND = C_DOUBLE )
+     ELSE
+       cntl( 1 ) = 0.0_C_DOUBLE
+     END IF
+     cntl( 2 ) = REAL( control%absolute_pivot_tolerance, KIND = C_DOUBLE )
+     RETURN
+
+!  End of SLS_copy_control_to_smf
+
+     END SUBROUTINE SLS_copy_control_to_smf
 
 !-*-  S L S _ C O P Y _ C O N T R O L _ T O _ M U M P S  S U B R O U T I N E -*-
 
@@ -3290,6 +3494,14 @@
          inform%status = GALAHAD_error_unknown_solver
          GO TO 900
        END IF
+
+!  = SMF =
+
+     CASE ( 'smf' )
+       IF ( .NOT. SLS_smf_available( ) ) THEN
+         inform%status = GALAHAD_error_unknown_solver
+         GO TO 900
+       END IF
      END SELECT
 
 !  check input data
@@ -3342,6 +3554,16 @@
      SELECT CASE( data%solver( 1 : data%len_solver ) )
      CASE ( 'ma77', 'ma86', 'ma87', 'ma97', 'slblt', 'pbtr' )
        mc6168_ordering = control%ordering >= 0 .AND. .NOT. PRESENT( PERM )
+
+!  smf always computes its own ordering, so an ordering requested from SLS
+!  (control%ordering > 0) or provided in PERM is ignored
+
+     CASE ( 'smf' )
+       mc6168_ordering = .FALSE.
+       IF ( ( control%ordering > 0 .OR. PRESENT( PERM ) ) .AND.                &
+            control%out > 0 .AND. control%print_level > 0 )                    &
+         WRITE( control%out, "( A, ' smf uses its own ordering; the',         &
+        &  ' ordering requested or supplied is ignored' )" ) prefix
      CASE DEFAULT
        mc6168_ordering = control%ordering > 0 .AND. .NOT. PRESENT( PERM )
      END SELECT
@@ -4017,10 +4239,10 @@
                           data%ma77_control, data%ma77_info )
        CALL SLS_copy_inform_from_ma77( inform, data%ma77_info )
 
-!  = MA86, MA87, MA97, SLBLT, PARDISO or WSMP =
+!  = MA86, MA87, MA97, SLBLT, PARDISO, WSMP, PaStiX or SMF =
 
      CASE ( 'ma86', 'ma87', 'ma97', 'slblt', 'pardiso', 'mkl_pardiso',         &
-            'wsmp', 'pastix' )
+            'wsmp', 'pastix', 'smf' )
 
 !  convert the data to sorted compressed-sparse row format
 
@@ -4607,6 +4829,78 @@
          ELSE
            inform%status = GALAHAD_error_pastix
          END IF
+
+!  = SMF =
+
+       CASE ( 'smf' )
+#if defined( REAL_32 ) || defined( REAL_128 )
+         inform%status = GALAHAD_error_unknown_solver
+#else
+
+!  smf's indices are 32-bit integers
+
+         IF ( data%ne >= INT( HUGE( 0_C_INT ), KIND = ip_ ) ) THEN
+           IF ( control%print_level > 0 .AND. control%out > 0 )                &
+             WRITE( control%out, "( A, ' too many entries for smf' )" ) prefix
+           inform%status = GALAHAD_error_restrictions ; GO TO 900
+         END IF
+
+!  the upper triangle by rows, data%matrix, is the lower triangle by columns.
+!  Store it with 0-based indices, as required by smf
+
+         IF ( ALLOCATED( data%smf_ptr ) ) THEN
+           IF ( SIZE( data%smf_ptr ) /= matrix%n + 1 )                         &
+             DEALLOCATE( data%smf_ptr, STAT = inform%alloc_status )
+         END IF
+         IF ( .NOT. ALLOCATED( data%smf_ptr ) ) THEN
+           ALLOCATE( data%smf_ptr( matrix%n + 1 ), STAT = inform%alloc_status )
+           IF ( inform%alloc_status /= 0 ) THEN
+             inform%status = GALAHAD_error_allocate
+             inform%bad_alloc = 'sls: data%smf_ptr' ; GO TO 900
+           END IF
+         END IF
+         IF ( ALLOCATED( data%smf_row ) ) THEN
+           IF ( SIZE( data%smf_row ) /= data%ne )                              &
+             DEALLOCATE( data%smf_row, STAT = inform%alloc_status )
+         END IF
+         IF ( .NOT. ALLOCATED( data%smf_row ) ) THEN
+           ALLOCATE( data%smf_row( data%ne ), STAT = inform%alloc_status )
+           IF ( inform%alloc_status /= 0 ) THEN
+             inform%status = GALAHAD_error_allocate
+             inform%bad_alloc = 'sls: data%smf_row' ; GO TO 900
+           END IF
+         END IF
+         data%smf_ptr( : matrix%n + 1 )                                        &
+           = INT( data%matrix%PTR( : matrix%n + 1 ) - 1, KIND = C_INT )
+         data%smf_row( : data%ne )                                             &
+           = INT( data%matrix%COL( : data%ne ) - 1, KIND = C_INT )
+
+!  replace any previous smf session by a new one, and record the structure
+
+         CALL SLS_copy_control_to_smf( control, data%smf_icntl,                &
+                                       data%smf_cntl,                          &
+                                       SLS_scaling( control, data ) )
+         CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+         IF ( C_ASSOCIATED( data%smf_session ) )                               &
+           CALL galahad_smf_free( data%smf_session )
+         i = INT( galahad_smf_create( data%smf_session ), KIND = ip_ )
+         IF ( i == 0 ) i = INT( galahad_smf_analyse( data%smf_session,         &
+                                  INT( matrix%n, KIND = C_INT ),               &
+                                  data%smf_ptr, data%smf_row,                  &
+                                  data%smf_icntl, data%smf_cntl,               &
+                                  data%smf_info ), KIND = ip_ )
+         inform%more_info = i
+         SELECT CASE ( i )
+         CASE ( 0 )
+           inform%status = GALAHAD_ok
+         CASE ( 1 )
+           inform%status = GALAHAD_error_restrictions
+         CASE DEFAULT
+           IF ( control%print_level > 0 .AND. control%out > 0 )                &
+             WRITE( control%out, "( A, ' smf error code = ', I0 )" ) prefix, i
+           inform%status = GALAHAD_error_analysis
+         END SELECT
+#endif
        END SELECT
 
 !  = MUMPS =
@@ -5523,10 +5817,10 @@
                           path = path )
        END IF
 
-!  = MA86, MA87, MA97, SLBLT, PARDISO or WSMP =
+!  = MA86, MA87, MA97, SLBLT, PARDISO, WSMP, PaStiX or SMF =
 
      CASE ( 'ma86', 'ma87', 'ma97', 'slblt', 'pardiso', 'mkl_pardiso',         &
-            'wsmp', 'pastix' )
+            'wsmp', 'pastix', 'smf' )
        data%matrix%n = matrix%n
        DO i = 1, matrix%n
          l = data%matrix%PTR( i )
@@ -5906,6 +6200,65 @@
          ELSE
            inform%status = GALAHAD_error_pastix
          END IF
+
+!  = SMF =
+
+       CASE ( 'smf' )
+#if defined( REAL_32 ) || defined( REAL_128 )
+         inform%status = GALAHAD_error_unknown_solver
+#else
+         CALL SLS_copy_control_to_smf( control, data%smf_icntl,                &
+                                       data%smf_cntl,                          &
+                                       SLS_scaling( control, data ) )
+         IF ( data%must_be_definite ) THEN
+           j = 1
+         ELSE
+           j = 0
+         END IF
+         CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+         i = INT( galahad_smf_factor( data%smf_session,                        &
+                                      INT( j, KIND = C_INT ),                  &
+                                      data%matrix%VAL( 1 : data%ne ),          &
+                                      data%smf_icntl, data%smf_cntl,           &
+                                      data%smf_info ), KIND = ip_ )
+         inform%more_info = i
+         IF ( i /= 0 .AND. control%print_level > 0 .AND. control%out > 0 )     &
+           WRITE( control%out, "( A, ' smf error code = ', I0 )" ) prefix, i
+
+!  0 = success, 2 = singular, but a factorization is available, 1 = invalid
+!  argument, 4 = early exit on detecting too many negative eigenvalues; for
+!  a positive-definite matrix, anything else indicates that the matrix is
+!  not definite
+
+         SELECT CASE ( i )
+         CASE ( 0, 2 )
+           inform%status = GALAHAD_ok
+           inform%negative_eigenvalues = INT( data%smf_info( 3 ), KIND = ip_ )
+           inform%num_zero = INT( data%smf_info( 4 ), KIND = ip_ )
+           inform%rank = INT( data%smf_info( 5 ), KIND = ip_ )
+           inform%delayed_pivots = INT( data%smf_info( 6 ), KIND = ip_ )
+           inform%two_by_two_pivots = INT( data%smf_info( 7 ), KIND = ip_ )
+           inform%max_front_size = INT( data%smf_info( 8 ), KIND = ip_ )
+           inform%max_depth_assembly_tree                                      &
+             = INT( data%smf_info( 10 ), KIND = ip_ )
+           inform%nodes_assembly_tree = INT( data%smf_info( 11 ), KIND = ip_ )
+           inform%static_pivots = INT( data%smf_info( 12 ), KIND = ip_ )
+           inform%entries_in_factors = INT( data%smf_info( 13 ), KIND = long_ )
+           inform%flops_elimination = INT( data%smf_info( 14 ), KIND = long_ )
+           IF ( data%must_be_definite .AND. inform%negative_eigenvalues > 0 )  &
+             inform%status = GALAHAD_error_inertia
+         CASE ( 1 )
+           inform%status = GALAHAD_error_restrictions
+         CASE ( 4 )
+           inform%status = GALAHAD_error_inertia
+         CASE DEFAULT
+           IF ( data%must_be_definite ) THEN
+             inform%status = GALAHAD_error_inertia
+           ELSE
+             inform%status = GALAHAD_error_factorization
+           END IF
+         END SELECT
+#endif
        END SELECT
 
 !  = MUMPS =
@@ -7263,6 +7616,27 @@
          inform%status = GALAHAD_error_pastix ; GO TO 900
        END IF
 
+!  = SMF =
+
+     CASE ( 'smf' )
+#if defined( REAL_32 ) || defined( REAL_128 )
+       inform%status = GALAHAD_error_unknown_solver ; GO TO 900
+#else
+       CALL SLS_copy_control_to_smf( control, data%smf_icntl,                  &
+                                     data%smf_cntl,                            &
+                                     SLS_scaling( control, data ) )
+       CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+       inform%more_info = INT( galahad_smf_solve( data%smf_session, 0_C_INT,   &
+                                 1_C_INT, X( 1 : data%n ),                     &
+                                 INT( data%n, KIND = C_INT ),                  &
+                                 data%smf_icntl, data%smf_cntl ), KIND = ip_ )
+       IF ( inform%more_info == 0 ) THEN
+         inform%status = GALAHAD_ok
+       ELSE
+         inform%status = GALAHAD_error_solve ; GO TO 900
+       END IF
+#endif
+
 !  = MUMPS =
 
      CASE ( 'mumps' )
@@ -7632,6 +8006,29 @@
        CASE DEFAULT
          inform%status = GALAHAD_error_wsmp
        END SELECT
+
+!  = SMF =
+
+     CASE ( 'smf' )
+#if defined( REAL_32 ) || defined( REAL_128 )
+       inform%status = GALAHAD_error_unknown_solver ; GO TO 900
+#else
+       nrhs = SIZE( X, 2 )
+       CALL SLS_copy_control_to_smf( control, data%smf_icntl,                  &
+                                     data%smf_cntl,                            &
+                                     SLS_scaling( control, data ) )
+       CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+       inform%more_info = INT( galahad_smf_solve( data%smf_session, 0_C_INT,   &
+                                 INT( nrhs, KIND = C_INT ),                    &
+                                 X( : data%n, : nrhs ),                        &
+                                 INT( data%n, KIND = C_INT ),                  &
+                                 data%smf_icntl, data%smf_cntl ), KIND = ip_ )
+       IF ( inform%more_info == 0 ) THEN
+         inform%status = GALAHAD_ok
+       ELSE
+         inform%status = GALAHAD_error_solve ; GO TO 900
+       END IF
+#endif
 
 !  = PaStiX =
 
@@ -8011,6 +8408,26 @@
        CALL WSMP_CLEAR( )
        CALL WSSFREE( )
 
+!  = SMF =
+
+     CASE ( 'smf' )
+       IF ( C_ASSOCIATED( data%smf_session ) )                                 &
+         CALL galahad_smf_free( data%smf_session )
+       IF ( ALLOCATED( data%smf_ptr ) ) THEN
+         DEALLOCATE( data%smf_ptr, STAT = inform%alloc_status )
+         IF ( inform%alloc_status /= 0 ) THEN
+           inform%status = GALAHAD_error_deallocate
+           inform%bad_alloc = 'sls: data%smf_ptr'
+         END IF
+       END IF
+       IF ( ALLOCATED( data%smf_row ) ) THEN
+         DEALLOCATE( data%smf_row, STAT = inform%alloc_status )
+         IF ( inform%alloc_status /= 0 ) THEN
+           inform%status = GALAHAD_error_deallocate
+           inform%bad_alloc = 'sls: data%smf_row'
+         END IF
+       END IF
+
 !  = PaStiX =
 
      CASE ( 'pastix' )
@@ -8142,9 +8559,10 @@
      SUBROUTINE SLS_final_data( data )
 
 !  finalizer for SLS_data_type. Ensures the C-side PaStiX instance and sparse-
-!  matrix structure are released when an SLS_data is deallocated, reset by an
-!  INTENT( OUT ) argument, or goes out of scope. Guarded by pastix_allocated,
-!  so it is a safe no-op after an explicit SLS_terminate. The SSIDS akeep/fkeep
+!  matrix structure, and any smf session, are released when an SLS_data is
+!  deallocated, reset by an INTENT( OUT ) argument, or goes out of scope.
+!  Guarded by pastix_allocated and the smf session pointer, so it is a safe
+!  no-op after an explicit SLS_terminate. The SSIDS akeep/fkeep
 !  C++ subtrees held elsewhere in data are reclaimed by their own FINAL
 !  procedures when this type is finalized.
 
@@ -8158,6 +8576,11 @@
        END IF
        data%pastix_allocated = .FALSE.
      END IF
+
+!  similarly release any smf session
+
+     IF ( C_ASSOCIATED( data%smf_session ) )                                   &
+       CALL galahad_smf_free( data%smf_session )
      RETURN
 
 !  End of SLS_final_data
@@ -9283,6 +9706,76 @@
        END SELECT
        IF ( inform%status == GALAHAD_ok ) X( : data%n ) = data%B2( : data%n, 1 )
 
+!  = SMF =
+
+     CASE ( 'smf' )
+#if defined( REAL_32 ) || defined( REAL_128 )
+       inform%status = GALAHAD_error_unknown_solver ; GO TO 900
+#else
+
+!  solves with L * SQRT(D) are only possible if D is diagonal (no 2x2
+!  pivots) and definite. As smf provides no access to D, they are obtained
+!  by combining solves with L and D, as for SILS
+
+       IF ( part == 'S' .AND. inform%two_by_two_pivots > 0 ) THEN
+         inform%status = GALAHAD_error_inertia ; GO TO 900
+       END IF
+       CALL SLS_copy_control_to_smf( control, data%smf_icntl,                  &
+                                     data%smf_cntl,                            &
+                                     SLS_scaling( control, data ) )
+       CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+       IF ( part == 'L' .OR. part == 'S' ) THEN
+         phase = 1
+       ELSE IF ( part == 'D' ) THEN
+         phase = 2
+       ELSE
+         phase = 3
+       END IF
+       inform%more_info = INT( galahad_smf_solve( data%smf_session,            &
+                                 INT( phase, KIND = C_INT ), 1_C_INT,          &
+                                 X( 1 : data%n ),                              &
+                                 INT( data%n, KIND = C_INT ),                  &
+                                 data%smf_icntl, data%smf_cntl ), KIND = ip_ )
+       IF ( inform%more_info /= 0 ) THEN
+         inform%status = GALAHAD_error_solve ; GO TO 900
+       END IF
+       inform%status = GALAHAD_ok
+       IF ( part == 'S' ) THEN
+         CALL SPACE_resize_array( data%n, data%WORK,                           &
+                                  inform%status, inform%alloc_status )
+         IF ( inform%status /= GALAHAD_ok ) THEN
+           inform%bad_alloc = 'sls: data%WORK' ; GO TO 900 ; END IF
+         data%WORK( : data%n ) = X( : data%n )
+         inform%more_info = INT( galahad_smf_solve( data%smf_session, 2_C_INT, &
+                                   1_C_INT, data%WORK( 1 : data%n ),           &
+                                   INT( data%n, KIND = C_INT ),                &
+                                   data%smf_icntl, data%smf_cntl ), KIND = ip_ )
+         IF ( inform%more_info /= 0 ) THEN
+           inform%status = GALAHAD_error_solve ; GO TO 900
+         END IF
+
+!  X = L^-1 b and WORK = D^-1 X, so X_i / SQRT(d_i) = +/- SQRT(X_i WORK_i)
+!  if d_i > 0; mixed signs or zeros imply that D is not definite
+
+         DO i = 1, data%n
+           IF ( X( i ) == 0.0_rp_ .AND. data%WORK( i ) == 0.0_rp_ ) CYCLE
+           IF ( ( X( i ) == 0.0_rp_ .AND. data%WORK( i ) /= 0.0_rp_ ) .OR.     &
+                ( X( i ) /= 0.0_rp_ .AND. data%WORK( i ) == 0.0_rp_ ) ) THEN
+             inform%status = GALAHAD_error_inertia ; GO TO 900
+           END IF
+           IF ( ( X( i ) > 0.0_rp_ .AND. data%WORK( i ) < 0.0_rp_ ) .OR.       &
+                ( X( i ) < 0.0_rp_ .AND. data%WORK( i ) > 0.0_rp_ ) ) THEN
+             inform%status = GALAHAD_error_inertia ; GO TO 900
+           END IF
+           IF ( X( i ) > 0.0_rp_ ) THEN
+             X( i ) = SQRT( X( i ) ) * SQRT( data%WORK( i ) )
+           ELSE
+             X( i ) = - SQRT( - X( i ) ) * SQRT( - data%WORK( i ) )
+           END IF
+         END DO
+       END IF
+#endif
+
 !  = POTR =
 
      CASE ( 'potr' )
@@ -9727,6 +10220,14 @@
        CALL SLS_copy_inform_from_ma97( inform, data%ma97_info )
 
 !  = SLBLT =
+
+!  smf does not provide a sparse forward solve, so use its dense solve
+!  with S
+
+     CASE ( 'smf' )
+       CALL CPU_time( time ) ; CALL CLOCK_time( clock )
+       CALL SLS_part_solve( 'S', X( : data%n ), data, control, inform )
+       IF ( inform%status /= GALAHAD_ok ) GO TO 900
 
 !  SLBLT does not provide a sparse forward solve, so use its dense solve
 !  with S
@@ -10211,6 +10712,12 @@
 !  = WSMP =
 
      CASE ( 'wsmp' )
+       inform%status = GALAHAD_unavailable_option
+       GO TO 900
+
+!  = SMF =
+
+     CASE ( 'smf' )
        inform%status = GALAHAD_unavailable_option
        GO TO 900
 

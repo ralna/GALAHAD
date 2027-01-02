@@ -35,8 +35,9 @@
   \c SLBLT from GALAHAD,
   \c MUMPS from Mumps Technologies,
   \c PARDISO both from the Pardiso Project and Intel's MKL,
-  \c PaStix from Inria
-  and \c WSMP from the IBM alpha Works, as
+  \c PaStix from Inria,
+  \c WSMP from the IBM alpha Works
+  and \c smf (double precision only), as
   well as \c POTR, \c SYTR and \c SBTR from LAPACK.
   Note that
   <b> the solvers themselves do not form part of this package and
@@ -94,6 +95,7 @@
      <td> OpenMP fully
 <tr><td> \c PaStix <td> left-right-looking <td> yes <td> no <td> OpenMP fully
 <tr><td> \c WSMP <td> left-right-looking <td> yes <td> no <td> OpenMP fully
+<tr><td> \c smf <td> multifrontal <td> yes <td> no <td> OpenMP fully
 <tr><td> \c POTR <td> dense <td> no <td> no <td> with parallel LAPACK
 <tr><td> \c SYTR <td> dense <td> yes <td> no <td> with parallel LAPACK
 <tr><td> \c PBTR <td> dense band <td> no <td> no <td> with parallel LAPACK
@@ -115,6 +117,7 @@ External solver characteristics (ooc = out-of-core factorization)
  MKL_PARDISO left-right-looking    yes  optionally  OpenMP fully
  PaStix      left-right-looking    yes   no    OpenMP fully
  WSMP        left-right-looking    yes   no    OpenMP fully
+ smf         multifrontal          yes   no    OpenMP fully
  POTR        dense                  no   no    with parallel LAPACK
  SYTR        dense                 yes   no    with parallel LAPACK
  PBTR        dense band             no   no    with parallel LAPACK
@@ -172,6 +175,12 @@ version 10.9 or above is required.
 To obtain \c WSMP, see
 
 http://www.alphaworks.ibm.com/tech/wsmp .
+
+The solver \c smf is available under the MIT licence;
+version 0.3.9 or above is required.
+To obtain \c smf, see
+
+https://github.com/danlil240/smf-solver .
 
 The solvers \c POTR, \c SYTR and \c PBTR,
 are available as
@@ -1002,7 +1011,8 @@ void sls_initialize( const char solver[],
     the \link external solver package \endlink
     that should be used to factorize the matrix \f$A\f$. It should be one of
    'sils', 'ma27', 'ma57', 'ma77', 'ma86', 'ma87', 'ma97', 'slblt', 'mumps',
-   'pardiso', 'mkl pardiso', 'pastix', 'wsmp', 'potr', 'sytr' or 'pbtr';
+   'pardiso', 'mkl pardiso', 'pastix', 'wsmp', 'smf', 'potr', 'sytr' or
+   'pbtr';
    lower or upper case variants are allowed.
 
  @param[in,out] data  holds private internal data

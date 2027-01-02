@@ -74,14 +74,14 @@ AMPL_OBJS    = $(AMPLDIR)/funcadd0.o $(AMPLDIR)/amplsolver.a
 LIB_DIR      = -L$(AMPLDIR) -L$(OBJ) \
                -L$(CUTEST)/objects/$(CUTESTVERSION)/$(PRECIS) -L.
 LIBS         = -lgalahad -lcutest $(HSL) $(MKL_PARDISO) $(PARDISO) \
-                $(WSMP) $(PASTIX) $(MUMPS) $(MPI) $(UMFPACK) \
+                $(WSMP) $(PASTIX) $(SMF) $(MUMPS) $(MPI) $(UMFPACK) \
                 $(METIS) $(LAPACK) $(BLAS) -lm
 LIBS_JUST_QP = -lgalahad -lcutest $(HSL) $(MKL_PARDISO) $(PARDISO) \
-                $(WSMP) $(PASTIX) $(MUMPS) $(MPI) $(UMFPACK) \
+                $(WSMP) $(PASTIX) $(SMF) $(MUMPS) $(MPI) $(UMFPACK) \
                 $(METIS) $(LAPACK) $(BLAS) -lm
 LIBS_JUST_FILTRANE = -lgalahad -lcutest $(LAPACK) $(BLAS) -lm
 LIBS_JUST_LANCELOTB = -lgalahad -lcutest $(HSL) $(MKL_PARDISO) \
-                 $(PARDISO) $(WSMP) $(METIS) $(PASTIX) $(MUMPS) $(MPI) \
+                 $(PARDISO) $(WSMP) $(METIS) $(PASTIX) $(SMF) $(MUMPS) $(MPI) \
                  $(UMFPACK) $(LAPACK) $(BLAS) -lm
 
 JUST_QP_FLAGS = -DQP -DCQP -DQPA -DQPB -DQPC -DQP -DPRESOLVE
