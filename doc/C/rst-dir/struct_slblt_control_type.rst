@@ -165,7 +165,7 @@ ordering should be used for such systems.
 
 the supernode amalgamation threshold. Two neighbours in the elimination
 tree are merged if they both involve fewer than nemin eliminations.
-The default is used if nemin < 1. The default is nemin = 32.
+The default is used if nemin < 1. The default is nemin = 16.
 
 .. index:: pair: variable; ignore_numa
 .. _doxid-structslblt__control__type_ignore_numa:

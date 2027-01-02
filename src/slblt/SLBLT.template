@@ -3,7 +3,7 @@
 ! error-printout-device                             6
 ! warning-printout-device                           6
 ! ordering                                          1
-! nemin                                             32
+! nemin                                             16
 ! scaling                                           0
 ! small-subtree-threshold                           4000000
 ! block-size                                        256
