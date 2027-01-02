@@ -31,6 +31,28 @@ If you wish to use CLP ...
     ./coinbrew fetch Clp@master
     ./coinbrew build Clp --prefix=$CLP_INSTALL
 
+   where CLP_INSTALL is the directory that will contain the installed files
+
+   Any extra autotools flag starting with -- or containing = (for example 
+   --enable-static or --enable-debug) is passed straight through to 
+   ./configure. Use --tests=main to test Clp, --tests=none to skip tests 
+   for a faster build, or --tests=all to test every dependency. For parallel
+   builds
+    --parallel-jobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+   may be useful. For alternative compilers, pass CC, CXX, FC, F77, e.g.
+
+    CC=icx \
+    CXX=icpx \
+    FC=ifx \
+    F77=ifx
+
+   for relevant modern intel compilers. For debugging, 
+    --reconfigure --enable-debug
+   and for a static library, 
+    --enable-static --with-pic
+   If you don't have an installed MUMPS, --reconfigure --without-mumps
+   is reasonable, although MUMPS is helpful for larger problems.
+
 2. For meson builds, CLP is found automatically if it lies
    on the system library path. Otherwise use
 
@@ -50,4 +72,4 @@ If you wish to use CLP ...
 
 Nick Gould
 For GALAHAD productions
-December 21st 2026
+January 2nd 2027
